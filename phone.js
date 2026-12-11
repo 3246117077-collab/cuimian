@@ -175,7 +175,10 @@
     temperature: 0.85,
     contextFloors: 8,
     autoSaveLorebook: true,
-    lorebookEntryName: '手机通讯记录',
+    lorebookEntryName: '聊天记录',
+    acuIndexEntryName: 'TavernDB-ACU-CustomExport-纪要索引',
+    acuIndexCount: 3,
+    acuUseSubApiIndex: true,
   };
 
   const defaultChats = {
@@ -384,45 +387,274 @@
     return '（未读取到正文，请确保酒馆助手消息读取权限已开启）';
   }
 
-  // 读取角色卡主世界书人设（自动过滤 EJS/系统规则条目，并清洗残留模板标签）
-  async function getLorebookPersona(keywords = []) {
-    try {
-      if (typeof getCurrentCharPrimaryLorebook !== 'function' || typeof getLorebookEntries !== 'function') {
-        return '';
+  // 提取中文/英文检索词（供类脑记忆索引与自动生成世界书触发词）
+  function extractKeywords(text, extra = []) {
+    const stop = new Set([
+      '什么', '怎么', '没有', '不是', '这个', '那个', '我们', '你们', '他们', '她们',
+      '可以', '已经', '现在', '今天', '明天', '昨天', '一下', '一起', '还是', '因为',
+      '所以', '但是', '如果', '知道', '觉得', '真的', '好像', '应该', '就是', '然后',
+      '还有', '不过', '这样', '那样', '这里', '那里', '时候', '地方', '东西', '事情',
+    ]);
+    const tokens = new Set(extra.map(s => String(s || '').trim()).filter(Boolean));
+    const clean = sanitizePromptText(text || '');
+    // 提取连续中文词块中的 2-4 字片段及英文/数字词
+    const zhBlocks = clean.match(/[\u4e00-\u9fa5]{2,}/g) || [];
+    for (const blk of zhBlocks) {
+      if (blk.length <= 4) {
+        if (!stop.has(blk)) tokens.add(blk);
+      } else {
+        for (let i = 0; i <= blk.length - 2 && tokens.size < 28; i += 2) {
+          const seg = blk.slice(i, i + 2);
+          if (!stop.has(seg)) tokens.add(seg);
+        }
       }
-      const bookName = await getCurrentCharPrimaryLorebook();
-      if (!bookName) return '';
-      const entries = await getLorebookEntries(bookName);
-      if (!Array.isArray(entries)) return '';
-
-      const skipTitleRe = /(ejs|变量|格式|系统规则|提示词|模板|mvu|updatevariable)/i;
-      const chatEntryName = state.config.lorebookEntryName || '手机通讯记录';
-
-      const matched = entries.filter(entry => {
-        if (entry.enabled === false) return false;
-        const title = String(entry.comment || '');
-        if (title === chatEntryName || skipTitleRe.test(title)) return false;
-        if (!keywords.length) return true;
-        const hay = `${title} ${(entry.keys || []).join(' ')} ${entry.content || ''}`;
-        return keywords.some(kw => kw && hay.includes(kw));
-      });
-
-      return matched
-        .slice(0, 8)
-        .map(e => {
-          const cleanBody = sanitizePromptText(e.content || '').slice(0, 800);
-          return cleanBody ? `【${e.comment || (e.keys || [])[0] || '设定'}】\n${cleanBody}` : '';
-        })
-        .filter(Boolean)
-        .join('\n\n');
-    } catch (e) {
-      console.warn('[AndroidPhone] 读取世界书失败:', e);
-      return '';
     }
+    const enBlocks = clean.match(/[A-Za-z0-9_]{2,}/g) || [];
+    for (const w of enBlocks) tokens.add(w);
+    return Array.from(tokens).slice(0, 24);
   }
 
-  // 保存通讯内容到角色主世界书
-  async function saveChatToLorebook(sessionTitle, transcriptLine) {
+  // 生成「几年几月几日几点几分的聊天记录」标准时间戳条目名
+  function buildChatMemoryTitle(sessionTitle) {
+    const p = parseGameTime();
+    const hh = String(p.hour).padStart(2, '0');
+    const mm = String(p.minute).padStart(2, '0');
+    const suffix = (state.config.lorebookEntryName || '聊天记录').trim() || '聊天记录';
+    const base = `${p.year}年${p.month}月${p.day}日${hh}点${mm}分的${suffix}`;
+    return sessionTitle ? `${base}（${sessionTitle}）` : base;
+  }
+
+  // 获取角色绑定的全部世界书条目（主世界书 + 附加世界书）
+  async function loadAllCharLorebookEntries() {
+    const all = [];
+    try {
+      const bookNames = new Set();
+      if (typeof getCurrentCharPrimaryLorebook === 'function') {
+        const primary = await getCurrentCharPrimaryLorebook();
+        if (primary) bookNames.add(primary);
+      }
+      if (typeof getCharWorldbookNames === 'function') {
+        const wb = await getCharWorldbookNames('current');
+        if (wb?.primary) bookNames.add(wb.primary);
+        if (Array.isArray(wb?.additional)) wb.additional.forEach(n => n && bookNames.add(n));
+      }
+      if (typeof getLorebookEntries !== 'function') return all;
+      for (const bn of bookNames) {
+        try {
+          const entries = await getLorebookEntries(bn);
+          if (Array.isArray(entries)) {
+            entries.forEach(e => all.push({ bookName: bn, entry: e }));
+          }
+        } catch {}
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] 加载世界书失败:', e);
+    }
+    return all;
+  }
+
+  // 解析蓝灯「纪要索引」条目中的 Markdown 表格（提取每条概要与 AMxxxx 编号）
+  function parseAcuIndexTable(content) {
+    const clean = sanitizePromptText(content || '');
+    const items = [];
+    const lines = clean.split('\n');
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || /^\|?[\s:-]+\|/.test(line)) continue;
+      const codeMatch = line.match(/\b([A-Z]{1,4}\d{3,6})\b/);
+      if (!codeMatch) continue;
+      const code = codeMatch[1];
+      const summary = line
+        .replace(/^\||\|$/g, '')
+        .split('|')
+        .map(s => s.trim())
+        .filter(s => s && s !== code)
+        .join(' | ');
+      if (summary) items.push({ code, summary });
+    }
+    return items;
+  }
+
+  // 两段式类脑纪要索引：读取蓝灯「纪要索引」→ 副 API 挑选最相关的 N 条 AMxxxx → 精准拉取对应绿灯纪要详情
+  async function retrieveAcuSummaries({ members = [], queryText = '', storySnippet = '' } = {}) {
+    const count = Math.max(0, Math.min(10, Number(state.config.acuIndexCount ?? 3)));
+    if (count === 0) return { codes: [], text: '' };
+
+    const rows = await loadAllCharLorebookEntries();
+    if (!rows.length) return { codes: [], text: '' };
+
+    const targetName = (state.config.acuIndexEntryName || 'TavernDB-ACU-CustomExport-纪要索引').trim();
+    const indexRow = rows.find(
+      ({ entry }) =>
+        entry &&
+        entry.enabled !== false &&
+        (String(entry.comment || '').trim() === targetName ||
+          String(entry.comment || '').includes(targetName) ||
+          String(entry.comment || '').includes('纪要索引'))
+    );
+    if (!indexRow) return { codes: [], text: '' };
+
+    const indexItems = parseAcuIndexTable(indexRow.entry.content || '');
+    if (!indexItems.length) return { codes: [], text: '' };
+
+    const validCodes = new Set(indexItems.map(x => x.code));
+    let pickedCodes = [];
+
+    // 1. 优先用副 API（或主 API）看蓝灯纪要概要表智能挑选最相关的 N 条编号
+    if (state.config.acuUseSubApiIndex) {
+      try {
+        const indexText = indexItems.map(x => `${x.code}: ${x.summary}`).join('\n').slice(0, 9000);
+        const sysPrompt = `你是记忆检索助手。下面是一份剧情纪要总索引（每行包含编号和一句话概要）。请根据当前对话对象与聊天内容，挑出最相关的最多 ${count} 条记忆编号。只输出编号，用英文逗号分隔（例如：AM0001, AM0005）。如果没有相关的，输出 NONE。不要输出任何其他解释。`;
+        const usrPrompt = [
+          `【当前聊天对象】${members.join('、') || '校园日常'}`,
+          `【当前地点/时间】${state.statData?.世界?.当前地点 || ''} ${state.statData?.世界?.当前时间 || ''}`,
+          `【当前发言/意图】${sanitizePromptText(queryText).slice(0, 400)}`,
+          storySnippet ? `【最近剧情片段】${sanitizePromptText(storySnippet).slice(0, 400)}` : '',
+          `【蓝灯纪要总索引】\n${indexText}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+
+        const raw = await callSubApi(sysPrompt, usrPrompt);
+        const found = raw.match(/\b[A-Z]{1,4}\d{3,6}\b/g) || [];
+        pickedCodes = Array.from(new Set(found.filter(c => validCodes.has(c)))).slice(0, count);
+      } catch (e) {
+        console.warn('[AndroidPhone] 副API纪要选号失败，回退本地关键词匹配:', e);
+      }
+    }
+
+    // 2. 回退策略：若关闭副API选号或选号失败，按本地关键词对蓝灯概要打分挑 Top N
+    if (!pickedCodes.length) {
+      const kws = extractKeywords(`${queryText} ${storySnippet}`, [
+        ...members,
+        state.statData?.世界?.当前地点 || '',
+      ]);
+      const scored = indexItems
+        .map(item => {
+          let s = 0;
+          for (const kw of kws) {
+            if (item.summary.includes(kw)) s += members.includes(kw) ? 5 : 2;
+          }
+          return { ...item, s };
+        })
+        .filter(x => x.s > 0)
+        .sort((a, b) => b.s - a.s);
+      pickedCodes = scored.slice(0, count).map(x => x.code);
+    }
+
+    if (!pickedCodes.length) return { codes: [], text: '' };
+
+    // 3. 按挑出的 AMxxxx 编号，精准拉取对应的绿灯纪要详情条目
+    const detailBlocks = [];
+    for (const code of pickedCodes) {
+      const matched = rows.find(({ entry }) => {
+        if (!entry || entry === indexRow.entry) return false;
+        const keys = Array.isArray(entry.keys) ? entry.keys : [];
+        if (keys.some(k => String(k || '').trim() === code)) return true;
+        return String(entry.comment || '').includes(code);
+      });
+      if (matched) {
+        const body = sanitizePromptText(matched.entry.content || '').slice(0, 1200);
+        if (body) detailBlocks.push(`【纪要 ${code} · ${matched.entry.comment || '详情'}】\n${body}`);
+      } else {
+        const fallback = indexItems.find(x => x.code === code);
+        if (fallback) detailBlocks.push(`【纪要概要 ${code}】\n${fallback.summary}`);
+      }
+    }
+
+    return {
+      codes: pickedCodes,
+      text: detailBlocks.join('\n\n'),
+    };
+  }
+
+  // 类脑记忆检索：同时索引「人物设定/背景」与「关联历史记忆/往期聊天记录」
+  async function retrieveBrainMemories({ members = [], queryText = '', maxPersona = 5, maxMemories = 5 } = {}) {
+    const rows = await loadAllCharLorebookEntries();
+    if (!rows.length) return { personaCtx: '', memoryCtx: '', hitCount: 0 };
+
+    const skipTitleRe = /(ejs|变量|格式|系统规则|提示词|模板|mvu|updatevariable|taverndb-acu-customexport)/i;
+    const chatTitleRe = /聊天记录|通讯记录|微信记录/;
+    const parsed = parseGameTime();
+    const world = state.statData?.世界 || {};
+    const dateKey = `${parsed.year}年${parsed.month}月${parsed.day}日`;
+    const shortDateKey = `${parsed.month}月${parsed.day}日`;
+
+    const queryTokens = extractKeywords(queryText, [
+      ...members,
+      world.当前地点,
+      world.当前章节,
+      dateKey,
+      shortDateKey,
+    ]);
+
+    const scoredPersona = [];
+    const scoredMemories = [];
+
+    for (const { entry } of rows) {
+      if (!entry || entry.enabled === false) continue;
+      const title = String(entry.comment || '');
+      if (skipTitleRe.test(title)) continue;
+
+      const keysStr = (entry.keys || []).join(' ');
+      const cleanBody = sanitizePromptText(entry.content || '');
+      if (!cleanBody) continue;
+
+      let score = 0;
+      const isChatMem = chatTitleRe.test(title);
+      const isMemEntry = isChatMem || /记忆|回忆|日记|事件|经历|摘要/.test(title);
+
+      for (const kw of queryTokens) {
+        if (!kw) continue;
+        const isMember = members.includes(kw);
+        if (keysStr.includes(kw)) score += isMember ? 9 : 6;
+        if (title.includes(kw)) score += isMember ? 8 : 5;
+        if (cleanBody.includes(kw)) score += isMember ? 3 : 1.5;
+      }
+
+      // 与当前聊天对象直接相关的往期聊天记录给予额外记忆加权
+      if (isChatMem && members.some(m => title.includes(m) || keysStr.includes(m))) {
+        score += 5;
+      }
+
+      if (score <= 0) continue;
+
+      const item = {
+        score,
+        title: title || (entry.keys || [])[0] || '设定',
+        body: cleanBody.slice(0, isChatMem ? 700 : 800),
+      };
+
+      if (isMemEntry) scoredMemories.push(item);
+      else scoredPersona.push(item);
+    }
+
+    scoredPersona.sort((a, b) => b.score - a.score);
+    scoredMemories.sort((a, b) => b.score - a.score);
+
+    const topPersona = scoredPersona.slice(0, maxPersona);
+    const topMemories = scoredMemories.slice(0, maxMemories);
+
+    return {
+      personaCtx: topPersona.map(x => `【${x.title}】\n${x.body}`).join('\n\n'),
+      memoryCtx: topMemories.map(x => `【${x.title}】\n${x.body}`).join('\n\n'),
+      hitCount: topPersona.length + topMemories.length,
+    };
+  }
+
+  // 兼容微博等调用的快捷接口
+  async function getLorebookPersona(keywords = []) {
+    const res = await retrieveBrainMemories({
+      members: keywords,
+      queryText: keywords.join(' '),
+      maxPersona: 5,
+      maxMemories: 3,
+    });
+    return [res.personaCtx, res.memoryCtx].filter(Boolean).join('\n\n');
+  }
+
+  // 保存通讯内容到角色主世界书：独立时间戳条目「几年几月几日几点几分的聊天记录（对象）」+ 绿灯关键词索引
+  async function saveChatToLorebook(session, transcriptLine) {
     try {
       if (typeof getCurrentCharPrimaryLorebook !== 'function') {
         return { ok: false, msg: '未检测到酒馆助手世界书 API' };
@@ -432,31 +664,57 @@
         return { ok: false, msg: '当前角色卡未绑定主世界书' };
       }
 
-      const entryTitle = state.config.lorebookEntryName || '手机通讯记录';
+      const sessionTitle = typeof session === 'string' ? session : session.name;
+      const members = typeof session === 'object' && Array.isArray(session.members) ? session.members : [sessionTitle];
+      const entryTitle = buildChatMemoryTitle(sessionTitle);
+      const parsed = parseGameTime();
+      const world = state.statData?.世界 || {};
+      const dateStr = `${parsed.year}年${parsed.month}月${parsed.day}日`;
+      const shortDateStr = `${parsed.month}月${parsed.day}日`;
+
+      const autoKeys = extractKeywords(transcriptLine, [
+        sessionTitle,
+        ...members,
+        dateStr,
+        shortDateStr,
+        world.当前地点 || '',
+        '聊天记录',
+        '微信',
+      ]).slice(0, 16);
+
       const entries = (await getLorebookEntries(bookName)) || [];
       const existing = entries.find(e => (e.comment || '') === entryTitle);
-      const timeTag = state.statData?.世界?.当前时间 || '';
-      const block = `\n[${timeTag} | ${sessionTitle}]\n${transcriptLine}`;
+      const cleanTranscript = sanitizePromptText(transcriptLine);
 
       if (existing) {
-        existing.content = (existing.content || '') + block;
+        existing.content = `${existing.content || ''}\n${cleanTranscript}`;
+        existing.keys = Array.from(new Set([...(existing.keys || []), ...autoKeys])).slice(0, 20);
         if (typeof setLorebookEntries === 'function') {
           await setLorebookEntries(bookName, [existing]);
         } else if (typeof replaceLorebookEntries === 'function') {
           await replaceLorebookEntries(bookName, entries);
         }
-        return { ok: true, msg: `已追加到世界书《${bookName}》· ${entryTitle}` };
+        return { ok: true, title: entryTitle, msg: `已更新「${entryTitle}」` };
       } else if (typeof createLorebookEntries === 'function') {
+        const header = [
+          `# ${entryTitle}`,
+          `时间：${world.当前时间 || `${dateStr} ${parsed.timeStr}`}`,
+          `地点：${world.当前地点 || '未知'}`,
+          `参与人：我、${members.join('、')}`,
+          '',
+          cleanTranscript,
+        ].join('\n');
+
         await createLorebookEntries(bookName, [
           {
             comment: entryTitle,
-            keys: ['手机', '通讯', '聊天记录', ...FIXED_CHAR_NAMES],
-            content: `# 手机通讯记录\n${block}`,
+            keys: autoKeys,
+            content: header,
             enabled: true,
-            strategy: { type: 'constant' },
+            strategy: { type: 'selective' },
           },
         ]);
-        return { ok: true, msg: `已在世界书《${bookName}》新建条目「${entryTitle}」` };
+        return { ok: true, title: entryTitle, msg: `已新建「${entryTitle}」` };
       }
       return { ok: false, msg: '当前酒馆助手版本不支持写入世界书条目' };
     } catch (e) {
@@ -550,7 +808,31 @@
 
     try {
       const storyCtx = await getRecentStoryContext(state.config.contextFloors);
-      const loreCtx = await getLorebookPersona(session.members);
+      const recentSnippet = session.messages
+        .slice(-3)
+        .map(m => m.text)
+        .join(' ');
+      state.chatSyncStatus = '正在检索类脑纪要与记忆...';
+      render();
+
+      const [brain, acu] = await Promise.all([
+        retrieveBrainMemories({
+          members: session.members,
+          queryText: `${text} ${recentSnippet}`,
+          maxPersona: 5,
+          maxMemories: 4,
+        }),
+        retrieveAcuSummaries({
+          members: session.members,
+          queryText: `${text} ${recentSnippet}`,
+          storySnippet: storyCtx.slice(-500),
+        }),
+      ]);
+
+      state.chatSyncStatus = acu.codes.length
+        ? `已调取纪要 [${acu.codes.join(', ')}]，对方正在输入...`
+        : '对方正在输入...';
+      render();
 
       // 汇总参与角色当前 MVU 数值状态
       const memberStates = session.members
@@ -580,10 +862,12 @@
       const userPrompt = [
         `【当前世界】时间：${state.statData?.世界?.当前时间 || '未知'}；地点：${state.statData?.世界?.当前地点 || '未知'}；章节：${state.statData?.世界?.当前章节 || '第1章'}`,
         `【角色状态】\n${memberStates}`,
-        loreCtx ? `【世界书人设参考】\n${loreCtx}` : '',
+        brain.personaCtx ? `【世界书人设与背景】\n${brain.personaCtx}` : '',
+        acu.text ? `【蓝灯→绿灯精确索引纪要（${acu.codes.join('、')}）】\n${acu.text}` : '',
+        brain.memoryCtx ? `【往期微信聊天记录与关联记忆】\n${brain.memoryCtx}` : '',
         `【最近正文剧情】\n${storyCtx}`,
-        `【手机聊天记录】\n${recentChat}`,
-        `请回复用户的最后一条消息。`,
+        `【本次微信聊天上下文】\n${recentChat}`,
+        `请结合人设、索引到的历史记忆与最近剧情，回复用户的最后一条消息。`,
       ]
         .filter(Boolean)
         .join('\n\n');
@@ -607,12 +891,15 @@
 
       saveJSON(STORAGE_KEY_CHAT, state.chatData);
 
+      const idxTip = acu.codes.length ? `已索引纪要 ${acu.codes.join(',')}` : (brain.hitCount > 0 ? `已索引 ${brain.hitCount} 条记忆` : '已关联正文');
       if (state.config.autoSaveLorebook) {
         const transcript = `我: ${text.trim()}\n${replyLines.join('\n')}`;
-        const syncRes = await saveChatToLorebook(session.name, transcript);
-        state.chatSyncStatus = syncRes.ok ? '✓ 已同步至世界书' : `⚠ ${syncRes.msg}`;
+        const syncRes = await saveChatToLorebook(session, transcript);
+        state.chatSyncStatus = syncRes.ok
+          ? `✓ ${idxTip} · ${syncRes.msg}`
+          : `⚠ ${idxTip} · ${syncRes.msg}`;
       } else {
-        state.chatSyncStatus = '';
+        state.chatSyncStatus = `✓ ${idxTip}`;
       }
     } catch (e) {
       state.chatSyncStatus = `❌ ${e.message}`;
@@ -629,7 +916,14 @@
 
     try {
       const storyCtx = await getRecentStoryContext(state.config.contextFloors);
-      const loreCtx = await getLorebookPersona(FIXED_CHAR_NAMES);
+      const [loreCtx, acu] = await Promise.all([
+        getLorebookPersona(FIXED_CHAR_NAMES),
+        retrieveAcuSummaries({
+          members: FIXED_CHAR_NAMES,
+          queryText: '校园日常 近期事件 八卦',
+          storySnippet: storyCtx.slice(-600),
+        }),
+      ]);
       const parsed = parseGameTime();
 
       const systemPrompt = `你是校园微博/论坛内容生成器。请根据当前世界时间、人设与最新正文剧情，生成 3 条贴合校园日常与剧情氛围的微博/匿名论坛帖子（可包含角色本人发帖、小跟班八卦或匿名墙吃瓜）。
@@ -650,6 +944,7 @@
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
         `【当前地点】${state.statData?.世界?.当前地点 || '学园'}`,
+        acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
         loreCtx ? `【世界书参考】\n${loreCtx.slice(0, 1500)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
         `请生成 3 条新的校园微博动态。`,
@@ -2263,12 +2558,23 @@
         <label class="field-label">读取最近正文楼层数</label>
         <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 8}">
 
-        <label class="field-label">通讯记录写入的世界书条目名</label>
-        <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="手机通讯记录">
+        <label class="field-label">世界书独立归档后缀（自动生成：X年X月X日X点X分的[后缀]（对象））</label>
+        <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="聊天记录">
 
-        <label style="display:flex;align-items:center;gap:8px;margin-top:11px;font-size:12px;">
+        <label class="field-label">蓝灯纪要索引条目名（类脑数据库目录）</label>
+        <input id="cfg-acu-entry" class="text-input" value="${esc(cfg.acuIndexEntryName || 'TavernDB-ACU-CustomExport-纪要索引')}" placeholder="TavernDB-ACU-CustomExport-纪要索引">
+
+        <label class="field-label">副 API 每次自动索引绿灯纪要条数（0 为关闭，建议 2-5）</label>
+        <input id="cfg-acu-count" type="number" min="0" max="10" class="text-input" value="${Number(cfg.acuIndexCount ?? 3)}">
+
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;">
+          <input id="cfg-acu-subapi" type="checkbox" ${cfg.acuUseSubApiIndex !== false ? 'checked' : ''} style="accent-color:#07C160;">
+          <span>使用副 API 读蓝灯概要表自动挑选 AM 编号</span>
+        </label>
+
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;">
           <input id="cfg-autosave" type="checkbox" ${cfg.autoSaveLorebook ? 'checked' : ''} style="accent-color:#07C160;">
-          <span>通讯消息自动保存到角色主世界书</span>
+          <span>通讯消息自动按时间戳保存到角色主世界书</span>
         </label>
 
         <div style="display:flex;gap:8px;margin-top:14px;">
@@ -2780,8 +3086,11 @@
         model: shadow.getElementById('cfg-model')?.value.trim() || '',
         temperature: 0.85,
         contextFloors: Number(shadow.getElementById('cfg-floors')?.value) || 8,
-        lorebookEntryName: shadow.getElementById('cfg-entry')?.value.trim() || '手机通讯记录',
+        lorebookEntryName: shadow.getElementById('cfg-entry')?.value.trim() || '聊天记录',
         autoSaveLorebook: Boolean(shadow.getElementById('cfg-autosave')?.checked),
+        acuIndexEntryName: shadow.getElementById('cfg-acu-entry')?.value.trim() || 'TavernDB-ACU-CustomExport-纪要索引',
+        acuIndexCount: Math.max(0, Math.min(10, Number(shadow.getElementById('cfg-acu-count')?.value ?? 3))),
+        acuUseSubApiIndex: Boolean(shadow.getElementById('cfg-acu-subapi')?.checked),
       };
       saveJSON(STORAGE_KEY_CFG, state.config);
       state.apiTestStatus = '✓ 配置已保存到本地';
