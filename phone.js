@@ -351,6 +351,17 @@
     return [];
   }
 
+  // 清理 EJS 模板语法与变量标签（防止主 API 的 ST-Prompt-Template 编译报错，也避免废代码污染副 API）
+  function sanitizePromptText(raw) {
+    return String(raw ?? '')
+      .replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>/gi, '')
+      .replace(/<status_bar>[\s\S]*?<\/status_bar>/gi, '')
+      .replace(/<%[\s\S]*?%>/g, '')
+      .replace(/<%|%>/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
   // 读取最近正文楼层（用于通讯与微博上下文）
   async function getRecentStoryContext(limit = 8) {
     try {
@@ -361,10 +372,7 @@
         if (Array.isArray(msgs) && msgs.length) {
           return msgs
             .map(m => {
-              const clean = String(m.message || '')
-                .replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>/gi, '')
-                .replace(/<status_bar>[\s\S]*?<\/status_bar>/gi, '')
-                .trim();
+              const clean = sanitizePromptText(m.message || '');
               return `[${m.name || m.role}]: ${clean.slice(0, 600)}`;
             })
             .join('\n\n');
@@ -376,7 +384,7 @@
     return '（未读取到正文，请确保酒馆助手消息读取权限已开启）';
   }
 
-  // 读取角色卡主世界书人设（按关键字筛选或汇总）
+  // 读取角色卡主世界书人设（自动过滤 EJS/系统规则条目，并清洗残留模板标签）
   async function getLorebookPersona(keywords = []) {
     try {
       if (typeof getCurrentCharPrimaryLorebook !== 'function' || typeof getLorebookEntries !== 'function') {
@@ -387,16 +395,25 @@
       const entries = await getLorebookEntries(bookName);
       if (!Array.isArray(entries)) return '';
 
+      const skipTitleRe = /(ejs|变量|格式|系统规则|提示词|模板|mvu|updatevariable)/i;
+      const chatEntryName = state.config.lorebookEntryName || '手机通讯记录';
+
       const matched = entries.filter(entry => {
         if (entry.enabled === false) return false;
+        const title = String(entry.comment || '');
+        if (title === chatEntryName || skipTitleRe.test(title)) return false;
         if (!keywords.length) return true;
-        const hay = `${entry.comment || ''} ${(entry.keys || []).join(' ')} ${entry.content || ''}`;
+        const hay = `${title} ${(entry.keys || []).join(' ')} ${entry.content || ''}`;
         return keywords.some(kw => kw && hay.includes(kw));
       });
 
       return matched
         .slice(0, 8)
-        .map(e => `【${e.comment || (e.keys || [])[0] || '设定'}】\n${String(e.content || '').slice(0, 800)}`)
+        .map(e => {
+          const cleanBody = sanitizePromptText(e.content || '').slice(0, 800);
+          return cleanBody ? `【${e.comment || (e.keys || [])[0] || '设定'}】\n${cleanBody}` : '';
+        })
+        .filter(Boolean)
         .join('\n\n');
     } catch (e) {
       console.warn('[AndroidPhone] 读取世界书失败:', e);
@@ -480,12 +497,12 @@
       return text.trim();
     }
 
-    // 若未填副 API Key，尝试回退到酒馆助手内置 generateRaw
+    // 若未填副 API Key，尝试回退到酒馆助手内置 generateRaw（发送前再次清洗 EJS 标签，彻底杜绝编译报错）
     if (typeof generateRaw === 'function') {
       const res = await generateRaw({
         ordered_prompts: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
+          { role: 'system', content: sanitizePromptText(systemPrompt) },
+          { role: 'user', content: sanitizePromptText(userPrompt) },
         ],
       });
       return String(res || '').trim();
