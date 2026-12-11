@@ -215,6 +215,8 @@
     charGroup: 'heroines', // heroines | sidekicks | others
     selectedChar: null, // null 表示角色列表页，字符串表示进入角色详情页
     charDetailTab: 'face', // face | clothes | privacy | hints
+    privacyMode: 'skirt', // skirt | shirt
+    privacyRevealed: false,
     peekProgress: 0,
     snapTimer: null,
 
@@ -697,28 +699,48 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     :host { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; color: #f4f2f8; }
 
-    /* 可拖动悬浮入口按钮 */
-    .fab-btn {
+    /* 可拖动悬浮胶囊（左侧专用拖动手柄 + 右侧稳定点击展开，绝不误触） */
+    .fab-wrap {
       pointer-events: auto;
       position: fixed;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 9px 14px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: linear-gradient(135deg, rgba(22, 24, 52, 0.92), rgba(62, 18, 96, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: linear-gradient(135deg, rgba(22, 24, 52, 0.94), rgba(62, 18, 96, 0.94));
+      color: #fff;
+      user-select: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(14px);
+      overflow: hidden;
+    }
+    .fab-drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 8px 10px 12px;
+      color: rgba(255, 255, 255, 0.58);
+      cursor: grab;
+      touch-action: none;
+      font-size: 13px;
+      line-height: 1;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .fab-drag-handle:active { cursor: grabbing; color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .fab-open-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 14px 10px 11px;
+      background: transparent;
+      border: none;
       color: #fff;
       font-size: 13px;
       font-weight: 500;
       letter-spacing: 0.3px;
-      cursor: grab;
-      user-select: none;
-      touch-action: none;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-      backdrop-filter: blur(14px);
+      cursor: pointer;
     }
-    .fab-btn:active { cursor: grabbing; }
+    .fab-open-btn:active { background: rgba(255, 255, 255, 0.12); }
     .fab-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
 
     /* 可自由拖动的手机悬浮窗（不强制锁死全屏） */
@@ -1049,9 +1071,162 @@
       cursor: pointer;
     }
     .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.4); background: rgba(255, 255, 255, 0.14); }
-    .privacy-box { position: relative; padding: 12px; border-radius: 10px; background: rgba(12, 4, 18, 0.72); text-align: center; min-height: 44px; overflow: hidden; }
-    .privacy-mask { position: absolute; inset: 0; background: rgba(12, 4, 18, 0.96); pointer-events: none; }
-    .peek-slider { width: 100%; margin: 8px 0; accent-color: #ec4899; }
+    /* ── 掀衣服 / 掀裙子 互动小游戏 ── */
+    .garment-mode-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .garment-mode-btn {
+      padding: 7px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .garment-mode-btn.active {
+      background: rgba(236, 72, 153, 0.22);
+      border-color: rgba(244, 114, 182, 0.6);
+      color: #fbcfe8;
+      font-weight: 600;
+    }
+    .garment-stage {
+      position: relative;
+      height: 196px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 65%, #3a1236 0%, #19091f 68%, #100614 100%);
+      border: 1px solid rgba(244, 114, 182, 0.28);
+      user-select: none;
+      touch-action: none;
+    }
+    .garment-secret {
+      position: absolute;
+      inset: 0;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+    }
+    .garment-secret-label {
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: rgba(244, 114, 182, 0.8);
+      padding: 2px 10px;
+      border-radius: 99px;
+      background: rgba(244, 114, 182, 0.14);
+      border: 1px solid rgba(244, 114, 182, 0.3);
+    }
+    .garment-secret-val {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #fce7f3;
+      font-weight: 500;
+      max-height: 108px;
+      overflow-y: auto;
+    }
+    .garment-secret-val.sealed {
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 13px;
+    }
+    .garment-curtain {
+      position: absolute;
+      inset: 0;
+      cursor: grab;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 14px;
+      will-change: transform;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+    }
+    .garment-curtain:active { cursor: grabbing; }
+    .garment-curtain.snapping {
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .garment-curtain.skirt-fabric {
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.94) 0px,
+          rgba(241, 238, 248, 0.96) 14px,
+          rgba(205, 198, 222, 0.95) 18px,
+          rgba(248, 246, 252, 0.96) 22px
+        );
+      color: #3b2454;
+      border-bottom: 4px solid #6b3fa0;
+    }
+    .garment-curtain.shirt-fabric {
+      background:
+        linear-gradient(180deg, #3c2647 0%, #2d1b36 45%, #f5f3f7 45%, #e8e4ee 100%);
+      color: #2d1b36;
+      border-bottom: 4px solid #d49fff;
+    }
+    .garment-collar-detail {
+      position: absolute;
+      top: 16px;
+      width: 44px;
+      height: 54px;
+      background: linear-gradient(180deg, #f59e0b, #d97706);
+      clip-path: polygon(25% 0%, 75% 0%, 100% 78%, 50% 100%, 0% 78%);
+      opacity: 0.9;
+      pointer-events: none;
+    }
+    .garment-waist-band {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 20px;
+      background: linear-gradient(90deg, #4b2569, #6b3fa0, #4b2569);
+      pointer-events: none;
+    }
+    .garment-pull-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(24, 14, 38, 0.82);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      pointer-events: none;
+    }
+    .garment-toast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(20, 8, 30, 0.85);
+      border: 1px solid rgba(244, 114, 182, 0.45);
+      color: #fbcfe8;
+      font-size: 11.5px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s;
+      z-index: 6;
+    }
+    .garment-toast.show { opacity: 1; }
+    .garment-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.68);
+    }
 
     /* ── 日历 & 课程表 ── */
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
@@ -1459,6 +1634,14 @@
       .replace(/"/g, '&quot;');
   }
 
+  function getDepthStage(depth) {
+    const d = Number(depth) || 0;
+    if (d <= 20) return { label: '清醒', color: '#94a3b8' };
+    if (d <= 50) return { label: '浅层', color: '#38bdf8' };
+    if (d <= 100) return { label: '中度', color: '#c084fc' };
+    return { label: '深度', color: '#f472b6' };
+  }
+
   function getCharColor(name) {
     for (const g of CHAR_GROUPS) {
       const m = g.members.find(item => item.name === name);
@@ -1665,16 +1848,42 @@
     } else if (state.charDetailTab === 'privacy') {
       const underwear = String(rec.内衣 || '未暴露');
       const sealed = underwear === '未暴露';
-      const maskX = sealed ? Math.min(state.peekProgress * 0.25, 22) : state.peekProgress;
+      const isSkirt = state.privacyMode !== 'shirt';
+      const isRevealed = !sealed && state.privacyRevealed;
+      const initLift = isRevealed ? -92 : 0;
+
       tabHtml = `
         <div class="card">
-          <div class="privacy-box">
-            <span style="color:#f472b6;font-size:13px;">${sealed ? '状态未暴露' : esc(underwear)}</span>
-            <div class="privacy-mask" style="transform:translateX(${maskX}%);"></div>
+          <div class="garment-mode-bar">
+            <button class="garment-mode-btn ${isSkirt ? 'active' : ''}" data-privacy-mode="skirt">掀裙摆</button>
+            <button class="garment-mode-btn ${!isSkirt ? 'active' : ''}" data-privacy-mode="shirt">掀上衣</button>
           </div>
-          <input id="st-peek-slider" class="peek-slider" type="range" min="0" max="100" value="${state.peekProgress}">
-          <div style="font-size:11px;text-align:center;color:rgba(255,255,255,0.6);">
-            ${sealed ? '滑动尝试窥视（当前未暴露，松手自动回弹）' : state.peekProgress >= 100 ? '已完全显露' : '向右滑动揭开'}
+
+          <div id="st-garment-stage" class="garment-stage" data-sealed="${sealed ? '1' : '0'}">
+            <div class="garment-secret">
+              <span class="garment-secret-label">${sealed ? '防线未破' : '隐私变量 · 内衣'}</span>
+              <div class="garment-secret-val ${sealed ? 'sealed' : ''}">
+                ${sealed ? '当前未暴露，无法强行掀开' : esc(underwear)}
+              </div>
+            </div>
+
+            <div id="st-garment-toast" class="garment-toast"></div>
+
+            <div id="st-garment-curtain"
+                 class="garment-curtain ${isSkirt ? 'skirt-fabric' : 'shirt-fabric'}"
+                 style="transform: translateY(${initLift}%);">
+              ${isSkirt ? '<div class="garment-waist-band"></div>' : '<div class="garment-collar-detail"></div>'}
+              <div id="st-garment-pill" class="garment-pull-pill">
+                ${isRevealed ? '▼ 向下拉整理好衣物' : isSkirt ? '▲ 按住裙摆向上掀起' : '▲ 按住衣摆向上掀起'}
+              </div>
+            </div>
+          </div>
+
+          <div class="garment-footer">
+            <span id="st-garment-status">
+              ${sealed ? '状态：未暴露（拉动会有弹性阻力）' : isRevealed ? '状态：已掀起显露' : '状态：已暴露（向上拉过 55% 即可掀起）'}
+            </span>
+            ${isRevealed ? '<button class="btn-sm" data-privacy-reset="1">整理好</button>' : ''}
           </div>
         </div>`;
     } else {
@@ -2078,27 +2287,26 @@
     el.style.top = `${y}px`;
   }
 
-  let suppressNextClick = false;
-
   function makeDraggable(handleEl, targetEl, xKey, yKey) {
     if (!handleEl || !targetEl) return;
     handleEl.addEventListener('pointerdown', e => {
       if (e.button && e.button !== 0) return;
-      if (e.target.closest('button[data-toggle-phone]') && handleEl !== targetEl) return;
+      if (e.target.closest('button[data-toggle-phone]')) return;
+      e.preventDefault();
+
+      const pid = e.pointerId;
+      try { handleEl.setPointerCapture(pid); } catch {}
 
       const startX = e.clientX;
       const startY = e.clientY;
       const rect = targetEl.getBoundingClientRect();
       const origLeft = rect.left;
       const origTop = rect.top;
-      let moved = false;
 
       const onMove = ev => {
+        if (ev.pointerId !== pid) return;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
-        if (!moved && Math.hypot(dx, dy) > 5) moved = true;
-        if (!moved) return;
-
         const vw = parentWin.innerWidth || 390;
         const vh = parentWin.innerHeight || 800;
         const nx = clamp(origLeft + dx, 6, Math.max(6, vw - rect.width - 6));
@@ -2109,20 +2317,113 @@
         state.pos[yKey] = ny;
       };
 
-      const onUp = () => {
-        parentWin.removeEventListener('pointermove', onMove);
-        parentWin.removeEventListener('pointerup', onUp);
-        parentWin.removeEventListener('pointercancel', onUp);
-        if (moved) {
-          suppressNextClick = true;
-          setTimeout(() => { suppressNextClick = false; }, 120);
-          saveJSON(STORAGE_KEY_POS, state.pos);
+      const onUp = ev => {
+        if (ev.pointerId !== pid) return;
+        try { handleEl.releasePointerCapture(pid); } catch {}
+        handleEl.removeEventListener('pointermove', onMove);
+        handleEl.removeEventListener('pointerup', onUp);
+        handleEl.removeEventListener('pointercancel', onUp);
+        saveJSON(STORAGE_KEY_POS, state.pos);
+      };
+
+      handleEl.addEventListener('pointermove', onMove);
+      handleEl.addEventListener('pointerup', onUp);
+      handleEl.addEventListener('pointercancel', onUp);
+    });
+  }
+
+  // 60fps 掀衣服 / 掀裙摆 物理手感互动（拖拽中绝不触发整页 innerHTML 重绘）
+  function bindGarmentMiniGame() {
+    const stage = shadow.getElementById('st-garment-stage');
+    const curtain = shadow.getElementById('st-garment-curtain');
+    const toast = shadow.getElementById('st-garment-toast');
+    const pill = shadow.getElementById('st-garment-pill');
+    const statusEl = shadow.getElementById('st-garment-status');
+    if (!stage || !curtain) return;
+
+    const sealed = stage.dataset.sealed === '1';
+    const isSkirt = state.privacyMode !== 'shirt';
+    let toastTimer = null;
+
+    const showToast = msg => {
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1400);
+    };
+
+    curtain.addEventListener('pointerdown', e => {
+      if (e.button && e.button !== 0) return;
+      e.preventDefault();
+      const pid = e.pointerId;
+      try { curtain.setPointerCapture(pid); } catch {}
+
+      curtain.classList.remove('snapping');
+      const startY = e.clientY;
+      const stageH = stage.getBoundingClientRect().height || 196;
+      const startPct = (!sealed && state.privacyRevealed) ? -92 : 0;
+      let currentPct = startPct;
+
+      const onMove = ev => {
+        if (ev.pointerId !== pid) return;
+        const dy = ev.clientY - startY; // 向上拖动为负数
+        const rawDeltaPct = (dy / stageH) * 100;
+        let targetPct = startPct + rawDeltaPct;
+
+        if (sealed) {
+          // 未暴露时施加橡皮筋阻力：越拉越紧，最多掀开 30% 并伴随微抖抵抗
+          const pullUp = Math.max(0, -targetPct);
+          const resisted = 30 * (1 - Math.exp(-pullUp / 38));
+          const jitter = pullUp > 18 ? Math.sin(pullUp * 0.8) * 1.8 : 0;
+          currentPct = -resisted;
+          curtain.style.transform = `translate(${jitter}px, ${currentPct}%) scaleY(${1 - resisted * 0.0022})`;
+          if (statusEl) statusEl.textContent = `阻力抵抗中… (${Math.round(resisted)}%)`;
+        } else {
+          currentPct = clamp(targetPct, -94, 0);
+          const liftAmt = -currentPct;
+          curtain.style.transform = `translateY(${currentPct}%) scaleY(${1 - liftAmt * 0.0012})`;
+          if (statusEl) {
+            statusEl.textContent = liftAmt >= 55 ? '松手即可完全掀起' : `正在掀起… ${Math.round(liftAmt)}%`;
+          }
         }
       };
 
-      parentWin.addEventListener('pointermove', onMove);
-      parentWin.addEventListener('pointerup', onUp);
-      parentWin.addEventListener('pointercancel', onUp);
+      const onUp = ev => {
+        if (ev.pointerId !== pid) return;
+        try { curtain.releasePointerCapture(pid); } catch {}
+        curtain.removeEventListener('pointermove', onMove);
+        curtain.removeEventListener('pointerup', onUp);
+        curtain.removeEventListener('pointercancel', onUp);
+
+        curtain.classList.add('snapping');
+
+        if (sealed) {
+          curtain.style.transform = 'translateY(0%) scaleY(1)';
+          if (currentPct < -10) {
+            showToast(isSkirt ? '裙摆被按住了，防线未破…' : '衣摆拉不动，防线未破…');
+          }
+          if (statusEl) statusEl.textContent = '状态：未暴露（拉动会有弹性阻力）';
+        } else {
+          const liftAmt = -currentPct;
+          if (liftAmt >= 55) {
+            state.privacyRevealed = true;
+            curtain.style.transform = 'translateY(-92%) scaleY(1)';
+            if (pill) pill.textContent = '▼ 向下拉整理好衣物';
+            showToast('已掀起！');
+            setTimeout(() => render(), 360);
+          } else {
+            state.privacyRevealed = false;
+            curtain.style.transform = 'translateY(0%) scaleY(1)';
+            if (pill) pill.textContent = isSkirt ? '▲ 按住裙摆向上掀起' : '▲ 按住衣摆向上掀起';
+            if (statusEl) statusEl.textContent = '状态：已暴露（向上拉过 55% 即可掀起）';
+          }
+        }
+      };
+
+      curtain.addEventListener('pointermove', onMove);
+      curtain.addEventListener('pointerup', onUp);
+      curtain.addEventListener('pointercancel', onUp);
     });
   }
 
@@ -2130,14 +2431,18 @@
     const parsed = parseGameTime();
     if (!state.isOpen) {
       rootEl.innerHTML = `
-        <button id="st-fab-btn" class="fab-btn" data-toggle-phone="1" title="点击打开，按住可拖动">
-          ${ICONS.phoneFab}
-          <span>${esc(parsed.timeStr)}</span>
-          <span class="fab-dot"></span>
-        </button>`;
-      const fab = shadow.getElementById('st-fab-btn');
-      applyElementPos(fab, 'fabX', 'fabY', (vw, w) => vw - w - 16, (vh, h) => vh - h - 88);
-      makeDraggable(fab, fab, 'fabX', 'fabY');
+        <div id="st-fab-wrap" class="fab-wrap">
+          <div id="st-fab-drag" class="fab-drag-handle" title="按住此处拖动按钮">⋮⋮</div>
+          <button id="st-fab-open" class="fab-open-btn" data-toggle-phone="1" title="点击展开手机">
+            ${ICONS.phoneFab}
+            <span>${esc(parsed.timeStr)}</span>
+            <span class="fab-dot"></span>
+          </button>
+        </div>`;
+      const fabWrap = shadow.getElementById('st-fab-wrap');
+      const fabDrag = shadow.getElementById('st-fab-drag');
+      applyElementPos(fabWrap, 'fabX', 'fabY', (vw, w) => vw - w - 16, (vh, h) => vh - h - 88);
+      makeDraggable(fabDrag, fabWrap, 'fabX', 'fabY');
       return;
     }
 
@@ -2211,39 +2516,13 @@
       });
     }
 
-    // 绑定隐私滑块实时拖拽
-    const slider = shadow.getElementById('st-peek-slider');
-    if (slider) {
-      slider.addEventListener('input', e => {
-        if (state.snapTimer) clearInterval(state.snapTimer);
-        state.peekProgress = Number(e.target.value) || 0;
-        render();
-        const nextSlider = shadow.getElementById('st-peek-slider');
-        if (nextSlider) nextSlider.focus();
-      });
-      slider.addEventListener('change', () => {
-        const rec = getCharRecord(state.selectedChar) || {};
-        const sealed = String(rec.内衣 || '未暴露') === '未暴露';
-        if (sealed || state.peekProgress < 100) {
-          if (state.snapTimer) clearInterval(state.snapTimer);
-          state.snapTimer = setInterval(() => {
-            state.peekProgress = Math.max(0, state.peekProgress - 12);
-            render();
-            if (state.peekProgress <= 0) {
-              clearInterval(state.snapTimer);
-              state.snapTimer = null;
-            }
-          }, 20);
-        }
-      });
-    }
+    // 绑定掀衣服 / 掀裙摆互动小游戏
+    bindGarmentMiniGame();
   }
 
   shadow.addEventListener('click', async e => {
-    if (suppressNextClick) return;
-
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-comment-toggle],[data-wb-cmt-send],[data-cfg-save],[data-cfg-test]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-comment-toggle],[data-wb-cmt-send],[data-cfg-save],[data-cfg-test]'
     );
 
     if (!target) {
@@ -2258,7 +2537,7 @@
       state.isOpen = !state.isOpen;
       state.chatMenuOpen = false;
       if (state.isOpen) syncFromMvu();
-      render();
+      else render();
       return;
     }
 
@@ -2303,18 +2582,30 @@
     if (target.dataset.selectChar) {
       state.selectedChar = target.dataset.selectChar;
       state.charDetailTab = 'face';
-      state.peekProgress = 0;
+      state.privacyRevealed = false;
       render();
       return;
     }
     if (target.dataset.backCharlist) {
       state.selectedChar = null;
+      state.privacyRevealed = false;
       render();
       return;
     }
     if (target.dataset.charTab) {
       state.charDetailTab = target.dataset.charTab;
-      state.peekProgress = 0;
+      state.privacyRevealed = false;
+      render();
+      return;
+    }
+    if (target.dataset.privacyMode) {
+      state.privacyMode = target.dataset.privacyMode;
+      state.privacyRevealed = false;
+      render();
+      return;
+    }
+    if (target.dataset.privacyReset) {
+      state.privacyRevealed = false;
       render();
       return;
     }
