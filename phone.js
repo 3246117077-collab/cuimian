@@ -1,5 +1,9 @@
 /**
-
+ * 酒馆助手 (JS-Slash-Runner) 前端状态栏脚本骨架 — 时尚安卓手机主页版
+ *
+ * 适用环境：SillyTavern + 酒馆助手 (JS-Slash-Runner) + MagVarUpdate (MVU)
+ * 使用方式：在酒馆助手的「脚本库」中新建脚本并粘贴本文件全部内容，启用即可。
+ *
  * 功能模块：
  * 1. 悬浮手机入口 + 现代安卓主屏幕（实时同步 MVU 世界时间、时段、章节、地点、模式）
  * 2. 日历 App（继承月历网格、节日事件、近期日程）
@@ -18,6 +22,7 @@
   const STORAGE_KEY_CFG = 'st_android_phone_cfg_v1';
   const STORAGE_KEY_CHAT = 'st_android_phone_chats_v1';
   const STORAGE_KEY_WEIBO = 'st_android_phone_weibo_v1';
+  const STORAGE_KEY_POS = 'st_android_phone_pos_v2';
 
   const parentWin = window.parent || window;
   const parentDoc = parentWin.document || document;
@@ -222,12 +227,17 @@
     timetableDay: 4, // 1-5
     timetableMode: 'day', // day | week
 
-    // 通讯子状态
+    // 通讯子状态（微信风）
     chatData: loadJSON(STORAGE_KEY_CHAT, defaultChats),
+    chatTab: 'chats', // chats | contacts
+    chatMenuOpen: false,
     activeChatId: null,
     chatModal: null, // null | 'add_friend' | 'create_group'
     chatSending: false,
     chatSyncStatus: '',
+
+    // 拖拽坐标持久化
+    pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
 
     // 微博子状态
     weiboData: loadJSON(STORAGE_KEY_WEIBO, defaultWeibo),
@@ -657,7 +667,7 @@
     }
   }
 
-  // ==================== 6. Shadow DOM 挂载与时尚安卓样式 ====================
+  // ==================== 6. Shadow DOM 挂载与极简安卓 / 微信样式 ====================
   const host = parentDoc.createElement('div');
   host.id = HOST_ID;
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999;';
@@ -665,93 +675,124 @@
 
   const shadow = host.attachShadow({ mode: 'open' });
 
-  const CSS = `
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    :host { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; color: #f4eef8; }
+  // 精致矢量 SVG 图标集（告别 Emoji 图标）
+  const ICONS = {
+    signal: `<svg width="14" height="11" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.5" height="4" rx="0.8"/><rect x="4.2" y="5.5" width="2.5" height="6.5" rx="0.8"/><rect x="8.4" y="3" width="2.5" height="9" rx="0.8"/><rect x="12.6" y="0.5" width="2.5" height="11.5" rx="0.8"/></svg>`,
+    wifi: `<svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4.2 7a5.4 5.4 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>`,
+    battery: `<svg width="20" height="11" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.4" height="10" rx="2.6" stroke="currentColor" stroke-width="1.3" opacity="0.85"/><rect x="2.6" y="2.8" width="14.2" height="6.4" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/></svg>`,
+    calendar: `<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/><circle cx="8.5" cy="14.5" r="1" fill="#18181b" stroke="none"/><circle cx="12" cy="14.5" r="1" fill="#18181b" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="#18181b" stroke="none"/></svg>`,
+    characters: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="none"/></svg>`,
+    timetable: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 9v11M15 9v11"/></svg>`,
+    wechat: `<svg width="29" height="29" viewBox="0 0 24 24" fill="#fff"><path d="M9.2 4.5C5.2 4.5 2 7.2 2 10.6c0 1.9 1 3.6 2.6 4.7l-.7 2.2 2.4-1.2c.9.2 1.9.4 2.9.4.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.9 0-3.2 2.9-5.8 6.6-5.8.3 0 .7 0 1 .1C16.6 6.4 13.2 4.5 9.2 4.5zm-2.4 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4.8 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/><path d="M16.4 10c-3.1 0-5.6 2.1-5.6 4.8s2.5 4.8 5.6 4.8c.7 0 1.4-.1 2.1-.3l1.9 1-.5-1.8c1.3-.9 2.1-2.2 2.1-3.7 0-2.7-2.5-4.8-5.6-4.8zm-1.8 4.1a.85.85 0 1 1 0-1.7.85.85 0 0 1 0 1.7zm3.6 0a.85.85 0 1 1 0-1.7.85.85 0 0 1 0 1.7z"/></svg>`,
+    weibo: `<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M2.5 12h19"/><path d="M12 3a13.5 13.5 0 0 1 3.6 9 13.5 13.5 0 0 1-3.6 9 13.5 13.5 0 0 1-3.6-9A13.5 13.5 0 0 1 12 3z"/></svg>`,
+    settings: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    phoneFab: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`,
+    back: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
+    plusCircle: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
+    wxTabChat: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.8 3 2.5 6.6 2.5 11c0 2.3 1.2 4.4 3.1 5.9l-.9 2.9 3.1-1.5c1.3.4 2.7.7 4.2.7 5.2 0 9.5-3.6 9.5-8S17.2 3 12 3z"/></svg>`,
+    wxTabContacts: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  };
 
-    /* 悬浮开启按钮 */
+  const CSS = `
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :host { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; color: #f4f2f8; }
+
+    /* 可拖动悬浮入口按钮 */
     .fab-btn {
       pointer-events: auto;
       position: fixed;
-      right: 18px;
-      bottom: 84px;
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 10px 15px;
+      gap: 7px;
+      padding: 9px 14px;
       border-radius: 999px;
-      border: 1px solid rgba(212, 159, 255, 0.4);
-      background: linear-gradient(135deg, rgba(28, 12, 42, 0.92), rgba(58, 24, 84, 0.92));
-      color: #ffdf85;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: linear-gradient(135deg, rgba(22, 24, 52, 0.92), rgba(62, 18, 96, 0.92));
+      color: #fff;
       font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-      backdrop-filter: blur(12px);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(14px);
     }
-    .fab-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(108, 35, 157, 0.55); }
+    .fab-btn:active { cursor: grabbing; }
+    .fab-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
 
-    /* 遮罩与手机机身 */
-    .phone-backdrop {
+    /* 可自由拖动的手机悬浮窗（不强制锁死全屏） */
+    .phone-window {
       pointer-events: auto;
       position: fixed;
-      inset: 0;
-      background: rgba(8, 4, 14, 0.55);
-      backdrop-filter: blur(4px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .android-shell {
-      width: 380px;
-      max-width: 100%;
-      height: 760px;
-      max-height: 92vh;
-      border-radius: 40px;
-      padding: 10px;
-      background: linear-gradient(145deg, #2d2638, #14101a);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+      width: 368px;
+      max-width: calc(100vw - 16px);
+      height: 720px;
+      max-height: calc(100vh - 24px);
+      border-radius: 38px;
+      padding: 8px;
+      background: linear-gradient(160deg, #272c3f, #11131d);
+      box-shadow: 0 26px 68px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.15);
       display: flex;
       flex-direction: column;
+      user-select: none;
     }
     .android-screen {
       flex: 1;
-      border-radius: 32px;
+      min-height: 0;
+      border-radius: 31px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       position: relative;
-      background: radial-gradient(circle at 20% 15%, #3f1d63 0%, #190c26 48%, #0e0814 100%);
+      background: linear-gradient(180deg, #131830 0%, #1c1542 36%, #3c0e62 72%, #11061c 100%);
+    }
+    .android-screen.light-mode {
+      background: #EDEDED;
+      color: #191919;
     }
 
-    /* 顶部安卓状态栏 */
+    /* 极简状态栏（也是手机窗口拖拽手柄） */
     .sys-bar {
-      height: 34px;
-      padding: 0 20px;
+      height: 36px;
+      padding: 0 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 500;
       color: rgba(255, 255, 255, 0.92);
-      position: relative;
       flex-shrink: 0;
-      background: rgba(10, 5, 16, 0.25);
+      cursor: grab;
+      touch-action: none;
+      position: relative;
+      z-index: 5;
     }
-    .punch-hole {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: #07050a;
-      box-shadow: inset 0 0 2px rgba(255,255,255,0.2);
+    .sys-bar:active { cursor: grabbing; }
+    .android-screen.light-mode .sys-bar {
+      background: #EDEDED;
+      color: #191919;
     }
-    .sys-icons { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+    .sys-drag-hint {
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 3.5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+    }
+    .android-screen.light-mode .sys-drag-hint {
+      background: rgba(0, 0, 0, 0.16);
+    }
+    .sys-icons { display: flex; align-items: center; gap: 6px; }
     .close-phone-btn {
-      background: rgba(255,255,255,0.12);
+      margin-left: 4px;
+      background: rgba(255, 255, 255, 0.14);
       border: none;
-      color: #fff;
+      color: inherit;
       border-radius: 50%;
       width: 20px;
       height: 20px;
@@ -760,148 +801,184 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      transition: background 0.15s;
     }
+    .close-phone-btn:hover { background: rgba(255, 255, 255, 0.28); }
+    .android-screen.light-mode .close-phone-btn { background: rgba(0, 0, 0, 0.08); }
+    .android-screen.light-mode .close-phone-btn:hover { background: rgba(0, 0, 0, 0.16); }
 
     /* 内容视口 */
     .screen-body {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 14px 16px;
+      padding: 12px 18px 18px;
       scrollbar-width: thin;
-      scrollbar-color: rgba(212, 159, 255, 0.3) transparent;
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+      user-select: text;
+    }
+    .screen-body.wechat-mode {
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #EDEDED;
+      color: #191919;
     }
 
-    /* 底部手势导航栏 */
-    .nav-bar {
-      height: 36px;
+    /* 现代极简底部手势横条 */
+    .gesture-bar {
+      height: 22px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
-      justify-content: space-around;
-      background: rgba(10, 5, 16, 0.45);
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-    .nav-key {
-      background: transparent;
-      border: none;
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 14px;
+      justify-content: center;
       cursor: pointer;
-      padding: 4px 18px;
-      border-radius: 8px;
+      background: transparent;
     }
-    .nav-key:hover { color: #ffdf85; background: rgba(255, 255, 255, 0.08); }
-    .home-pill {
-      width: 84px;
+    .android-screen.light-mode .gesture-bar { background: #F7F7F7; }
+    .gesture-pill {
+      width: 112px;
       height: 4px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.48);
+      transition: background 0.15s, width 0.15s;
     }
+    .gesture-bar:hover .gesture-pill { background: rgba(255, 255, 255, 0.85); width: 124px; }
+    .android-screen.light-mode .gesture-pill { background: rgba(0, 0, 0, 0.28); }
 
-    /* ── 主页样式 ── */
-    .clock-widget {
-      margin: 8px 0 14px;
-      padding: 18px 16px;
-      border-radius: 24px;
-      background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(14px);
+    /* ── 主页（复刻图3清爽无框质感） ── */
+    .home-hero {
+      padding: 20px 6px 28px;
     }
-    .clock-time {
-      font-size: 46px;
-      font-weight: 300;
-      letter-spacing: 2px;
+    .hero-clock {
+      font-size: 62px;
+      font-weight: 200;
+      letter-spacing: -1.5px;
       line-height: 1;
-      color: #fff;
+      color: rgba(255, 255, 255, 0.96);
     }
-    .clock-date { margin-top: 6px; font-size: 13px; color: #e2d4f0; display: flex; align-items: center; gap: 8px; }
-    .pill-tag {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      background: rgba(255, 223, 133, 0.2);
-      color: #ffdf85;
-      border: 1px solid rgba(255, 223, 133, 0.35);
+    .hero-date {
+      margin-top: 8px;
+      font-size: 16px;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.86);
+      letter-spacing: 0.4px;
     }
-    .world-chips {
-      margin-top: 12px;
+    .hero-meta {
+      margin-top: 8px;
+      font-size: 12px;
+      color: rgba(226, 218, 245, 0.65);
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
-      font-size: 11.5px;
-      color: #d0c0de;
     }
-    .world-chip {
-      padding: 3px 9px;
-      border-radius: 10px;
-      background: rgba(14, 6, 22, 0.45);
-      border: 1px solid rgba(212, 159, 255, 0.18);
+    .hero-sep { opacity: 0.45; }
+    .hero-event {
+      margin-top: 6px;
+      display: inline-block;
+      font-size: 11.5px;
+      color: rgba(255, 223, 145, 0.88);
     }
 
     .app-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px 12px;
-      margin-top: 18px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 22px 10px;
+      padding: 4px 2px;
     }
     .app-tile {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       cursor: pointer;
       background: transparent;
       border: none;
-      color: #f3ecf8;
+      color: rgba(255, 255, 255, 0.92);
+      padding: 0;
     }
     .app-icon {
-      width: 58px;
-      height: 58px;
-      border-radius: 18px;
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 26px;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-      transition: transform 0.18s ease;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.16s ease, filter 0.16s ease;
     }
     .app-tile:hover .app-icon { transform: scale(1.06); }
-    .app-name { font-size: 12px; font-weight: 500; text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+    .app-tile:active .app-icon { transform: scale(0.95); filter: brightness(0.9); }
+    .app-name {
+      font-size: 11.5px;
+      font-weight: 400;
+      letter-spacing: 0.2px;
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
 
-    .ic-cal { background: linear-gradient(135deg, #f7971e, #ffd200); }
-    .ic-char { background: linear-gradient(135deg, #8e2de2, #4a00e0); }
-    .ic-table { background: linear-gradient(135deg, #11998e, #38ef7d); }
-    .ic-chat { background: linear-gradient(135deg, #00b4db, #0083b0); }
-    .ic-weibo { background: linear-gradient(135deg, #ff512f, #dd2476); }
-    .ic-set { background: linear-gradient(135deg, #485563, #29323c); }
+    .ic-cal { background: #ffffff; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32); }
+    .ic-char { background: linear-gradient(135deg, #d91c9c, #7e22ce); }
+    .ic-table { background: linear-gradient(135deg, #10b981, #059669); }
+    .ic-chat { background: linear-gradient(135deg, #09ce66, #06ad56); }
+    .ic-weibo { background: linear-gradient(135deg, #ff5858, #e11d48); }
+    .ic-set { background: linear-gradient(135deg, #64748b, #475569); }
 
-    /* ── 通用 App 顶栏与卡片 ── */
+    /* ── 通用暗色 App 顶栏与卡片 ── */
     .app-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     }
-    .app-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
-    .btn-sm {
-      padding: 5px 10px;
+    .app-head-left { display: flex; align-items: center; gap: 6px; }
+    .icon-back-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.85);
+      width: 28px;
+      height: 28px;
       border-radius: 8px;
-      border: 1px solid rgba(212, 159, 255, 0.35);
-      background: rgba(94, 38, 128, 0.45);
-      color: #ffdf85;
-      font-size: 11.5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
     }
-    .btn-sm:hover { background: rgba(120, 50, 165, 0.7); }
-    .btn-sm:disabled { opacity: 0.5; cursor: not-allowed; }
+    .icon-back-btn:hover { background: rgba(255, 255, 255, 0.1); }
+    .app-title { font-size: 16px; font-weight: 600; letter-spacing: 0.3px; }
+    .btn-sm {
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .btn-sm:hover { background: rgba(255, 255, 255, 0.2); }
+    .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pill-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: rgba(255, 223, 133, 0.18);
+      color: #ffdf85;
+      border: 1px solid rgba(255, 223, 133, 0.3);
+    }
     .card {
       background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(212, 159, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 14px;
-      padding: 12px;
+      padding: 13px;
       margin-bottom: 10px;
     }
 
@@ -910,78 +987,77 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 4px;
-      background: rgba(0, 0, 0, 0.35);
+      background: rgba(0, 0, 0, 0.3);
       padding: 4px;
-      border-radius: 12px;
+      border-radius: 11px;
       margin-bottom: 12px;
     }
     .seg-btn {
       border: none;
       background: transparent;
-      color: #b5a3c4;
+      color: rgba(255, 255, 255, 0.65);
       padding: 7px 4px;
-      border-radius: 9px;
+      border-radius: 8px;
       font-size: 12px;
       cursor: pointer;
     }
     .seg-btn.active {
-      background: linear-gradient(135deg, #6e2ca8, #3d1661);
-      color: #ffdf85;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
       font-weight: 600;
     }
     .char-card {
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 10px 12px;
+      padding: 11px 12px;
       border-radius: 14px;
       background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(212, 159, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       margin-bottom: 8px;
       cursor: pointer;
       transition: background 0.15s;
     }
-    .char-card:hover { background: rgba(212, 159, 255, 0.14); }
+    .char-card:hover { background: rgba(255, 255, 255, 0.12); }
     .avatar {
       width: 42px;
       height: 42px;
-      border-radius: 14px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 700;
+      font-weight: 600;
       font-size: 16px;
       color: #fff;
       flex-shrink: 0;
     }
     .char-meta { flex: 1; min-width: 0; }
     .char-name-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
-    .char-sub { font-size: 11.5px; color: #bdaac9; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .char-sub { font-size: 11.5px; color: rgba(255, 255, 255, 0.65); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mini-bars { display: flex; gap: 8px; margin-top: 5px; font-size: 10.5px; color: #ffdf85; }
-
-    .prog-track { height: 7px; border-radius: 99px; background: rgba(0,0,0,0.5); overflow: hidden; margin-top: 4px; }
-    .prog-favor { height: 100%; background: linear-gradient(90deg, #c78f12, #ffdf85); }
-    .prog-hypno { height: 100%; background: linear-gradient(90deg, #7428b5, #d49fff); }
+    .prog-track { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); overflow: hidden; margin-top: 4px; }
+    .prog-favor { height: 100%; background: linear-gradient(90deg, #d99b1e, #ffdf85); }
+    .prog-hypno { height: 100%; background: linear-gradient(90deg, #8b3dff, #e0aaff); }
     .sub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0; }
     .sub-tab {
-      background: rgba(255,255,255,0.05);
+      background: rgba(255, 255, 255, 0.06);
       border: 1px solid transparent;
-      color: #b7a6c4;
+      color: rgba(255, 255, 255, 0.68);
       padding: 6px 2px;
       border-radius: 8px;
       font-size: 11.5px;
       cursor: pointer;
     }
-    .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.45); background: rgba(110, 44, 168, 0.35); }
-    .privacy-box { position: relative; padding: 12px; border-radius: 10px; background: rgba(12, 4, 18, 0.75); text-align: center; min-height: 44px; overflow: hidden; }
+    .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.4); background: rgba(255, 255, 255, 0.14); }
+    .privacy-box { position: relative; padding: 12px; border-radius: 10px; background: rgba(12, 4, 18, 0.72); text-align: center; min-height: 44px; overflow: hidden; }
     .privacy-mask { position: absolute; inset: 0; background: rgba(12, 4, 18, 0.96); pointer-events: none; }
-    .peek-slider { width: 100%; margin: 8px 0; accent-color: #ff9bd8; }
+    .peek-slider { width: 100%; margin: 8px 0; accent-color: #ec4899; }
 
-    /* ── 日历 & 课程表（暖色卡片） ── */
+    /* ── 日历 & 课程表 ── */
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
     .cal-cell {
       padding: 6px 2px;
-      border-radius: 8px;
+      border-radius: 9px;
       background: rgba(255, 255, 255, 0.05);
       font-size: 12px;
       cursor: pointer;
@@ -991,54 +1067,381 @@
       align-items: center;
       justify-content: center;
     }
-    .cal-cell.today { background: #c4681f; color: #fff; font-weight: 700; }
+    .cal-cell.today { background: #2563eb; color: #fff; font-weight: 700; }
     .cal-cell.selected { outline: 1.5px solid #ffdf85; }
-    .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: #ffdf85; margin-top: 2px; }
+    .cal-dot { width: 4px; height: 4px; border-radius: 50%; background: #ffdf85; margin-top: 2px; }
     .tt-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 9px 10px;
-      border-radius: 10px;
-      background: rgba(255,255,255,0.05);
-      margin-bottom: 6px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      margin-bottom: 7px;
       font-size: 12.5px;
     }
-    .tt-row.current { background: rgba(255, 223, 133, 0.18); border: 1px solid rgba(255, 223, 133, 0.5); color: #ffdf85; }
+    .tt-row.current { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0; }
 
-    /* ── 通讯 App ── */
-    .msg-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .msg-bubble {
-      max-width: 82%;
-      padding: 8px 11px;
-      border-radius: 14px;
-      font-size: 12.5px;
-      line-height: 1.5;
-      word-break: break-word;
-    }
-    .msg-other { align-self: flex-start; background: rgba(255,255,255,0.1); border-bottom-left-radius: 4px; }
-    .msg-me { align-self: flex-end; background: linear-gradient(135deg, #6e2ca8, #9b47e5); border-bottom-right-radius: 4px; }
-    .msg-sender { font-size: 10.5px; color: #ffdf85; margin-bottom: 2px; }
-    .input-row { display: flex; gap: 6px; margin-top: 8px; }
-    .text-input, .select-input {
+    /* ── 通用输入控件（暗色 App） ── */
+    .input-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+    .text-input {
+      flex: 1;
+      min-width: 0;
       width: 100%;
-      padding: 8px 10px;
+      padding: 8px 11px;
       border-radius: 10px;
-      border: 1px solid rgba(212, 159, 255, 0.25);
-      background: rgba(10, 5, 16, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(10, 10, 20, 0.55);
       color: #fff;
       font-size: 12.5px;
       outline: none;
     }
-    .field-label { display: block; font-size: 11.5px; color: #c7b6d6; margin: 8px 0 4px; }
+    .field-label { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.7); margin: 9px 0 4px; }
 
     /* ── 微博 App ── */
-    .wb-post { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 11px; margin-bottom: 10px; }
-    .wb-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
-    .wb-content { font-size: 12.5px; line-height: 1.55; color: #efe7f5; margin-bottom: 8px; }
-    .wb-actions { display: flex; gap: 14px; font-size: 11.5px; color: #bfa9d1; }
+    .wb-post { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .wb-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px; }
+    .wb-content { font-size: 13px; line-height: 1.55; color: rgba(255, 255, 255, 0.92); margin-bottom: 8px; }
+    .wb-actions { display: flex; gap: 16px; font-size: 11.5px; color: rgba(255, 255, 255, 0.65); }
     .wb-action-btn { background: transparent; border: none; color: inherit; cursor: pointer; font-size: 11.5px; }
-    .wb-comments { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 11.5px; color: #d5c7e0; display: flex; flex-direction: column; gap: 4px; }
+    .wb-comments { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11.5px; color: rgba(255, 255, 255, 0.82); display: flex; flex-direction: column; gap: 4px; }
+
+    /* ==================== 微信高还原度样式 ==================== */
+    .wx-app {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: #EDEDED;
+      color: #191919;
+      position: relative;
+    }
+    .wx-header {
+      height: 44px;
+      padding: 0 12px;
+      background: #EDEDED;
+      border-bottom: 1px solid #DFDFDF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+    }
+    .wx-header-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #191919;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 62%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wx-icon-btn {
+      background: transparent;
+      border: none;
+      color: #191919;
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .wx-icon-btn:hover { background: rgba(0, 0, 0, 0.06); }
+
+    /* 微信右上角 + 号黑色气泡菜单 */
+    .wx-popover {
+      position: absolute;
+      top: 42px;
+      right: 10px;
+      width: 136px;
+      background: #4C4C4C;
+      border-radius: 6px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      z-index: 25;
+      overflow: hidden;
+    }
+    .wx-popover-item {
+      width: 100%;
+      padding: 11px 14px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 13.5px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .wx-popover-item:last-child { border-bottom: none; }
+    .wx-popover-item:hover { background: rgba(255, 255, 255, 0.08); }
+
+    /* 微信列表容器 */
+    .wx-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: #FFFFFF;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+    }
+    .wx-scroll-gray {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: #EDEDED;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+    }
+
+    /* 微信会话行 */
+    .wx-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 14px;
+      background: #FFFFFF;
+      cursor: pointer;
+      position: relative;
+    }
+    .wx-row:hover { background: #F5F5F5; }
+    .wx-row::after {
+      content: '';
+      position: absolute;
+      left: 69px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: #ECECEC;
+    }
+    .wx-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      font-weight: 600;
+      color: #fff;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .wx-avatar-sm {
+      width: 38px;
+      height: 38px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .wx-group-grid {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      background: #DDDEE0;
+      padding: 2px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .wx-group-cell {
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .wx-row-main { flex: 1; min-width: 0; }
+    .wx-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .wx-row-name { font-size: 15px; font-weight: 500; color: #191919; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wx-row-time { font-size: 11px; color: #B2B2B2; flex-shrink: 0; }
+    .wx-row-sub { font-size: 12.5px; color: #9A9A9A; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 微信通讯录分组条 */
+    .wx-sec-title {
+      padding: 5px 14px;
+      font-size: 11.5px;
+      color: #888;
+      background: #EDEDED;
+    }
+
+    /* 微信聊天室消息区 */
+    .wx-msg-area {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 12px 14px;
+      background: #EDEDED;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .wx-time-chip {
+      align-self: center;
+      font-size: 11px;
+      color: #9A9A9A;
+      background: rgba(0, 0, 0, 0.05);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .wx-msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      max-width: 100%;
+    }
+    .wx-msg-row.me { flex-direction: row-reverse; }
+    .wx-msg-col { display: flex; flex-direction: column; max-width: 72%; }
+    .wx-msg-row.me .wx-msg-col { align-items: flex-end; }
+    .wx-sender-name { font-size: 11px; color: #888; margin-bottom: 3px; padding-left: 2px; }
+    .wx-bubble {
+      position: relative;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #191919;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .wx-bubble.other {
+      background: #FFFFFF;
+      border: 1px solid #E5E5E5;
+    }
+    .wx-bubble.other::before {
+      content: '';
+      position: absolute;
+      left: -6px;
+      top: 12px;
+      border-width: 5px 6px 5px 0;
+      border-style: solid;
+      border-color: transparent #FFFFFF transparent transparent;
+    }
+    .wx-bubble.me {
+      background: #95EC69;
+    }
+    .wx-bubble.me::after {
+      content: '';
+      position: absolute;
+      right: -6px;
+      top: 12px;
+      border-width: 5px 0 5px 6px;
+      border-style: solid;
+      border-color: transparent transparent transparent #95EC69;
+    }
+    .wx-sync-tip {
+      text-align: center;
+      font-size: 11px;
+      color: #07C160;
+      padding: 4px 10px;
+      background: #EDEDED;
+      flex-shrink: 0;
+    }
+
+    /* 微信底部输入栏（严格吸底） */
+    .wx-input-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #F7F7F7;
+      border-top: 1px solid #DFDFDF;
+    }
+    .wx-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid #E4E4E4;
+      background: #FFFFFF;
+      color: #191919;
+      font-size: 14px;
+      outline: none;
+    }
+    .wx-input:focus { border-color: #07C160; }
+    .wx-send-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: none;
+      background: #07C160;
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .wx-send-btn:hover { background: #06AD56; }
+    .wx-send-btn:disabled { background: #A7E3C3; cursor: not-allowed; }
+
+    /* 微信底部 Tab 栏 */
+    .wx-tabbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: #F7F7F7;
+      border-top: 1px solid #E2E2E2;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .wx-tab {
+      background: transparent;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10.5px;
+      color: #555;
+      cursor: pointer;
+    }
+    .wx-tab.active { color: #07C160; font-weight: 500; }
+
+    /* 微信表单弹窗页 */
+    .wx-form-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .wx-form-card { background: #FFFFFF; border-radius: 8px; padding: 12px 14px; border: 1px solid #E5E5E5; }
+    .wx-form-label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
+    .wx-form-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #DCDCDC;
+      background: #FAFAFA;
+      color: #191919;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .wx-form-input:focus { border-color: #07C160; background: #fff; }
+    .wx-primary-btn {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      background: #07C160;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wx-primary-btn:hover { background: #06AD56; }
   `;
 
   const styleEl = parentDoc.createElement('style');
@@ -1056,50 +1459,74 @@
       .replace(/"/g, '&quot;');
   }
 
+  function getCharColor(name) {
+    for (const g of CHAR_GROUPS) {
+      const m = g.members.find(item => item.name === name);
+      if (m) return m.color;
+    }
+    const palette = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
+    let h = 0;
+    for (const ch of String(name || 'A')) h = (h * 31 + ch.charCodeAt(0)) % palette.length;
+    return palette[h];
+  }
+
+  function renderWxAvatar(session, small = false) {
+    if (session.type === 'group') {
+      const members = (session.members || []).slice(0, 4);
+      const cells = members
+        .map(m => `<div class="wx-group-cell" style="background:${getCharColor(m)};">${esc(m[0] || '友')}</div>`)
+        .join('');
+      return `<div class="wx-group-grid">${cells}</div>`;
+    }
+    const cls = small ? 'wx-avatar-sm' : 'wx-avatar';
+    return `<div class="${cls}" style="background:${getCharColor(session.name)};">${esc(session.name[0] || '聊')}</div>`;
+  }
+
   // ==================== 7. 各应用页面渲染 ====================
   function renderHome(parsed) {
     const world = state.statData?.世界 || {};
     const period = getCurrentPeriod(parsed);
-    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`] || '普通授课日';
+    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`];
 
     return `
-      <div class="clock-widget">
-        <div class="clock-time">${esc(parsed.timeStr)}</div>
-        <div class="clock-date">
-          <span>${parsed.year}年${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)}</span>
-          <span class="pill-tag">${esc(period)}</span>
+      <div class="home-hero">
+        <div class="hero-clock">${esc(parsed.timeStr)}</div>
+        <div class="hero-date">${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)}</div>
+        <div class="hero-meta">
+          <span>${esc(world.当前章节 || '第1章')}</span>
+          <span class="hero-sep">·</span>
+          <span>${esc(world.当前地点 || '图书馆')}</span>
+          <span class="hero-sep">·</span>
+          <span>${esc(period)}</span>
+          <span class="hero-sep">·</span>
+          <span>${esc(world.游戏模式 || '自由模式')}</span>
         </div>
-        <div class="world-chips">
-          <span class="world-chip">📖 ${esc(world.当前章节 || '第1章')}</span>
-          <span class="world-chip">📍 ${esc(world.当前地点 || '图书馆')}</span>
-          <span class="world-chip">🎮 ${esc(world.游戏模式 || '自由模式')}</span>
-          <span class="world-chip">📌 ${esc(eventToday)}</span>
-        </div>
+        ${eventToday ? `<div class="hero-event">今日日程 · ${esc(eventToday)}</div>` : ''}
       </div>
 
       <div class="app-grid">
         <button class="app-tile" data-open-app="calendar">
-          <div class="app-icon ic-cal">📅</div>
+          <div class="app-icon ic-cal">${ICONS.calendar}</div>
           <span class="app-name">日历</span>
         </button>
         <button class="app-tile" data-open-app="characters">
-          <div class="app-icon ic-char">🎭</div>
+          <div class="app-icon ic-char">${ICONS.characters}</div>
           <span class="app-name">人物状态</span>
         </button>
         <button class="app-tile" data-open-app="timetable">
-          <div class="app-icon ic-table">📚</div>
+          <div class="app-icon ic-table">${ICONS.timetable}</div>
           <span class="app-name">课程表</span>
         </button>
         <button class="app-tile" data-open-app="chat">
-          <div class="app-icon ic-chat">💬</div>
-          <span class="app-name">通讯</span>
+          <div class="app-icon ic-chat">${ICONS.wechat}</div>
+          <span class="app-name">微信</span>
         </button>
         <button class="app-tile" data-open-app="weibo">
-          <div class="app-icon ic-weibo">🌐</div>
+          <div class="app-icon ic-weibo">${ICONS.weibo}</div>
           <span class="app-name">微博</span>
         </button>
         <button class="app-tile" data-open-app="settings">
-          <div class="app-icon ic-set">⚙️</div>
+          <div class="app-icon ic-set">${ICONS.settings}</div>
           <span class="app-name">API设置</span>
         </button>
       </div>
@@ -1130,27 +1557,28 @@
 
     return `
       <div class="app-header">
-        <div class="app-title">📅 学园日历</div>
+        <div class="app-head-left">
+          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
+          <div class="app-title">学园日历</div>
+        </div>
         <div style="display:flex;gap:4px;">
-          <button class="btn-sm" data-cal-nav="-1">◀</button>
+          <button class="btn-sm" data-cal-nav="-1">‹</button>
           <button class="btn-sm" data-cal-nav="0">今天</button>
-          <button class="btn-sm" data-cal-nav="1">▶</button>
+          <button class="btn-sm" data-cal-nav="1">›</button>
         </div>
       </div>
 
       <div class="card">
-        <div style="text-align:center;font-weight:700;margin-bottom:8px;color:#ffdf85;">${y}年 ${m}月</div>
-        <div class="cal-grid" style="margin-bottom:6px;font-size:11px;color:#b8a6c7;">
+        <div style="text-align:center;font-weight:600;margin-bottom:10px;color:#ffdf85;">${y}年 ${m}月</div>
+        <div class="cal-grid" style="margin-bottom:6px;font-size:11px;color:rgba(255,255,255,0.55);">
           <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
         </div>
         <div class="cal-grid">${cellsHtml}</div>
       </div>
 
       <div class="card">
-        <div style="font-size:13px;font-weight:700;color:#ffdf85;">
-          ${m}月${state.calSelectedDay}日 · ${WEEKDAY_NAMES[selDate.getDay()]}
-        </div>
-        <div style="font-size:12px;margin-top:6px;color:#e5d9ee;">✦ ${esc(selEv)}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.65);">${m}月${state.calSelectedDay}日 · ${WEEKDAY_NAMES[selDate.getDay()]}</div>
+        <div style="margin-top:6px;font-size:13.5px;color:#ffdf85;font-weight:600;">${esc(selEv)}</div>
       </div>
     `;
   }
@@ -1160,133 +1588,143 @@
       return renderCharacterDetail(state.selectedChar);
     }
 
-    const groupTabs = CHAR_GROUPS.map(
-      g => `<button class="seg-btn ${state.charGroup === g.id ? 'active' : ''}" data-char-group="${g.id}">${esc(g.label)}</button>`
-    ).join('');
-
-    let listItems = [];
-    if (state.charGroup === 'others') {
-      listItems = getOtherCharNames().map(name => ({ name, tag: '其他', color: '#4b6cb7', avatar: name[0] || '角' }));
+    const activeGroup = CHAR_GROUPS.find(g => g.id === state.charGroup) || CHAR_GROUPS[0];
+    let members = [];
+    if (activeGroup.id === 'others') {
+      const othersObj = state.statData?.其他角色 || {};
+      members = Object.keys(othersObj).map(name => ({
+        name,
+        tag: '动态',
+        color: getCharColor(name),
+        avatar: name[0] || '角',
+      }));
     } else {
-      const grp = CHAR_GROUPS.find(g => g.id === state.charGroup);
-      listItems = grp ? grp.members : [];
+      members = activeGroup.members;
     }
 
-    const cardsHtml = listItems.length
-      ? listItems
-          .map(item => {
-            const rec = getCharRecord(item.name) || {};
+    const listHtml = members.length
+      ? members
+          .map(m => {
+            const rec = getCharRecord(m.name) || {};
+            const depth = Number(rec.催眠深度) || 0;
+            const stage = getDepthStage(depth);
             return `
-              <div class="char-card" data-select-char="${esc(item.name)}">
-                <div class="avatar" style="background:${item.color};">${esc(item.avatar)}</div>
+              <div class="char-card" data-select-char="${esc(m.name)}">
+                <div class="avatar" style="background:${m.color};">${esc(m.avatar)}</div>
                 <div class="char-meta">
                   <div class="char-name-row">
-                    <span>${esc(item.name)}</span>
-                    <span class="pill-tag">${esc(rec.当前状态 || '未初始化')}</span>
+                    <span>${esc(m.name)} <span class="pill-tag" style="margin-left:4px;">${esc(m.tag)}</span></span>
+                    <span style="font-size:11px;color:${stage.color};">${esc(stage.label)}</span>
                   </div>
+                  <div class="char-sub">状态：${esc(rec.当前状态 || '未知')}</div>
                   <div class="mini-bars">
-                    <span>♡ 好感 ${rec.好感度 ?? 0}</span>
-                    <span>⟡ 催眠 ${rec.催眠度 ?? 0}</span>
-                    <span>深度 ${rec.催眠深度 ?? 0}</span>
+                    <span>好感 ${Number(rec.好感度) || 0}</span>
+                    <span>催眠 ${Number(rec.催眠度) || 0}%</span>
+                    <span>深度 ${depth}/150</span>
                   </div>
                 </div>
               </div>`;
           })
           .join('')
-      : `<div class="card" style="text-align:center;color:#a595b4;font-size:12.5px;">暂无该分组角色数据</div>`;
+      : `<div class="card" style="text-align:center;color:rgba(255,255,255,0.6);font-size:12.5px;">当前「其他角色」容器中暂无记录</div>`;
 
     return `
       <div class="app-header">
-        <div class="app-title">🎭 人物状态</div>
+        <div class="app-head-left">
+          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
+          <div class="app-title">人物状态</div>
+        </div>
         <button class="btn-sm" data-refresh-mvu="1">刷新</button>
       </div>
-      <div class="seg-bar">${groupTabs}</div>
-      ${cardsHtml}
+
+      <div class="seg-bar">
+        ${CHAR_GROUPS.map(
+          g => `<button class="seg-btn ${state.charGroup === g.id ? 'active' : ''}" data-char-group="${g.id}">${esc(g.label)}</button>`
+        ).join('')}
+      </div>
+
+      ${listHtml}
     `;
   }
 
   function renderCharacterDetail(name) {
     const rec = getCharRecord(name) || {};
-    const favor = Number(rec.好感度) || 0;
-    const hypno = Number(rec.催眠度) || 0;
-    const depth = Number(rec.催眠深度) || 0;
-    const stage = depth <= 20 ? '清醒' : depth <= 50 ? '浅层' : depth <= 100 ? '中度' : '深度';
-    const underwear = String(rec.内衣 || '未暴露');
-    const sealed = underwear === '未暴露';
+    const favor = Math.max(0, Math.min(100, Number(rec.好感度) || 0));
+    const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
+    const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
+    const stage = getDepthStage(depth);
 
-    let tabPane = '';
+    const shortHints = rec.短期暗示 && typeof rec.短期暗示 === 'object' ? Object.entries(rec.短期暗示) : [];
+    const permHints = rec.永久暗示 && typeof rec.永久暗示 === 'object' ? Object.entries(rec.永久暗示) : [];
+
+    let tabHtml = '';
     if (state.charDetailTab === 'face') {
-      tabPane = `<div class="card"><div style="font-size:11px;color:#b8a5c7;margin-bottom:4px;">当前神态</div><div style="font-size:12.5px;line-height:1.6;">${esc(rec.脸部描写 || '暂无描写')}</div></div>`;
+      tabHtml = `<div class="card" style="font-size:13px;line-height:1.65;">${esc(rec.脸部描写 || '暂无神态描写')}</div>`;
     } else if (state.charDetailTab === 'clothes') {
-      tabPane = `<div class="card"><div style="font-size:11px;color:#b8a5c7;margin-bottom:4px;">当前穿着</div><div style="font-size:12.5px;line-height:1.6;">${esc(rec.当前穿着 || '日常着装')}</div></div>`;
+      tabHtml = `<div class="card" style="font-size:13px;line-height:1.65;">${esc(rec.当前穿着 || '暂无穿着描写')}</div>`;
     } else if (state.charDetailTab === 'privacy') {
-      const p = state.peekProgress;
-      const tip = sealed
-        ? p >= 75 ? '果然打不开……' : '防线完好'
-        : p >= 100 ? '一览无余' : '滑动剥开防线';
-      tabPane = `
+      const underwear = String(rec.内衣 || '未暴露');
+      const sealed = underwear === '未暴露';
+      const maskX = sealed ? Math.min(state.peekProgress * 0.25, 22) : state.peekProgress;
+      tabHtml = `
         <div class="card">
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:#ff9bd8;">
-            <span>${sealed ? '🔒' : '🔓'} 隐私防线</span>
-            <span>${tip} (${p}%)</span>
-          </div>
-          <input type="range" class="peek-slider" id="st-peek-slider" min="0" max="100" value="${p}">
           <div class="privacy-box">
-            <span style="font-size:12.5px;color:${sealed ? '#8a7699' : '#fce8f3'};">
-              ${sealed ? (p >= 100 ? '未暴露' : '▓▓▓▓▓▓') : esc(underwear)}
-            </span>
-            ${sealed ? '' : `<div class="privacy-mask" style="opacity:${1 - p / 100};"></div>`}
+            <span style="color:#f472b6;font-size:13px;">${sealed ? '状态未暴露' : esc(underwear)}</span>
+            <div class="privacy-mask" style="transform:translateX(${maskX}%);"></div>
+          </div>
+          <input id="st-peek-slider" class="peek-slider" type="range" min="0" max="100" value="${state.peekProgress}">
+          <div style="font-size:11px;text-align:center;color:rgba(255,255,255,0.6);">
+            ${sealed ? '滑动尝试窥视（当前未暴露，松手自动回弹）' : state.peekProgress >= 100 ? '已完全显露' : '向右滑动揭开'}
           </div>
         </div>`;
     } else {
-      const shorts = normalizeShortHints(rec.短期暗示);
-      const perms = normalizePermHints(rec.永久暗示);
-      tabPane = `
-        <div class="card">
-          <div style="font-size:12px;color:#8ec5ff;font-weight:600;margin-bottom:6px;">⚡ 短期暗示</div>
-          ${
-            shorts.length
-              ? shorts.map(h => `<div style="font-size:12px;margin-bottom:5px;">• <b>${esc(h.key)}</b>：${esc(h.content)} <span style="color:#a493ae;">(${esc(h.end || '未定')})</span></div>`).join('')
-              : `<div style="font-size:11.5px;color:#8c7b99;">暂无短期暗示</div>`
-          }
-        </div>
-        <div class="card">
-          <div style="font-size:12px;color:#e1adff;font-weight:600;margin-bottom:6px;">⛓ 永久暗示</div>
-          ${
-            perms.length
-              ? perms.map(h => `<div style="font-size:12px;margin-bottom:5px;">• <b>${esc(h.key)}</b>：${esc(h.content)}</div>`).join('')
-              : `<div style="font-size:11.5px;color:#8c7b99;">暂无永久暗示</div>`
-          }
+      const shortHtml = shortHints.length
+        ? shortHints
+            .map(
+              ([k, v]) =>
+                `<div style="margin-bottom:6px;"><b style="color:#ffdf85;">${esc(k)}</b>：${esc(v?.具体内容 || '')} <span style="font-size:11px;color:rgba(255,255,255,0.55);">(截止: ${esc(v?.结束时间 || '未知')})</span></div>`
+            )
+            .join('')
+        : '<div style="color:rgba(255,255,255,0.5);font-size:12px;">暂无短期暗示</div>';
+
+      const permHtml = permHints.length
+        ? permHints.map(([k, v]) => `<div style="margin-bottom:6px;"><b style="color:#d8b4fe;">${esc(k)}</b>：${esc(v)}</div>`).join('')
+        : '<div style="color:rgba(255,255,255,0.5);font-size:12px;">暂无永久暗示</div>';
+
+      tabHtml = `
+        <div class="card" style="font-size:12.5px;line-height:1.55;">
+          <div style="font-weight:600;color:#ffdf85;margin-bottom:6px;">短期暗示</div>
+          ${shortHtml}
+          <div style="font-weight:600;color:#d8b4fe;margin:10px 0 6px;">永久暗示</div>
+          ${permHtml}
         </div>`;
     }
 
     return `
       <div class="app-header">
-        <div class="app-title">
-          <button class="btn-sm" data-back-charlist="1">← 返回</button>
-          <span>${esc(name)}</span>
+        <div class="app-head-left">
+          <button class="icon-back-btn" data-back-charlist="1">${ICONS.back}</button>
+          <div class="app-title">${esc(name)}</div>
         </div>
-        <span class="pill-tag">${esc(rec.当前状态 || '正常')}</span>
+        <span class="pill-tag" style="color:${stage.color};border-color:${stage.color};">${esc(stage.label)} · ${depth}/150</span>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px;">
-          <span>催眠深度：<b style="color:#ffdf85;">${depth}</b> / 150</span>
-          <span class="pill-tag">${stage}</span>
-        </div>
-        <div style="font-size:11.5px;display:flex;justify-content:space-between;"><span>♡ 好感度</span><span>${favor} / 100</span></div>
-        <div class="prog-track"><div class="prog-favor" style="width:${Math.min(100, Math.max(0, favor))}%"></div></div>
-        <div style="font-size:11.5px;display:flex;justify-content:space-between;margin-top:8px;"><span>⟡ 催眠度</span><span>${hypno} / 100</span></div>
-        <div class="prog-track"><div class="prog-hypno" style="width:${Math.min(100, Math.max(0, hypno))}%"></div></div>
+        <div style="font-size:12.5px;color:#ffdf85;margin-bottom:10px;">当前状态：${esc(rec.当前状态 || '正常')}</div>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>好感度</span><span>${favor}/100</span></div>
+        <div class="prog-track"><div class="prog-favor" style="width:${favor}%;"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;"><span>催眠度</span><span>${hypno}/100</span></div>
+        <div class="prog-track"><div class="prog-hypno" style="width:${hypno}%;"></div></div>
       </div>
 
       <div class="sub-tabs">
-        <button class="sub-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">👁 神态</button>
-        <button class="sub-tab ${state.charDetailTab === 'clothes' ? 'active' : ''}" data-char-tab="clothes">👗 穿着</button>
-        <button class="sub-tab ${state.charDetailTab === 'privacy' ? 'active' : ''}" data-char-tab="privacy">🔒 隐私</button>
-        <button class="sub-tab ${state.charDetailTab === 'hints' ? 'active' : ''}" data-char-tab="hints">⛓ 暗示</button>
+        <button class="sub-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">神态</button>
+        <button class="sub-tab ${state.charDetailTab === 'clothes' ? 'active' : ''}" data-char-tab="clothes">穿着</button>
+        <button class="sub-tab ${state.charDetailTab === 'privacy' ? 'active' : ''}" data-char-tab="privacy">隐私</button>
+        <button class="sub-tab ${state.charDetailTab === 'hints' ? 'active' : ''}" data-char-tab="hints">暗示</button>
       </div>
-      ${tabPane}
+
+      ${tabHtml}
     `;
   }
 
@@ -1295,136 +1733,240 @@
     const dayBtns = [1, 2, 3, 4, 5]
       .map(
         d =>
-          `<button class="seg-btn ${state.timetableDay === d ? 'active' : ''}" data-tt-day="${d}">周${'一二三四五'[d - 1]}</button>`
+          `<button class="seg-btn ${state.timetableDay === d ? 'active' : ''}" data-tt-day="${d}">周${'日一二三四五六'[d]}</button>`
       )
       .join('');
 
-    const rows = (TIMETABLE_DATA[state.timetableDay] || [])
-      .map(c => {
-        const isNow = parsed.weekDayNum === state.timetableDay && curPeriod === c.period;
+    const lessons = TIMETABLE_DATA[state.timetableDay] || [];
+    const rows = lessons
+      .map(item => {
+        const isNow = parsed.weekDayNum === state.timetableDay && curPeriod === item.period;
         return `
           <div class="tt-row ${isNow ? 'current' : ''}">
-            <div><b>${esc(c.period)}</b> <span style="font-size:11px;opacity:0.75;margin-left:4px;">${esc(c.time)}</span></div>
-            <div style="font-weight:600;">${esc(c.name)}</div>
+            <div>
+              <div style="font-weight:600;">${esc(item.period)} · ${esc(item.name)}</div>
+              <div style="font-size:11px;opacity:0.7;margin-top:2px;">${esc(item.time)}</div>
+            </div>
+            ${isNow ? '<span class="pill-tag">进行中</span>' : ''}
           </div>`;
       })
       .join('');
 
     return `
       <div class="app-header">
-        <div class="app-title">📚 每周课程表</div>
-        <span class="pill-tag">当前：${esc(curPeriod)}</span>
+        <div class="app-head-left">
+          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
+          <div class="app-title">学园课程表</div>
+        </div>
+        <span class="pill-tag">${esc(curPeriod)}</span>
       </div>
       <div class="seg-bar" style="grid-template-columns:repeat(5,1fr);">${dayBtns}</div>
       ${rows}
     `;
   }
 
+  // ==================== 微信风格通讯 App ====================
   function renderChat() {
     ensureDynamicContacts();
+    const parsed = parseGameTime();
 
-    // 添加好友 / 建群弹窗
+    // 1. 添加好友页面
     if (state.chatModal === 'add_friend') {
       return `
-        <div class="app-header">
-          <div class="app-title">➕ 添加好友</div>
-          <button class="btn-sm" data-chat-modal="">取消</button>
-        </div>
-        <div class="card">
-          <label class="field-label">好友姓名</label>
-          <input id="st-new-friend-name" class="text-input" placeholder="例如：图书管理员 / 学姐">
-          <label class="field-label">人设简述（可选，若世界书已有可留空）</label>
-          <input id="st-new-friend-bio" class="text-input" placeholder="性格、身份、说话风格等">
-          <button class="btn-sm" style="margin-top:12px;width:100%;padding:8px;" data-confirm-add-friend="1">确认添加</button>
+        <div class="wx-app">
+          <div class="wx-header">
+            <button class="wx-icon-btn" data-chat-modal="">${ICONS.back}</button>
+            <div class="wx-header-title">添加朋友</div>
+            <div style="width:32px;"></div>
+          </div>
+          <div class="wx-scroll-gray">
+            <div class="wx-form-box">
+              <div class="wx-form-card">
+                <label class="wx-form-label">对方姓名 / 昵称</label>
+                <input id="st-new-friend-name" class="wx-form-input" placeholder="例如：图书管理员 / 保健室老师">
+              </div>
+              <div class="wx-form-card">
+                <label class="wx-form-label">人设备注（可选，若世界书已有可留空）</label>
+                <input id="st-new-friend-bio" class="wx-form-input" placeholder="性格、身份、说话习惯等">
+              </div>
+              <button class="wx-primary-btn" data-confirm-add-friend="1">添加到通讯录</button>
+            </div>
+          </div>
         </div>`;
     }
 
+    // 2. 发起群聊页面
     if (state.chatModal === 'create_group') {
       const checks = state.chatData.contacts
         .filter(c => c.type === 'single')
         .map(
-          c =>
-            `<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin:6px 0;"><input type="checkbox" class="st-grp-member" value="${esc(c.name)}"> ${esc(c.name)}</label>`
+          c => `
+            <label style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #EFEFEF;font-size:14px;cursor:pointer;">
+              <input type="checkbox" class="st-grp-member" value="${esc(c.name)}" style="width:16px;height:16px;accent-color:#07C160;">
+              ${renderWxAvatar(c, true)}
+              <span>${esc(c.name)}</span>
+            </label>`
         )
         .join('');
       return `
-        <div class="app-header">
-          <div class="app-title">👥 创建群组</div>
-          <button class="btn-sm" data-chat-modal="">取消</button>
-        </div>
-        <div class="card">
-          <label class="field-label">群聊名称</label>
-          <input id="st-new-group-name" class="text-input" placeholder="例如：学生会小群">
-          <label class="field-label">选择成员</label>
-          ${checks}
-          <button class="btn-sm" style="margin-top:12px;width:100%;padding:8px;" data-confirm-create-group="1">创建群聊</button>
+        <div class="wx-app">
+          <div class="wx-header">
+            <button class="wx-icon-btn" data-chat-modal="">${ICONS.back}</button>
+            <div class="wx-header-title">发起群聊</div>
+            <div style="width:32px;"></div>
+          </div>
+          <div class="wx-scroll-gray">
+            <div class="wx-form-box">
+              <div class="wx-form-card">
+                <label class="wx-form-label">群聊名称</label>
+                <input id="st-new-group-name" class="wx-form-input" placeholder="例如：学生会内部群">
+              </div>
+              <div class="wx-form-card">
+                <label class="wx-form-label">选择群成员（至少 2 人）</label>
+                ${checks}
+              </div>
+              <button class="wx-primary-btn" data-confirm-create-group="1">完成建群</button>
+            </div>
+          </div>
         </div>`;
     }
 
-    // 聊天详情页
+    // 3. 微信聊天室
     if (state.activeChatId) {
       const session = state.chatData.contacts.find(c => c.id === state.activeChatId);
       if (!session) {
         state.activeChatId = null;
         return renderChat();
       }
+      const title = session.type === 'group' ? `${session.name}(${session.members.length})` : session.name;
       const msgsHtml = session.messages.length
         ? session.messages
-            .map(
-              m => `
-              <div class="msg-bubble ${m.isMe ? 'msg-me' : 'msg-other'}">
-                ${!m.isMe ? `<div class="msg-sender">${esc(m.sender)} · ${esc(m.time || '')}</div>` : ''}
-                <div>${esc(m.text)}</div>
-              </div>`
-            )
+            .map((m, idx) => {
+              const showTime = idx === 0 || (m.time && m.time !== session.messages[idx - 1]?.time);
+              return `
+                ${showTime && m.time ? `<div class="wx-time-chip">${esc(m.time)}</div>` : ''}
+                <div class="wx-msg-row ${m.isMe ? 'me' : 'other'}">
+                  <div class="wx-avatar-sm" style="background:${m.isMe ? '#3b82f6' : getCharColor(m.sender)};">${esc(m.isMe ? '我' : m.sender[0] || '友')}</div>
+                  <div class="wx-msg-col">
+                    ${!m.isMe && session.type === 'group' ? `<div class="wx-sender-name">${esc(m.sender)}</div>` : ''}
+                    <div class="wx-bubble ${m.isMe ? 'me' : 'other'}">${esc(m.text)}</div>
+                  </div>
+                </div>`;
+            })
             .join('')
-        : `<div style="text-align:center;color:#9d8cb0;font-size:12px;padding:24px 0;">发送一条消息开始聊天（会自动读取世界书人设与最新正文）</div>`;
+        : `<div class="wx-time-chip">${esc(parsed.timeStr)}</div>
+           <div style="text-align:center;color:#999;font-size:12px;margin-top:8px;">已添加为好友，发条消息开始聊天吧（自动关联世界书与正文）</div>`;
 
       return `
-        <div class="app-header">
-          <div class="app-title">
-            <button class="btn-sm" data-chat-open="">←</button>
-            <span>${esc(session.name)}</span>
+        <div class="wx-app">
+          <div class="wx-header">
+            <button class="wx-icon-btn" data-chat-open="">${ICONS.back}</button>
+            <div class="wx-header-title">${esc(title)}</div>
+            <button class="wx-icon-btn" data-chat-clear="${esc(session.id)}" title="清空当前聊天记录" style="font-size:12px;color:#666;">清空</button>
           </div>
-          <span style="font-size:11px;color:#b8a5c7;">${session.type === 'group' ? `${session.members.length}人` : '私聊'}</span>
-        </div>
-        <div class="msg-list">${msgsHtml}</div>
-        ${state.chatSyncStatus ? `<div style="font-size:11px;color:#ffdf85;margin-bottom:6px;">${esc(state.chatSyncStatus)}</div>` : ''}
-        <div class="input-row">
-          <input id="st-chat-input" class="text-input" placeholder="输入消息..." ${state.chatSending ? 'disabled' : ''}>
-          <button class="btn-sm" data-send-chat="${esc(session.id)}" ${state.chatSending ? 'disabled' : ''}>发送</button>
-        </div>
-      `;
+          <div id="st-wx-msg-area" class="wx-msg-area">
+            ${msgsHtml}
+            ${state.chatSending ? `<div class="wx-time-chip">对方正在输入...</div>` : ''}
+          </div>
+          ${state.chatSyncStatus ? `<div class="wx-sync-tip">${esc(state.chatSyncStatus)}</div>` : ''}
+          <div class="wx-input-bar">
+            <input id="st-chat-input" class="wx-input" placeholder="输入消息..." ${state.chatSending ? 'disabled' : ''}>
+            <button class="wx-send-btn" data-send-chat="${esc(session.id)}" ${state.chatSending ? 'disabled' : ''}>发送</button>
+          </div>
+        </div>`;
     }
 
-    // 联系人/群组列表
-    const listHtml = state.chatData.contacts
-      .map(c => {
-        const last = c.messages[c.messages.length - 1];
-        return `
-          <div class="char-card" data-chat-open="${esc(c.id)}">
-            <div class="avatar" style="background:${c.type === 'group' ? '#0083b0' : '#6e2ca8'};">${c.type === 'group' ? '群' : esc(c.name[0] || '聊')}</div>
-            <div class="char-meta">
-              <div class="char-name-row">
-                <span>${esc(c.name)}</span>
-                <span style="font-size:10.5px;color:#a595b4;">${esc(last?.time || '')}</span>
+    // 4. 微信主界面（微信列表 Tab / 通讯录 Tab）
+    const popoverHtml = state.chatMenuOpen
+      ? `
+        <div class="wx-popover">
+          <button class="wx-popover-item" data-chat-modal="create_group">发起群聊</button>
+          <button class="wx-popover-item" data-chat-modal="add_friend">添加朋友</button>
+        </div>`
+      : '';
+
+    let contentHtml = '';
+    if (state.chatTab === 'contacts') {
+      const groupsList = state.chatData.contacts.filter(c => c.type === 'group');
+      const singles = state.chatData.contacts.filter(c => c.type === 'single');
+      const heroNames = new Set(CHAR_GROUPS[0].members.map(m => m.name));
+      const sideNames = new Set(CHAR_GROUPS[1].members.map(m => m.name));
+
+      const sections = [
+        { title: '群聊', items: groupsList },
+        { title: '三大女主', items: singles.filter(c => heroNames.has(c.name)) },
+        { title: '三小跟班', items: singles.filter(c => sideNames.has(c.name)) },
+        { title: '其他好友', items: singles.filter(c => !heroNames.has(c.name) && !sideNames.has(c.name)) },
+      ];
+
+      contentHtml = `
+        <div class="wx-scroll">
+          <div class="wx-row" data-chat-modal="add_friend">
+            <div class="wx-avatar" style="background:#FA9D3B;">+</div>
+            <div class="wx-row-main"><div class="wx-row-name">新的朋友</div></div>
+          </div>
+          <div class="wx-row" data-chat-modal="create_group">
+            <div class="wx-avatar" style="background:#07C160;">群</div>
+            <div class="wx-row-main"><div class="wx-row-name">发起群聊</div></div>
+          </div>
+          ${sections
+            .filter(sec => sec.items.length > 0)
+            .map(
+              sec => `
+                <div class="wx-sec-title">${esc(sec.title)}</div>
+                ${sec.items
+                  .map(
+                    c => `
+                    <div class="wx-row" data-chat-open="${esc(c.id)}">
+                      ${renderWxAvatar(c)}
+                      <div class="wx-row-main"><div class="wx-row-name">${esc(c.name)}</div></div>
+                    </div>`
+                  )
+                  .join('')}`
+            )
+            .join('')}
+        </div>`;
+    } else {
+      const rows = state.chatData.contacts
+        .map(c => {
+          const last = c.messages[c.messages.length - 1];
+          const preview = last ? (last.isMe ? last.text : `${last.sender}: ${last.text}`) : '点击发起对话';
+          return `
+            <div class="wx-row" data-chat-open="${esc(c.id)}">
+              ${renderWxAvatar(c)}
+              <div class="wx-row-main">
+                <div class="wx-row-top">
+                  <span class="wx-row-name">${esc(c.name)}</span>
+                  <span class="wx-row-time">${esc(last?.time || '')}</span>
+                </div>
+                <div class="wx-row-sub">${esc(preview)}</div>
               </div>
-              <div class="char-sub">${esc(last ? `${last.sender}: ${last.text}` : '点击发起对话')}</div>
-            </div>
-          </div>`;
-      })
-      .join('');
+            </div>`;
+        })
+        .join('');
+      contentHtml = `<div class="wx-scroll">${rows}</div>`;
+    }
 
     return `
-      <div class="app-header">
-        <div class="app-title">💬 通讯录</div>
-        <div style="display:flex;gap:5px;">
-          <button class="btn-sm" data-chat-modal="add_friend">+好友</button>
-          <button class="btn-sm" data-chat-modal="create_group">+群组</button>
+      <div class="wx-app">
+        <div class="wx-header">
+          <button class="wx-icon-btn" data-open-app="home">${ICONS.back}</button>
+          <div class="wx-header-title">${state.chatTab === 'contacts' ? '通讯录' : '微信'}</div>
+          <button class="wx-icon-btn" data-wx-menu="1" title="更多">${ICONS.plusCircle}</button>
+          ${popoverHtml}
         </div>
-      </div>
-      ${listHtml}
-    `;
+        ${contentHtml}
+        <div class="wx-tabbar">
+          <button class="wx-tab ${state.chatTab === 'chats' ? 'active' : ''}" data-wx-tab="chats">
+            ${ICONS.wxTabChat}
+            <span>微信</span>
+          </button>
+          <button class="wx-tab ${state.chatTab === 'contacts' ? 'active' : ''}" data-wx-tab="contacts">
+            ${ICONS.wxTabContacts}
+            <span>通讯录</span>
+          </button>
+        </div>
+      </div>`;
   }
 
   function renderWeibo() {
@@ -1433,17 +1975,17 @@
         p => `
         <div class="wb-post">
           <div class="wb-head">
-            <span style="font-weight:700;color:#ffdf85;">@${esc(p.author)} <span class="pill-tag" style="margin-left:4px;">${esc(p.tag)}</span></span>
-            <span style="color:#a493ae;">${esc(p.time)}</span>
+            <span style="font-weight:600;color:#ffdf85;">@${esc(p.author)} <span class="pill-tag" style="margin-left:4px;">${esc(p.tag)}</span></span>
+            <span style="color:rgba(255,255,255,0.5);">${esc(p.time)}</span>
           </div>
           <div class="wb-content">${esc(p.content)}</div>
           <div class="wb-actions">
-            <button class="wb-action-btn" data-wb-like="${esc(p.id)}">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
-            <button class="wb-action-btn" data-wb-comment-toggle="${esc(p.id)}">💬 评论 (${p.comments.length})</button>
+            <button class="wb-action-btn" data-wb-like="${esc(p.id)}">${p.liked ? '♥' : '♡'} 赞 ${p.likes}</button>
+            <button class="wb-action-btn" data-wb-comment-toggle="${esc(p.id)}">评论 (${p.comments.length})</button>
           </div>
           ${
             p.comments.length
-              ? `<div class="wb-comments">${p.comments.map(c => `<div><b style="color:#d49fff;">${esc(c.author)}：</b>${esc(c.content)}</div>`).join('')}</div>`
+              ? `<div class="wb-comments">${p.comments.map(c => `<div><b style="color:#d8b4fe;">${esc(c.author)}：</b>${esc(c.content)}</div>`).join('')}</div>`
               : ''
           }
           ${
@@ -1457,8 +1999,11 @@
 
     return `
       <div class="app-header">
-        <div class="app-title">🌐 校园微博</div>
-        <button class="btn-sm" data-wb-gen="1" ${state.weiboLoading ? 'disabled' : ''}>${state.weiboLoading ? '生成中...' : '✨ 刷一刷'}</button>
+        <div class="app-head-left">
+          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
+          <div class="app-title">校园微博</div>
+        </div>
+        <button class="btn-sm" data-wb-gen="1" ${state.weiboLoading ? 'disabled' : ''}>${state.weiboLoading ? '生成中...' : '刷一刷'}</button>
       </div>
       <div class="card">
         <div class="input-row" style="margin-top:0;">
@@ -1474,10 +2019,13 @@
     const cfg = state.config;
     return `
       <div class="app-header">
-        <div class="app-title">⚙️ 副 API 与世界书设置</div>
+        <div class="app-head-left">
+          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
+          <div class="app-title">副 API 与世界书</div>
+        </div>
       </div>
       <div class="card">
-        <label class="field-label">副 API 接口地址 (OpenAI 兼容，留空则尝试用酒馆主API)</label>
+        <label class="field-label">副 API 接口地址 (OpenAI 兼容，留空则回退酒馆主API)</label>
         <input id="cfg-url" class="text-input" value="${esc(cfg.apiBaseUrl)}" placeholder="https://api.openai.com/v1">
 
         <label class="field-label">API Key</label>
@@ -1492,8 +2040,8 @@
         <label class="field-label">通讯记录写入的世界书条目名</label>
         <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="手机通讯记录">
 
-        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;">
-          <input id="cfg-autosave" type="checkbox" ${cfg.autoSaveLorebook ? 'checked' : ''}>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:11px;font-size:12px;">
+          <input id="cfg-autosave" type="checkbox" ${cfg.autoSaveLorebook ? 'checked' : ''} style="accent-color:#07C160;">
           <span>通讯消息自动保存到角色主世界书</span>
         </label>
 
@@ -1506,11 +2054,90 @@
     `;
   }
 
-  // ==================== 8. 主渲染与事件委托 ====================
+  // ==================== 8. 拖拽定位工具与主渲染 ====================
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function applyElementPos(el, xKey, yKey, defaultXFn, defaultYFn) {
+    if (!el) return;
+    const vw = parentWin.innerWidth || 390;
+    const vh = parentWin.innerHeight || 800;
+    const rect = el.getBoundingClientRect();
+    const w = rect.width || 120;
+    const h = rect.height || 40;
+
+    let x = state.pos[xKey];
+    let y = state.pos[yKey];
+    if (typeof x !== 'number' || Number.isNaN(x)) x = defaultXFn(vw, w);
+    if (typeof y !== 'number' || Number.isNaN(y)) y = defaultYFn(vh, h);
+
+    x = clamp(x, 6, Math.max(6, vw - w - 6));
+    y = clamp(y, 6, Math.max(6, vh - h - 6));
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+  }
+
+  let suppressNextClick = false;
+
+  function makeDraggable(handleEl, targetEl, xKey, yKey) {
+    if (!handleEl || !targetEl) return;
+    handleEl.addEventListener('pointerdown', e => {
+      if (e.button && e.button !== 0) return;
+      if (e.target.closest('button[data-toggle-phone]') && handleEl !== targetEl) return;
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const rect = targetEl.getBoundingClientRect();
+      const origLeft = rect.left;
+      const origTop = rect.top;
+      let moved = false;
+
+      const onMove = ev => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 5) moved = true;
+        if (!moved) return;
+
+        const vw = parentWin.innerWidth || 390;
+        const vh = parentWin.innerHeight || 800;
+        const nx = clamp(origLeft + dx, 6, Math.max(6, vw - rect.width - 6));
+        const ny = clamp(origTop + dy, 6, Math.max(6, vh - rect.height - 6));
+        targetEl.style.left = `${nx}px`;
+        targetEl.style.top = `${ny}px`;
+        state.pos[xKey] = nx;
+        state.pos[yKey] = ny;
+      };
+
+      const onUp = () => {
+        parentWin.removeEventListener('pointermove', onMove);
+        parentWin.removeEventListener('pointerup', onUp);
+        parentWin.removeEventListener('pointercancel', onUp);
+        if (moved) {
+          suppressNextClick = true;
+          setTimeout(() => { suppressNextClick = false; }, 120);
+          saveJSON(STORAGE_KEY_POS, state.pos);
+        }
+      };
+
+      parentWin.addEventListener('pointermove', onMove);
+      parentWin.addEventListener('pointerup', onUp);
+      parentWin.addEventListener('pointercancel', onUp);
+    });
+  }
+
   function render() {
     const parsed = parseGameTime();
     if (!state.isOpen) {
-      rootEl.innerHTML = `<button class="fab-btn" data-toggle-phone="1">📱 <span>${esc(parsed.timeStr)}</span></button>`;
+      rootEl.innerHTML = `
+        <button id="st-fab-btn" class="fab-btn" data-toggle-phone="1" title="点击打开，按住可拖动">
+          ${ICONS.phoneFab}
+          <span>${esc(parsed.timeStr)}</span>
+          <span class="fab-dot"></span>
+        </button>`;
+      const fab = shadow.getElementById('st-fab-btn');
+      applyElementPos(fab, 'fabX', 'fabY', (vw, w) => vw - w - 16, (vh, h) => vh - h - 88);
+      makeDraggable(fab, fab, 'fabX', 'fabY');
       return;
     }
 
@@ -1538,29 +2165,51 @@
         bodyHtml = renderHome(parsed);
     }
 
+    const isWechat = state.activeApp === 'chat';
+
     rootEl.innerHTML = `
-      <div class="phone-backdrop" data-backdrop="1">
-        <div class="android-shell">
-          <div class="android-screen">
-            <div class="sys-bar">
-              <span>${esc(parsed.timeStr)}</span>
-              <div class="punch-hole"></div>
-              <div class="sys-icons">
-                <span>5G</span>
-                <span>🔋92%</span>
-                <button class="close-phone-btn" data-toggle-phone="1" title="收起手机">✕</button>
-              </div>
+      <div id="st-phone-win" class="phone-window">
+        <div class="android-screen ${isWechat ? 'light-mode' : ''}">
+          <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动窗口">
+            <span>${esc(parsed.timeStr)}</span>
+            <div class="sys-drag-hint"></div>
+            <div class="sys-icons">
+              ${ICONS.signal}
+              ${ICONS.wifi}
+              ${ICONS.battery}
+              <button class="close-phone-btn" data-toggle-phone="1" title="收起手机">✕</button>
             </div>
-            <div class="screen-body">${bodyHtml}</div>
-            <div class="nav-bar">
-              <button class="nav-key" data-nav-back="1" title="返回">◁</button>
-              <button class="nav-key" data-open-app="home" title="主页"><div class="home-pill"></div></button>
-              <button class="nav-key" data-toggle-phone="1" title="收起">▢</button>
-            </div>
+          </div>
+          <div class="screen-body ${isWechat ? 'wechat-mode' : ''}">${bodyHtml}</div>
+          <div class="gesture-bar" data-open-app="home" title="回到主页">
+            <div class="gesture-pill"></div>
           </div>
         </div>
       </div>
     `;
+
+    const winEl = shadow.getElementById('st-phone-win');
+    const barEl = shadow.getElementById('st-sys-bar');
+    applyElementPos(winEl, 'winX', 'winY', (vw, w) => Math.round((vw - w) / 2), (vh, h) => Math.round((vh - h) / 2));
+    makeDraggable(barEl, winEl, 'winX', 'winY');
+
+    // 微信聊天室自动滚到底部 + 回车直接发送
+    const wxMsgArea = shadow.getElementById('st-wx-msg-area');
+    if (wxMsgArea) {
+      wxMsgArea.scrollTop = wxMsgArea.scrollHeight;
+    }
+    const wxInput = shadow.getElementById('st-chat-input');
+    if (wxInput) {
+      wxInput.addEventListener('keydown', async e => {
+        if (e.key === 'Enter' && !e.shiftKey && !state.chatSending) {
+          e.preventDefault();
+          const val = wxInput.value;
+          if (val.trim() && state.activeChatId) {
+            await sendChatMessage(state.activeChatId, val);
+          }
+        }
+      });
+    }
 
     // 绑定隐私滑块实时拖拽
     const slider = shadow.getElementById('st-peek-slider');
@@ -1591,12 +2240,23 @@
   }
 
   shadow.addEventListener('click', async e => {
-    const target = e.target.closest('[data-toggle-phone],[data-backdrop],[data-open-app],[data-nav-back],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-comment-toggle],[data-wb-cmt-send],[data-cfg-save],[data-cfg-test]');
-    if (!target) return;
+    if (suppressNextClick) return;
 
-    if (target.dataset.backdrop && e.target !== target) return;
-    if (target.dataset.togglePhone || target.dataset.backdrop) {
+    const target = e.target.closest(
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-comment-toggle],[data-wb-cmt-send],[data-cfg-save],[data-cfg-test]'
+    );
+
+    if (!target) {
+      if (state.chatMenuOpen) {
+        state.chatMenuOpen = false;
+        render();
+      }
+      return;
+    }
+
+    if (target.dataset.togglePhone) {
       state.isOpen = !state.isOpen;
+      state.chatMenuOpen = false;
       if (state.isOpen) syncFromMvu();
       render();
       return;
@@ -1606,19 +2266,7 @@
       state.activeApp = target.dataset.openApp;
       state.selectedChar = null;
       state.chatModal = null;
-      render();
-      return;
-    }
-
-    if (target.dataset.navBack) {
-      if (state.activeApp === 'characters' && state.selectedChar) {
-        state.selectedChar = null;
-      } else if (state.activeApp === 'chat' && (state.activeChatId || state.chatModal)) {
-        state.activeChatId = null;
-        state.chatModal = null;
-      } else {
-        state.activeApp = 'home';
-      }
+      state.chatMenuOpen = false;
       render();
       return;
     }
@@ -1683,16 +2331,39 @@
       return;
     }
 
-    // 通讯事件
+    // 微信通讯事件
+    if (target.dataset.wxMenu) {
+      state.chatMenuOpen = !state.chatMenuOpen;
+      render();
+      return;
+    }
+    if (target.dataset.wxTab) {
+      state.chatTab = target.dataset.wxTab;
+      state.chatMenuOpen = false;
+      render();
+      return;
+    }
     if (target.dataset.chatOpen !== undefined) {
       state.activeChatId = target.dataset.chatOpen || null;
       state.chatSyncStatus = '';
+      state.chatMenuOpen = false;
       render();
       return;
     }
     if (target.dataset.chatModal !== undefined) {
       state.chatModal = target.dataset.chatModal || null;
+      state.chatMenuOpen = false;
       render();
+      return;
+    }
+    if (target.dataset.chatClear) {
+      const session = state.chatData.contacts.find(c => c.id === target.dataset.chatClear);
+      if (session) {
+        session.messages = [];
+        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        state.chatSyncStatus = '已清空当前聊天记录';
+        render();
+      }
       return;
     }
     if (target.dataset.confirmAddFriend) {
@@ -1709,6 +2380,7 @@
       });
       saveJSON(STORAGE_KEY_CHAT, state.chatData);
       state.chatModal = null;
+      state.chatTab = 'chats';
       render();
       return;
     }
@@ -1729,6 +2401,7 @@
       });
       saveJSON(STORAGE_KEY_CHAT, state.chatData);
       state.chatModal = null;
+      state.chatTab = 'chats';
       render();
       return;
     }
@@ -1833,6 +2506,9 @@
     render();
   }
 
+  const onResize = () => render();
+  parentWin.addEventListener('resize', onResize);
+
   const unsubscribers = [];
 
   async function boot() {
@@ -1865,6 +2541,7 @@
 
   parentWin.__ST_ANDROID_PHONE_CLEANUP__ = () => {
     if (state.snapTimer) clearInterval(state.snapTimer);
+    parentWin.removeEventListener('resize', onResize);
     unsubscribers.forEach(fn => {
       try { fn(); } catch {}
     });
