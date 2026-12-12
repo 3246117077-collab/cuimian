@@ -205,15 +205,45 @@
   const defaultWeibo = {
     posts: [
       {
-        id: 'wb_init_1',
-        author: '学园吃瓜君',
-        tag: '校园匿名墙',
-        time: '18:10',
-        content: '今天图书周特别阅读日，图书馆三楼靠窗的位置居然一直被占着，气氛有点微妙啊……',
-        likes: 14,
+        id: 'wb_init_v2_1',
+        author: '静内萤火',
+        tag: '校园日常',
+        time: '18:05',
+        content: '刚结束活动路过校门口便利店，抢到最后一个焦糖布丁！今天气温突然回升，穿着冬装西服外套差点热晕过去 #放学后日常#',
+        likes: 32,
+        reposts: 3,
         liked: false,
         comments: [
-          { author: '路人甲', content: '我也看到了！好像是学生会那边的人。' },
+          { author: '糖分补给站', content: '竟然抢到了限量布丁，羡慕哭了！' },
+          { author: '富川紫云', content: '萤火你走路看着点路，别边走边吃又撞到人。' },
+        ],
+      },
+      {
+        id: 'wb_init_v2_2',
+        author: '早八必睡星人',
+        tag: '学园树洞',
+        time: '17:42',
+        content: '教学楼公告板前面挤得水泄不通，这次数学卷子最后一道大题到底是给谁写的啊……不过日高舞夜照例稳居前列，高岭之花恐怖如斯 #期中考试前百名榜单出炉#',
+        likes: 47,
+        reposts: 6,
+        liked: false,
+        comments: [
+          { author: '不想补考的鱼', content: '全靠及格线吊着一口气，已经准备周末去图书馆抱佛脚了。' },
+          { author: '丰乡沙流', content: '舞夜大人那不是常规操作嘛，有什么好惊讶的。' },
+        ],
+      },
+      {
+        id: 'wb_init_v2_3',
+        author: '天台吹风的猫',
+        tag: '校园随拍',
+        time: '18:18',
+        content: '图书周特别阅读日来图书馆三楼占了个靠窗位，夕阳洒在书架上超级好看。刚刚还看到鹦川老师抱着一摞教案从走廊经过 #图书周#',
+        likes: 19,
+        reposts: 1,
+        liked: false,
+        comments: [
+          { author: '静内萤火', content: '三楼夕阳超绝！下次带相机去拍一张～' },
+          { author: '咖啡续命中', content: '鹦川老师今天也辛苦了，下课后还一直在批改作业。' },
         ],
       },
     ],
@@ -255,7 +285,13 @@
     pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
 
     // 微博子状态（高还原原生微博）
-    weiboData: loadJSON(STORAGE_KEY_WEIBO, defaultWeibo),
+    weiboData: (() => {
+      const loaded = loadJSON(STORAGE_KEY_WEIBO, defaultWeibo);
+      if (loaded && Array.isArray(loaded.posts) && loaded.posts.length === 1 && loaded.posts[0]?.id === 'wb_init_1') {
+        return JSON.parse(JSON.stringify(defaultWeibo));
+      }
+      return loaded;
+    })(),
     weiboLoading: false,
     weiboReactingId: null,
     weiboTab: 'recommend', // follow | recommend | hot
@@ -277,6 +313,8 @@
     presetNames: [],
     presetEntries: [],
     presetLoadStatus: '',
+    fetchedModels: [],
+    modelFetchStatus: '',
 
     // 副 API 设置
     config: Object.assign({}, defaultConfig, loadJSON(STORAGE_KEY_CFG, {})),
@@ -911,7 +949,47 @@
     })).filter(m => m.content);
   }
 
-  // ==================== 4. 副 API 请求层（支持 Function Calling 工具调用 + 主 API 回退） ====================
+  // ==================== 4. 副 API 请求层（支持模型拉取 + Function Calling 工具调用 + 主 API 回退） ====================
+  async function fetchSubApiModels(baseUrlInput, apiKeyInput) {
+    const rawUrl = String(baseUrlInput || '').trim();
+    const rawKey = String(apiKeyInput || '').trim();
+    if (!rawUrl) {
+      state.modelFetchStatus = '⚠ 请先填写副 API 接口地址';
+      render();
+      return;
+    }
+    state.modelFetchStatus = '正在读取模型列表...';
+    render();
+    try {
+      const cleanBase = rawUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '');
+      const modelsUrl = cleanBase.endsWith('/models') ? cleanBase : cleanBase + '/models';
+      const headers = {};
+      if (rawKey) headers.Authorization = `Bearer ${rawKey}`;
+      const resp = await fetch(modelsUrl, { method: 'GET', headers });
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '');
+        throw new Error(`HTTP ${resp.status} ${errText.slice(0, 100)}`);
+      }
+      const data = await resp.json();
+      let list = [];
+      if (Array.isArray(data?.data)) {
+        list = data.data.map(m => String(m?.id || m?.name || '').trim());
+      } else if (Array.isArray(data?.models)) {
+        list = data.models.map(m => String(m?.id || m?.name || '').replace(/^models\//, '').trim());
+      } else if (Array.isArray(data)) {
+        list = data.map(m => (typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').trim()));
+      }
+      const unique = Array.from(new Set(list.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      if (!unique.length) throw new Error('接口未返回可用模型列表');
+      state.fetchedModels = unique;
+      if (!state.config.model) state.config.model = unique[0];
+      state.modelFetchStatus = `✓ 已读取 ${unique.length} 个模型，可在下方直接选择`;
+    } catch (e) {
+      state.modelFetchStatus = '读取失败：' + e.message;
+    }
+    render();
+  }
+
   async function callSubApi(systemPrompt, userPrompt, toolSpec = null, usePreset = false) {
     const { apiBaseUrl, apiKey, model, temperature, useToolCalling, customSystemPrompt } = state.config;
     const finalSystem = customSystemPrompt && customSystemPrompt.trim()
@@ -1285,17 +1363,29 @@
       ]);
       const parsed = parseGameTime();
 
-      const systemPrompt = `你是校园微博/论坛内容生成器。请根据当前世界时间、人设与最新正文剧情，生成 3 条贴合校园日常与剧情氛围的微博/匿名论坛帖子（可包含角色本人发帖、小跟班八卦或匿名墙吃瓜）。
+      const charStates = FIXED_CHAR_NAMES
+        .map(name => {
+          const rec = getCharRecord(name);
+          if (!rec) return null;
+          return `- ${name}：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
+        })
+        .filter(Boolean)
+        .join('\n');
+
+      const systemPrompt = `你是校园微博/论坛内容生成器。请根据当前世界时间、角色人设、MVU数值状态与最新正文剧情，生成 3 条贴合校园日常与剧情氛围的微博动态。
+【重要要求】
+1. 不要全是无关路人！每次生成的 3 条帖子中，至少 1~2 条应由世界书里登场的角色本人发帖（例如静内萤火、日高舞夜、鹦川流衣、丰乡沙流、富川紫云、田浦汐见，或世界书/剧情中的其他具名角色），评论区也应有世界书角色亲自下场互动，口吻必须严格符合各自人设及当前好感度/催眠状态。
+2. 普通校友或校园网友发帖/评论时，必须使用自然真实的网名（例如「早八必睡星人」「天台吹风的猫」「食堂抢不到炸鸡」「糖分补给站」等），严禁使用「路人甲」「学生乙」「匿名同学」「校园路人」这类生硬代称。
 必须严格输出合法 JSON 数组（不要加 markdown 代码块或多余说明），格式如下：
 [
   {
-    "author": "发帖人昵称或角色名",
-    "tag": "校园匿名墙/学生会动态/日常吐槽等",
+    "author": "世界书角色本名 或 自然的校园网友网名",
+    "tag": "校园日常/学生会动态/学园树洞等",
     "time": "HH:MM",
     "content": "帖子正文",
     "likes": 18,
     "comments": [
-      { "author": "评论人", "content": "评论内容" }
+      { "author": "世界书角色本名 或 自然的网友网名", "content": "评论内容" }
     ]
   }
 ]`;
@@ -1303,10 +1393,11 @@
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
         `【当前地点】${state.statData?.世界?.当前地点 || '学园'}`,
+        charStates ? `【角色当前数值状态】\n${charStates}` : '',
         acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
-        loreCtx ? `【世界书参考】\n${loreCtx.slice(0, 1500)}` : '',
+        loreCtx ? `【世界书参考】\n${loreCtx.slice(0, 1800)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
-        topicHint ? `请围绕热搜话题「${topicHint}」生成 3 条新的校园微博动态，正文带 #${topicHint}# 标签。` : `请生成 3 条新的校园微博动态，可自然带有 #话题# 标签。`,
+        topicHint ? `请围绕热搜话题「${topicHint}」生成 3 条新的校园微博动态（包含世界书角色亲自发帖/评论以及真实网名的校友互动），正文带 #${topicHint}# 标签。` : `请生成 3 条新的校园微博动态（包含世界书角色亲自发帖/评论以及真实网名的校友互动），可自然带有 #话题# 标签。`,
       ]
         .filter(Boolean)
         .join('\n\n');
@@ -1421,20 +1512,26 @@
 
       const systemPrompt =
         triggerType === 'post'
-          ? `你是校园微博互动生成器。主角（我）刚刚发了一条校园微博，请结合当前剧情、角色好感度/催眠状态与人设，生成 2~4 条自然真实的评论（可以是熟悉的角色本人、跟班或普通校友/路人）。
+          ? `你是校园微博互动生成器。主角（我）刚刚发了一条校园微博，请结合当前剧情、角色好感度/催眠状态与世界书人设，生成 2~4 条自然真实的评论。
+【重要要求】
+1. 优先让世界书里登场的角色（如静内萤火、日高舞夜、鹦川流衣、丰乡沙流、富川紫云、田浦汐见或剧情中的其他具名角色）亲自来评论互动，口吻严格贴合其性格及当前对主角的好感度/催眠状态。
+2. 如需普通校友评论，必须使用自然真实的网名（如「糖分补给站」「早八必睡星人」等），严禁使用「路人甲」「校园路人」「学生乙」等生硬称呼。
 必须严格输出合法 JSON 对象（不要加 markdown 代码块或多余说明），格式如下：
 {
   "addLikes": 5,
   "comments": [
-    { "author": "角色名或校园网友昵称", "content": "评论内容" }
+    { "author": "世界书角色本名 或 自然的网友网名", "content": "评论内容" }
   ]
 }`
-          : `你是校园微博评论回复生成器。主角（我）刚刚在「${post.author}」的微博下发表了评论，请结合当前剧情、角色好感度/催眠状态与人设，生成 1~3 条自然真实的后续回复（优先由原博作者「${post.author}」或其他相关角色/校友回复）。
+          : `你是校园微博评论回复生成器。主角（我）刚刚在「${post.author}」的微博下发表了评论，请结合当前剧情、角色好感度/催眠状态与世界书人设，生成 1~3 条自然真实的后续回复。
+【重要要求】
+1. 优先由原博作者「${post.author}」以及相关的世界书角色（如静内萤火、日高舞夜、鹦川流衣等）亲自回复互动，口吻严格贴合各自人设与当前对主角的关系。
+2. 普通校友回复时必须使用自然真实的网名，严禁使用「路人甲」「校园路人」「学生乙」等生硬称呼。
 必须严格输出合法 JSON 对象（不要加 markdown 代码块或多余说明），格式如下：
 {
   "addLikes": 1,
   "comments": [
-    { "author": "角色名或校园网友昵称", "content": "回复内容" }
+    { "author": "世界书角色本名 或 自然的网友网名", "content": "回复内容" }
   ]
 }`;
 
@@ -3422,7 +3519,19 @@
           <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
 
           <label class="field-label">模型名称</label>
-          <input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">
+          <div class="input-row">
+            <input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">
+            <button class="btn-sm" data-fetch-models="1">读取模型</button>
+          </div>
+          ${state.modelFetchStatus ? `<div style="margin-top:5px;font-size:11px;color:#ffdf85;">${esc(state.modelFetchStatus)}</div>` : ''}
+          ${
+            state.fetchedModels.length
+              ? `<select id="cfg-model-select" class="text-input" style="margin-top:6px;padding:7px 8px;">
+                  <option value="">-- 从已读取的 ${state.fetchedModels.length} 个模型中选择 --</option>
+                  ${state.fetchedModels.map(m => `<option value="${esc(m)}" ${cfg.model === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                </select>`
+              : ''
+          }
 
           <label class="field-label">读取最近正文楼层数</label>
           <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 8}">
@@ -3707,11 +3816,20 @@
     const isHome = state.activeApp === 'home';
     const isWechat = state.activeApp === 'chat';
     const isWeibo = state.activeApp === 'weibo';
+    const prevScreen = shadow.getElementById('st-android-screen');
+    const prevApp = prevScreen?.dataset?.app || '';
+    const prevWbTab = prevScreen?.dataset?.wbTab || '';
+    const prevScroll = {
+      screenBody: shadow.querySelector('.screen-body')?.scrollTop || 0,
+      wbFeed: shadow.querySelector('.wb-feed')?.scrollTop || 0,
+      wxScroll: shadow.querySelector('.wx-scroll')?.scrollTop || 0,
+    };
+
     const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : '';
     const bodyCls = isHome ? 'home-mode' : isWechat || isWeibo ? 'full-app-mode' : '';
     rootEl.innerHTML = `
       <div id="st-phone-win" class="phone-window">
-        <div id="st-android-screen" class="android-screen ${screenCls}">
+        <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}">
           <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动窗口">
             <span>${esc(parsed.timeStr)}</span>
             <div class="sys-drag-pill"></div>
@@ -3736,6 +3854,41 @@
     if (isHome) applyHomeWallpaper(screenEl);
     applyElementPos(winEl, 'winX', 'winY', (vw, w) => Math.round((vw - w) / 2), (vh, h) => Math.round((vh - h) / 2));
     makeDraggable(barEl, winEl, 'winX', 'winY');
+
+    // 保留同页面滚动位置，防止点击微博评论/点赞或开关设置时跳回顶部
+    if (prevApp === state.activeApp) {
+      const sb = shadow.querySelector('.screen-body');
+      if (sb && prevScroll.screenBody > 0) sb.scrollTop = prevScroll.screenBody;
+      const wxf = shadow.querySelector('.wx-scroll');
+      if (wxf && prevScroll.wxScroll > 0) wxf.scrollTop = prevScroll.wxScroll;
+      if (prevWbTab === (state.weiboBottomTab + '_' + state.weiboTab)) {
+        const wbf = shadow.querySelector('.wb-feed');
+        if (wbf && prevScroll.wbFeed > 0) wbf.scrollTop = prevScroll.wbFeed;
+      }
+    }
+
+    // 微博评论输入框不触发滚顶聚焦 + 回车发送
+    const wbCmtInput = shadow.getElementById('st-wb-cmt-input');
+    if (wbCmtInput) {
+      try { wbCmtInput.focus({ preventScroll: true }); } catch {}
+      wbCmtInput.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          shadow.querySelector('[data-wb-cmt-send]')?.click();
+        }
+      });
+    }
+
+    // 绑定副 API 模型下拉框同步到输入框
+    const modelSel = shadow.getElementById('cfg-model-select');
+    if (modelSel) {
+      modelSel.addEventListener('change', () => {
+        if (!modelSel.value) return;
+        const modelInp = shadow.getElementById('cfg-model');
+        if (modelInp) modelInp.value = modelSel.value;
+        state.config.model = modelSel.value;
+      });
+    }
 
     // 微信聊天室自动滚到底部 + 回车发送
     const wxMsgArea = shadow.getElementById('st-wx-msg-area');
@@ -3920,7 +4073,7 @@
 
   shadow.addEventListener('click', async e => {
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test]'
     );
 
     if (!target) {
@@ -4187,6 +4340,16 @@
         await refreshTavernPresets(state.config.tavernPresetName || 'in_use');
       }
       render();
+      return;
+    }
+    if (target.dataset.fetchModels) {
+      const curUrl = shadow.getElementById('cfg-url')?.value.trim() || '';
+      const curKey = shadow.getElementById('cfg-key')?.value.trim() || '';
+      const curModel = shadow.getElementById('cfg-model')?.value.trim() || '';
+      state.config.apiBaseUrl = curUrl;
+      state.config.apiKey = curKey;
+      if (curModel) state.config.model = curModel;
+      await fetchSubApiModels(curUrl, curKey);
       return;
     }
     if (target.dataset.loadPresets) {
