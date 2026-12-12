@@ -25,6 +25,51 @@
   const STORAGE_KEY_POS = 'st_android_phone_pos_v2';
   const STORAGE_KEY_STICKERS = 'st_android_phone_stickers_v1';
   const STORAGE_KEY_AVATARS = 'st_android_phone_avatars_v1';
+  const IDB_MEDIA_DB = 'st_android_phone_media_db_v1';
+  const IDB_MEDIA_STORE = 'kv';
+
+  function openMediaDb() {
+    return new Promise((resolve, reject) => {
+      try {
+        const idb = (window.parent && window.parent.indexedDB) || window.indexedDB;
+        if (!idb) return reject(new Error('当前浏览器不支持 IndexedDB'));
+        const req = idb.open(IDB_MEDIA_DB, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_MEDIA_STORE)) db.createObjectStore(IDB_MEDIA_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('打开 IndexedDB 失败'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  async function idbGet(key) {
+    try {
+      const db = await openMediaDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_MEDIA_STORE, 'readonly');
+        const req = tx.objectStore(IDB_MEDIA_STORE).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function idbSet(key, value) {
+    const db = await openMediaDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_MEDIA_STORE, 'readwrite');
+      tx.objectStore(IDB_MEDIA_STORE).put(value, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || new Error('写入 IndexedDB 失败'));
+      tx.onabort = () => reject(tx.error || new Error('写入 IndexedDB 中止'));
+    });
+  }
 
   const parentWin = window.parent || window;
   const parentDoc = parentWin.document || document;
@@ -1198,10 +1243,51 @@
     if (changed) saveChatData();
   }
 
+  async function saveStickersToStorage() {
+    try {
+      await idbSet('stickers', state.stickers);
+      // 迁移成功后清理 localStorage 里的旧大体积表情副本，释放 5MB 配额给酒馆与聊天记录
+      try { localStorage.removeItem(STORAGE_KEY_STICKERS); } catch {}
+      return { ok: true, backend: 'IndexedDB' };
+    } catch (idbErr) {
+      try {
+        localStorage.setItem(STORAGE_KEY_STICKERS, JSON.stringify(state.stickers));
+        return { ok: true, backend: 'localStorage' };
+      } catch (lsErr) {
+        return { ok: false, error: lsErr?.message || idbErr?.message || '存储失败' };
+      }
+    }
+  }
+
+  async function hydrateStickersFromIdb() {
+    const saved = await idbGet('stickers');
+    if (Array.isArray(saved) && saved.length) {
+      state.stickers = saved;
+      if (state.isOpen) render();
+      return;
+    }
+    if (Array.isArray(state.stickers) && state.stickers.length) {
+      await saveStickersToStorage();
+    }
+  }
+
   function findStickerByNote(noteQuery) {
     const q = String(noteQuery || '').trim();
     if (!q || !state.stickers.length) return null;
     return state.stickers.find(s => s.note.trim() === q) || state.stickers.find(s => s.note.includes(q) || q.includes(s.note)) || null;
+  }
+
+  function resolveStickerUrl(msg) {
+    if (!msg) return '';
+    if (msg.stickerId) {
+      const byId = state.stickers.find(s => s.id === msg.stickerId);
+      if (byId?.url) return byId.url;
+    }
+    if (msg.stickerNote) {
+      const byNote = findStickerByNote(msg.stickerNote);
+      if (byNote?.url) return byNote.url;
+    }
+    return msg.stickerUrl || '';
   }
 
   function pushParsedReplyMessages(session, sender, rawText, timeStr, replyLines) {
@@ -1224,7 +1310,8 @@
       if (kind === '表情') {
         const stk = findStickerByNote(payload);
         if (stk) {
-          session.messages.push({ sender, isMe: false, type: 'sticker', text: `[表情:${stk.note}]`, stickerUrl: stk.url, stickerNote: stk.note, time: timeStr });
+          const lightUrl = String(stk.url || '').startsWith('data:') ? '' : stk.url;
+          session.messages.push({ sender, isMe: false, type: 'sticker', text: `[表情:${stk.note}]`, stickerId: stk.id, stickerUrl: lightUrl, stickerNote: stk.note, time: timeStr });
           replyLines.push(`${sender}: [表情:${stk.note}]`);
         } else {
           session.messages.push({ sender, isMe: false, type: 'text', text: `[表情:${payload}]`, time: timeStr });
@@ -1264,7 +1351,7 @@
     const parsed = parseGameTime();
     session.messages.push(
       stickerObj
-        ? { sender: '我', isMe: true, type: 'sticker', text: cleanInput, stickerUrl: stickerObj.url, stickerNote: stickerObj.note, time: parsed.timeStr, unsynced: true }
+        ? { sender: '我', isMe: true, type: 'sticker', text: cleanInput, stickerId: stickerObj.id, stickerUrl: String(stickerObj.url || '').startsWith('data:') ? '' : stickerObj.url, stickerNote: stickerObj.note, time: parsed.timeStr, unsynced: true }
         : { sender: '我', isMe: true, type: 'text', text: cleanInput, time: parsed.timeStr, unsynced: true }
     );
     state.chatStickerOpen = false;
@@ -2321,8 +2408,8 @@
       const isWebp = mime === 'image/webp' || name.endsWith('.webp');
       const isPng = mime === 'image/png' || name.endsWith('.png');
 
-      if (preserveGif && isGif && file.size > 2.5 * 1024 * 1024) {
-        reject(new Error('GIF 体积超过 2.5MB，请压缩后上传或直接粘贴图片链接 (URL)'));
+      if (preserveGif && isGif && file.size > 12 * 1024 * 1024) {
+        reject(new Error('单张 GIF 超过 12MB，请适当压缩或粘贴图床链接 (URL)'));
         return;
       }
 
@@ -2330,7 +2417,7 @@
       reader.onerror = () => reject(new Error('读取图片失败'));
       reader.onload = () => {
         // GIF 动态图（及小体积动态 WebP）直接保留原始 DataURL，绝不经 Canvas 压成静态图
-        if (preserveGif && (isGif || (isWebp && file.size <= 1.2 * 1024 * 1024))) {
+        if (preserveGif && (isGif || (isWebp && file.size <= 6 * 1024 * 1024))) {
           resolve(String(reader.result || ''));
           return;
         }
@@ -2928,9 +3015,10 @@
               const voiceDur = Number(m.duration) || 4;
               const voiceW = Math.min(194, Math.max(78, 66 + voiceDur * 6));
               const voiceWaveSvg = `<svg class="wx-voice-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M9.5 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M13 6a8.5 8.5 0 0 1 0 12"/></svg>`;
+              const resolvedStkUrl = m.type === 'sticker' ? resolveStickerUrl(m) : '';
               const contentHtml =
-                m.type === 'sticker' && m.stickerUrl
-                  ? `<img class="wx-sticker-img" src="${esc(m.stickerUrl)}" alt="${esc(m.stickerNote || '表情')}" title="${esc(m.stickerNote || '')}">`
+                m.type === 'sticker' && resolvedStkUrl
+                  ? `<img class="wx-sticker-img" src="${esc(resolvedStkUrl)}" alt="${esc(m.stickerNote || '表情')}" title="${esc(m.stickerNote || '')}">`
                   : isVoice
                     ? `<button type="button" class="wx-bubble ${m.isMe ? 'me' : 'other'} wx-voice-btn ${isPlaying ? 'wx-voice-playing' : ''}" style="width:${voiceW}px;" data-play-voice="${idx}" title="点击播放语音并展开转文字">
                          ${voiceWaveSvg}<span class="wx-voice-dur">${voiceDur}"</span>
@@ -5327,18 +5415,22 @@
         if (!note || !finalUrl) { state.apiTestStatus = '请填写表情备注，并提供图片链接或上传本地图片'; render(); return; }
         const newItem = { id: 'stk_' + Date.now(), url: finalUrl, note };
         state.stickers.unshift(newItem);
-        try {
-          localStorage.setItem(STORAGE_KEY_STICKERS, JSON.stringify(state.stickers));
+        const res = await saveStickersToStorage();
+        if (res.ok) {
           state.stickerPendingDataUrl = '';
           state.stickerPendingNote = '';
-          state.apiTestStatus = `已添加表情「${note}」`;
-        } catch (err) {
+          state.apiTestStatus = `已添加表情「${note}」（已存入大容量 ${res.backend}）`;
+        } else {
           state.stickers.shift();
-          state.apiTestStatus = '保存失败：浏览器本地存储空间已满，请压缩 GIF 体积或改填图床 URL';
+          state.apiTestStatus = `保存失败：${res.error || '存储空间不足'}`;
         }
         render(); return;
       }
-      if (target.dataset.delSticker) { state.stickers = state.stickers.filter(s => s.id !== target.dataset.delSticker); saveJSON(STORAGE_KEY_STICKERS, state.stickers); render(); return; }
+      if (target.dataset.delSticker) {
+        state.stickers = state.stickers.filter(s => s.id !== target.dataset.delSticker);
+        await saveStickersToStorage();
+        render(); return;
+      }
       if (target.dataset.resetCurrentSave) {
         if (!uiConfirm('确定重置当前存档的微信聊天记录、自定义好友/群聊和微博动态，并删除角色主世界书中的旧私聊条目吗？\n（不会重置头像、表情包、副 API 和提示词）')) return;
         releaseInputLock();
@@ -5469,6 +5561,7 @@
     uiMounted = true;
     bindUiDocumentEvents();
     render();
+    void hydrateStickersFromIdb();
     void boot();
   }
 
