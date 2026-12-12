@@ -24,6 +24,7 @@
   const STORAGE_KEY_WEIBO = 'st_android_phone_weibo_v1';
   const STORAGE_KEY_POS = 'st_android_phone_pos_v2';
   const STORAGE_KEY_STICKERS = 'st_android_phone_stickers_v1';
+  const STORAGE_KEY_AVATARS = 'st_android_phone_avatars_v1';
 
   const parentWin = window.parent || window;
   const parentDoc = parentWin.document || document;
@@ -187,6 +188,7 @@
     useTavernPreset: false,
     tavernPresetName: 'in_use',
     selectedPresetPromptIds: [], // 空数组表示默认带上该预设中所有已启用的有效条目
+    appOrder: ['calendar', 'characters', 'timetable', 'chat', 'weibo', 'settings'],
   };
 
   const defaultChats = {
@@ -263,9 +265,11 @@
     weiboCommentTarget: null,
     weiboFollowed: ['日高舞夜', '鹦川流衣', '静内萤火', '丰乡沙流', '富川紫云', '田浦汐见'],
 
-    // 聊天表情包与设置分页
+    // 聊天表情包、自定义头像与聊天设置面板
     stickers: loadJSON(STORAGE_KEY_STICKERS, []),
+    avatars: loadJSON(STORAGE_KEY_AVATARS, {}), // { '日高舞夜': 'data:...', '我': 'https://...' }
     chatStickerOpen: false,
+    chatSettingsOpen: false,
     chatSearch: '',
     settingsTab: 'appearance', // appearance | stickers | api
     stickerPendingDataUrl: '',
@@ -377,9 +381,68 @@
     return [];
   }
 
-  // 清理 EJS 模板语法与变量标签（防止主 API 的 ST-Prompt-Template 编译报错，也避免废代码污染副 API）
+  // 轻量级 MVU-EJS 求值器：在截断世界书前，先根据当前 MVU 变量（好感度/催眠深度等）真实解析 <% ... %> 条件分支！
+  function resolveMvuVar(pathStr, defaultOrOpts = undefined) {
+    const fallback =
+      defaultOrOpts && typeof defaultOrOpts === 'object' && 'defaults' in defaultOrOpts
+        ? defaultOrOpts.defaults
+        : defaultOrOpts;
+    const cleanPath = String(pathStr || '').trim().replace(/^stat_data\./, '');
+    if (!cleanPath || !state.statData) return fallback;
+    const parts = cleanPath.split('.');
+    let cur = state.statData;
+    for (const key of parts) {
+      if (cur && typeof cur === 'object' && key in cur) {
+        cur = cur[key];
+      } else if (cur && cur.其他角色 && key in cur.其他角色) {
+        cur = cur.其他角色[key];
+      } else {
+        return fallback;
+      }
+    }
+    return cur !== undefined && cur !== null ? cur : fallback;
+  }
+
+  function evalMvuEjs(raw) {
+    const text = String(raw ?? '');
+    if (!text.includes('<%')) return text;
+    try {
+      // 将标准 EJS 模板编译为轻量执行函数（支持 <%_ ... _%>, <% ... %>, <%= ... %>, <%- ... %>）
+      let code = 'let __out = "";\n';
+      const re = /<%([_=-]?)([\s\S]*?)([_-]?)%>/g;
+      let lastIndex = 0;
+      let match;
+      while ((match = re.exec(text)) !== null) {
+        const chunk = text.slice(lastIndex, match.index);
+        if (chunk) code += `__out += ${JSON.stringify(chunk)};\n`;
+        const flag = match[1];
+        const body = match[2];
+        if (flag === '=' || flag === '-') {
+          code += `__out += (${body.trim()}) ?? "";\n`;
+        } else {
+          code += `${body}\n`;
+        }
+        lastIndex = re.lastIndex;
+      }
+      const tail = text.slice(lastIndex);
+      if (tail) code += `__out += ${JSON.stringify(tail)};\n`;
+      code += 'return __out;';
+
+      const getvar = (p, def) => resolveMvuVar(p, def);
+      const getVar = getvar;
+      const fn = new Function('getvar', 'getVar', 'stat_data', 'Math', 'Number', 'String', 'Boolean', code);
+      const evaluated = fn(getvar, getVar, state.statData || {}, Math, Number, String, Boolean);
+      return String(evaluated ?? '');
+    } catch (err) {
+      console.warn('[AndroidPhone] EJS 条目本地求值回退清洗:', err.message);
+      return text;
+    }
+  }
+
+  // 先求值 EJS 条件分支，再清理残留标签（确保读到当前好感度对应人设，且绝不会让主 API 报 EJS 错）
   function sanitizePromptText(raw) {
-    return String(raw ?? '')
+    const evaluated = evalMvuEjs(raw);
+    return String(evaluated ?? '')
       .replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>/gi, '')
       .replace(/<status_bar>[\s\S]*?<\/status_bar>/gi, '')
       .replace(/<%[\s\S]*?%>/g, '')
@@ -596,7 +659,7 @@
     const rows = await loadAllCharLorebookEntries();
     if (!rows.length) return { personaCtx: '', memoryCtx: '', hitCount: 0 };
 
-    const skipTitleRe = /(ejs|变量|格式|系统规则|提示词|模板|mvu|updatevariable|taverndb-acu-customexport)/i;
+    const skipTitleRe = /(变量更新|格式规范|系统规则|提示词模板|mvu|updatevariable|taverndb-acu-customexport)/i;
     const chatTitleRe = /聊天记录|通讯记录|微信记录/;
     const parsed = parseGameTime();
     const world = state.statData?.世界 || {};
@@ -2105,6 +2168,22 @@
       max-width: 124px; max-height: 124px; border-radius: 8px; display: block;
       background: rgba(255, 255, 255, 0.65); box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
+    .wx-msg-wrap { display: flex; align-items: center; gap: 5px; }
+    .wx-msg-row.me .wx-msg-wrap { flex-direction: row-reverse; }
+    .wx-msg-del {
+      border: none; background: rgba(0, 0, 0, 0.08); color: #888;
+      width: 18px; height: 18px; border-radius: 50%; font-size: 11px; line-height: 18px;
+      cursor: pointer; opacity: 0.45; transition: opacity 0.15s, background 0.15s; flex-shrink: 0;
+    }
+    .wx-msg-row:hover .wx-msg-del, .wx-msg-del:active { opacity: 1; background: rgba(239, 68, 68, 0.18); color: #dc2626; }
+    .wx-avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+    .wx-row-del {
+      border: none; background: transparent; color: #bbb; width: 24px; height: 24px;
+      border-radius: 6px; font-size: 13px; cursor: pointer; flex-shrink: 0;
+    }
+    .wx-row-del:hover { background: #FEE2E2; color: #DC2626; }
+    .app-tile.dragging { opacity: 0.45; transform: scale(0.92); }
+    .app-tile.drop-target .app-icon { outline: 2.5px solid #ffdf85; transform: scale(1.08); }
     .wx-sync-tip { text-align: center; font-size: 11px; color: #07C160; padding: 4px 10px; background: #EDEDED; flex-shrink: 0; }
     .wx-sticker-drawer {
       flex-shrink: 0; max-height: 168px; overflow-y: auto; background: #F7F7F7;
@@ -2310,16 +2389,29 @@
     return palette[h];
   }
 
+  function renderPersonAvatar(name, cls = 'wx-avatar') {
+    const custom = state.avatars?.[name];
+    if (custom) {
+      return `<div class="${cls}" style="background:transparent;overflow:hidden;"><img class="wx-avatar-img" src="${esc(custom)}" alt="${esc(name)}"></div>`;
+    }
+    const bg = name === '我' ? '#3b82f6' : getCharColor(name);
+    return `<div class="${cls}" style="background:${bg};">${esc(String(name || '友')[0])}</div>`;
+  }
+
   function renderWxAvatar(session, small = false) {
     if (session.type === 'group') {
       const members = (session.members || []).slice(0, 4);
       const cells = members
-        .map(m => `<div class="wx-group-cell" style="background:${getCharColor(m)};">${esc(m[0] || '友')}</div>`)
+        .map(m => {
+          const custom = state.avatars?.[m];
+          return custom
+            ? `<div class="wx-group-cell" style="overflow:hidden;"><img class="wx-avatar-img" src="${esc(custom)}"></div>`
+            : `<div class="wx-group-cell" style="background:${getCharColor(m)};">${esc(m[0] || '友')}</div>`;
+        })
         .join('');
       return `<div class="wx-group-grid">${cells}</div>`;
     }
-    const cls = small ? 'wx-avatar-sm' : 'wx-avatar';
-    return `<div class="${cls}" style="background:${getCharColor(session.name)};">${esc(session.name[0] || '聊')}</div>`;
+    return renderPersonAvatar(session.name, small ? 'wx-avatar-sm' : 'wx-avatar');
   }
 
   // 压缩本地上传图片为轻量 DataURL（避免撑爆 localStorage）
@@ -2375,34 +2467,22 @@
         <span class="android-meta-pill">${esc(world.游戏模式 || '自由模式')}</span>
       </div>
 
-      <div class="app-grid">
-        <button class="app-tile" data-open-app="calendar">
-          <div class="app-icon ic-cal-dyn">
-            <span class="ic-cal-wk">${esc(parsed.weekday)}</span>
-            <span class="ic-cal-day">${parsed.day}</span>
-          </div>
-          <span class="app-name">日历</span>
-        </button>
-        <button class="app-tile" data-open-app="characters">
-          <div class="app-icon ic-char">${ICONS.characters}</div>
-          <span class="app-name">人物状态</span>
-        </button>
-        <button class="app-tile" data-open-app="timetable">
-          <div class="app-icon ic-table">${ICONS.timetable}</div>
-          <span class="app-name">课程表</span>
-        </button>
-        <button class="app-tile" data-open-app="chat">
-          <div class="app-icon ic-chat">${ICONS.wechat}</div>
-          <span class="app-name">微信</span>
-        </button>
-        <button class="app-tile" data-open-app="weibo">
-          <div class="app-icon ic-weibo">${ICONS.weibo}</div>
-          <span class="app-name">微博</span>
-        </button>
-        <button class="app-tile" data-open-app="settings">
-          <div class="app-icon ic-set">${ICONS.settings}</div>
-          <span class="app-name">设置</span>
-        </button>
+      <div id="st-app-grid" class="app-grid">
+        ${(() => {
+          const catalog = {
+            calendar: `<button class="app-tile" data-app-id="calendar" data-open-app="calendar"><div class="app-icon ic-cal-dyn"><span class="ic-cal-wk">${esc(parsed.weekday)}</span><span class="ic-cal-day">${parsed.day}</span></div><span class="app-name">日历</span></button>`,
+            characters: `<button class="app-tile" data-app-id="characters" data-open-app="characters"><div class="app-icon ic-char">${ICONS.characters}</div><span class="app-name">人物状态</span></button>`,
+            timetable: `<button class="app-tile" data-app-id="timetable" data-open-app="timetable"><div class="app-icon ic-table">${ICONS.timetable}</div><span class="app-name">课程表</span></button>`,
+            chat: `<button class="app-tile" data-app-id="chat" data-open-app="chat"><div class="app-icon ic-chat">${ICONS.wechat}</div><span class="app-name">微信</span></button>`,
+            weibo: `<button class="app-tile" data-app-id="weibo" data-open-app="weibo"><div class="app-icon ic-weibo">${ICONS.weibo}</div><span class="app-name">微博</span></button>`,
+            settings: `<button class="app-tile" data-app-id="settings" data-open-app="settings"><div class="app-icon ic-set">${ICONS.settings}</div><span class="app-name">设置</span></button>`,
+          };
+          const defaultOrder = ['calendar', 'characters', 'timetable', 'chat', 'weibo', 'settings'];
+          const order = Array.isArray(state.config.appOrder) && state.config.appOrder.length === defaultOrder.length
+            ? state.config.appOrder
+            : defaultOrder;
+          return order.map(id => catalog[id] || '').join('');
+        })()}
       </div>
 
       <div class="home-spacer"></div>
@@ -2496,7 +2576,7 @@
             const stage = getDepthStage(depth);
             return `
               <div class="char-card" data-select-char="${esc(m.name)}">
-                <div class="avatar" style="background:${m.color};">${esc(m.avatar)}</div>
+                ${state.avatars?.[m.name] ? `<div class="avatar" style="overflow:hidden;background:transparent;"><img class="wx-avatar-img" src="${esc(state.avatars[m.name])}"></div>` : `<div class="avatar" style="background:${m.color};">${esc(m.avatar)}</div>`}
                 <div class="char-meta">
                   <div class="char-name-row">
                     <span>${esc(m.name)} <span class="pill-tag" style="margin-left:4px;">${esc(m.tag)}</span></span>
@@ -2720,6 +2800,71 @@
         return renderChat();
       }
       const title = session.type === 'group' ? `${session.name}(${session.members.length})` : session.name;
+
+      // 微信聊天信息 / 个性化设置子页（改对方头像、改我方头像、改聊天背景、清空/删除会话）
+      if (state.chatSettingsOpen) {
+        const targetPerson = session.type === 'single' ? session.name : '';
+        return `
+          <div class="wx-app">
+            <div class="wx-header">
+              <button class="wx-icon-btn" data-wx-settings="0">${ICONS.back}</button>
+              <div class="wx-header-title">聊天详情</div>
+              <div style="width:32px;"></div>
+            </div>
+            <div class="wx-scroll-gray">
+              <div class="wx-form-box">
+                ${
+                  targetPerson
+                    ? `<div class="wx-form-card">
+                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                          ${renderPersonAvatar(targetPerson, 'wx-avatar')}
+                          <div>
+                            <div style="font-size:14px;font-weight:600;">${esc(targetPerson)} 的头像</div>
+                            <div style="font-size:11px;color:#888;">全局同步到微信列表、群聊与人物页</div>
+                          </div>
+                        </div>
+                        <div style="display:flex;gap:6px;margin-bottom:6px;">
+                          <input id="wx-ava-url" class="wx-form-input" placeholder="粘贴头像图片 URL" value="${esc(state.avatars?.[targetPerson] && !state.avatars[targetPerson].startsWith('data:') ? state.avatars[targetPerson] : '')}">
+                          <button class="wx-send-btn" style="height:34px;font-size:12px;" data-wx-save-ava="${esc(targetPerson)}">应用</button>
+                        </div>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                          <input id="wx-ava-file" data-ava-target="${esc(targetPerson)}" type="file" accept="image/*" class="wx-form-input" style="padding:5px;font-size:12px;">
+                          ${state.avatars?.[targetPerson] ? `<button class="wx-ai-btn" style="height:32px;font-size:11.5px;border-color:#ccc;color:#666;background:#f5f5f5;" data-wx-reset-ava="${esc(targetPerson)}">重置</button>` : ''}
+                        </div>
+                      </div>`
+                    : ''
+                }
+
+                <div class="wx-form-card">
+                  <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                    ${renderPersonAvatar('我', 'wx-avatar')}
+                    <div style="font-size:14px;font-weight:600;">我的头像</div>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <input id="wx-my-ava-file" data-ava-target="我" type="file" accept="image/*" class="wx-form-input" style="padding:5px;font-size:12px;">
+                    ${state.avatars?.['我'] ? `<button class="wx-ai-btn" style="height:32px;font-size:11.5px;border-color:#ccc;color:#666;background:#f5f5f5;" data-wx-reset-ava="我">重置</button>` : ''}
+                  </div>
+                </div>
+
+                <div class="wx-form-card">
+                  <label class="wx-form-label" style="font-weight:600;color:#222;">当前聊天背景</label>
+                  <div style="display:flex;gap:6px;margin-bottom:6px;">
+                    <input id="wx-bg-url" class="wx-form-input" placeholder="粘贴聊天背景图片 URL" value="${esc(session.chatBg && !session.chatBg.startsWith('data:') ? session.chatBg : '')}">
+                    <button class="wx-send-btn" style="height:34px;font-size:12px;" data-wx-save-bg="${esc(session.id)}">应用</button>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <input id="wx-bg-file" data-bg-session="${esc(session.id)}" type="file" accept="image/*" class="wx-form-input" style="padding:5px;font-size:12px;">
+                    ${session.chatBg ? `<button class="wx-ai-btn" style="height:32px;font-size:11.5px;border-color:#ccc;color:#666;background:#f5f5f5;" data-wx-reset-bg="${esc(session.id)}">默认底色</button>` : ''}
+                  </div>
+                </div>
+
+                <button class="wx-primary-btn" style="background:#FFFFFF;color:#333;border:1px solid #DFDFDF;" data-chat-clear="${esc(session.id)}">清空当前聊天记录</button>
+                <button class="wx-primary-btn" style="background:#FFFFFF;color:#DC2626;border:1px solid #FECACA;" data-chat-delete-session="${esc(session.id)}">${session.type === 'group' ? '删除并退出群聊' : '删除该聊天会话'}</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
       const msgsHtml = session.messages.length
         ? session.messages
             .map((m, idx) => {
@@ -2731,16 +2876,19 @@
               return `
                 ${showTime && m.time ? `<div class="wx-time-chip">${esc(m.time)}</div>` : ''}
                 <div class="wx-msg-row ${m.isMe ? 'me' : 'other'}">
-                  <div class="wx-avatar-sm" style="background:${m.isMe ? '#3b82f6' : getCharColor(m.sender)};">${esc(m.isMe ? '我' : m.sender[0] || '友')}</div>
+                  ${renderPersonAvatar(m.isMe ? '我' : m.sender, 'wx-avatar-sm')}
                   <div class="wx-msg-col">
                     ${!m.isMe && session.type === 'group' ? `<div class="wx-sender-name">${esc(m.sender)}</div>` : ''}
-                    ${contentHtml}
+                    <div class="wx-msg-wrap">
+                      ${contentHtml}
+                      <button class="wx-msg-del" data-del-msg="${idx}" title="删除此条消息">×</button>
+                    </div>
                   </div>
                 </div>`;
             })
             .join('')
         : `<div class="wx-time-chip">${esc(parsed.timeStr)}</div>
-           <div style="text-align:center;color:#999;font-size:12px;margin-top:8px;">已添加为好友，发条消息或表情包开始聊天吧</div>`;
+           <div style="text-align:center;color:#888;font-size:12px;margin-top:8px;background:rgba(255,255,255,0.65);padding:6px 10px;border-radius:8px;align-self:center;">发条消息或表情，再点「AI回复」开始聊天</div>`;
 
       const drawerHtml = state.chatStickerOpen
         ? `<div class="wx-sticker-drawer">
@@ -2768,7 +2916,7 @@
           <div class="wx-header">
             <button class="wx-icon-btn" data-chat-open="">${ICONS.back}</button>
             <div class="wx-header-title">${esc(title)}</div>
-            <button class="wx-icon-btn" data-chat-clear="${esc(session.id)}" title="清空记录" style="font-size:12px;color:#666;">清空</button>
+            <button class="wx-icon-btn" data-wx-settings="1" title="聊天详情（改头像/背景/清空）" style="font-size:18px;font-weight:700;letter-spacing:1px;">···</button>
           </div>
           <div id="st-wx-msg-area" class="wx-msg-area">
             ${msgsHtml}
@@ -2844,6 +2992,7 @@
                 </div>
                 <div class="wx-row-sub">${esc(preview)}</div>
               </div>
+              <button class="wx-row-del" data-chat-delete-session="${esc(c.id)}" title="删除此会话">×</button>
             </div>`;
         })
         .join('');
@@ -3454,7 +3603,119 @@
 
     // 微信聊天室自动滚到底部 + 回车发送
     const wxMsgArea = shadow.getElementById('st-wx-msg-area');
-    if (wxMsgArea) wxMsgArea.scrollTop = wxMsgArea.scrollHeight;
+    if (wxMsgArea) {
+      const curSess = state.chatData.contacts.find(c => c.id === state.activeChatId);
+      if (curSess?.chatBg) {
+        wxMsgArea.style.backgroundImage = `url('${curSess.chatBg.replace(/'/g, "\'")}')`;
+        wxMsgArea.style.backgroundSize = 'cover';
+        wxMsgArea.style.backgroundPosition = 'center';
+      }
+      wxMsgArea.scrollTop = wxMsgArea.scrollHeight;
+    }
+
+    // 绑定微信头像与聊天背景本地上传
+    ['wx-ava-file', 'wx-my-ava-file'].forEach(fid => {
+      const el = shadow.getElementById(fid);
+      if (!el) return;
+      el.addEventListener('change', async ev => {
+        const file = ev.target.files?.[0];
+        const person = el.dataset.avaTarget;
+        if (!file || !person) return;
+        try {
+          state.avatars[person] = await compressImageFile(file, 160, 0.85);
+          saveJSON(STORAGE_KEY_AVATARS, state.avatars);
+          render();
+        } catch (err) {
+          alert('头像上传失败：' + err.message);
+        }
+      });
+    });
+
+    const wxBgFile = shadow.getElementById('wx-bg-file');
+    if (wxBgFile) {
+      wxBgFile.addEventListener('change', async ev => {
+        const file = ev.target.files?.[0];
+        const sid = wxBgFile.dataset.bgSession;
+        const sess = state.chatData.contacts.find(c => c.id === sid);
+        if (!file || !sess) return;
+        try {
+          sess.chatBg = await compressImageFile(file, 640, 0.8);
+          saveJSON(STORAGE_KEY_CHAT, state.chatData);
+          render();
+        } catch (err) {
+          alert('聊天背景上传失败：' + err.message);
+        }
+      });
+    }
+
+    // 绑定主页 App 图标拖动交换位置（桌面鼠标 + 手机触屏均支持，短按正常打开）
+    const appGrid = shadow.getElementById('st-app-grid');
+    if (appGrid) {
+      let dragAppId = null;
+      let overAppId = null;
+      appGrid.querySelectorAll('.app-tile[data-app-id]').forEach(tile => {
+        tile.addEventListener('pointerdown', e => {
+          if (e.button && e.button !== 0) return;
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const pid = e.pointerId;
+          const srcId = tile.dataset.appId;
+          let dragging = false;
+
+          const onMove = ev => {
+            if (ev.pointerId !== pid) return;
+            if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 12) {
+              dragging = true;
+              dragAppId = srcId;
+              tile.classList.add('dragging');
+            }
+            if (!dragging) return;
+            appGrid.querySelectorAll('.app-tile').forEach(t => t.classList.remove('drop-target'));
+            const hit = shadow.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.app-tile[data-app-id]');
+            if (hit && hit.dataset.appId !== srcId) {
+              overAppId = hit.dataset.appId;
+              hit.classList.add('drop-target');
+            } else {
+              overAppId = null;
+            }
+          };
+
+          const onUp = ev => {
+            if (ev.pointerId !== pid) return;
+            parentWin.removeEventListener('pointermove', onMove);
+            parentWin.removeEventListener('pointerup', onUp);
+            parentWin.removeEventListener('pointercancel', onUp);
+            tile.classList.remove('dragging');
+            appGrid.querySelectorAll('.app-tile').forEach(t => t.classList.remove('drop-target'));
+
+            if (dragging) {
+              tile.dataset.justDragged = '1';
+              setTimeout(() => { delete tile.dataset.justDragged; }, 120);
+              if (dragAppId && overAppId && dragAppId !== overAppId) {
+                const defaultOrder = ['calendar', 'characters', 'timetable', 'chat', 'weibo', 'settings'];
+                const order = Array.isArray(state.config.appOrder) && state.config.appOrder.length === defaultOrder.length
+                  ? [...state.config.appOrder]
+                  : [...defaultOrder];
+                const i1 = order.indexOf(dragAppId);
+                const i2 = order.indexOf(overAppId);
+                if (i1 !== -1 && i2 !== -1) {
+                  [order[i1], order[i2]] = [order[i2], order[i1]];
+                  state.config.appOrder = order;
+                  saveJSON(STORAGE_KEY_CFG, state.config);
+                  render();
+                }
+              }
+            }
+            dragAppId = null;
+            overAppId = null;
+          };
+
+          parentWin.addEventListener('pointermove', onMove);
+          parentWin.addEventListener('pointerup', onUp);
+          parentWin.addEventListener('pointercancel', onUp);
+        });
+      });
+    }
     const wxInput = shadow.getElementById('st-chat-input');
     if (wxInput) {
       wxInput.addEventListener('keydown', async e => {
@@ -3523,7 +3784,7 @@
 
   shadow.addEventListener('click', async e => {
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test]'
     );
 
     if (!target) {
@@ -3539,7 +3800,9 @@
       return;
     }
     if (target.dataset.openApp) {
+      if (target.dataset.justDragged) return;
       state.activeApp = target.dataset.openApp;
+      state.chatSettingsOpen = false;
       state.selectedChar = null;
       state.chatModal = null;
       state.chatMenuOpen = false;
@@ -3601,9 +3864,73 @@
       render(); return;
     }
     if (target.dataset.chatModal !== undefined) { state.chatModal = target.dataset.chatModal || null; state.chatMenuOpen = false; render(); return; }
+    if (target.dataset.wxSettings !== undefined) {
+      state.chatSettingsOpen = target.dataset.wxSettings === '1';
+      render(); return;
+    }
+    if (target.dataset.delMsg !== undefined) {
+      const idx = Number(target.dataset.delMsg);
+      const session = state.chatData.contacts.find(c => c.id === state.activeChatId);
+      if (session && idx >= 0 && idx < session.messages.length) {
+        session.messages.splice(idx, 1);
+        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        render();
+      }
+      return;
+    }
+    if (target.dataset.chatDeleteSession) {
+      const sid = target.dataset.chatDeleteSession;
+      state.chatData.contacts = state.chatData.contacts.filter(c => c.id !== sid);
+      if (state.activeChatId === sid) {
+        state.activeChatId = null;
+        state.chatSettingsOpen = false;
+      }
+      saveJSON(STORAGE_KEY_CHAT, state.chatData);
+      render(); return;
+    }
+    if (target.dataset.wxSaveAva) {
+      const person = target.dataset.wxSaveAva;
+      const u = shadow.getElementById('wx-ava-url')?.value.trim();
+      if (u) {
+        state.avatars[person] = u;
+        saveJSON(STORAGE_KEY_AVATARS, state.avatars);
+        render();
+      }
+      return;
+    }
+    if (target.dataset.wxResetAva) {
+      delete state.avatars[target.dataset.wxResetAva];
+      saveJSON(STORAGE_KEY_AVATARS, state.avatars);
+      render(); return;
+    }
+    if (target.dataset.wxSaveBg) {
+      const sess = state.chatData.contacts.find(c => c.id === target.dataset.wxSaveBg);
+      const u = shadow.getElementById('wx-bg-url')?.value.trim();
+      if (sess && u) {
+        sess.chatBg = u;
+        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        render();
+      }
+      return;
+    }
+    if (target.dataset.wxResetBg) {
+      const sess = state.chatData.contacts.find(c => c.id === target.dataset.wxResetBg);
+      if (sess) {
+        sess.chatBg = '';
+        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        render();
+      }
+      return;
+    }
     if (target.dataset.chatClear) {
       const session = state.chatData.contacts.find(c => c.id === target.dataset.chatClear);
-      if (session) { session.messages = []; saveJSON(STORAGE_KEY_CHAT, state.chatData); state.chatSyncStatus = '已清空当前聊天记录'; render(); }
+      if (session) {
+        session.messages = [];
+        state.chatSettingsOpen = false;
+        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        state.chatSyncStatus = '已清空当前聊天记录';
+        render();
+      }
       return;
     }
     if (target.dataset.confirmAddFriend) {
