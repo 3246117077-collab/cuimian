@@ -257,6 +257,7 @@
     // 微博子状态（高还原原生微博）
     weiboData: loadJSON(STORAGE_KEY_WEIBO, defaultWeibo),
     weiboLoading: false,
+    weiboReactingId: null,
     weiboTab: 'recommend', // follow | recommend | hot
     weiboBottomTab: 'home', // home | msg | me
     weiboSearch: '',
@@ -997,18 +998,19 @@
 
   // ==================== 5. 业务逻辑（通讯 & 微博） ====================
   function ensureDynamicContacts() {
-    const others = getOtherCharNames();
+    const allKnown = [...FIXED_CHAR_NAMES, ...getOtherCharNames()];
     let changed = false;
-    for (const name of others) {
+    for (const name of allKnown) {
       const id = 'char_' + name;
-      if (!state.chatData.contacts.some(c => c.id === id)) {
+      if (!state.chatData.contacts.some(c => c.type === 'single' && (c.id === id || c.name === name))) {
         state.chatData.contacts.push({
           id,
           type: 'single',
           name,
           members: [name],
-          bio: '剧情中登场的角色',
+          bio: FIXED_CHAR_NAMES.includes(name) ? '学园角色' : '剧情中登场的角色',
           messages: [],
+          hiddenInChatList: false,
         });
         changed = true;
       }
@@ -1376,6 +1378,138 @@
       alert('生成微博失败：' + e.message);
     } finally {
       state.weiboLoading = false;
+      render();
+    }
+  }
+
+  async function generateWeiboReactions(post, triggerType = 'post', userComment = '') {
+    if (!post || state.weiboReactingId) return;
+    state.weiboReactingId = post.id;
+    render();
+
+    try {
+      const storyCtx = await getRecentStoryContext(state.config.contextFloors);
+      const relevantMembers = Array.from(
+        new Set([
+          ...(post.author && post.author !== '我' ? [post.author] : []),
+          ...FIXED_CHAR_NAMES,
+        ])
+      );
+      const [loreCtx, acu] = await Promise.all([
+        getLorebookPersona(relevantMembers),
+        retrieveAcuSummaries({
+          members: relevantMembers,
+          queryText: (post.content || '') + ' ' + (userComment || ''),
+          storySnippet: storyCtx.slice(-600),
+        }),
+      ]);
+      const parsed = parseGameTime();
+
+      const charStates = relevantMembers
+        .map(name => {
+          const rec = getCharRecord(name);
+          if (!rec) return null;
+          return `- ${name}：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
+        })
+        .filter(Boolean)
+        .join('\n');
+
+      const existingCmts = (post.comments || [])
+        .slice(-8)
+        .map(c => `${c.author}：${c.content}`)
+        .join('\n');
+
+      const systemPrompt =
+        triggerType === 'post'
+          ? `你是校园微博互动生成器。主角（我）刚刚发了一条校园微博，请结合当前剧情、角色好感度/催眠状态与人设，生成 2~4 条自然真实的评论（可以是熟悉的角色本人、跟班或普通校友/路人）。
+必须严格输出合法 JSON 对象（不要加 markdown 代码块或多余说明），格式如下：
+{
+  "addLikes": 5,
+  "comments": [
+    { "author": "角色名或校园网友昵称", "content": "评论内容" }
+  ]
+}`
+          : `你是校园微博评论回复生成器。主角（我）刚刚在「${post.author}」的微博下发表了评论，请结合当前剧情、角色好感度/催眠状态与人设，生成 1~3 条自然真实的后续回复（优先由原博作者「${post.author}」或其他相关角色/校友回复）。
+必须严格输出合法 JSON 对象（不要加 markdown 代码块或多余说明），格式如下：
+{
+  "addLikes": 1,
+  "comments": [
+    { "author": "角色名或校园网友昵称", "content": "回复内容" }
+  ]
+}`;
+
+      const userPrompt = [
+        `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
+        `【当前地点】${state.statData?.世界?.当前地点 || '学园'}`,
+        charStates ? `【角色当前数值状态】\n${charStates}` : '',
+        acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
+        loreCtx ? `【世界书参考】\n${loreCtx.slice(0, 1800)}` : '',
+        `【最近正文剧情】\n${storyCtx}`,
+        `【目标微博】\n作者：${post.author}\n内容：${post.content}`,
+        existingCmts ? `【已有评论】\n${existingCmts}` : '',
+        triggerType === 'post'
+          ? '请为这条新微博生成 2~4 条贴合人物性格与当前关系的评论。'
+          : `主角（我）刚刚评论了：「${userComment}」。请生成 1~3 条自然回应这条评论的互动回复。`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const reactToolSpec = {
+        name: 'submit_weibo_reactions',
+        description: '提交校园微博的新增评论与点赞数',
+        parameters: {
+          type: 'object',
+          properties: {
+            addLikes: { type: 'number' },
+            comments: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  author: { type: 'string' },
+                  content: { type: 'string' },
+                },
+                required: ['author', 'content'],
+              },
+            },
+          },
+          required: ['comments'],
+        },
+      };
+
+      const res = await callSubApi(systemPrompt, userPrompt, reactToolSpec, true);
+      let parsedObj = null;
+      if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.comments)) {
+        parsedObj = res.__toolArgs;
+      } else {
+        const raw = String(res || '');
+        const objMatch = raw.match(/\{[\s\S]*\}/);
+        const arrMatch = raw.match(/\[[\s\S]*\]/);
+        if (objMatch) {
+          parsedObj = JSON.parse(objMatch[0]);
+        } else if (arrMatch) {
+          parsedObj = { addLikes: 0, comments: JSON.parse(arrMatch[0]) };
+        }
+      }
+
+      if (parsedObj && Array.isArray(parsedObj.comments) && parsedObj.comments.length) {
+        const addLikes = Math.max(0, Number(parsedObj.addLikes) || 0);
+        post.likes = (Number(post.likes) || 0) + addLikes;
+        parsedObj.comments.forEach(c => {
+          const text = String(c?.content || '').trim();
+          if (text) {
+            post.comments.push({
+              author: String(c?.author || '校园路人').trim() || '校园路人',
+              content: text,
+            });
+          }
+        });
+        saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
+      }
+    } catch (e) {
+      alert('微博副 API 互动生成失败：' + e.message);
+    } finally {
+      state.weiboReactingId = null;
       render();
     }
   }
@@ -2557,16 +2691,14 @@
   function renderCharacters() {
     if (state.selectedChar) return renderCharacterDetail(state.selectedChar);
 
-    const activeGroup = CHAR_GROUPS.find(g => g.id === state.charGroup) || CHAR_GROUPS[0];
-    let members = [];
-    if (activeGroup.id === 'others') {
-      const othersObj = state.statData?.其他角色 || {};
-      members = Object.keys(othersObj).map(name => ({
-        name, tag: '动态', color: getCharColor(name), avatar: name[0] || '角',
+    const fixedMembers = CHAR_GROUPS.slice(0, 2).flatMap(g => g.members);
+    const othersObj = state.statData?.其他角色 || {};
+    const dynamicMembers = Object.keys(othersObj)
+      .filter(name => !fixedMembers.some(m => m.name === name))
+      .map(name => ({
+        name, color: getCharColor(name), avatar: name[0] || '角',
       }));
-    } else {
-      members = activeGroup.members;
-    }
+    const members = [...fixedMembers, ...dynamicMembers];
 
     const listHtml = members.length
       ? members
@@ -2574,12 +2706,13 @@
             const rec = getCharRecord(m.name) || {};
             const depth = Number(rec.催眠深度) || 0;
             const stage = getDepthStage(depth);
+            const customAva = state.avatars?.[m.name];
             return `
               <div class="char-card" data-select-char="${esc(m.name)}">
-                ${state.avatars?.[m.name] ? `<div class="avatar" style="overflow:hidden;background:transparent;"><img class="wx-avatar-img" src="${esc(state.avatars[m.name])}"></div>` : `<div class="avatar" style="background:${m.color};">${esc(m.avatar)}</div>`}
+                ${customAva ? `<div class="avatar" style="overflow:hidden;background:transparent;"><img class="wx-avatar-img" src="${esc(customAva)}" alt="${esc(m.name)}"></div>` : `<div class="avatar" style="background:${m.color};">${esc(m.avatar)}</div>`}
                 <div class="char-meta">
                   <div class="char-name-row">
-                    <span>${esc(m.name)} <span class="pill-tag" style="margin-left:4px;">${esc(m.tag)}</span></span>
+                    <span>${esc(m.name)}</span>
                     <span style="font-size:11px;color:${stage.color};">${esc(stage.label)}</span>
                   </div>
                   <div class="char-sub">状态：${esc(rec.当前状态 || '未知')}</div>
@@ -2592,7 +2725,7 @@
               </div>`;
           })
           .join('')
-      : `<div class="card" style="text-align:center;color:rgba(255,255,255,0.6);font-size:12.5px;">当前「其他角色」容器中暂无记录</div>`;
+      : `<div class="card" style="text-align:center;color:rgba(255,255,255,0.6);font-size:12.5px;">暂无人物状态记录</div>`;
 
     return `
       <div class="app-header">
@@ -2601,9 +2734,6 @@
           <div class="app-title">人物状态</div>
         </div>
         <button class="btn-sm" data-refresh-mvu="1">刷新</button>
-      </div>
-      <div class="seg-bar">
-        ${CHAR_GROUPS.map(g => `<button class="seg-btn ${state.charGroup === g.id ? 'active' : ''}" data-char-group="${g.id}">${esc(g.label)}</button>`).join('')}
       </div>
       ${listHtml}
     `;
@@ -2681,7 +2811,13 @@
         <span class="pill-tag" style="color:${stage.color};border-color:${stage.color};">${esc(stage.label)} · ${depth}/150</span>
       </div>
       <div class="card">
-        <div style="font-size:12.5px;color:#ffdf85;margin-bottom:10px;">当前状态：${esc(rec.当前状态 || '正常')}</div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+          ${state.avatars?.[name] ? `<div class="avatar" style="width:46px;height:46px;overflow:hidden;background:transparent;"><img class="wx-avatar-img" src="${esc(state.avatars[name])}" alt="${esc(name)}"></div>` : `<div class="avatar" style="width:46px;height:46px;background:${getCharColor(name)};">${esc(name[0] || '角')}</div>`}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14px;font-weight:600;color:#fff;">${esc(name)}</div>
+            <div style="font-size:12px;color:#ffdf85;margin-top:3px;">当前状态：${esc(rec.当前状态 || '正常')}</div>
+          </div>
+        </div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>好感度</span><span>${favor}/100</span></div>
         <div class="prog-track"><div class="prog-favor" style="width:${favor}%;"></div></div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;"><span>催眠度</span><span>${hypno}/100</span></div>
@@ -2951,13 +3087,9 @@
     if (state.chatTab === 'contacts') {
       const groupsList = filteredContacts.filter(c => c.type === 'group');
       const singles = filteredContacts.filter(c => c.type === 'single');
-      const heroNames = new Set(CHAR_GROUPS[0].members.map(m => m.name));
-      const sideNames = new Set(CHAR_GROUPS[1].members.map(m => m.name));
       const sections = [
         { title: '群聊', items: groupsList },
-        { title: '三大女主', items: singles.filter(c => heroNames.has(c.name)) },
-        { title: '三小跟班', items: singles.filter(c => sideNames.has(c.name)) },
-        { title: '其他好友', items: singles.filter(c => !heroNames.has(c.name) && !sideNames.has(c.name)) },
+        { title: '好友', items: singles },
       ];
       contentHtml = `
         <div class="wx-scroll">
@@ -2978,7 +3110,10 @@
             .join('')}
         </div>`;
     } else {
-      const rows = filteredContacts
+      const visibleChats = kw
+        ? filteredContacts
+        : filteredContacts.filter(c => c.type === 'group' || !c.hiddenInChatList);
+      const rows = visibleChats
         .map(c => {
           const last = c.messages[c.messages.length - 1];
           const preview = last ? (last.isMe ? last.text : `${last.sender}: ${last.text}`) : '点击发起对话';
@@ -3034,8 +3169,8 @@
       return `
         <div class="wb-card">
           <div class="wb-card-head">
-            <div class="wb-ava" style="background:${getCharColor(p.author)};">
-              ${esc(p.author[0] || '微')}
+            <div class="wb-ava" style="background:${state.avatars?.[p.author] ? 'transparent' : getCharColor(p.author)};">
+              ${state.avatars?.[p.author] ? `<img class="wx-avatar-img" style="border-radius:50%;" src="${esc(state.avatars[p.author])}" alt="${esc(p.author)}">` : esc(p.author[0] || '微')}
               ${isChar ? '<span class="wb-v-badge">V</span>' : ''}
             </div>
             <div class="wb-author-meta">
@@ -3055,14 +3190,15 @@
             <button class="wb-act-btn ${p.liked ? 'liked' : ''}" data-wb-like="${esc(p.id)}">${ICONS.wbLike} <span>${p.likes}</span></button>
           </div>
           ${
-            p.comments.length || state.weiboCommentTarget === p.id
+            p.comments.length || state.weiboCommentTarget === p.id || state.weiboReactingId === p.id
               ? `<div class="wb-cmt-box">
                   ${p.comments.map(c => `<div><span class="wb-cmt-author">${esc(c.author)}：</span>${esc(c.content)}</div>`).join('')}
+                  ${state.weiboReactingId === p.id ? `<div style="font-size:11.5px;color:#FF8200;margin-top:4px;">⏳ 副 API 正在检索记忆并生成角色评论...</div>` : ''}
                   ${
                     state.weiboCommentTarget === p.id
                       ? `<div style="display:flex;gap:6px;margin-top:4px;">
                            <input id="st-wb-cmt-input" class="wx-input" style="height:30px;font-size:12.5px;" placeholder="友善评论...">
-                           <button class="wx-send-btn" style="height:30px;background:#FF8200;font-size:12px;" data-wb-cmt-send="${esc(p.id)}">发送</button>
+                           <button class="wx-send-btn" style="height:30px;background:#FF8200;font-size:12px;" data-wb-cmt-send="${esc(p.id)}" ${state.weiboReactingId ? 'disabled' : ''}>发送</button>
                          </div>`
                       : ''
                   }
@@ -3089,7 +3225,7 @@
                   .map(
                     item => `
                     <div class="wb-card" style="display:flex;gap:10px;align-items:center;">
-                      <div class="wb-ava" style="width:34px;height:34px;font-size:13px;background:${getCharColor(item.who)};">${esc(item.who[0])}</div>
+                      <div class="wb-ava" style="width:34px;height:34px;font-size:13px;background:${state.avatars?.[item.who] ? 'transparent' : getCharColor(item.who)};">${state.avatars?.[item.who] ? `<img class="wx-avatar-img" style="border-radius:50%;" src="${esc(state.avatars[item.who])}">` : esc(item.who[0])}</div>
                       <div style="flex:1;min-width:0;">
                         <div style="font-size:13px;font-weight:600;">${esc(item.who)} <span style="font-size:11px;color:#999;font-weight:400;">${esc(item.time)}</span></div>
                         <div style="font-size:12.5px;color:#555;margin-top:2px;">${esc(item.action)}</div>
@@ -3106,7 +3242,7 @@
       mainHtml = `
         <div class="wb-feed">
           <div class="wb-card" style="display:flex;align-items:center;gap:12px;">
-            <div class="wb-ava" style="width:48px;height:48px;background:#3b82f6;font-size:18px;">我</div>
+            <div class="wb-ava" style="width:48px;height:48px;background:${state.avatars?.['我'] ? 'transparent' : '#3b82f6'};font-size:18px;">${state.avatars?.['我'] ? `<img class="wx-avatar-img" style="border-radius:50%;" src="${esc(state.avatars['我'])}">` : '我'}</div>
             <div>
               <div style="font-size:16px;font-weight:700;">我（学园学生）</div>
               <div style="font-size:12px;color:#888;margin-top:3px;">微博 ${myPosts.length} · 关注 ${state.weiboFollowed.length} · 获赞 ${totalLikes}</div>
@@ -3857,7 +3993,15 @@
       return;
     }
     if (target.dataset.chatOpen !== undefined) {
-      state.activeChatId = target.dataset.chatOpen || null;
+      const openId = target.dataset.chatOpen || null;
+      if (openId) {
+        const sess = state.chatData.contacts.find(c => c.id === openId);
+        if (sess && sess.hiddenInChatList) {
+          sess.hiddenInChatList = false;
+          saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        }
+      }
+      state.activeChatId = openId;
       state.chatSyncStatus = '';
       state.chatMenuOpen = false;
       state.chatStickerOpen = false;
@@ -3872,6 +4016,7 @@
       const idx = Number(target.dataset.delMsg);
       const session = state.chatData.contacts.find(c => c.id === state.activeChatId);
       if (session && idx >= 0 && idx < session.messages.length) {
+        if (!parentWin.confirm('确定删除这条消息吗？')) return;
         session.messages.splice(idx, 1);
         saveJSON(STORAGE_KEY_CHAT, state.chatData);
         render();
@@ -3880,7 +4025,16 @@
     }
     if (target.dataset.chatDeleteSession) {
       const sid = target.dataset.chatDeleteSession;
-      state.chatData.contacts = state.chatData.contacts.filter(c => c.id !== sid);
+      const sess = state.chatData.contacts.find(c => c.id === sid);
+      if (!sess) return;
+      if (sess.type === 'group') {
+        if (!parentWin.confirm(`确定删除并退出群聊「${sess.name}」吗？聊天记录也将一并清除。`)) return;
+        state.chatData.contacts = state.chatData.contacts.filter(c => c.id !== sid);
+      } else {
+        if (!parentWin.confirm(`确定删除与「${sess.name}」的聊天会话并清空记录吗？\n（好友仍会保留在「通讯录」中，随时可重新发起聊天）`)) return;
+        sess.messages = [];
+        sess.hiddenInChatList = true;
+      }
       if (state.activeChatId === sid) {
         state.activeChatId = null;
         state.chatSettingsOpen = false;
@@ -3925,6 +4079,7 @@
     if (target.dataset.chatClear) {
       const session = state.chatData.contacts.find(c => c.id === target.dataset.chatClear);
       if (session) {
+        if (!parentWin.confirm(`确定清空与「${session.name}」的所有聊天记录吗？`)) return;
         session.messages = [];
         state.chatSettingsOpen = false;
         saveJSON(STORAGE_KEY_CHAT, state.chatData);
@@ -3980,12 +4135,16 @@
       const draft = shadow.getElementById('st-wb-draft')?.value.trim();
       if (!draft) return;
       const p = parseGameTime();
-      state.weiboData.posts.unshift({
+      const newPost = {
         id: 'wb_' + Date.now(), author: '我', tag: '学园客户端', time: p.timeStr,
         content: draft, likes: 0, reposts: 0, liked: false, comments: [],
-      });
+      };
+      state.weiboData.posts.unshift(newPost);
       state.weiboDraft = ''; state.weiboComposeOpen = false; state.weiboBottomTab = 'home'; state.weiboTab = 'recommend';
-      saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); return;
+      saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
+      render();
+      await generateWeiboReactions(newPost, 'post');
+      return;
     }
     if (target.dataset.wbFollow) {
       const author = target.dataset.wbFollow;
@@ -4010,7 +4169,13 @@
     if (target.dataset.wbCmtSend) {
       const txt = shadow.getElementById('st-wb-cmt-input')?.value.trim();
       const post = state.weiboData.posts.find(p => p.id === target.dataset.wbCmtSend);
-      if (post && txt) { post.comments.push({ author: '我', content: txt }); state.weiboCommentTarget = null; saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); }
+      if (post && txt) {
+        post.comments.push({ author: '我', content: txt });
+        state.weiboCommentTarget = null;
+        saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
+        render();
+        await generateWeiboReactions(post, 'comment', txt);
+      }
       return;
     }
 
