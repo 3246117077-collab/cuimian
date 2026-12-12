@@ -321,6 +321,9 @@
     newGroupMembers: [],
     chatSending: false,
     chatSyncStatus: '',
+    chatDraft: '',
+    playingVoiceKey: null,
+    voicePlayTimer: null,
 
     // 拖拽坐标持久化
     pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
@@ -1113,6 +1116,26 @@
     render();
   }
 
+  function stripAiNoise(raw) {
+    return String(raw || '')
+      .replace(/<(?:think|thought|reasoning)>[\s\S]*?<\/(?:think|thought|reasoning)>/gi, '')
+      .replace(/<\/?tool_call>/gi, '')
+      .replace(/^\s*```(?:json|text|markdown)?\s*/i, '')
+      .replace(/\s*```\s*$/i, '')
+      .trim();
+  }
+
+  function tryParseJsonSafe(raw) {
+    const cleaned = stripAiNoise(raw);
+    if (!cleaned) return null;
+    try { return JSON.parse(cleaned); } catch {}
+    const objM = cleaned.match(/\{[\s\S]*\}/);
+    if (objM) { try { return JSON.parse(objM[0]); } catch {} }
+    const arrM = cleaned.match(/\[[\s\S]*\]/);
+    if (arrM) { try { return JSON.parse(arrM[0]); } catch {} }
+    return null;
+  }
+
   async function callSubApi(systemPrompt, userPrompt, toolSpec = null, usePreset = false) {
     const { apiBaseUrl, apiKey, model, temperature, useToolCalling, customSystemPrompt } = state.config;
     const finalSystem = customSystemPrompt && customSystemPrompt.trim()
@@ -1153,11 +1176,14 @@
           if (resp.ok) {
             const data = await resp.json();
             const msg = data?.choices?.[0]?.message;
-            const argsStr = msg?.tool_calls?.[0]?.function?.arguments;
+            const argsStr = msg?.tool_calls?.[0]?.function?.arguments || msg?.function_call?.arguments;
             if (argsStr) {
-              return { __toolArgs: typeof argsStr === 'string' ? JSON.parse(argsStr) : argsStr };
+              const parsedArgs = typeof argsStr === 'string' ? tryParseJsonSafe(argsStr) : argsStr;
+              if (parsedArgs && typeof parsedArgs === 'object') {
+                return { __toolArgs: parsedArgs };
+              }
             }
-            if (msg?.content) return msg.content.trim();
+            if (msg?.content) return stripAiNoise(msg.content);
           }
         } catch (err) {
           console.warn('[AndroidPhone] 工具调用模式回退普通对话模式:', err);
@@ -1177,9 +1203,9 @@
         throw new Error(`副API HTTP ${resp.status}: ${errText.slice(0, 160)}`);
       }
       const data = await resp.json();
-      const text = data?.choices?.[0]?.message?.content;
+      const text = stripAiNoise(data?.choices?.[0]?.message?.content);
       if (!text) throw new Error('副API 返回内容为空');
-      return text.trim();
+      return text;
     }
 
     // 若未填副 API Key，尝试回退到酒馆助手内置 generateRaw（发送前再次清洗 EJS 标签，彻底杜绝编译报错）
@@ -1231,7 +1257,7 @@
   function pushParsedReplyMessages(session, sender, rawText, timeStr, replyLines) {
     const text = String(rawText || '').trim();
     if (!text) return;
-    const tokenRe = /\[表情[:：]\s*([^\]]+)\]/g;
+    const tokenRe = /\[(表情|语音)[:：]\s*([^\]]+)\]/g;
     let lastIdx = 0;
     let match;
     let pushedAny = false;
@@ -1243,24 +1269,48 @@
         replyLines.push(`${sender}: ${before}`);
         pushedAny = true;
       }
-      const noteName = match[1].trim();
-      const stk = findStickerByNote(noteName);
-      if (stk) {
-        session.messages.push({
-          sender,
-          isMe: false,
-          type: 'sticker',
-          text: `[表情:${stk.note}]`,
-          stickerUrl: stk.url,
-          stickerNote: stk.note,
-          time: timeStr,
-        });
-        replyLines.push(`${sender}: [表情:${stk.note}]`);
-        pushedAny = true;
-      } else {
-        session.messages.push({ sender, isMe: false, type: 'text', text: `[表情:${noteName}]`, time: timeStr });
-        replyLines.push(`${sender}: [表情:${noteName}]`);
-        pushedAny = true;
+      const kind = match[1];
+      const payload = match[2].trim();
+      if (kind === '表情') {
+        const stk = findStickerByNote(payload);
+        if (stk) {
+          session.messages.push({
+            sender,
+            isMe: false,
+            type: 'sticker',
+            text: `[表情:${stk.note}]`,
+            stickerUrl: stk.url,
+            stickerNote: stk.note,
+            time: timeStr,
+          });
+          replyLines.push(`${sender}: [表情:${stk.note}]`);
+          pushedAny = true;
+        } else {
+          session.messages.push({ sender, isMe: false, type: 'text', text: `[表情:${payload}]`, time: timeStr });
+          replyLines.push(`${sender}: [表情:${payload}]`);
+          pushedAny = true;
+        }
+      } else if (kind === '语音') {
+        const vm = payload.match(/^(\d{1,2})\s*[秒"”'sS]?\s*[|｜/]\s*(.+)$/);
+        const transcript = (vm ? vm[2] : payload).trim();
+        const duration = vm
+          ? Math.max(1, Math.min(60, Number(vm[1]) || 4))
+          : Math.max(2, Math.min(59, Math.round(transcript.length / 3.2)));
+        if (transcript) {
+          session.messages.push({
+            sender,
+            isMe: false,
+            type: 'voice',
+            text: `[语音 ${duration}"] ${transcript}`,
+            duration,
+            transcript,
+            played: false,
+            expanded: false,
+            time: timeStr,
+          });
+          replyLines.push(`${sender}: [语音 ${duration}"] ${transcript}`);
+          pushedAny = true;
+        }
       }
       lastIdx = tokenRe.lastIndex;
     }
@@ -1374,9 +1424,11 @@
             .join('\n')}\n如果当前情绪或语境合适，你可以在回复中自然插入上述精确格式的 [表情:备注]（可配文字也可单独发，不要编造清单外的表情）。`
         : '';
 
+      const voiceGuide = `\n\n【微信语音条（偶尔使用）】\n当角色处于害羞、压低声音、迟疑、微喘、撒娇、催眠恍惚或情绪波动较大时，可偶尔发一条语音条，严格使用精确格式：[语音:秒数|语音转文字内容]（例如：[语音:6|那个……今天放学后，你能来图书馆一趟吗？]）。日常普通回复仍以文字为主，不要每轮都发语音。`;
+
       const systemPrompt = (isGroup
         ? `你正在扮演手机群聊「${session.name}」里的角色们（成员：${session.members.join('、')}）。请结合人设、当前数值状态与最近正文剧情，以自然真实的手机聊天口吻回复。严格按每行「角色名：消息内容」的格式输出 1 到 4 条简短回复，不要输出旁白或多余解释。`
-        : `你正在扮演「${session.name}」在手机微信中与用户私聊。请严格贴合人设、当前好感度/催眠深度/暗示与最近正文剧情，用自然真实的手机聊天短句回复，不要输出动作描写或多余前后缀。\n模拟真人连发微信的习惯：你可以将一次回复拆分为 1 到 4 条简短消息，每条消息单独占一行（不要加序号或引号）。`) + stickerGuide;
+        : `你正在扮演「${session.name}」在手机微信中与用户私聊。请严格贴合人设、当前好感度/催眠深度/暗示与最近正文剧情，用自然真实的手机聊天短句回复，不要输出动作描写或多余前后缀。\n模拟真人连发微信的习惯：你可以将一次回复拆分为 1 到 4 条简短消息，每条消息单独占一行（不要加序号或引号）。`) + stickerGuide + voiceGuide;
 
       const userPrompt = [
         `【当前世界】时间：${state.statData?.世界?.当前时间 || '未知'}；地点：${state.statData?.世界?.当前地点 || '未知'}；章节：${state.statData?.世界?.当前章节 || '第1章'}`,
@@ -1404,7 +1456,7 @@
                 type: 'object',
                 properties: {
                   sender: { type: 'string', description: '发送者角色名' },
-                  text: { type: 'string', description: '消息正文，可包含 [表情:备注]' },
+                  text: { type: 'string', description: '消息正文，可包含 [表情:备注] 或 [语音:秒数|转文字内容]' },
                 },
                 required: ['sender', 'text'],
               },
@@ -1417,14 +1469,36 @@
       const replyRes = await callSubApi(systemPrompt, userPrompt, chatToolSpec, true);
       const replyLines = [];
 
-      if (replyRes && typeof replyRes === 'object' && Array.isArray(replyRes.__toolArgs?.messages)) {
-        for (const item of replyRes.__toolArgs.messages) {
-          const sender = isGroup ? String(item.sender || session.members[0]).trim() : session.name;
-          const content = String(item.text || '').trim();
+      let structuredMsgs =
+        replyRes && typeof replyRes === 'object' && Array.isArray(replyRes.__toolArgs?.messages)
+          ? replyRes.__toolArgs.messages
+          : null;
+
+      // 兜底防代码串：若某些中转把工具调用 JSON 直接塞进了 content，自动解析提取正文而非原样输出 JSON
+      if (!structuredMsgs && typeof replyRes === 'string') {
+        const cleanedRaw = stripAiNoise(replyRes);
+        if (/^[{\[]/.test(cleanedRaw)) {
+          const maybeJson = tryParseJsonSafe(cleanedRaw);
+          if (maybeJson && Array.isArray(maybeJson.messages)) {
+            structuredMsgs = maybeJson.messages;
+          } else if (maybeJson && Array.isArray(maybeJson.arguments?.messages)) {
+            structuredMsgs = maybeJson.arguments.messages;
+          } else if (Array.isArray(maybeJson)) {
+            structuredMsgs = maybeJson.map(it =>
+              typeof it === 'string' ? { sender: session.name, text: it } : it
+            );
+          }
+        }
+      }
+
+      if (structuredMsgs && structuredMsgs.length) {
+        for (const item of structuredMsgs) {
+          const sender = isGroup ? String(item?.sender || session.members[0]).trim() : session.name;
+          const content = String(item?.text || item?.content || '').trim();
           if (content) pushParsedReplyMessages(session, sender, content, parsed.timeStr, replyLines);
         }
       } else {
-        const replyRaw = String(replyRes || '').trim();
+        const replyRaw = stripAiNoise(replyRes);
         const lines = replyRaw.split('\n').map(s => s.trim()).filter(Boolean);
         if (isGroup) {
           for (const line of lines) {
@@ -1567,10 +1641,11 @@
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.posts)) {
         items = res.__toolArgs.posts;
       } else {
-        const raw = String(res || '');
-        const jsonMatch = raw.match(/\[[\s\S]*\]/);
-        if (!jsonMatch) throw new Error('返回内容不是有效的 JSON 数组');
-        items = JSON.parse(jsonMatch[0]);
+        const parsedJson = tryParseJsonSafe(res);
+        if (Array.isArray(parsedJson)) items = parsedJson;
+        else if (parsedJson && Array.isArray(parsedJson.posts)) items = parsedJson.posts;
+        else if (parsedJson && Array.isArray(parsedJson.arguments?.posts)) items = parsedJson.arguments.posts;
+        else throw new Error('返回内容不是有效的微博 JSON 数据');
       }
 
       if (Array.isArray(items) && items.length) {
@@ -1704,13 +1779,13 @@
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.comments)) {
         parsedObj = res.__toolArgs;
       } else {
-        const raw = String(res || '');
-        const objMatch = raw.match(/\{[\s\S]*\}/);
-        const arrMatch = raw.match(/\[[\s\S]*\]/);
-        if (objMatch) {
-          parsedObj = JSON.parse(objMatch[0]);
-        } else if (arrMatch) {
-          parsedObj = { addLikes: 0, comments: JSON.parse(arrMatch[0]) };
+        const parsedJson = tryParseJsonSafe(res);
+        if (parsedJson && Array.isArray(parsedJson.comments)) {
+          parsedObj = parsedJson;
+        } else if (parsedJson && Array.isArray(parsedJson.arguments?.comments)) {
+          parsedObj = parsedJson.arguments;
+        } else if (Array.isArray(parsedJson)) {
+          parsedObj = { addLikes: 0, comments: parsedJson };
         }
       }
 
@@ -1975,7 +2050,11 @@
       box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), 0 0 0 1.2px rgba(255, 255, 255, 0.18);
       display: flex;
       flex-direction: column;
-      user-select: none;
+    }
+    input, textarea, select {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      pointer-events: auto;
     }
     .android-screen {
       flex: 1;
@@ -2520,6 +2599,21 @@
       content: ''; position: absolute; right: -6px; top: 12px;
       border-width: 5px 0 5px 6px; border-style: solid; border-color: transparent transparent transparent #95EC69;
     }
+    .wx-voice-btn {
+      display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+      min-width: 78px; max-width: 196px; user-select: none; border: none; text-align: left;
+    }
+    .wx-voice-dur { font-size: 13px; color: #191919; font-weight: 500; }
+    .wx-voice-wave { width: 16px; height: 16px; flex-shrink: 0; color: #191919; }
+    @keyframes wxWavePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
+    .wx-voice-playing .wx-voice-wave { animation: wxWavePulse 0.55s ease-in-out infinite; color: #07C160; }
+    .wx-voice-unread { width: 7px; height: 7px; border-radius: 50%; background: #FA5151; flex-shrink: 0; }
+    .wx-voice-stt {
+      margin-top: 5px; padding: 8px 10px; border-radius: 6px; background: #FFFFFF;
+      border: 1px solid #E5E5E5; font-size: 12.5px; line-height: 1.5; color: #333;
+      word-break: break-word;
+    }
+    .wx-voice-stt-tag { font-size: 10.5px; color: #999; margin-bottom: 3px; }
     .wx-sticker-img {
       max-width: 124px; max-height: 124px; border-radius: 8px; display: block;
       background: rgba(255, 255, 255, 0.65); box-shadow: 0 2px 8px rgba(0,0,0,0.08);
@@ -3214,10 +3308,24 @@
         ? session.messages
             .map((m, idx) => {
               const showTime = idx === 0 || (m.time && m.time !== session.messages[idx - 1]?.time);
+              const isVoice = m.type === 'voice';
+              const isPlaying = isVoice && state.playingVoiceKey === `${session.id}:${idx}`;
+              const voiceDur = Number(m.duration) || 4;
+              const voiceW = Math.min(194, Math.max(78, 66 + voiceDur * 6));
+              const voiceWaveSvg = `<svg class="wx-voice-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M9.5 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M13 6a8.5 8.5 0 0 1 0 12"/></svg>`;
               const contentHtml =
                 m.type === 'sticker' && m.stickerUrl
                   ? `<img class="wx-sticker-img" src="${esc(m.stickerUrl)}" alt="${esc(m.stickerNote || '表情')}" title="${esc(m.stickerNote || '')}">`
-                  : `<div class="wx-bubble ${m.isMe ? 'me' : 'other'}">${esc(m.text)}</div>`;
+                  : isVoice
+                    ? `<button type="button" class="wx-bubble ${m.isMe ? 'me' : 'other'} wx-voice-btn ${isPlaying ? 'wx-voice-playing' : ''}" style="width:${voiceW}px;" data-play-voice="${idx}" title="点击播放语音并展开转文字">
+                         ${voiceWaveSvg}
+                         <span class="wx-voice-dur">${voiceDur}"</span>
+                       </button>${!m.played && !m.isMe ? '<span class="wx-voice-unread" title="未听语音"></span>' : ''}`
+                    : `<div class="wx-bubble ${m.isMe ? 'me' : 'other'}">${esc(m.text)}</div>`;
+              const voiceSttHtml =
+                isVoice && m.expanded
+                  ? `<div class="wx-voice-stt"><div class="wx-voice-stt-tag">语音转文字</div><div>${esc(m.transcript || m.text)}</div></div>`
+                  : '';
               return `
                 ${showTime && m.time ? `<div class="wx-time-chip">${esc(m.time)}</div>` : ''}
                 <div class="wx-msg-row ${m.isMe ? 'me' : 'other'}">
@@ -3228,6 +3336,7 @@
                       ${contentHtml}
                       <button class="wx-msg-del" data-del-msg="${idx}" title="删除此条消息">×</button>
                     </div>
+                    ${voiceSttHtml}
                   </div>
                 </div>`;
             })
@@ -3271,7 +3380,7 @@
           ${drawerHtml}
           <div class="wx-input-bar">
             <button class="wx-icon-btn" data-wx-toggle-stk="1" title="表情包（直接发送不耗API）" style="color:${state.chatStickerOpen ? '#07C160' : '#444'};">${ICONS.smile}</button>
-            <input id="st-chat-input" class="wx-input" placeholder="输入消息（回车仅发送）..." ${state.chatSending ? 'disabled' : ''}>
+            <input id="st-chat-input" class="wx-input" value="${esc(state.chatDraft || '')}" placeholder="输入消息（回车仅发送）..." ${state.chatSending ? 'disabled' : ''}>
             <button class="wx-send-btn" data-send-chat="${esc(session.id)}" ${state.chatSending ? 'disabled' : ''}>发送</button>
             <button class="wx-ai-btn" data-trigger-ai="${esc(session.id)}" title="让角色思考并回复" ${state.chatSending ? 'disabled' : ''}>${state.chatSending ? '思考中' : 'AI回复'}</button>
           </div>
@@ -3325,7 +3434,8 @@
       const rows = visibleChats
         .map(c => {
           const last = c.messages[c.messages.length - 1];
-          const preview = last ? (last.isMe ? last.text : `${last.sender}: ${last.text}`) : '点击发起对话';
+          const previewText = last ? (last.type === 'voice' ? `[语音 ${last.duration || 4}"]` : last.text) : '';
+          const preview = last ? (last.isMe ? previewText : `${last.sender}: ${previewText}`) : '点击发起对话';
           return `
             <div class="wx-row" data-chat-open="${esc(c.id)}">
               ${renderWxAvatar(c)}
@@ -4134,10 +4244,15 @@
     }
     const wxInput = shadow.getElementById('st-chat-input');
     if (wxInput) {
+      wxInput.addEventListener('input', e => { state.chatDraft = e.target.value; });
       wxInput.addEventListener('keydown', async e => {
         if (e.key === 'Enter' && !e.shiftKey && !state.chatSending) {
           e.preventDefault();
-          if (wxInput.value.trim() && state.activeChatId) queueChatMessage(state.activeChatId, wxInput.value);
+          const txt = wxInput.value.trim();
+          if (txt && state.activeChatId) {
+            state.chatDraft = '';
+            queueChatMessage(state.activeChatId, txt);
+          }
         }
       });
     }
@@ -4205,9 +4320,28 @@
     bindGarmentMiniGame();
   }
 
+  // 阻止 Shadow DOM 内的键盘、中文输入法(IME)与输入事件冒泡到酒馆主页面，彻底防止酒馆全局快捷键抢走输入框焦点或拦截打字
+  ['keydown', 'keypress', 'keyup', 'input', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend'].forEach(evtName => {
+    shadow.addEventListener(evtName, e => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        e.stopPropagation();
+      }
+    });
+  });
+
+  ['mousedown', 'pointerdown', 'touchstart'].forEach(evtName => {
+    shadow.addEventListener(evtName, e => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        e.stopPropagation();
+      }
+    });
+  });
+
   shadow.addEventListener('click', async e => {
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-reset-current-save]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-reset-current-save]'
     );
 
     if (!target) {
@@ -4317,6 +4451,33 @@
       state.chatSettingsOpen = target.dataset.wxSettings === '1';
       render(); return;
     }
+    if (target.dataset.playVoice !== undefined) {
+      const idx = Number(target.dataset.playVoice);
+      const session = state.chatData.contacts.find(c => c.id === state.activeChatId);
+      const msg = session?.messages?.[idx];
+      if (msg && msg.type === 'voice') {
+        const key = `${session.id}:${idx}`;
+        if (state.voicePlayTimer) { clearTimeout(state.voicePlayTimer); state.voicePlayTimer = null; }
+        if (!msg.expanded) {
+          msg.played = true;
+          msg.expanded = true;
+          state.playingVoiceKey = key;
+          saveChatData();
+          render();
+          state.voicePlayTimer = setTimeout(() => {
+            state.playingVoiceKey = null;
+            state.voicePlayTimer = null;
+            shadow.querySelectorAll('.wx-voice-playing').forEach(el => el.classList.remove('wx-voice-playing'));
+          }, 1400);
+        } else {
+          msg.expanded = false;
+          state.playingVoiceKey = null;
+          saveChatData();
+          render();
+        }
+      }
+      return;
+    }
     if (target.dataset.delMsg !== undefined) {
       const idx = Number(target.dataset.delMsg);
       const session = state.chatData.contacts.find(c => c.id === state.activeChatId);
@@ -4419,7 +4580,11 @@
     }
     if (target.dataset.sendChat) {
       const input = shadow.getElementById('st-chat-input');
-      if (input?.value.trim()) queueChatMessage(target.dataset.sendChat, input.value);
+      const txt = (input?.value || state.chatDraft || '').trim();
+      if (txt) {
+        state.chatDraft = '';
+        queueChatMessage(target.dataset.sendChat, txt);
+      }
       return;
     }
     if (target.dataset.triggerAi) {
@@ -4621,6 +4786,13 @@
   });
 
   // ==================== 9. 同步与事件监听初始化 ====================
+  function isTypingInPhone() {
+    const active = shadow.activeElement;
+    if (!active) return false;
+    const tag = active.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(active.isContentEditable);
+  }
+
   function syncFromMvu() {
     state.statData = getStatData();
     const p = parseGameTime();
@@ -4630,10 +4802,13 @@
     if (p.weekDayNum >= 1 && p.weekDayNum <= 5) {
       state.timetableDay = p.weekDayNum;
     }
-    render();
+    // 正在手机里打字时绝不抢焦点重绘
+    if (!isTypingInPhone()) render();
   }
 
   const onResize = () => {
+    // 手机弹出虚拟键盘时会触发 resize，打字期间不移动窗口，防止打断焦点或把输入框顶出屏幕
+    if (isTypingInPhone()) return;
     const fabWrap = shadow.getElementById('st-fab-wrap');
     if (fabWrap) applyElementPos(fabWrap, 'fabX', 'fabY', (vw, w) => vw - w - 16, (vh, h) => vh - h - 88);
     const winEl = shadow.getElementById('st-phone-win');
@@ -4676,6 +4851,7 @@
   }
 
   parentWin.__ST_ANDROID_PHONE_CLEANUP__ = () => {
+    if (state.voicePlayTimer) clearTimeout(state.voicePlayTimer);
     parentWin.removeEventListener('resize', onResize);
     unsubscribers.forEach(fn => {
       try { fn(); } catch {}
