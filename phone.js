@@ -23,6 +23,7 @@
   const STORAGE_KEY_CHAT = 'st_android_phone_chats_v1';
   const STORAGE_KEY_WEIBO = 'st_android_phone_weibo_v1';
   const STORAGE_KEY_POS = 'st_android_phone_pos_v2';
+  const STORAGE_KEY_STICKERS = 'st_android_phone_stickers_v1';
 
   const parentWin = window.parent || window;
   const parentDoc = parentWin.document || document;
@@ -179,6 +180,8 @@
     acuIndexEntryName: 'TavernDB-ACU-CustomExport-纪要索引',
     acuIndexCount: 3,
     acuUseSubApiIndex: true,
+    wallpaperPreset: 'sunset_silk',
+    customWallpaper: '',
   };
 
   const defaultChats = {
@@ -244,11 +247,23 @@
     // 拖拽坐标持久化
     pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
 
-    // 微博子状态
+    // 微博子状态（高还原原生微博）
     weiboData: loadJSON(STORAGE_KEY_WEIBO, defaultWeibo),
     weiboLoading: false,
+    weiboTab: 'recommend', // follow | recommend | hot
+    weiboBottomTab: 'home', // home | msg | me
+    weiboSearch: '',
+    weiboComposeOpen: false,
     weiboDraft: '',
     weiboCommentTarget: null,
+    weiboFollowed: ['日高舞夜', '鹦川流衣', '静内萤火', '丰乡沙流', '富川紫云', '田浦汐见'],
+
+    // 聊天表情包与设置分页
+    stickers: loadJSON(STORAGE_KEY_STICKERS, []),
+    chatStickerOpen: false,
+    chatSearch: '',
+    settingsTab: 'appearance', // appearance | stickers | api
+    stickerPendingDataUrl: '',
 
     // 副 API 设置
     config: Object.assign({}, defaultConfig, loadJSON(STORAGE_KEY_CFG, {})),
@@ -790,17 +805,85 @@
     if (changed) saveJSON(STORAGE_KEY_CHAT, state.chatData);
   }
 
-  async function sendChatMessage(chatId, text) {
+  function findStickerByNote(noteQuery) {
+    const q = String(noteQuery || '').trim();
+    if (!q || !state.stickers.length) return null;
+    const exact = state.stickers.find(s => s.note.trim() === q);
+    if (exact) return exact;
+    return state.stickers.find(s => s.note.includes(q) || q.includes(s.note)) || null;
+  }
+
+  function pushParsedReplyMessages(session, sender, rawText, timeStr, replyLines) {
+    const text = String(rawText || '').trim();
+    if (!text) return;
+    const tokenRe = /\[表情[:：]\s*([^\]]+)\]/g;
+    let lastIdx = 0;
+    let match;
+    let pushedAny = false;
+
+    while ((match = tokenRe.exec(text)) !== null) {
+      const before = text.slice(lastIdx, match.index).trim();
+      if (before) {
+        session.messages.push({ sender, isMe: false, type: 'text', text: before, time: timeStr });
+        replyLines.push(`${sender}: ${before}`);
+        pushedAny = true;
+      }
+      const noteName = match[1].trim();
+      const stk = findStickerByNote(noteName);
+      if (stk) {
+        session.messages.push({
+          sender,
+          isMe: false,
+          type: 'sticker',
+          text: `[表情:${stk.note}]`,
+          stickerUrl: stk.url,
+          stickerNote: stk.note,
+          time: timeStr,
+        });
+        replyLines.push(`${sender}: [表情:${stk.note}]`);
+        pushedAny = true;
+      } else {
+        session.messages.push({ sender, isMe: false, type: 'text', text: `[表情:${noteName}]`, time: timeStr });
+        replyLines.push(`${sender}: [表情:${noteName}]`);
+        pushedAny = true;
+      }
+      lastIdx = tokenRe.lastIndex;
+    }
+
+    const tail = text.slice(lastIdx).trim();
+    if (tail || !pushedAny) {
+      const finalTxt = tail || text;
+      session.messages.push({ sender, isMe: false, type: 'text', text: finalTxt, time: timeStr });
+      replyLines.push(`${sender}: ${finalTxt}`);
+    }
+  }
+
+  async function sendChatMessage(chatId, text, stickerObj = null) {
     const session = state.chatData.contacts.find(c => c.id === chatId);
-    if (!session || !text.trim() || state.chatSending) return;
+    const cleanInput = stickerObj ? `[表情:${stickerObj.note}]` : String(text || '').trim();
+    if (!session || !cleanInput || state.chatSending) return;
 
     const parsed = parseGameTime();
-    session.messages.push({
-      sender: '我',
-      isMe: true,
-      text: text.trim(),
-      time: parsed.timeStr,
-    });
+    if (stickerObj) {
+      session.messages.push({
+        sender: '我',
+        isMe: true,
+        type: 'sticker',
+        text: cleanInput,
+        stickerUrl: stickerObj.url,
+        stickerNote: stickerObj.note,
+        time: parsed.timeStr,
+      });
+    } else {
+      session.messages.push({
+        sender: '我',
+        isMe: true,
+        type: 'text',
+        text: cleanInput,
+        time: parsed.timeStr,
+      });
+    }
+    state.chatStickerOpen = false;
     saveJSON(STORAGE_KEY_CHAT, state.chatData);
     state.chatSending = true;
     state.chatSyncStatus = '对方正在输入...';
@@ -855,9 +938,15 @@
         .join('\n');
 
       const isGroup = session.type === 'group';
-      const systemPrompt = isGroup
+      const stickerGuide = state.stickers.length
+        ? `\n\n【可用微信表情包清单】\n${state.stickers
+            .map(s => `- [表情:${s.note}]`)
+            .join('\n')}\n如果当前情绪或语境合适，你可以在回复中自然插入上述精确格式的 [表情:备注]（可配文字也可单独发，不要编造清单外的表情）。`
+        : '';
+
+      const systemPrompt = (isGroup
         ? `你正在扮演手机群聊「${session.name}」里的角色们（成员：${session.members.join('、')}）。请结合人设、当前数值状态与最近正文剧情，以自然真实的手机聊天口吻回复。严格按每行「角色名：消息内容」的格式输出 1 到 3 条回复，不要输出旁白或多余解释。`
-        : `你正在扮演「${session.name}」在手机聊天软件中与用户私聊。请严格贴合人设、当前好感度/催眠深度/暗示与最近正文剧情，用自然的手机聊天短句回复，不要输出动作描写或多余前后缀。`;
+        : `你正在扮演「${session.name}」在手机聊天软件中与用户私聊。请严格贴合人设、当前好感度/催眠深度/暗示与最近正文剧情，用自然的手机聊天短句回复，不要输出动作描写或多余前后缀。`) + stickerGuide;
 
       const userPrompt = [
         `【当前世界】时间：${state.statData?.世界?.当前时间 || '未知'}；地点：${state.statData?.世界?.当前地点 || '未知'}；章节：${state.statData?.世界?.当前章节 || '第1章'}`,
@@ -881,19 +970,17 @@
           const match = line.match(/^([^:：]{1,12})[:：]\s*(.+)$/);
           const sender = match ? match[1].trim() : session.members[0];
           const content = match ? match[2].trim() : line;
-          session.messages.push({ sender, isMe: false, text: content, time: parsed.timeStr });
-          replyLines.push(`${sender}: ${content}`);
+          pushParsedReplyMessages(session, sender, content, parsed.timeStr, replyLines);
         }
       } else {
-        session.messages.push({ sender: session.name, isMe: false, text: replyRaw, time: parsed.timeStr });
-        replyLines.push(`${session.name}: ${replyRaw}`);
+        pushParsedReplyMessages(session, session.name, replyRaw, parsed.timeStr, replyLines);
       }
 
       saveJSON(STORAGE_KEY_CHAT, state.chatData);
 
       const idxTip = acu.codes.length ? `已索引纪要 ${acu.codes.join(',')}` : (brain.hitCount > 0 ? `已索引 ${brain.hitCount} 条记忆` : '已关联正文');
       if (state.config.autoSaveLorebook) {
-        const transcript = `我: ${text.trim()}\n${replyLines.join('\n')}`;
+        const transcript = `我: ${cleanInput}\n${replyLines.join('\n')}`;
         const syncRes = await saveChatToLorebook(session, transcript);
         state.chatSyncStatus = syncRes.ok
           ? `✓ ${idxTip} · ${syncRes.msg}`
@@ -909,7 +996,7 @@
     }
   }
 
-  async function generateWeiboFeed() {
+  async function generateWeiboFeed(topicHint = '') {
     if (state.weiboLoading) return;
     state.weiboLoading = true;
     render();
@@ -947,7 +1034,7 @@
         acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
         loreCtx ? `【世界书参考】\n${loreCtx.slice(0, 1500)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
-        `请生成 3 条新的校园微博动态。`,
+        topicHint ? `请围绕热搜话题「${topicHint}」生成 3 条新的校园微博动态，正文带 #${topicHint}# 标签。` : `请生成 3 条新的校园微博动态，可自然带有 #话题# 标签。`,
       ]
         .filter(Boolean)
         .join('\n\n');
@@ -981,7 +1068,7 @@
     }
   }
 
-  // ==================== 6. Shadow DOM 挂载与极简安卓 / 微信样式 ====================
+  // ==================== 6. Shadow DOM 挂载、写实矢量壁纸与高还原样式 ====================
   const host = parentDoc.createElement('div');
   host.id = HOST_ID;
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999;';
@@ -989,29 +1076,183 @@
 
   const shadow = host.attachShadow({ mode: 'open' });
 
-  // 精致矢量 SVG 图标集（告别 Emoji 图标）
+  // 内置 5 款写实流体矢量壁纸（支持设置里一键切换或自定义图片）
+  function svgBg(svgStr) {
+    return `url("data:image/svg+xml;utf8,${encodeURIComponent(svgStr.trim())}")`;
+  }
+
+  const WALLPAPERS = [
+    {
+      id: 'sunset_silk',
+      name: '暮光流丝',
+      preview: 'linear-gradient(135deg, #f3c6a8, #e6b5c4 45%, #1d4a6d 75%, #07192d)',
+      cssBg: svgBg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f5d5be"/>
+              <stop offset="38%" stop-color="#e7b9c7"/>
+              <stop offset="70%" stop-color="#3c6e8f"/>
+              <stop offset="100%" stop-color="#07192b"/>
+            </linearGradient>
+            <linearGradient id="g2" x1="15%" y1="0%" x2="85%" y2="100%">
+              <stop offset="0%" stop-color="#ffd9bd" stop-opacity="0.92"/>
+              <stop offset="52%" stop-color="#efb8c5" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#224b6e" stop-opacity="0.95"/>
+            </linearGradient>
+            <linearGradient id="g3" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#04101f"/>
+              <stop offset="55%" stop-color="#0e3656"/>
+              <stop offset="100%" stop-color="#5d8ba8" stop-opacity="0.85"/>
+            </linearGradient>
+            <radialGradient id="glow" cx="76%" cy="22%" r="55%">
+              <stop offset="0%" stop-color="#fff0dc" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="#f2b8c6" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="390" height="844" fill="url(#g1)"/>
+          <ellipse cx="290" cy="180" rx="220" ry="190" fill="url(#glow)"/>
+          <path d="M-40 160 C 90 120, 210 260, 175 470 C 145 640, 20 710, -40 860 L -40 160 Z" fill="url(#g2)"/>
+          <path d="M430 190 C 260 220, 210 410, 140 590 C 85 730, 30 800, -20 860 L 430 860 Z" fill="url(#g3)"/>
+          <path d="M430 340 C 300 390, 260 560, 170 720 C 120 800, 80 840, 40 860 L 430 860 Z" fill="#061627" opacity="0.65"/>
+        </svg>
+      `),
+    },
+    {
+      id: 'midnight_aurora',
+      name: '午夜极光',
+      preview: 'linear-gradient(135deg, #131836, #431670, #12061e)',
+      cssBg: svgBg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="a1" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#10152e"/>
+              <stop offset="45%" stop-color="#22144b"/>
+              <stop offset="78%" stop-color="#43106c"/>
+              <stop offset="100%" stop-color="#0d0518"/>
+            </linearGradient>
+            <radialGradient id="a2" cx="25%" cy="32%" r="60%">
+              <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.48"/>
+              <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="a3" cx="85%" cy="62%" r="55%">
+              <stop offset="0%" stop-color="#ec4899" stop-opacity="0.34"/>
+              <stop offset="100%" stop-color="#ec4899" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="390" height="844" fill="url(#a1)"/>
+          <circle cx="95" cy="270" r="240" fill="url(#a2)"/>
+          <circle cx="330" cy="520" r="220" fill="url(#a3)"/>
+        </svg>
+      `),
+    },
+    {
+      id: 'sakura_mist',
+      name: '樱雾晴空',
+      preview: 'linear-gradient(135deg, #fde2eb, #c7defa, #5c7ea8)',
+      cssBg: svgBg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="s1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fce1ec"/>
+              <stop offset="48%" stop-color="#d8e7fb"/>
+              <stop offset="100%" stop-color="#4e709d"/>
+            </linearGradient>
+            <linearGradient id="s2" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f9c2d8" stop-opacity="0.7"/>
+              <stop offset="100%" stop-color="#9dbce6" stop-opacity="0.4"/>
+            </linearGradient>
+          </defs>
+          <rect width="390" height="844" fill="url(#s1)"/>
+          <path d="M-30 280 C 110 210, 260 320, 420 220 L 420 860 L -30 860 Z" fill="url(#s2)"/>
+          <path d="M-30 560 C 120 470, 250 610, 420 510 L 420 860 L -30 860 Z" fill="#2c4972" opacity="0.52"/>
+        </svg>
+      `),
+    },
+    {
+      id: 'ocean_glass',
+      name: '深海琉璃',
+      preview: 'linear-gradient(135deg, #0d3b66, #1d7874, #071e22)',
+      cssBg: svgBg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="o1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0b2948"/>
+              <stop offset="50%" stop-color="#14586a"/>
+              <stop offset="100%" stop-color="#06181f"/>
+            </linearGradient>
+          </defs>
+          <rect width="390" height="844" fill="url(#o1)"/>
+          <path d="M-20 120 Q 195 280 410 150 L 410 460 Q 195 340 -20 500 Z" fill="#38bdf8" opacity="0.16"/>
+          <path d="M-20 420 Q 210 560 410 430 L 410 860 L -20 860 Z" fill="#041219" opacity="0.55"/>
+        </svg>
+      `),
+    },
+    {
+      id: 'obsidian_gold',
+      name: '暗夜鎏金',
+      preview: 'linear-gradient(135deg, #1b1b22, #382e24, #0d0d11)',
+      cssBg: svgBg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="b1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#1b1b24"/>
+              <stop offset="55%" stop-color="#28211b"/>
+              <stop offset="100%" stop-color="#0c0c10"/>
+            </linearGradient>
+            <radialGradient id="b2" cx="72%" cy="28%" r="55%">
+              <stop offset="0%" stop-color="#eab308" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#eab308" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="390" height="844" fill="url(#b1)"/>
+          <circle cx="280" cy="230" r="230" fill="url(#b2)"/>
+          <path d="M-20 620 C 130 520, 260 660, 410 540 L 410 860 L -20 860 Z" fill="#08080c" opacity="0.72"/>
+        </svg>
+      `),
+    },
+  ];
+
+  function getHomeWallpaperStyle() {
+    if (state.config.customWallpaper) {
+      return `background-image: linear-gradient(180deg, rgba(10,12,24,0.22), rgba(10,12,24,0.34)), url("${state.config.customWallpaper.replace(/"/g, '\\"')}"); background-size: cover; background-position: center;`;
+    }
+    const wp = WALLPAPERS.find(w => w.id === state.config.wallpaperPreset) || WALLPAPERS[0];
+    return `background-image: ${wp.cssBg}; background-size: cover; background-position: center;`;
+  }
+
+  // 高精细度矢量 SVG 图标集（含正版风格微博大眼标、微信双气泡、机械齿轮等）
   const ICONS = {
     signal: `<svg width="14" height="11" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.5" height="4" rx="0.8"/><rect x="4.2" y="5.5" width="2.5" height="6.5" rx="0.8"/><rect x="8.4" y="3" width="2.5" height="9" rx="0.8"/><rect x="12.6" y="0.5" width="2.5" height="11.5" rx="0.8"/></svg>`,
     wifi: `<svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4.2 7a5.4 5.4 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>`,
     battery: `<svg width="20" height="11" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.4" height="10" rx="2.6" stroke="currentColor" stroke-width="1.3" opacity="0.85"/><rect x="2.6" y="2.8" width="14.2" height="6.4" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/></svg>`,
-    calendar: `<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/><circle cx="8.5" cy="14.5" r="1" fill="#18181b" stroke="none"/><circle cx="12" cy="14.5" r="1" fill="#18181b" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="#18181b" stroke="none"/></svg>`,
-    characters: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="none"/></svg>`,
-    timetable: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 9v11M15 9v11"/></svg>`,
-    wechat: `<svg width="29" height="29" viewBox="0 0 24 24" fill="#fff"><path d="M9.2 4.5C5.2 4.5 2 7.2 2 10.6c0 1.9 1 3.6 2.6 4.7l-.7 2.2 2.4-1.2c.9.2 1.9.4 2.9.4.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.9 0-3.2 2.9-5.8 6.6-5.8.3 0 .7 0 1 .1C16.6 6.4 13.2 4.5 9.2 4.5zm-2.4 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4.8 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/><path d="M16.4 10c-3.1 0-5.6 2.1-5.6 4.8s2.5 4.8 5.6 4.8c.7 0 1.4-.1 2.1-.3l1.9 1-.5-1.8c1.3-.9 2.1-2.2 2.1-3.7 0-2.7-2.5-4.8-5.6-4.8zm-1.8 4.1a.85.85 0 1 1 0-1.7.85.85 0 0 1 0 1.7zm3.6 0a.85.85 0 1 1 0-1.7.85.85 0 0 1 0 1.7z"/></svg>`,
-    weibo: `<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M2.5 12h19"/><path d="M12 3a13.5 13.5 0 0 1 3.6 9 13.5 13.5 0 0 1-3.6 9 13.5 13.5 0 0 1-3.6-9A13.5 13.5 0 0 1 12 3z"/></svg>`,
-    settings: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    characters: `<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.2" r="3.8"/><path d="M5 19.5c0-3.4 3.1-5.8 7-5.8s7 2.4 7 5.8v.5H5v-.5z"/></svg>`,
+    timetable: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="16" rx="3" fill="#fff" fill-opacity="0.92"/><rect x="3" y="4.5" width="18" height="5" rx="2" fill="#4f46e5"/><circle cx="7.5" cy="3.5" r="1.2" fill="#fff"/><circle cx="16.5" cy="3.5" r="1.2" fill="#fff"/><rect x="6" y="12" width="3.5" height="2.6" rx="0.8" fill="#6366f1"/><rect x="10.8" y="12" width="3.5" height="2.6" rx="0.8" fill="#a5b4fc"/><rect x="15.5" y="12" width="2.8" height="2.6" rx="0.8" fill="#6366f1"/><rect x="6" y="16" width="5.5" height="2.4" rx="0.8" fill="#c7d2fe"/><rect x="12.8" y="16" width="5.5" height="2.4" rx="0.8" fill="#818cf8"/></svg>`,
+    wechat: `<svg width="31" height="31" viewBox="0 0 24 24" fill="#fff"><path d="M9.2 4.3C5.1 4.3 1.8 7.1 1.8 10.6c0 1.9 1 3.7 2.7 4.8l-.7 2.3 2.5-1.3c.9.2 1.9.4 2.9.4.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.9 0-3.3 3-6 6.8-6 .3 0 .7 0 1 .1C16.8 6.3 13.3 4.3 9.2 4.3zm-2.4 5.1a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4.8 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/><path d="M16.5 9.9c-3.2 0-5.8 2.2-5.8 4.9s2.6 4.9 5.8 4.9c.7 0 1.4-.1 2.1-.3l2 1-.5-1.9c1.3-.9 2.2-2.2 2.2-3.7 0-2.7-2.6-4.9-5.8-4.9zm-1.9 4.2a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76zm3.8 0a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76z"/></svg>`,
+    // 高还原微博矢量大眼标 + 橘色波纹
+    weibo: `<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><path d="M23.2 8.2c3.5.4 6.2 3.1 6.6 6.6" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M23.5 11.8c1.7.3 3 1.6 3.3 3.3" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M16.2 11.4c-3.6 1.5-8.9 6.1-8.9 10.6 0 4.4 4.8 7.5 11.1 7.5 7 0 12.1-3.6 12.1-7.8 0-2.3-1.9-3.9-4.5-4.1.7-1.7.1-3.4-1.7-3.8-1.4-.3-3.1.2-4.6 1 .5-2.1-.6-4.6-3.5-3.4z" fill="#e6162d"/><ellipse cx="17.1" cy="22.1" rx="6.6" ry="4.5" fill="#fff"/><circle cx="15.9" cy="22.2" r="2.9" fill="#18181b"/><circle cx="14.9" cy="21.2" r="1" fill="#fff"/><circle cx="17.2" cy="23.1" r="0.55" fill="#fff"/></svg>`,
+    settings: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="#475569" stroke-width="2.2" stroke-dasharray="2.4 2.1"/><circle cx="12" cy="12" r="5.5" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/><circle cx="12" cy="12" r="2.2" fill="#475569"/></svg>`,
     phoneFab: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`,
     back: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
     plusCircle: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
+    smile: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 14.5c1 1.6 2.3 2.3 3.5 2.3s2.5-.7 3.5-2.3"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg>`,
+    search: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.4" y2="16.4"/></svg>`,
+    refresh: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
     wxTabChat: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.8 3 2.5 6.6 2.5 11c0 2.3 1.2 4.4 3.1 5.9l-.9 2.9 3.1-1.5c1.3.4 2.7.7 4.2.7 5.2 0 9.5-3.6 9.5-8S17.2 3 12 3z"/></svg>`,
     wxTabContacts: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+    wbHome: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>`,
+    wbMsg: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+    wbMe: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+    wbRepost: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`,
+    wbComment: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+    wbLike: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`,
   };
 
   const CSS = `
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     :host { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; color: #f4f2f8; }
 
-    /* 可拖动悬浮胶囊（左侧专用拖动手柄 + 右侧稳定点击展开，绝不误触） */
+    /* 可拖动悬浮胶囊 */
     .fab-wrap {
       pointer-events: auto;
       position: fixed;
@@ -1055,18 +1296,18 @@
     .fab-open-btn:active { background: rgba(255, 255, 255, 0.12); }
     .fab-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
 
-    /* 可自由拖动的手机悬浮窗（不强制锁死全屏） */
+    /* 旗舰机悬浮机身 */
     .phone-window {
       pointer-events: auto;
       position: fixed;
-      width: 368px;
-      max-width: calc(100vw - 16px);
-      height: 720px;
-      max-height: calc(100vh - 24px);
-      border-radius: 38px;
+      width: 372px;
+      max-width: calc(100vw - 14px);
+      height: 736px;
+      max-height: calc(100vh - 20px);
+      border-radius: 42px;
       padding: 8px;
-      background: linear-gradient(160deg, #272c3f, #11131d);
-      box-shadow: 0 26px 68px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.15);
+      background: linear-gradient(155deg, #2d3142, #0f111a 60%, #232635);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), 0 0 0 1.2px rgba(255, 255, 255, 0.18);
       display: flex;
       flex-direction: column;
       user-select: none;
@@ -1074,19 +1315,17 @@
     .android-screen {
       flex: 1;
       min-height: 0;
-      border-radius: 31px;
+      border-radius: 34px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       position: relative;
-      background: linear-gradient(180deg, #131830 0%, #1c1542 36%, #3c0e62 72%, #11061c 100%);
+      background: linear-gradient(180deg, #131830 0%, #1c1542 40%, #2f124c 78%, #10061a 100%);
     }
-    .android-screen.light-mode {
-      background: #EDEDED;
-      color: #191919;
-    }
+    .android-screen.light-mode { background: #EDEDED; color: #191919; }
+    .android-screen.weibo-light { background: #FFFFFF; color: #191919; }
 
-    /* 极简状态栏（也是手机窗口拖拽手柄） */
+    /* 状态栏（顶栏拖动区） */
     .sys-bar {
       height: 36px;
       padding: 0 18px;
@@ -1094,37 +1333,34 @@
       align-items: center;
       justify-content: space-between;
       font-size: 12.5px;
-      font-weight: 500;
-      color: rgba(255, 255, 255, 0.92);
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.96);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
       flex-shrink: 0;
       cursor: grab;
       touch-action: none;
       position: relative;
-      z-index: 5;
+      z-index: 6;
     }
     .sys-bar:active { cursor: grabbing; }
-    .android-screen.light-mode .sys-bar {
-      background: #EDEDED;
-      color: #191919;
-    }
-    .sys-drag-hint {
+    .android-screen.light-mode .sys-bar { background: #EDEDED; color: #191919; text-shadow: none; }
+    .android-screen.weibo-light .sys-bar { background: #FFFFFF; color: #191919; text-shadow: none; }
+    .sys-drag-pill {
       position: absolute;
       left: 50%;
-      top: 7px;
+      top: 9px;
       transform: translateX(-50%);
-      width: 34px;
-      height: 3.5px;
+      width: 68px;
+      height: 18px;
       border-radius: 99px;
-      background: rgba(255, 255, 255, 0.22);
+      background: #0c0d12;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
       pointer-events: none;
-    }
-    .android-screen.light-mode .sys-drag-hint {
-      background: rgba(0, 0, 0, 0.16);
     }
     .sys-icons { display: flex; align-items: center; gap: 6px; }
     .close-phone-btn {
       margin-left: 4px;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.2);
       border: none;
       color: inherit;
       border-radius: 50%;
@@ -1135,146 +1371,212 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: background 0.15s;
     }
-    .close-phone-btn:hover { background: rgba(255, 255, 255, 0.28); }
-    .android-screen.light-mode .close-phone-btn { background: rgba(0, 0, 0, 0.08); }
-    .android-screen.light-mode .close-phone-btn:hover { background: rgba(0, 0, 0, 0.16); }
+    .android-screen.light-mode .close-phone-btn,
+    .android-screen.weibo-light .close-phone-btn { background: rgba(0, 0, 0, 0.08); }
 
     /* 内容视口 */
     .screen-body {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding: 12px 18px 18px;
+      padding: 10px 16px 14px;
       scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+      scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
       user-select: text;
     }
-    .screen-body.wechat-mode {
+    .screen-body.home-mode {
+      display: flex;
+      flex-direction: column;
+      padding: 10px 16px 10px;
+      overflow: hidden;
+    }
+    .screen-body.full-app-mode {
       padding: 0;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      background: #EDEDED;
-      color: #191919;
     }
 
-    /* 现代极简底部手势横条 */
+    /* 底部手势横条 */
     .gesture-bar {
-      height: 22px;
+      height: 20px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      background: transparent;
     }
     .android-screen.light-mode .gesture-bar { background: #F7F7F7; }
+    .android-screen.weibo-light .gesture-bar { background: #FFFFFF; }
     .gesture-pill {
-      width: 112px;
+      width: 116px;
       height: 4px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.48);
-      transition: background 0.15s, width 0.15s;
+      background: rgba(255, 255, 255, 0.65);
+      transition: width 0.15s;
     }
-    .gesture-bar:hover .gesture-pill { background: rgba(255, 255, 255, 0.85); width: 124px; }
-    .android-screen.light-mode .gesture-pill { background: rgba(0, 0, 0, 0.28); }
+    .android-screen.light-mode .gesture-pill,
+    .android-screen.weibo-light .gesture-pill { background: rgba(0, 0, 0, 0.28); }
 
-    /* ── 主页（复刻图3清爽无框质感） ── */
-    .home-hero {
-      padding: 20px 6px 28px;
-    }
-    .hero-clock {
-      font-size: 62px;
-      font-weight: 200;
-      letter-spacing: -1.5px;
-      line-height: 1;
-      color: rgba(255, 255, 255, 0.96);
-    }
-    .hero-date {
-      margin-top: 8px;
-      font-size: 16px;
-      font-weight: 400;
-      color: rgba(255, 255, 255, 0.86);
-      letter-spacing: 0.4px;
-    }
-    .hero-meta {
-      margin-top: 8px;
-      font-size: 12px;
-      color: rgba(226, 218, 245, 0.65);
+    /* ── 写实旗舰主页（参考图1质感） ── */
+    .home-date-row {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      padding: 4px 2px 12px;
+      color: #fff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
     }
-    .hero-sep { opacity: 0.45; }
-    .hero-event {
-      margin-top: 6px;
-      display: inline-block;
+    .home-date-big { font-size: 19px; font-weight: 600; letter-spacing: 0.4px; }
+    .home-period-badge {
       font-size: 11.5px;
-      color: rgba(255, 223, 145, 0.88);
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
     }
+
+    .widget-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .w-card-dark {
+      border-radius: 22px;
+      padding: 14px;
+      background: rgba(30, 24, 42, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(18px);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 124px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .w-card-dark::after {
+      content: '';
+      position: absolute;
+      right: -22px;
+      top: -12px;
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      pointer-events: none;
+    }
+    .w-label { font-size: 10px; letter-spacing: 1.2px; opacity: 0.72; text-transform: uppercase; }
+    .w-clock { font-size: 36px; font-weight: 300; letter-spacing: -1px; line-height: 1.05; margin: 6px 0 4px; }
+    .w-sub { font-size: 11.5px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .w-card-light {
+      border-radius: 22px;
+      padding: 14px;
+      background: rgba(255, 255, 255, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(18px);
+      color: #1f2430;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 124px;
+      cursor: pointer;
+    }
+    .w-num { font-size: 34px; font-weight: 600; line-height: 1; color: #181c28; margin: 6px 0 4px; }
+    .w-num span { font-size: 13px; font-weight: 400; color: #525866; margin-left: 2px; }
+    .w-light-sub { font-size: 11px; color: #525866; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .app-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 22px 10px;
-      padding: 4px 2px;
+      gap: 18px 8px;
+      padding: 2px 0;
     }
     .app-tile {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       cursor: pointer;
       background: transparent;
       border: none;
-      color: rgba(255, 255, 255, 0.92);
+      color: #fff;
       padding: 0;
     }
     .app-icon {
       width: 54px;
       height: 54px;
-      border-radius: 15px;
+      border-radius: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      transition: transform 0.16s ease, filter 0.16s ease;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.16s ease;
+      position: relative;
+      overflow: hidden;
     }
     .app-tile:hover .app-icon { transform: scale(1.06); }
-    .app-tile:active .app-icon { transform: scale(0.95); filter: brightness(0.9); }
+    .app-tile:active .app-icon { transform: scale(0.94); }
     .app-name {
       font-size: 11.5px;
-      font-weight: 400;
-      letter-spacing: 0.2px;
-      color: rgba(255, 255, 255, 0.9);
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      font-weight: 500;
+      color: #fff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
       white-space: nowrap;
     }
 
-    .ic-cal { background: #ffffff; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32); }
-    .ic-char { background: linear-gradient(135deg, #d91c9c, #7e22ce); }
-    .ic-table { background: linear-gradient(135deg, #10b981, #059669); }
-    .ic-chat { background: linear-gradient(135deg, #09ce66, #06ad56); }
-    .ic-weibo { background: linear-gradient(135deg, #ff5858, #e11d48); }
-    .ic-set { background: linear-gradient(135deg, #64748b, #475569); }
+    /* 写实动态日历图标 */
+    .ic-cal-dyn {
+      background: #ffffff;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0;
+    }
+    .ic-cal-wk { font-size: 9.5px; font-weight: 700; color: #e11d48; line-height: 1.1; }
+    .ic-cal-day { font-size: 26px; font-weight: 600; color: #18181b; line-height: 1.05; margin-top: 1px; }
 
-    /* ── 通用暗色 App 顶栏与卡片 ── */
+    .ic-char { background: linear-gradient(145deg, #f43f8e, #db2777); }
+    .ic-table { background: linear-gradient(145deg, #6366f1, #4338ca); }
+    .ic-chat { background: linear-gradient(145deg, #1ad46f, #06ad56); }
+    .ic-weibo { background: linear-gradient(145deg, #fde047, #facc15); }
+    .ic-set { background: linear-gradient(145deg, #e2e8f0, #94a3b8); }
+
+    /* 底部毛玻璃 Dock 栏 */
+    .home-spacer { flex: 1; }
+    .home-dock {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 26px;
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      backdrop-filter: blur(20px);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+    .home-dock .app-icon { width: 50px; height: 50px; border-radius: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.22); }
+
+    /* ── 通用暗色 App（日历/人物/课程/设置） ── */
     .app-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       padding-bottom: 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
     .app-head-left { display: flex; align-items: center; gap: 6px; }
     .icon-back-btn {
       background: transparent;
       border: none;
-      color: rgba(255, 255, 255, 0.85);
+      color: rgba(255, 255, 255, 0.9);
       width: 28px;
       height: 28px;
       border-radius: 8px;
@@ -1284,20 +1586,19 @@
       cursor: pointer;
     }
     .icon-back-btn:hover { background: rgba(255, 255, 255, 0.1); }
-    .app-title { font-size: 16px; font-weight: 600; letter-spacing: 0.3px; }
+    .app-title { font-size: 16px; font-weight: 600; }
     .btn-sm {
       padding: 5px 11px;
       border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.12);
       color: #fff;
       font-size: 12px;
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
-      transition: background 0.15s;
     }
-    .btn-sm:hover { background: rgba(255, 255, 255, 0.2); }
+    .btn-sm:hover { background: rgba(255, 255, 255, 0.22); }
     .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
     .pill-tag {
       display: inline-block;
@@ -1309,14 +1610,14 @@
       border: 1px solid rgba(255, 223, 133, 0.3);
     }
     .card {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 14px;
       padding: 13px;
       margin-bottom: 10px;
     }
 
-    /* ── 人物状态 App ── */
+    /* ── 人物状态 & 掀衣掀裙小游戏 ── */
     .seg-bar {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -1329,17 +1630,13 @@
     .seg-btn {
       border: none;
       background: transparent;
-      color: rgba(255, 255, 255, 0.65);
+      color: rgba(255, 255, 255, 0.68);
       padding: 7px 4px;
       border-radius: 8px;
       font-size: 12px;
       cursor: pointer;
     }
-    .seg-btn.active {
-      background: rgba(255, 255, 255, 0.16);
-      color: #fff;
-      font-weight: 600;
-    }
+    .seg-btn.active { background: rgba(255, 255, 255, 0.18); color: #fff; font-weight: 600; }
     .char-card {
       display: flex;
       align-items: center;
@@ -1350,7 +1647,6 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       margin-bottom: 8px;
       cursor: pointer;
-      transition: background 0.15s;
     }
     .char-card:hover { background: rgba(255, 255, 255, 0.12); }
     .avatar {
@@ -1383,13 +1679,7 @@
       cursor: pointer;
     }
     .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.4); background: rgba(255, 255, 255, 0.14); }
-    /* ── 掀衣服 / 掀裙子 互动小游戏 ── */
-    .garment-mode-bar {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-      margin-bottom: 10px;
-    }
+    .garment-mode-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
     .garment-mode-btn {
       padding: 7px 8px;
       border-radius: 10px;
@@ -1398,14 +1688,8 @@
       color: rgba(255, 255, 255, 0.72);
       font-size: 12px;
       cursor: pointer;
-      transition: all 0.15s;
     }
-    .garment-mode-btn.active {
-      background: rgba(236, 72, 153, 0.22);
-      border-color: rgba(244, 114, 182, 0.6);
-      color: #fbcfe8;
-      font-weight: 600;
-    }
+    .garment-mode-btn.active { background: rgba(236, 72, 153, 0.24); border-color: rgba(244, 114, 182, 0.6); color: #fbcfe8; font-weight: 600; }
     .garment-stage {
       position: relative;
       height: 196px;
@@ -1430,24 +1714,14 @@
     .garment-secret-label {
       font-size: 11px;
       letter-spacing: 1px;
-      color: rgba(244, 114, 182, 0.8);
+      color: rgba(244, 114, 182, 0.85);
       padding: 2px 10px;
       border-radius: 99px;
       background: rgba(244, 114, 182, 0.14);
       border: 1px solid rgba(244, 114, 182, 0.3);
     }
-    .garment-secret-val {
-      font-size: 14px;
-      line-height: 1.6;
-      color: #fce7f3;
-      font-weight: 500;
-      max-height: 108px;
-      overflow-y: auto;
-    }
-    .garment-secret-val.sealed {
-      color: rgba(255, 255, 255, 0.55);
-      font-size: 13px;
-    }
+    .garment-secret-val { font-size: 14px; line-height: 1.6; color: #fce7f3; font-weight: 500; max-height: 108px; overflow-y: auto; }
+    .garment-secret-val.sealed { color: rgba(255, 255, 255, 0.55); font-size: 13px; }
     .garment-curtain {
       position: absolute;
       inset: 0;
@@ -1462,473 +1736,317 @@
       box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
     }
     .garment-curtain:active { cursor: grabbing; }
-    .garment-curtain.snapping {
-      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
+    .garment-curtain.snapping { transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
     .garment-curtain.skirt-fabric {
-      background:
-        repeating-linear-gradient(
-          90deg,
-          rgba(255, 255, 255, 0.94) 0px,
-          rgba(241, 238, 248, 0.96) 14px,
-          rgba(205, 198, 222, 0.95) 18px,
-          rgba(248, 246, 252, 0.96) 22px
-        );
-      color: #3b2454;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,0.94) 0px, rgba(241,238,248,0.96) 14px, rgba(205,198,222,0.95) 18px, rgba(248,246,252,0.96) 22px);
       border-bottom: 4px solid #6b3fa0;
     }
     .garment-curtain.shirt-fabric {
-      background:
-        linear-gradient(180deg, #3c2647 0%, #2d1b36 45%, #f5f3f7 45%, #e8e4ee 100%);
-      color: #2d1b36;
+      background: linear-gradient(180deg, #3c2647 0%, #2d1b36 45%, #f5f3f7 45%, #e8e4ee 100%);
       border-bottom: 4px solid #d49fff;
     }
     .garment-collar-detail {
-      position: absolute;
-      top: 16px;
-      width: 44px;
-      height: 54px;
+      position: absolute; top: 16px; width: 44px; height: 54px;
       background: linear-gradient(180deg, #f59e0b, #d97706);
       clip-path: polygon(25% 0%, 75% 0%, 100% 78%, 50% 100%, 0% 78%);
-      opacity: 0.9;
       pointer-events: none;
     }
-    .garment-waist-band {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 20px;
-      background: linear-gradient(90deg, #4b2569, #6b3fa0, #4b2569);
-      pointer-events: none;
-    }
-    .garment-pull-pill {
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(24, 14, 38, 0.82);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.4px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-      pointer-events: none;
-    }
+    .garment-waist-band { position: absolute; top: 0; left: 0; right: 0; height: 20px; background: linear-gradient(90deg, #4b2569, #6b3fa0, #4b2569); pointer-events: none; }
+    .garment-pull-pill { padding: 6px 14px; border-radius: 999px; background: rgba(24, 14, 38, 0.84); color: #fff; font-size: 12px; pointer-events: none; }
     .garment-toast {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: rgba(20, 8, 30, 0.85);
-      border: 1px solid rgba(244, 114, 182, 0.45);
-      color: #fbcfe8;
-      font-size: 11.5px;
-      white-space: nowrap;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.18s;
-      z-index: 6;
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      padding: 4px 12px; border-radius: 999px; background: rgba(20, 8, 30, 0.88);
+      border: 1px solid rgba(244, 114, 182, 0.45); color: #fbcfe8; font-size: 11.5px;
+      white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.18s; z-index: 6;
     }
     .garment-toast.show { opacity: 1; }
-    .garment-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 10px;
-      font-size: 11.5px;
-      color: rgba(255, 255, 255, 0.68);
-    }
+    .garment-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 11.5px; color: rgba(255, 255, 255, 0.68); }
 
     /* ── 日历 & 课程表 ── */
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
     .cal-cell {
-      padding: 6px 2px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.05);
-      font-size: 12px;
-      cursor: pointer;
-      min-height: 38px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      padding: 6px 2px; border-radius: 9px; background: rgba(255, 255, 255, 0.05);
+      font-size: 12px; cursor: pointer; min-height: 38px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
     .cal-cell.today { background: #2563eb; color: #fff; font-weight: 700; }
     .cal-cell.selected { outline: 1.5px solid #ffdf85; }
     .cal-dot { width: 4px; height: 4px; border-radius: 50%; background: #ffdf85; margin-top: 2px; }
     .tt-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 12px;
-      border-radius: 11px;
-      background: rgba(255, 255, 255, 0.06);
-      margin-bottom: 7px;
-      font-size: 12.5px;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 11px; background: rgba(255, 255, 255, 0.06);
+      margin-bottom: 7px; font-size: 12.5px;
     }
     .tt-row.current { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0; }
 
-    /* ── 通用输入控件（暗色 App） ── */
+    /* ── 设置：壁纸与表情包管理 ── */
     .input-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
     .text-input {
-      flex: 1;
-      min-width: 0;
-      width: 100%;
-      padding: 8px 11px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(10, 10, 20, 0.55);
-      color: #fff;
-      font-size: 12.5px;
-      outline: none;
+      flex: 1; min-width: 0; width: 100%; padding: 8px 11px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(10, 10, 20, 0.55);
+      color: #fff; font-size: 12.5px; outline: none;
     }
-    .field-label { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.7); margin: 9px 0 4px; }
-
-    /* ── 微博 App ── */
-    .wb-post { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
-    .wb-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px; }
-    .wb-content { font-size: 13px; line-height: 1.55; color: rgba(255, 255, 255, 0.92); margin-bottom: 8px; }
-    .wb-actions { display: flex; gap: 16px; font-size: 11.5px; color: rgba(255, 255, 255, 0.65); }
-    .wb-action-btn { background: transparent; border: none; color: inherit; cursor: pointer; font-size: 11.5px; }
-    .wb-comments { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11.5px; color: rgba(255, 255, 255, 0.82); display: flex; flex-direction: column; gap: 4px; }
-
-    /* ==================== 微信高还原度样式 ==================== */
-    .wx-app {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      background: #EDEDED;
-      color: #191919;
-      position: relative;
+    .field-label { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.72); margin: 9px 0 4px; }
+    .wp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .wp-swatch {
+      border-radius: 12px; height: 68px; cursor: pointer; position: relative;
+      border: 2px solid transparent; overflow: hidden; display: flex; align-items: flex-end;
+      padding: 5px; font-size: 11px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.7);
     }
+    .wp-swatch.active { border-color: #ffdf85; box-shadow: 0 0 0 2px rgba(255,223,133,0.3); }
+    .stk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .stk-card {
+      position: relative; border-radius: 10px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12); padding: 6px; text-align: center;
+    }
+    .stk-card img { width: 100%; height: 68px; object-fit: contain; border-radius: 6px; background: rgba(0,0,0,0.18); }
+    .stk-note { font-size: 10.5px; color: rgba(255,255,255,0.85); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stk-del {
+      position: absolute; top: 3px; right: 3px; width: 18px; height: 18px;
+      border-radius: 50%; border: none; background: rgba(0,0,0,0.65); color: #fff;
+      font-size: 11px; cursor: pointer; line-height: 18px;
+    }
+
+    /* ==================== 微信高还原样式（含搜索栏与表情包托盘） ==================== */
+    .wx-app { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #EDEDED; color: #191919; position: relative; }
     .wx-header {
-      height: 44px;
-      padding: 0 12px;
-      background: #EDEDED;
-      border-bottom: 1px solid #DFDFDF;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 10;
+      height: 44px; padding: 0 12px; background: #EDEDED; border-bottom: 1px solid #DFDFDF;
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; position: relative; z-index: 10;
     }
     .wx-header-title {
-      font-size: 16px;
-      font-weight: 600;
-      color: #191919;
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      max-width: 62%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 16px; font-weight: 600; color: #191919; position: absolute; left: 50%; transform: translateX(-50%);
+      max-width: 62%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .wx-icon-btn {
-      background: transparent;
-      border: none;
-      color: #191919;
-      width: 32px;
-      height: 32px;
-      border-radius: 6px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
+      background: transparent; border: none; color: #191919; width: 32px; height: 32px;
+      border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     }
     .wx-icon-btn:hover { background: rgba(0, 0, 0, 0.06); }
-
-    /* 微信右上角 + 号黑色气泡菜单 */
+    .wx-search-wrap { padding: 7px 12px; background: #EDEDED; flex-shrink: 0; }
+    .wx-search-box {
+      display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
+      border-radius: 6px; background: #FFFFFF; color: #9A9A9A;
+    }
+    .wx-search-input {
+      flex: 1; border: none; outline: none; background: transparent; font-size: 13px; color: #191919;
+    }
     .wx-popover {
-      position: absolute;
-      top: 42px;
-      right: 10px;
-      width: 136px;
-      background: #4C4C4C;
-      border-radius: 6px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-      z-index: 25;
-      overflow: hidden;
+      position: absolute; top: 42px; right: 10px; width: 136px; background: #4C4C4C;
+      border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); z-index: 25; overflow: hidden;
     }
     .wx-popover-item {
-      width: 100%;
-      padding: 11px 14px;
-      background: transparent;
-      border: none;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      color: #fff;
-      font-size: 13.5px;
-      text-align: left;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 9px;
+      width: 100%; padding: 11px 14px; background: transparent; border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08); color: #fff; font-size: 13.5px; text-align: left; cursor: pointer;
     }
     .wx-popover-item:last-child { border-bottom: none; }
     .wx-popover-item:hover { background: rgba(255, 255, 255, 0.08); }
-
-    /* 微信列表容器 */
-    .wx-scroll {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      background: #FFFFFF;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
-    }
-    .wx-scroll-gray {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      background: #EDEDED;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
-    }
-
-    /* 微信会话行 */
+    .wx-scroll { flex: 1; min-height: 0; overflow-y: auto; background: #FFFFFF; }
+    .wx-scroll-gray { flex: 1; min-height: 0; overflow-y: auto; background: #EDEDED; }
     .wx-row {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      padding: 10px 14px;
-      background: #FFFFFF;
-      cursor: pointer;
-      position: relative;
+      display: flex; align-items: center; gap: 11px; padding: 10px 14px; background: #FFFFFF; cursor: pointer; position: relative;
     }
     .wx-row:hover { background: #F5F5F5; }
-    .wx-row::after {
-      content: '';
-      position: absolute;
-      left: 69px;
-      right: 0;
-      bottom: 0;
-      height: 1px;
-      background: #ECECEC;
-    }
+    .wx-row::after { content: ''; position: absolute; left: 69px; right: 0; bottom: 0; height: 1px; background: #ECECEC; }
     .wx-avatar {
-      width: 44px;
-      height: 44px;
-      border-radius: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 17px;
-      font-weight: 600;
-      color: #fff;
-      flex-shrink: 0;
-      overflow: hidden;
+      width: 44px; height: 44px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+      font-size: 17px; font-weight: 600; color: #fff; flex-shrink: 0;
     }
     .wx-avatar-sm {
-      width: 38px;
-      height: 38px;
-      border-radius: 5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 15px;
-      font-weight: 600;
-      color: #fff;
-      flex-shrink: 0;
+      width: 38px; height: 38px; border-radius: 5px; display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 600; color: #fff; flex-shrink: 0;
     }
     .wx-group-grid {
-      width: 44px;
-      height: 44px;
-      border-radius: 6px;
-      background: #DDDEE0;
-      padding: 2px;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 2px;
-      flex-shrink: 0;
+      width: 44px; height: 44px; border-radius: 6px; background: #DDDEE0; padding: 2px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; flex-shrink: 0;
     }
-    .wx-group-cell {
-      border-radius: 2px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 600;
-      color: #fff;
-    }
+    .wx-group-cell { border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: #fff; }
     .wx-row-main { flex: 1; min-width: 0; }
     .wx-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .wx-row-name { font-size: 15px; font-weight: 500; color: #191919; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wx-row-time { font-size: 11px; color: #B2B2B2; flex-shrink: 0; }
     .wx-row-sub { font-size: 12.5px; color: #9A9A9A; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* 微信通讯录分组条 */
-    .wx-sec-title {
-      padding: 5px 14px;
-      font-size: 11.5px;
-      color: #888;
-      background: #EDEDED;
-    }
-
-    /* 微信聊天室消息区 */
-    .wx-msg-area {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 12px 12px 14px;
-      background: #EDEDED;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .wx-time-chip {
-      align-self: center;
-      font-size: 11px;
-      color: #9A9A9A;
-      background: rgba(0, 0, 0, 0.05);
-      padding: 2px 8px;
-      border-radius: 4px;
-    }
-    .wx-msg-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 9px;
-      max-width: 100%;
-    }
+    .wx-sec-title { padding: 5px 14px; font-size: 11.5px; color: #888; background: #EDEDED; }
+    .wx-msg-area { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; background: #EDEDED; display: flex; flex-direction: column; gap: 12px; }
+    .wx-time-chip { align-self: center; font-size: 11px; color: #9A9A9A; background: rgba(0, 0, 0, 0.05); padding: 2px 8px; border-radius: 4px; }
+    .wx-msg-row { display: flex; align-items: flex-start; gap: 9px; }
     .wx-msg-row.me { flex-direction: row-reverse; }
     .wx-msg-col { display: flex; flex-direction: column; max-width: 72%; }
     .wx-msg-row.me .wx-msg-col { align-items: flex-end; }
     .wx-sender-name { font-size: 11px; color: #888; margin-bottom: 3px; padding-left: 2px; }
     .wx-bubble {
-      position: relative;
-      padding: 9px 12px;
-      border-radius: 6px;
-      font-size: 14px;
-      line-height: 1.5;
-      color: #191919;
-      word-break: break-word;
-      white-space: pre-wrap;
+      position: relative; padding: 9px 12px; border-radius: 6px; font-size: 14px; line-height: 1.5;
+      color: #191919; word-break: break-word; white-space: pre-wrap;
     }
-    .wx-bubble.other {
-      background: #FFFFFF;
-      border: 1px solid #E5E5E5;
-    }
+    .wx-bubble.other { background: #FFFFFF; border: 1px solid #E5E5E5; }
     .wx-bubble.other::before {
-      content: '';
-      position: absolute;
-      left: -6px;
-      top: 12px;
-      border-width: 5px 6px 5px 0;
-      border-style: solid;
-      border-color: transparent #FFFFFF transparent transparent;
+      content: ''; position: absolute; left: -6px; top: 12px;
+      border-width: 5px 6px 5px 0; border-style: solid; border-color: transparent #FFFFFF transparent transparent;
     }
-    .wx-bubble.me {
-      background: #95EC69;
-    }
+    .wx-bubble.me { background: #95EC69; }
     .wx-bubble.me::after {
-      content: '';
-      position: absolute;
-      right: -6px;
-      top: 12px;
-      border-width: 5px 0 5px 6px;
-      border-style: solid;
-      border-color: transparent transparent transparent #95EC69;
+      content: ''; position: absolute; right: -6px; top: 12px;
+      border-width: 5px 0 5px 6px; border-style: solid; border-color: transparent transparent transparent #95EC69;
     }
-    .wx-sync-tip {
-      text-align: center;
-      font-size: 11px;
-      color: #07C160;
-      padding: 4px 10px;
-      background: #EDEDED;
-      flex-shrink: 0;
+    .wx-sticker-img {
+      max-width: 124px; max-height: 124px; border-radius: 8px; display: block;
+      background: rgba(255, 255, 255, 0.65); box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
-
-    /* 微信底部输入栏（严格吸底） */
+    .wx-sync-tip { text-align: center; font-size: 11px; color: #07C160; padding: 4px 10px; background: #EDEDED; flex-shrink: 0; }
+    .wx-sticker-drawer {
+      flex-shrink: 0; max-height: 168px; overflow-y: auto; background: #F7F7F7;
+      border-top: 1px solid #DFDFDF; padding: 10px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    .wx-stk-pick {
+      border: 1px solid #E5E5E5; background: #fff; border-radius: 8px; padding: 4px;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .wx-stk-pick:hover { border-color: #07C160; }
+    .wx-stk-pick img { width: 52px; height: 52px; object-fit: contain; }
+    .wx-stk-pick span { font-size: 10px; color: #666; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wx-input-bar {
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      background: #F7F7F7;
-      border-top: 1px solid #DFDFDF;
+      flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+      background: #F7F7F7; border-top: 1px solid #DFDFDF;
     }
     .wx-input {
-      flex: 1;
-      min-width: 0;
-      height: 36px;
-      padding: 0 11px;
-      border-radius: 6px;
-      border: 1px solid #E4E4E4;
-      background: #FFFFFF;
-      color: #191919;
-      font-size: 14px;
-      outline: none;
+      flex: 1; min-width: 0; height: 36px; padding: 0 11px; border-radius: 6px;
+      border: 1px solid #E4E4E4; background: #FFFFFF; color: #191919; font-size: 14px; outline: none;
     }
     .wx-input:focus { border-color: #07C160; }
     .wx-send-btn {
-      height: 36px;
-      padding: 0 14px;
-      border-radius: 6px;
-      border: none;
-      background: #07C160;
-      color: #FFFFFF;
-      font-size: 13.5px;
-      font-weight: 500;
-      white-space: nowrap;
-      flex-shrink: 0;
-      cursor: pointer;
+      height: 36px; padding: 0 13px; border-radius: 6px; border: none; background: #07C160;
+      color: #FFFFFF; font-size: 13.5px; font-weight: 500; white-space: nowrap; flex-shrink: 0; cursor: pointer;
     }
-    .wx-send-btn:hover { background: #06AD56; }
     .wx-send-btn:disabled { background: #A7E3C3; cursor: not-allowed; }
-
-    /* 微信底部 Tab 栏 */
     .wx-tabbar {
-      height: 52px;
-      flex-shrink: 0;
-      background: #F7F7F7;
-      border-top: 1px solid #E2E2E2;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      height: 52px; flex-shrink: 0; background: #F7F7F7; border-top: 1px solid #E2E2E2;
+      display: grid; grid-template-columns: repeat(2, 1fr);
     }
     .wx-tab {
-      background: transparent;
-      border: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      font-size: 10.5px;
-      color: #555;
-      cursor: pointer;
+      background: transparent; border: none; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 2px; font-size: 10.5px; color: #555; cursor: pointer;
     }
     .wx-tab.active { color: #07C160; font-weight: 500; }
-
-    /* 微信表单弹窗页 */
     .wx-form-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     .wx-form-card { background: #FFFFFF; border-radius: 8px; padding: 12px 14px; border: 1px solid #E5E5E5; }
     .wx-form-label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
     .wx-form-input {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid #DCDCDC;
-      background: #FAFAFA;
-      color: #191919;
-      font-size: 13.5px;
-      outline: none;
+      width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #DCDCDC;
+      background: #FAFAFA; color: #191919; font-size: 13.5px; outline: none;
     }
-    .wx-form-input:focus { border-color: #07C160; background: #fff; }
     .wx-primary-btn {
-      width: 100%;
-      padding: 10px;
-      border-radius: 6px;
-      border: none;
-      background: #07C160;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
+      width: 100%; padding: 10px; border-radius: 6px; border: none; background: #07C160;
+      color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
     }
-    .wx-primary-btn:hover { background: #06AD56; }
+
+    /* ==================== 原生微博高还原样式（参考图2 + 真实微博细节） ==================== */
+    .wb-app { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #F2F2F2; color: #222; position: relative; }
+    .wb-topbar {
+      background: #FFFFFF; padding: 6px 12px 8px; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    }
+    .wb-logo-txt {
+      font-size: 18px; font-weight: 800; letter-spacing: 0.5px;
+      background: linear-gradient(135deg, #ff8200, #e6162d);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; flex-shrink: 0;
+    }
+    .wb-search-pill {
+      flex: 1; height: 32px; border-radius: 999px; background: #F2F3F5;
+      display: flex; align-items: center; gap: 6px; padding: 0 11px; color: #999;
+    }
+    .wb-search-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 12.5px; color: #222; }
+    .wb-top-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent;
+      color: #333; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+    .wb-top-btn:hover { background: #F2F3F5; }
+    @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .wb-spinning { animation: spin360 0.9s linear infinite; }
+
+    .wb-subtabs {
+      background: #FFFFFF; border-bottom: 1px solid #EFEFEF;
+      display: grid; grid-template-columns: repeat(3, 1fr); flex-shrink: 0;
+    }
+    .wb-subtab {
+      border: none; background: transparent; padding: 9px 0 10px; font-size: 14px; color: #666;
+      cursor: pointer; position: relative; font-weight: 500;
+    }
+    .wb-subtab.active { color: #111; font-weight: 700; }
+    .wb-subtab.active::after {
+      content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 24px; height: 3px; border-radius: 99px; background: #FF8200;
+    }
+
+    .wb-feed { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+    .wb-card { background: #FFFFFF; padding: 13px 14px 10px; }
+    .wb-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+    .wb-ava {
+      width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 700; font-size: 15px; position: relative; flex-shrink: 0;
+    }
+    .wb-v-badge {
+      position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%;
+      background: #FF8200; color: #fff; font-size: 9px; font-weight: 800; border: 1.5px solid #fff;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .wb-author-meta { flex: 1; min-width: 0; }
+    .wb-author-name { font-size: 14px; font-weight: 600; color: #222; display: flex; align-items: center; gap: 5px; }
+    .wb-author-sub { font-size: 11px; color: #939393; margin-top: 2px; }
+    .wb-follow-btn {
+      padding: 3px 10px; border-radius: 999px; border: 1px solid #FF8200; background: #FFF7EE;
+      color: #FF8200; font-size: 11.5px; font-weight: 500; cursor: pointer; flex-shrink: 0;
+    }
+    .wb-follow-btn.followed { border-color: #DCDCDC; background: #F5F5F5; color: #888; }
+    .wb-body-txt { font-size: 14px; line-height: 1.62; color: #222; word-break: break-word; margin-bottom: 10px; }
+    .wb-topic-link { color: #4E7EBA; font-weight: 500; }
+    .wb-action-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #F2F2F2; padding-top: 8px;
+    }
+    .wb-act-btn {
+      background: transparent; border: none; display: inline-flex; align-items: center; justify-content: center;
+      gap: 5px; font-size: 12px; color: #666; cursor: pointer; padding: 2px 0;
+    }
+    .wb-act-btn.liked { color: #FF8200; font-weight: 600; }
+    .wb-cmt-box {
+      margin-top: 9px; padding: 8px 10px; border-radius: 8px; background: #F7F7F8;
+      display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #333;
+    }
+    .wb-cmt-author { color: #4E7EBA; font-weight: 600; }
+
+    /* 微博热搜榜 */
+    .wb-hot-row {
+      display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: #FFFFFF;
+      border-bottom: 1px solid #F3F3F3; cursor: pointer;
+    }
+    .wb-hot-row:hover { background: #FAFAFA; }
+    .wb-hot-rank { width: 20px; text-align: center; font-weight: 800; font-size: 14px; color: #999; }
+    .wb-hot-rank.top { color: #F26D5F; }
+    .wb-hot-title { flex: 1; font-size: 14px; color: #222; font-weight: 500; }
+    .wb-hot-heat { font-size: 11px; color: #999; }
+    .wb-hot-tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; color: #fff; }
+
+    /* 微博底部 4 栏导航（含居中橙色大 + 按钮） */
+    .wb-bottombar {
+      height: 54px; flex-shrink: 0; background: #FFFFFF; border-top: 1px solid #EBEBEB;
+      display: grid; grid-template-columns: 1fr 1fr 1.1fr 1fr; align-items: center;
+    }
+    .wb-nav-item {
+      background: transparent; border: none; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 2px; font-size: 10.5px; color: #666; cursor: pointer;
+    }
+    .wb-nav-item.active { color: #FF8200; font-weight: 600; }
+    .wb-plus-btn {
+      width: 44px; height: 34px; border-radius: 11px; border: none; margin: 0 auto;
+      background: linear-gradient(135deg, #ff9900, #ff6a00); color: #fff;
+      font-size: 24px; font-weight: 400; line-height: 32px; cursor: pointer;
+      box-shadow: 0 4px 10px rgba(255, 130, 0, 0.35);
+    }
+    .wb-compose-overlay {
+      position: absolute; inset: 0; background: #FFFFFF; z-index: 20; display: flex; flex-direction: column;
+    }
+    .wb-compose-area {
+      flex: 1; width: 100%; border: none; outline: none; padding: 14px; font-size: 15px;
+      line-height: 1.6; color: #222; resize: none; font-family: inherit;
+    }
   `;
 
   const styleEl = parentDoc.createElement('style');
@@ -1944,6 +2062,12 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function formatWeiboText(str) {
+    return esc(str)
+      .replace(/#([^#\n]{1,24})#/g, '<span class="wb-topic-link">#$1#</span>')
+      .replace(/@([^\s@:：，。！？]{1,12})/g, '<span class="wb-topic-link">@$1</span>');
   }
 
   function getDepthStage(depth) {
@@ -1977,31 +2101,70 @@
     return `<div class="${cls}" style="background:${getCharColor(session.name)};">${esc(session.name[0] || '聊')}</div>`;
   }
 
+  // 压缩本地上传图片为轻量 DataURL（避免撑爆 localStorage）
+  function compressImageFile(file, maxSize = 640, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('读取图片失败'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('解析图片失败'));
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          const canvas = parentDoc.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   // ==================== 7. 各应用页面渲染 ====================
   function renderHome(parsed) {
     const world = state.statData?.世界 || {};
     const period = getCurrentPeriod(parsed);
-    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`];
+    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`] || '普通授课日';
+    const totalChars = FIXED_CHAR_NAMES.length + getOtherCharNames().length;
 
     return `
-      <div class="home-hero">
-        <div class="hero-clock">${esc(parsed.timeStr)}</div>
-        <div class="hero-date">${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)}</div>
-        <div class="hero-meta">
-          <span>${esc(world.当前章节 || '第1章')}</span>
-          <span class="hero-sep">·</span>
-          <span>${esc(world.当前地点 || '图书馆')}</span>
-          <span class="hero-sep">·</span>
-          <span>${esc(period)}</span>
-          <span class="hero-sep">·</span>
-          <span>${esc(world.游戏模式 || '自由模式')}</span>
+      <div class="home-date-row">
+        <div class="home-date-big">${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)}</div>
+        <span class="home-period-badge">${esc(period)}</span>
+      </div>
+
+      <div class="widget-grid">
+        <div class="w-card-dark" data-open-app="calendar">
+          <div class="w-label">${esc(world.游戏模式 || '自由模式')}</div>
+          <div class="w-clock">${esc(parsed.timeStr)}</div>
+          <div class="w-sub">${esc(world.当前章节 || '第1章')} · ${esc(world.当前地点 || '图书馆')}</div>
         </div>
-        ${eventToday ? `<div class="hero-event">今日日程 · ${esc(eventToday)}</div>` : ''}
+        <div class="w-card-light" data-open-app="characters">
+          <div class="w-label" style="color:#6b7280;">已建档角色</div>
+          <div class="w-num">${totalChars}<span>人</span></div>
+          <div class="w-light-sub">${esc(eventToday)} ›</div>
+        </div>
       </div>
 
       <div class="app-grid">
         <button class="app-tile" data-open-app="calendar">
-          <div class="app-icon ic-cal">${ICONS.calendar}</div>
+          <div class="app-icon ic-cal-dyn">
+            <span class="ic-cal-wk">${esc(parsed.weekday)}</span>
+            <span class="ic-cal-day">${parsed.day}</span>
+          </div>
           <span class="app-name">日历</span>
         </button>
         <button class="app-tile" data-open-app="characters">
@@ -2012,17 +2175,34 @@
           <div class="app-icon ic-table">${ICONS.timetable}</div>
           <span class="app-name">课程表</span>
         </button>
-        <button class="app-tile" data-open-app="chat">
-          <div class="app-icon ic-chat">${ICONS.wechat}</div>
-          <span class="app-name">微信</span>
-        </button>
         <button class="app-tile" data-open-app="weibo">
           <div class="app-icon ic-weibo">${ICONS.weibo}</div>
           <span class="app-name">微博</span>
         </button>
+        <button class="app-tile" data-open-app="chat">
+          <div class="app-icon ic-chat">${ICONS.wechat}</div>
+          <span class="app-name">微信</span>
+        </button>
         <button class="app-tile" data-open-app="settings">
           <div class="app-icon ic-set">${ICONS.settings}</div>
-          <span class="app-name">API设置</span>
+          <span class="app-name">设置</span>
+        </button>
+      </div>
+
+      <div class="home-spacer"></div>
+
+      <div class="home-dock">
+        <button class="app-tile" data-open-app="chat" title="微信">
+          <div class="app-icon ic-chat">${ICONS.wechat}</div>
+        </button>
+        <button class="app-tile" data-open-app="weibo" title="微博">
+          <div class="app-icon ic-weibo">${ICONS.weibo}</div>
+        </button>
+        <button class="app-tile" data-open-app="characters" title="人物状态">
+          <div class="app-icon ic-char">${ICONS.characters}</div>
+        </button>
+        <button class="app-tile" data-open-app="settings" title="设置">
+          <div class="app-icon ic-set">${ICONS.settings}</div>
         </button>
       </div>
     `;
@@ -2079,19 +2259,14 @@
   }
 
   function renderCharacters() {
-    if (state.selectedChar) {
-      return renderCharacterDetail(state.selectedChar);
-    }
+    if (state.selectedChar) return renderCharacterDetail(state.selectedChar);
 
     const activeGroup = CHAR_GROUPS.find(g => g.id === state.charGroup) || CHAR_GROUPS[0];
     let members = [];
     if (activeGroup.id === 'others') {
       const othersObj = state.statData?.其他角色 || {};
       members = Object.keys(othersObj).map(name => ({
-        name,
-        tag: '动态',
-        color: getCharColor(name),
-        avatar: name[0] || '角',
+        name, tag: '动态', color: getCharColor(name), avatar: name[0] || '角',
       }));
     } else {
       members = activeGroup.members;
@@ -2131,13 +2306,9 @@
         </div>
         <button class="btn-sm" data-refresh-mvu="1">刷新</button>
       </div>
-
       <div class="seg-bar">
-        ${CHAR_GROUPS.map(
-          g => `<button class="seg-btn ${state.charGroup === g.id ? 'active' : ''}" data-char-group="${g.id}">${esc(g.label)}</button>`
-        ).join('')}
+        ${CHAR_GROUPS.map(g => `<button class="seg-btn ${state.charGroup === g.id ? 'active' : ''}" data-char-group="${g.id}">${esc(g.label)}</button>`).join('')}
       </div>
-
       ${listHtml}
     `;
   }
@@ -2148,7 +2319,6 @@
     const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
     const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
     const stage = getDepthStage(depth);
-
     const shortHints = rec.短期暗示 && typeof rec.短期暗示 === 'object' ? Object.entries(rec.短期暗示) : [];
     const permHints = rec.永久暗示 && typeof rec.永久暗示 === 'object' ? Object.entries(rec.永久暗示) : [];
 
@@ -2170,7 +2340,6 @@
             <button class="garment-mode-btn ${isSkirt ? 'active' : ''}" data-privacy-mode="skirt">掀裙摆</button>
             <button class="garment-mode-btn ${!isSkirt ? 'active' : ''}" data-privacy-mode="shirt">掀上衣</button>
           </div>
-
           <div id="st-garment-stage" class="garment-stage" data-sealed="${sealed ? '1' : '0'}">
             <div class="garment-secret">
               <span class="garment-secret-label">${sealed ? '防线未破' : '隐私变量 · 内衣'}</span>
@@ -2178,19 +2347,14 @@
                 ${sealed ? '当前未暴露，无法强行掀开' : esc(underwear)}
               </div>
             </div>
-
             <div id="st-garment-toast" class="garment-toast"></div>
-
-            <div id="st-garment-curtain"
-                 class="garment-curtain ${isSkirt ? 'skirt-fabric' : 'shirt-fabric'}"
-                 style="transform: translateY(${initLift}%);">
+            <div id="st-garment-curtain" class="garment-curtain ${isSkirt ? 'skirt-fabric' : 'shirt-fabric'}" style="transform: translateY(${initLift}%);">
               ${isSkirt ? '<div class="garment-waist-band"></div>' : '<div class="garment-collar-detail"></div>'}
               <div id="st-garment-pill" class="garment-pull-pill">
                 ${isRevealed ? '▼ 向下拉整理好衣物' : isSkirt ? '▲ 按住裙摆向上掀起' : '▲ 按住衣摆向上掀起'}
               </div>
             </div>
           </div>
-
           <div class="garment-footer">
             <span id="st-garment-status">
               ${sealed ? '状态：未暴露（拉动会有弹性阻力）' : isRevealed ? '状态：已掀起显露' : '状态：已暴露（向上拉过 55% 即可掀起）'}
@@ -2200,24 +2364,15 @@
         </div>`;
     } else {
       const shortHtml = shortHints.length
-        ? shortHints
-            .map(
-              ([k, v]) =>
-                `<div style="margin-bottom:6px;"><b style="color:#ffdf85;">${esc(k)}</b>：${esc(v?.具体内容 || '')} <span style="font-size:11px;color:rgba(255,255,255,0.55);">(截止: ${esc(v?.结束时间 || '未知')})</span></div>`
-            )
-            .join('')
+        ? shortHints.map(([k, v]) => `<div style="margin-bottom:6px;"><b style="color:#ffdf85;">${esc(k)}</b>：${esc(v?.具体内容 || '')} <span style="font-size:11px;color:rgba(255,255,255,0.55);">(截止: ${esc(v?.结束时间 || '未知')})</span></div>`).join('')
         : '<div style="color:rgba(255,255,255,0.5);font-size:12px;">暂无短期暗示</div>';
-
       const permHtml = permHints.length
         ? permHints.map(([k, v]) => `<div style="margin-bottom:6px;"><b style="color:#d8b4fe;">${esc(k)}</b>：${esc(v)}</div>`).join('')
         : '<div style="color:rgba(255,255,255,0.5);font-size:12px;">暂无永久暗示</div>';
-
       tabHtml = `
         <div class="card" style="font-size:12.5px;line-height:1.55;">
-          <div style="font-weight:600;color:#ffdf85;margin-bottom:6px;">短期暗示</div>
-          ${shortHtml}
-          <div style="font-weight:600;color:#d8b4fe;margin:10px 0 6px;">永久暗示</div>
-          ${permHtml}
+          <div style="font-weight:600;color:#ffdf85;margin-bottom:6px;">短期暗示</div>${shortHtml}
+          <div style="font-weight:600;color:#d8b4fe;margin:10px 0 6px;">永久暗示</div>${permHtml}
         </div>`;
     }
 
@@ -2229,7 +2384,6 @@
         </div>
         <span class="pill-tag" style="color:${stage.color};border-color:${stage.color};">${esc(stage.label)} · ${depth}/150</span>
       </div>
-
       <div class="card">
         <div style="font-size:12.5px;color:#ffdf85;margin-bottom:10px;">当前状态：${esc(rec.当前状态 || '正常')}</div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>好感度</span><span>${favor}/100</span></div>
@@ -2237,14 +2391,12 @@
         <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;"><span>催眠度</span><span>${hypno}/100</span></div>
         <div class="prog-track"><div class="prog-hypno" style="width:${hypno}%;"></div></div>
       </div>
-
       <div class="sub-tabs">
         <button class="sub-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">神态</button>
         <button class="sub-tab ${state.charDetailTab === 'clothes' ? 'active' : ''}" data-char-tab="clothes">穿着</button>
         <button class="sub-tab ${state.charDetailTab === 'privacy' ? 'active' : ''}" data-char-tab="privacy">隐私</button>
         <button class="sub-tab ${state.charDetailTab === 'hints' ? 'active' : ''}" data-char-tab="hints">暗示</button>
       </div>
-
       ${tabHtml}
     `;
   }
@@ -2252,12 +2404,8 @@
   function renderTimetable(parsed) {
     const curPeriod = getCurrentPeriod(parsed);
     const dayBtns = [1, 2, 3, 4, 5]
-      .map(
-        d =>
-          `<button class="seg-btn ${state.timetableDay === d ? 'active' : ''}" data-tt-day="${d}">周${'日一二三四五六'[d]}</button>`
-      )
+      .map(d => `<button class="seg-btn ${state.timetableDay === d ? 'active' : ''}" data-tt-day="${d}">周${'日一二三四五六'[d]}</button>`)
       .join('');
-
     const lessons = TIMETABLE_DATA[state.timetableDay] || [];
     const rows = lessons
       .map(item => {
@@ -2272,7 +2420,6 @@
           </div>`;
       })
       .join('');
-
     return `
       <div class="app-header">
         <div class="app-head-left">
@@ -2286,12 +2433,11 @@
     `;
   }
 
-  // ==================== 微信风格通讯 App ====================
+  // ==================== 高还原微信 App（含自定义表情托盘与 AI 表情渲染） ====================
   function renderChat() {
     ensureDynamicContacts();
     const parsed = parseGameTime();
 
-    // 1. 添加好友页面
     if (state.chatModal === 'add_friend') {
       return `
         <div class="wx-app">
@@ -2316,7 +2462,6 @@
         </div>`;
     }
 
-    // 2. 发起群聊页面
     if (state.chatModal === 'create_group') {
       const checks = state.chatData.contacts
         .filter(c => c.type === 'single')
@@ -2352,7 +2497,6 @@
         </div>`;
     }
 
-    // 3. 微信聊天室
     if (state.activeChatId) {
       const session = state.chatData.contacts.find(c => c.id === state.activeChatId);
       if (!session) {
@@ -2364,62 +2508,92 @@
         ? session.messages
             .map((m, idx) => {
               const showTime = idx === 0 || (m.time && m.time !== session.messages[idx - 1]?.time);
+              const contentHtml =
+                m.type === 'sticker' && m.stickerUrl
+                  ? `<img class="wx-sticker-img" src="${esc(m.stickerUrl)}" alt="${esc(m.stickerNote || '表情')}" title="${esc(m.stickerNote || '')}">`
+                  : `<div class="wx-bubble ${m.isMe ? 'me' : 'other'}">${esc(m.text)}</div>`;
               return `
                 ${showTime && m.time ? `<div class="wx-time-chip">${esc(m.time)}</div>` : ''}
                 <div class="wx-msg-row ${m.isMe ? 'me' : 'other'}">
                   <div class="wx-avatar-sm" style="background:${m.isMe ? '#3b82f6' : getCharColor(m.sender)};">${esc(m.isMe ? '我' : m.sender[0] || '友')}</div>
                   <div class="wx-msg-col">
                     ${!m.isMe && session.type === 'group' ? `<div class="wx-sender-name">${esc(m.sender)}</div>` : ''}
-                    <div class="wx-bubble ${m.isMe ? 'me' : 'other'}">${esc(m.text)}</div>
+                    ${contentHtml}
                   </div>
                 </div>`;
             })
             .join('')
         : `<div class="wx-time-chip">${esc(parsed.timeStr)}</div>
-           <div style="text-align:center;color:#999;font-size:12px;margin-top:8px;">已添加为好友，发条消息开始聊天吧（自动关联世界书与正文）</div>`;
+           <div style="text-align:center;color:#999;font-size:12px;margin-top:8px;">已添加为好友，发条消息或表情包开始聊天吧</div>`;
+
+      const drawerHtml = state.chatStickerOpen
+        ? `<div class="wx-sticker-drawer">
+            ${
+              state.stickers.length
+                ? state.stickers
+                    .map(
+                      s => `
+                      <button class="wx-stk-pick" data-send-sticker="${esc(s.id)}" title="${esc(s.note)}">
+                        <img src="${esc(s.url)}" alt="${esc(s.note)}">
+                        <span>${esc(s.note)}</span>
+                      </button>`
+                    )
+                    .join('')
+                : `<div style="grid-column:1/-1;text-align:center;font-size:12px;color:#888;padding:18px 8px;">
+                     暂无自定义表情包<br>
+                     <button class="wx-send-btn" style="margin-top:8px;height:28px;font-size:12px;" data-open-stickers-cfg="1">去「设置 → 表情包库」添加</button>
+                   </div>`
+            }
+          </div>`
+        : '';
 
       return `
         <div class="wx-app">
           <div class="wx-header">
             <button class="wx-icon-btn" data-chat-open="">${ICONS.back}</button>
             <div class="wx-header-title">${esc(title)}</div>
-            <button class="wx-icon-btn" data-chat-clear="${esc(session.id)}" title="清空当前聊天记录" style="font-size:12px;color:#666;">清空</button>
+            <button class="wx-icon-btn" data-chat-clear="${esc(session.id)}" title="清空记录" style="font-size:12px;color:#666;">清空</button>
           </div>
           <div id="st-wx-msg-area" class="wx-msg-area">
             ${msgsHtml}
             ${state.chatSending ? `<div class="wx-time-chip">对方正在输入...</div>` : ''}
           </div>
           ${state.chatSyncStatus ? `<div class="wx-sync-tip">${esc(state.chatSyncStatus)}</div>` : ''}
+          ${drawerHtml}
           <div class="wx-input-bar">
+            <button class="wx-icon-btn" data-wx-toggle-stk="1" title="表情包" style="color:${state.chatStickerOpen ? '#07C160' : '#444'};">${ICONS.smile}</button>
             <input id="st-chat-input" class="wx-input" placeholder="输入消息..." ${state.chatSending ? 'disabled' : ''}>
             <button class="wx-send-btn" data-send-chat="${esc(session.id)}" ${state.chatSending ? 'disabled' : ''}>发送</button>
           </div>
         </div>`;
     }
 
-    // 4. 微信主界面（微信列表 Tab / 通讯录 Tab）
     const popoverHtml = state.chatMenuOpen
-      ? `
-        <div class="wx-popover">
+      ? `<div class="wx-popover">
           <button class="wx-popover-item" data-chat-modal="create_group">发起群聊</button>
           <button class="wx-popover-item" data-chat-modal="add_friend">添加朋友</button>
         </div>`
       : '';
 
+    const kw = (state.chatSearch || '').trim();
+    const filteredContacts = kw
+      ? state.chatData.contacts.filter(
+          c => c.name.includes(kw) || c.messages.some(m => String(m.text || '').includes(kw))
+        )
+      : state.chatData.contacts;
+
     let contentHtml = '';
     if (state.chatTab === 'contacts') {
-      const groupsList = state.chatData.contacts.filter(c => c.type === 'group');
-      const singles = state.chatData.contacts.filter(c => c.type === 'single');
+      const groupsList = filteredContacts.filter(c => c.type === 'group');
+      const singles = filteredContacts.filter(c => c.type === 'single');
       const heroNames = new Set(CHAR_GROUPS[0].members.map(m => m.name));
       const sideNames = new Set(CHAR_GROUPS[1].members.map(m => m.name));
-
       const sections = [
         { title: '群聊', items: groupsList },
         { title: '三大女主', items: singles.filter(c => heroNames.has(c.name)) },
         { title: '三小跟班', items: singles.filter(c => sideNames.has(c.name)) },
         { title: '其他好友', items: singles.filter(c => !heroNames.has(c.name) && !sideNames.has(c.name)) },
       ];
-
       contentHtml = `
         <div class="wx-scroll">
           <div class="wx-row" data-chat-modal="add_friend">
@@ -2431,24 +2605,15 @@
             <div class="wx-row-main"><div class="wx-row-name">发起群聊</div></div>
           </div>
           ${sections
-            .filter(sec => sec.items.length > 0)
+            .filter(s => s.items.length > 0)
             .map(
-              sec => `
-                <div class="wx-sec-title">${esc(sec.title)}</div>
-                ${sec.items
-                  .map(
-                    c => `
-                    <div class="wx-row" data-chat-open="${esc(c.id)}">
-                      ${renderWxAvatar(c)}
-                      <div class="wx-row-main"><div class="wx-row-name">${esc(c.name)}</div></div>
-                    </div>`
-                  )
-                  .join('')}`
+              s => `<div class="wx-sec-title">${esc(s.title)}</div>` +
+                s.items.map(c => `<div class="wx-row" data-chat-open="${esc(c.id)}">${renderWxAvatar(c)}<div class="wx-row-main"><div class="wx-row-name">${esc(c.name)}</div></div></div>`).join('')
             )
             .join('')}
         </div>`;
     } else {
-      const rows = state.chatData.contacts
+      const rows = filteredContacts
         .map(c => {
           const last = c.messages[c.messages.length - 1];
           const preview = last ? (last.isMe ? last.text : `${last.sender}: ${last.text}`) : '点击发起对话';
@@ -2476,117 +2641,329 @@
           <button class="wx-icon-btn" data-wx-menu="1" title="更多">${ICONS.plusCircle}</button>
           ${popoverHtml}
         </div>
+        <div class="wx-search-wrap">
+          <div class="wx-search-box">
+            ${ICONS.search}
+            <input id="st-wx-search" class="wx-search-input" value="${esc(state.chatSearch)}" placeholder="搜索联系人或聊天记录">
+          </div>
+        </div>
         ${contentHtml}
         <div class="wx-tabbar">
-          <button class="wx-tab ${state.chatTab === 'chats' ? 'active' : ''}" data-wx-tab="chats">
-            ${ICONS.wxTabChat}
-            <span>微信</span>
-          </button>
-          <button class="wx-tab ${state.chatTab === 'contacts' ? 'active' : ''}" data-wx-tab="contacts">
-            ${ICONS.wxTabContacts}
-            <span>通讯录</span>
-          </button>
+          <button class="wx-tab ${state.chatTab === 'chats' ? 'active' : ''}" data-wx-tab="chats">${ICONS.wxTabChat}<span>微信</span></button>
+          <button class="wx-tab ${state.chatTab === 'contacts' ? 'active' : ''}" data-wx-tab="contacts">${ICONS.wxTabContacts}<span>通讯录</span></button>
         </div>
       </div>`;
   }
 
+  // ==================== 高还原原生微博 App ====================
   function renderWeibo() {
-    const postsHtml = state.weiboData.posts
-      .map(
-        p => `
-        <div class="wb-post">
-          <div class="wb-head">
-            <span style="font-weight:600;color:#ffdf85;">@${esc(p.author)} <span class="pill-tag" style="margin-left:4px;">${esc(p.tag)}</span></span>
-            <span style="color:rgba(255,255,255,0.5);">${esc(p.time)}</span>
+    const parsed = parseGameTime();
+    const world = state.statData?.世界 || {};
+    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`] || '校园日常';
+    const searchKw = (state.weiboSearch || '').trim();
+
+    const renderPostCard = p => {
+      const isFollowed = state.weiboFollowed.includes(p.author);
+      const isChar = FIXED_CHAR_NAMES.includes(p.author);
+      return `
+        <div class="wb-card">
+          <div class="wb-card-head">
+            <div class="wb-ava" style="background:${getCharColor(p.author)};">
+              ${esc(p.author[0] || '微')}
+              ${isChar ? '<span class="wb-v-badge">V</span>' : ''}
+            </div>
+            <div class="wb-author-meta">
+              <div class="wb-author-name">${esc(p.author)}</div>
+              <div class="wb-author-sub">${esc(p.time)} · 来自 ${esc(p.tag || '学园客户端')}</div>
+            </div>
+            ${
+              p.author !== '我'
+                ? `<button class="wb-follow-btn ${isFollowed ? 'followed' : ''}" data-wb-follow="${esc(p.author)}">${isFollowed ? '已关注' : '+ 关注'}</button>`
+                : ''
+            }
           </div>
-          <div class="wb-content">${esc(p.content)}</div>
-          <div class="wb-actions">
-            <button class="wb-action-btn" data-wb-like="${esc(p.id)}">${p.liked ? '♥' : '♡'} 赞 ${p.likes}</button>
-            <button class="wb-action-btn" data-wb-comment-toggle="${esc(p.id)}">评论 (${p.comments.length})</button>
+          <div class="wb-body-txt">${formatWeiboText(p.content)}</div>
+          <div class="wb-action-bar">
+            <button class="wb-act-btn" data-wb-repost="${esc(p.id)}">${ICONS.wbRepost} <span>${Number(p.reposts) || 0}</span></button>
+            <button class="wb-act-btn" data-wb-comment-toggle="${esc(p.id)}">${ICONS.wbComment} <span>${p.comments.length}</span></button>
+            <button class="wb-act-btn ${p.liked ? 'liked' : ''}" data-wb-like="${esc(p.id)}">${ICONS.wbLike} <span>${p.likes}</span></button>
           </div>
           ${
-            p.comments.length
-              ? `<div class="wb-comments">${p.comments.map(c => `<div><b style="color:#d8b4fe;">${esc(c.author)}：</b>${esc(c.content)}</div>`).join('')}</div>`
+            p.comments.length || state.weiboCommentTarget === p.id
+              ? `<div class="wb-cmt-box">
+                  ${p.comments.map(c => `<div><span class="wb-cmt-author">${esc(c.author)}：</span>${esc(c.content)}</div>`).join('')}
+                  ${
+                    state.weiboCommentTarget === p.id
+                      ? `<div style="display:flex;gap:6px;margin-top:4px;">
+                           <input id="st-wb-cmt-input" class="wx-input" style="height:30px;font-size:12.5px;" placeholder="友善评论...">
+                           <button class="wx-send-btn" style="height:30px;background:#FF8200;font-size:12px;" data-wb-cmt-send="${esc(p.id)}">发送</button>
+                         </div>`
+                      : ''
+                  }
+                </div>`
               : ''
           }
+        </div>`;
+    };
+
+    let mainHtml = '';
+    if (state.weiboBottomTab === 'msg') {
+      const myRelated = [];
+      state.weiboData.posts.forEach(p => {
+        p.comments.forEach(c => {
+          if (c.author !== '我') myRelated.push({ who: c.author, action: `评论了「${p.author}」的微博：${c.content}`, time: p.time });
+        });
+      });
+      mainHtml = `
+        <div class="wb-feed">
           ${
-            state.weiboCommentTarget === p.id
-              ? `<div class="input-row"><input id="st-wb-cmt-input" class="text-input" placeholder="写下你的评论..."><button class="btn-sm" data-wb-cmt-send="${esc(p.id)}">回复</button></div>`
-              : ''
+            myRelated.length
+              ? myRelated
+                  .slice(0, 12)
+                  .map(
+                    item => `
+                    <div class="wb-card" style="display:flex;gap:10px;align-items:center;">
+                      <div class="wb-ava" style="width:34px;height:34px;font-size:13px;background:${getCharColor(item.who)};">${esc(item.who[0])}</div>
+                      <div style="flex:1;min-width:0;">
+                        <div style="font-size:13px;font-weight:600;">${esc(item.who)} <span style="font-size:11px;color:#999;font-weight:400;">${esc(item.time)}</span></div>
+                        <div style="font-size:12.5px;color:#555;margin-top:2px;">${esc(item.action)}</div>
+                      </div>
+                    </div>`
+                  )
+                  .join('')
+              : `<div style="text-align:center;color:#999;font-size:13px;padding:48px 0;">暂时没有新的互动消息</div>`
           }
+        </div>`;
+    } else if (state.weiboBottomTab === 'me') {
+      const myPosts = state.weiboData.posts.filter(p => p.author === '我');
+      const totalLikes = myPosts.reduce((s, p) => s + (Number(p.likes) || 0), 0);
+      mainHtml = `
+        <div class="wb-feed">
+          <div class="wb-card" style="display:flex;align-items:center;gap:12px;">
+            <div class="wb-ava" style="width:48px;height:48px;background:#3b82f6;font-size:18px;">我</div>
+            <div>
+              <div style="font-size:16px;font-weight:700;">我（学园学生）</div>
+              <div style="font-size:12px;color:#888;margin-top:3px;">微博 ${myPosts.length} · 关注 ${state.weiboFollowed.length} · 获赞 ${totalLikes}</div>
+            </div>
+          </div>
+          ${myPosts.length ? myPosts.map(renderPostCard).join('') : `<div style="text-align:center;color:#999;font-size:13px;padding:36px 0;">你还没有发过微博，点下方「+」发一条吧</div>`}
+        </div>`;
+    } else if (state.weiboTab === 'hot') {
+      const hotTopics = [
+        { title: eventToday, tag: '爆', bg: '#e6162d', heat: '128.4万' },
+        { title: `${world.当前地点 || '图书馆'}偶遇学生会`, tag: '热', bg: '#ff8200', heat: '86.2万' },
+        { title: '期中考试前百名榜单出炉', tag: '新', bg: '#ff5277', heat: '64.9万' },
+        { title: '日高舞夜今日穿搭讨论', tag: '热', bg: '#ff8200', heat: '52.1万' },
+        { title: '放学后社团活动吐槽墙', tag: '', bg: '', heat: '31.7万' },
+        { title: '校园匿名表白墙今日精选', tag: '新', bg: '#ff5277', heat: '24.5万' },
+      ];
+      mainHtml = `
+        <div class="wb-feed" style="gap:0;">
+          <div style="padding:8px 14px;font-size:12px;color:#888;background:#F7F7F7;">点击任意热搜词，用副 API 实时生成该话题下的校园热议</div>
+          ${hotTopics
+            .map(
+              (h, i) => `
+              <div class="wb-hot-row" data-wb-hot="${esc(h.title)}">
+                <div class="wb-hot-rank ${i < 3 ? 'top' : ''}">${i + 1}</div>
+                <div class="wb-hot-title">${esc(h.title)}</div>
+                <span class="wb-hot-heat">${esc(h.heat)}</span>
+                ${h.tag ? `<span class="wb-hot-tag" style="background:${h.bg};">${h.tag}</span>` : ''}
+              </div>`
+            )
+            .join('')}
+        </div>`;
+    } else {
+      let posts = state.weiboData.posts;
+      if (state.weiboTab === 'follow') {
+        posts = posts.filter(p => state.weiboFollowed.includes(p.author) || p.author === '我');
+      }
+      if (searchKw) {
+        posts = posts.filter(p => p.content.includes(searchKw) || p.author.includes(searchKw) || String(p.tag || '').includes(searchKw));
+      }
+      mainHtml = `
+        <div class="wb-feed">
+          ${
+            posts.length
+              ? posts.map(renderPostCard).join('')
+              : `<div style="text-align:center;color:#999;font-size:13px;padding:64px 16px;">
+                   信息流还是空的
+                   <button class="wb-follow-btn" style="margin-left:8px;padding:5px 14px;" data-wb-gen="1">${state.weiboLoading ? '刷新中...' : '刷新'}</button>
+                 </div>`
+          }
+        </div>`;
+    }
+
+    const composeModal = state.weiboComposeOpen
+      ? `
+        <div class="wb-compose-overlay">
+          <div class="wx-header" style="background:#fff;">
+            <button class="wx-icon-btn" style="font-size:14px;width:auto;padding:0 6px;" data-wb-compose="0">取消</button>
+            <div class="wx-header-title">发微博</div>
+            <button class="wx-send-btn" style="height:30px;background:#FF8200;border-radius:999px;font-size:13px;" data-wb-post="1">发送</button>
+          </div>
+          <textarea id="st-wb-draft" class="wb-compose-area" placeholder="分享此刻校园新鲜事...（支持输入 #话题#）">${esc(state.weiboDraft)}</textarea>
+          <div style="padding:10px 14px;border-top:1px solid #F0F0F0;display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="wb-follow-btn" data-wb-insert-topic="${esc(eventToday)}">#${esc(eventToday)}#</button>
+            <button class="wb-follow-btn" data-wb-insert-topic="${esc(world.当前地点 || '图书馆')}打卡">#${esc(world.当前地点 || '图书馆')}打卡#</button>
+          </div>
         </div>`
-      )
-      .join('');
+      : '';
 
     return `
-      <div class="app-header">
-        <div class="app-head-left">
-          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">校园微博</div>
+      <div class="wb-app">
+        <div class="wb-topbar">
+          <button class="wb-top-btn" data-open-app="home" title="返回主页">${ICONS.back}</button>
+          <span class="wb-logo-txt">微博</span>
+          <div class="wb-search-pill">
+            ${ICONS.search}
+            <input id="st-wb-search" class="wb-search-input" value="${esc(state.weiboSearch)}" placeholder="大家都在搜：#${esc(eventToday)}#">
+          </div>
+          <button class="wb-top-btn ${state.weiboLoading ? 'wb-spinning' : ''}" data-wb-gen="1" title="刷一刷生成新微博" ${state.weiboLoading ? 'disabled' : ''}>${ICONS.refresh}</button>
         </div>
-        <button class="btn-sm" data-wb-gen="1" ${state.weiboLoading ? 'disabled' : ''}>${state.weiboLoading ? '生成中...' : '刷一刷'}</button>
-      </div>
-      <div class="card">
-        <div class="input-row" style="margin-top:0;">
-          <input id="st-wb-draft" class="text-input" placeholder="发一条新动态..." value="${esc(state.weiboDraft)}">
-          <button class="btn-sm" data-wb-post="1">发布</button>
+
+        ${
+          state.weiboBottomTab === 'home'
+            ? `<div class="wb-subtabs">
+                <button class="wb-subtab ${state.weiboTab === 'follow' ? 'active' : ''}" data-wb-tab="follow">关注</button>
+                <button class="wb-subtab ${state.weiboTab === 'recommend' ? 'active' : ''}" data-wb-tab="recommend">推荐</button>
+                <button class="wb-subtab ${state.weiboTab === 'hot' ? 'active' : ''}" data-wb-tab="hot">热搜</button>
+              </div>`
+            : ''
+        }
+
+        ${mainHtml}
+
+        <div class="wb-bottombar">
+          <button class="wb-nav-item ${state.weiboBottomTab === 'home' ? 'active' : ''}" data-wb-bottom="home">${ICONS.wbHome}<span>首页</span></button>
+          <button class="wb-nav-item ${state.weiboBottomTab === 'msg' ? 'active' : ''}" data-wb-bottom="msg">${ICONS.wbMsg}<span>消息</span></button>
+          <button class="wb-plus-btn" data-wb-compose="1" title="发微博">+</button>
+          <button class="wb-nav-item ${state.weiboBottomTab === 'me' ? 'active' : ''}" data-wb-bottom="me">${ICONS.wbMe}<span>我</span></button>
         </div>
-      </div>
-      ${postsHtml}
-    `;
+        ${composeModal}
+      </div>`;
   }
 
+  // ==================== 设置 App（外观壁纸 / 表情包库 / API与记忆） ====================
   function renderSettings() {
     const cfg = state.config;
+    const tab = state.settingsTab || 'appearance';
+    let panelHtml = '';
+
+    if (tab === 'appearance') {
+      panelHtml = `
+        <div class="card">
+          <div style="font-size:13px;font-weight:600;margin-bottom:6px;">内置写实壁纸</div>
+          <div class="wp-grid">
+            ${WALLPAPERS.map(
+              w => `<div class="wp-swatch ${!cfg.customWallpaper && cfg.wallpaperPreset === w.id ? 'active' : ''}" style="background:${w.preview};" data-set-wp="${w.id}">${esc(w.name)}</div>`
+            ).join('')}
+          </div>
+
+          <label class="field-label" style="margin-top:14px;">自定义壁纸图片链接 (URL)</label>
+          <div class="input-row" style="margin-top:0;">
+            <input id="cfg-wp-url" class="text-input" value="${esc(cfg.customWallpaper && !cfg.customWallpaper.startsWith('data:') ? cfg.customWallpaper : '')}" placeholder="https://...jpg / png">
+            <button class="btn-sm" data-apply-wp-url="1">应用</button>
+          </div>
+
+          <label class="field-label">或从相册上传本地图片作为壁纸</label>
+          <div class="input-row" style="margin-top:0;">
+            <input id="cfg-wp-file" type="file" accept="image/*" class="text-input" style="padding:6px;">
+            ${cfg.customWallpaper ? '<button class="btn-sm" data-clear-wp="1">恢复默认</button>' : ''}
+          </div>
+        </div>`;
+    } else if (tab === 'stickers') {
+      panelHtml = `
+        <div class="card">
+          <div style="font-size:13px;font-weight:600;">添加聊天表情图片（角色会根据备注自动发送）</div>
+          <label class="field-label">表情备注 / 情绪描述（例如：害羞捂脸、冷漠推眼镜、无语盯）</label>
+          <input id="stk-note-input" class="text-input" placeholder="必填，角色会看这个备注决定何时发这张图">
+
+          <label class="field-label">表情图片链接 (URL) 或本地上传</label>
+          <input id="stk-url-input" class="text-input" placeholder="粘贴图片 URL（下方上传本地图则可留空）">
+          <input id="stk-file-input" type="file" accept="image/*" class="text-input" style="margin-top:6px;padding:6px;">
+
+          <button class="btn-sm" style="margin-top:10px;width:100%;padding:8px;background:rgba(7,193,96,0.35);border-color:rgba(7,193,96,0.6);" data-add-sticker="1">添加到表情包库</button>
+          ${state.apiTestStatus ? `<div style="margin-top:7px;font-size:11.5px;color:#ffdf85;">${esc(state.apiTestStatus)}</div>` : ''}
+        </div>
+
+        <div class="card">
+          <div style="font-size:12.5px;color:rgba(255,255,255,0.75);">已添加表情（${state.stickers.length} 张）</div>
+          ${
+            state.stickers.length
+              ? `<div class="stk-grid">
+                  ${state.stickers
+                    .map(
+                      s => `
+                      <div class="stk-card">
+                        <button class="stk-del" data-del-sticker="${esc(s.id)}" title="删除">×</button>
+                        <img src="${esc(s.url)}" alt="${esc(s.note)}">
+                        <div class="stk-note" title="${esc(s.note)}">${esc(s.note)}</div>
+                      </div>`
+                    )
+                    .join('')}
+                </div>`
+              : `<div style="text-align:center;font-size:12px;color:rgba(255,255,255,0.5);padding:14px 0;">暂无表情，添加后可在微信发表情，角色也会自动调用</div>`
+          }
+        </div>`;
+    } else {
+      panelHtml = `
+        <div class="card">
+          <label class="field-label">副 API 接口地址 (OpenAI 兼容，留空回退酒馆主API)</label>
+          <input id="cfg-url" class="text-input" value="${esc(cfg.apiBaseUrl)}" placeholder="https://api.openai.com/v1">
+
+          <label class="field-label">API Key</label>
+          <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
+
+          <label class="field-label">模型名称</label>
+          <input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">
+
+          <label class="field-label">读取最近正文楼层数</label>
+          <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 8}">
+
+          <label class="field-label">世界书独立归档后缀（自动生成：X年X月X日X点X分的[后缀]（对象））</label>
+          <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="聊天记录">
+
+          <label class="field-label">蓝灯纪要索引条目名（类脑数据库目录）</label>
+          <input id="cfg-acu-entry" class="text-input" value="${esc(cfg.acuIndexEntryName || 'TavernDB-ACU-CustomExport-纪要索引')}" placeholder="TavernDB-ACU-CustomExport-纪要索引">
+
+          <label class="field-label">副 API 每次自动索引绿灯纪要条数（0 为关闭，建议 2-5）</label>
+          <input id="cfg-acu-count" type="number" min="0" max="10" class="text-input" value="${Number(cfg.acuIndexCount ?? 3)}">
+
+          <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;">
+            <input id="cfg-acu-subapi" type="checkbox" ${cfg.acuUseSubApiIndex !== false ? 'checked' : ''} style="accent-color:#07C160;">
+            <span>使用副 API 读蓝灯概要表自动挑选 AM 编号</span>
+          </label>
+
+          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;">
+            <input id="cfg-autosave" type="checkbox" ${cfg.autoSaveLorebook ? 'checked' : ''} style="accent-color:#07C160;">
+            <span>通讯消息自动按时间戳保存到角色主世界书</span>
+          </label>
+
+          <div style="display:flex;gap:8px;margin-top:14px;">
+            <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-save="1">保存配置</button>
+            <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-test="1">测试副API</button>
+          </div>
+          ${state.apiTestStatus ? `<div style="margin-top:8px;font-size:11.5px;color:#ffdf85;">${esc(state.apiTestStatus)}</div>` : ''}
+        </div>`;
+    }
+
     return `
       <div class="app-header">
         <div class="app-head-left">
           <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">副 API 与世界书</div>
+          <div class="app-title">系统设置</div>
         </div>
       </div>
-      <div class="card">
-        <label class="field-label">副 API 接口地址 (OpenAI 兼容，留空则回退酒馆主API)</label>
-        <input id="cfg-url" class="text-input" value="${esc(cfg.apiBaseUrl)}" placeholder="https://api.openai.com/v1">
-
-        <label class="field-label">API Key</label>
-        <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
-
-        <label class="field-label">模型名称</label>
-        <input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">
-
-        <label class="field-label">读取最近正文楼层数</label>
-        <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 8}">
-
-        <label class="field-label">世界书独立归档后缀（自动生成：X年X月X日X点X分的[后缀]（对象））</label>
-        <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="聊天记录">
-
-        <label class="field-label">蓝灯纪要索引条目名（类脑数据库目录）</label>
-        <input id="cfg-acu-entry" class="text-input" value="${esc(cfg.acuIndexEntryName || 'TavernDB-ACU-CustomExport-纪要索引')}" placeholder="TavernDB-ACU-CustomExport-纪要索引">
-
-        <label class="field-label">副 API 每次自动索引绿灯纪要条数（0 为关闭，建议 2-5）</label>
-        <input id="cfg-acu-count" type="number" min="0" max="10" class="text-input" value="${Number(cfg.acuIndexCount ?? 3)}">
-
-        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;">
-          <input id="cfg-acu-subapi" type="checkbox" ${cfg.acuUseSubApiIndex !== false ? 'checked' : ''} style="accent-color:#07C160;">
-          <span>使用副 API 读蓝灯概要表自动挑选 AM 编号</span>
-        </label>
-
-        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;">
-          <input id="cfg-autosave" type="checkbox" ${cfg.autoSaveLorebook ? 'checked' : ''} style="accent-color:#07C160;">
-          <span>通讯消息自动按时间戳保存到角色主世界书</span>
-        </label>
-
-        <div style="display:flex;gap:8px;margin-top:14px;">
-          <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-save="1">保存配置</button>
-          <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-test="1">测试副API</button>
-        </div>
-        ${state.apiTestStatus ? `<div style="margin-top:8px;font-size:11.5px;color:#ffdf85;">${esc(state.apiTestStatus)}</div>` : ''}
+      <div class="seg-bar">
+        <button class="seg-btn ${tab === 'appearance' ? 'active' : ''}" data-set-tab="appearance">外观壁纸</button>
+        <button class="seg-btn ${tab === 'stickers' ? 'active' : ''}" data-set-tab="stickers">表情包库</button>
+        <button class="seg-btn ${tab === 'api' ? 'active' : ''}" data-set-tab="api">API与记忆</button>
       </div>
+      ${panelHtml}
     `;
   }
 
-  // ==================== 8. 拖拽定位工具与主渲染 ====================
+  // ==================== 8. 拖拽定位、掀衣小游戏与主渲染 ====================
   function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
   }
@@ -2619,7 +2996,6 @@
 
       const pid = e.pointerId;
       try { handleEl.setPointerCapture(pid); } catch {}
-
       const startX = e.clientX;
       const startY = e.clientY;
       const rect = targetEl.getBoundingClientRect();
@@ -2628,12 +3004,10 @@
 
       const onMove = ev => {
         if (ev.pointerId !== pid) return;
-        const dx = ev.clientX - startX;
-        const dy = ev.clientY - startY;
         const vw = parentWin.innerWidth || 390;
         const vh = parentWin.innerHeight || 800;
-        const nx = clamp(origLeft + dx, 6, Math.max(6, vw - rect.width - 6));
-        const ny = clamp(origTop + dy, 6, Math.max(6, vh - rect.height - 6));
+        const nx = clamp(origLeft + (ev.clientX - startX), 6, Math.max(6, vw - rect.width - 6));
+        const ny = clamp(origTop + (ev.clientY - startY), 6, Math.max(6, vh - rect.height - 6));
         targetEl.style.left = `${nx}px`;
         targetEl.style.top = `${ny}px`;
         state.pos[xKey] = nx;
@@ -2655,7 +3029,6 @@
     });
   }
 
-  // 60fps 掀衣服 / 掀裙摆 物理手感互动（拖拽中绝不触发整页 innerHTML 重绘）
   function bindGarmentMiniGame() {
     const stage = shadow.getElementById('st-garment-stage');
     const curtain = shadow.getElementById('st-garment-curtain');
@@ -2690,12 +3063,10 @@
 
       const onMove = ev => {
         if (ev.pointerId !== pid) return;
-        const dy = ev.clientY - startY; // 向上拖动为负数
-        const rawDeltaPct = (dy / stageH) * 100;
-        let targetPct = startPct + rawDeltaPct;
+        const rawDeltaPct = ((ev.clientY - startY) / stageH) * 100;
+        const targetPct = startPct + rawDeltaPct;
 
         if (sealed) {
-          // 未暴露时施加橡皮筋阻力：越拉越紧，最多掀开 30% 并伴随微抖抵抗
           const pullUp = Math.max(0, -targetPct);
           const resisted = 30 * (1 - Math.exp(-pullUp / 38));
           const jitter = pullUp > 18 ? Math.sin(pullUp * 0.8) * 1.8 : 0;
@@ -2706,9 +3077,7 @@
           currentPct = clamp(targetPct, -94, 0);
           const liftAmt = -currentPct;
           curtain.style.transform = `translateY(${currentPct}%) scaleY(${1 - liftAmt * 0.0012})`;
-          if (statusEl) {
-            statusEl.textContent = liftAmt >= 55 ? '松手即可完全掀起' : `正在掀起… ${Math.round(liftAmt)}%`;
-          }
+          if (statusEl) statusEl.textContent = liftAmt >= 55 ? '松手即可完全掀起' : `正在掀起… ${Math.round(liftAmt)}%`;
         }
       };
 
@@ -2718,18 +3087,14 @@
         curtain.removeEventListener('pointermove', onMove);
         curtain.removeEventListener('pointerup', onUp);
         curtain.removeEventListener('pointercancel', onUp);
-
         curtain.classList.add('snapping');
 
         if (sealed) {
           curtain.style.transform = 'translateY(0%) scaleY(1)';
-          if (currentPct < -10) {
-            showToast(isSkirt ? '裙摆被按住了，防线未破…' : '衣摆拉不动，防线未破…');
-          }
+          if (currentPct < -10) showToast(isSkirt ? '裙摆被按住了，防线未破…' : '衣摆拉不动，防线未破…');
           if (statusEl) statusEl.textContent = '状态：未暴露（拉动会有弹性阻力）';
         } else {
-          const liftAmt = -currentPct;
-          if (liftAmt >= 55) {
+          if (-currentPct >= 55) {
             state.privacyRevealed = true;
             curtain.style.transform = 'translateY(-92%) scaleY(1)';
             if (pill) pill.textContent = '▼ 向下拉整理好衣物';
@@ -2771,36 +3136,28 @@
 
     let bodyHtml = '';
     switch (state.activeApp) {
-      case 'calendar':
-        bodyHtml = renderCalendar(parsed);
-        break;
-      case 'characters':
-        bodyHtml = renderCharacters();
-        break;
-      case 'timetable':
-        bodyHtml = renderTimetable(parsed);
-        break;
-      case 'chat':
-        bodyHtml = renderChat();
-        break;
-      case 'weibo':
-        bodyHtml = renderWeibo();
-        break;
-      case 'settings':
-        bodyHtml = renderSettings();
-        break;
-      default:
-        bodyHtml = renderHome(parsed);
+      case 'calendar': bodyHtml = renderCalendar(parsed); break;
+      case 'characters': bodyHtml = renderCharacters(); break;
+      case 'timetable': bodyHtml = renderTimetable(parsed); break;
+      case 'chat': bodyHtml = renderChat(); break;
+      case 'weibo': bodyHtml = renderWeibo(); break;
+      case 'settings': bodyHtml = renderSettings(); break;
+      default: bodyHtml = renderHome(parsed);
     }
 
+    const isHome = state.activeApp === 'home';
     const isWechat = state.activeApp === 'chat';
+    const isWeibo = state.activeApp === 'weibo';
+    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : '';
+    const bodyCls = isHome ? 'home-mode' : isWechat || isWeibo ? 'full-app-mode' : '';
+    const screenStyle = isHome ? getHomeWallpaperStyle() : '';
 
     rootEl.innerHTML = `
       <div id="st-phone-win" class="phone-window">
-        <div class="android-screen ${isWechat ? 'light-mode' : ''}">
+        <div class="android-screen ${screenCls}" style="${screenStyle}">
           <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动窗口">
             <span>${esc(parsed.timeStr)}</span>
-            <div class="sys-drag-hint"></div>
+            <div class="sys-drag-pill"></div>
             <div class="sys-icons">
               ${ICONS.signal}
               ${ICONS.wifi}
@@ -2808,7 +3165,7 @@
               <button class="close-phone-btn" data-toggle-phone="1" title="收起手机">✕</button>
             </div>
           </div>
-          <div class="screen-body ${isWechat ? 'wechat-mode' : ''}">${bodyHtml}</div>
+          <div class="screen-body ${bodyCls}">${bodyHtml}</div>
           <div class="gesture-bar" data-open-app="home" title="回到主页">
             <div class="gesture-pill"></div>
           </div>
@@ -2821,38 +3178,82 @@
     applyElementPos(winEl, 'winX', 'winY', (vw, w) => Math.round((vw - w) / 2), (vh, h) => Math.round((vh - h) / 2));
     makeDraggable(barEl, winEl, 'winX', 'winY');
 
-    // 微信聊天室自动滚到底部 + 回车直接发送
+    // 微信聊天室自动滚到底部 + 回车发送
     const wxMsgArea = shadow.getElementById('st-wx-msg-area');
-    if (wxMsgArea) {
-      wxMsgArea.scrollTop = wxMsgArea.scrollHeight;
-    }
+    if (wxMsgArea) wxMsgArea.scrollTop = wxMsgArea.scrollHeight;
     const wxInput = shadow.getElementById('st-chat-input');
     if (wxInput) {
       wxInput.addEventListener('keydown', async e => {
         if (e.key === 'Enter' && !e.shiftKey && !state.chatSending) {
           e.preventDefault();
-          const val = wxInput.value;
-          if (val.trim() && state.activeChatId) {
-            await sendChatMessage(state.activeChatId, val);
-          }
+          if (wxInput.value.trim() && state.activeChatId) await sendChatMessage(state.activeChatId, wxInput.value);
         }
       });
     }
 
-    // 绑定掀衣服 / 掀裙摆互动小游戏
+    // 微信 / 微博搜索框绑定
+    const wxSearch = shadow.getElementById('st-wx-search');
+    if (wxSearch) {
+      wxSearch.addEventListener('input', e => {
+        state.chatSearch = e.target.value;
+        render();
+        const el = shadow.getElementById('st-wx-search');
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      });
+    }
+    const wbSearch = shadow.getElementById('st-wb-search');
+    if (wbSearch) {
+      wbSearch.addEventListener('input', e => {
+        state.weiboSearch = e.target.value;
+        render();
+        const el = shadow.getElementById('st-wb-search');
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      });
+    }
+
+    // 本地壁纸上传绑定
+    const wpFile = shadow.getElementById('cfg-wp-file');
+    if (wpFile) {
+      wpFile.addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageFile(file, 720, 0.82);
+          state.config.customWallpaper = dataUrl;
+          saveJSON(STORAGE_KEY_CFG, state.config);
+          render();
+        } catch (err) {
+          alert('壁纸上传失败：' + err.message);
+        }
+      });
+    }
+
+    // 本地表表情包图片上传暂存
+    const stkFile = shadow.getElementById('stk-file-input');
+    if (stkFile) {
+      stkFile.addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          state.stickerPendingDataUrl = await compressImageFile(file, 220, 0.84);
+          state.apiTestStatus = '✓ 已选好本地图片，请填写备注后点击「添加到表情包库」';
+          render();
+        } catch (err) {
+          alert('表情图片读取失败：' + err.message);
+        }
+      });
+    }
+
     bindGarmentMiniGame();
   }
 
   shadow.addEventListener('click', async e => {
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-comment-toggle],[data-wb-cmt-send],[data-cfg-save],[data-cfg-test]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-cfg-save],[data-cfg-test]'
     );
 
     if (!target) {
-      if (state.chatMenuOpen) {
-        state.chatMenuOpen = false;
-        render();
-      }
+      if (state.chatMenuOpen) { state.chatMenuOpen = false; render(); }
       return;
     }
 
@@ -2863,224 +3264,190 @@
       else render();
       return;
     }
-
     if (target.dataset.openApp) {
       state.activeApp = target.dataset.openApp;
       state.selectedChar = null;
       state.chatModal = null;
       state.chatMenuOpen = false;
+      state.chatStickerOpen = false;
+      state.weiboComposeOpen = false;
+      render();
+      return;
+    }
+    if (target.dataset.openStickersCfg) {
+      state.activeApp = 'settings';
+      state.settingsTab = 'stickers';
+      state.chatStickerOpen = false;
       render();
       return;
     }
 
-    // 日历事件
+    // 日历
     if (target.dataset.calNav !== undefined) {
       const step = Number(target.dataset.calNav);
       if (step === 0) {
         const p = parseGameTime();
-        state.calYear = p.year;
-        state.calMonth = p.month;
-        state.calSelectedDay = p.day;
+        state.calYear = p.year; state.calMonth = p.month; state.calSelectedDay = p.day;
       } else {
         state.calMonth += step;
         if (state.calMonth < 1) { state.calMonth = 12; state.calYear--; }
         if (state.calMonth > 12) { state.calMonth = 1; state.calYear++; }
         state.calSelectedDay = 1;
       }
-      render();
-      return;
+      render(); return;
     }
-    if (target.dataset.calDay) {
-      state.calSelectedDay = Number(target.dataset.calDay);
-      render();
-      return;
-    }
+    if (target.dataset.calDay) { state.calSelectedDay = Number(target.dataset.calDay); render(); return; }
 
-    // 人物状态事件
-    if (target.dataset.charGroup) {
-      state.charGroup = target.dataset.charGroup;
-      render();
-      return;
-    }
-    if (target.dataset.selectChar) {
-      state.selectedChar = target.dataset.selectChar;
-      state.charDetailTab = 'face';
-      state.privacyRevealed = false;
-      render();
-      return;
-    }
-    if (target.dataset.backCharlist) {
-      state.selectedChar = null;
-      state.privacyRevealed = false;
-      render();
-      return;
-    }
-    if (target.dataset.charTab) {
-      state.charDetailTab = target.dataset.charTab;
-      state.privacyRevealed = false;
-      render();
-      return;
-    }
-    if (target.dataset.privacyMode) {
-      state.privacyMode = target.dataset.privacyMode;
-      state.privacyRevealed = false;
-      render();
-      return;
-    }
-    if (target.dataset.privacyReset) {
-      state.privacyRevealed = false;
-      render();
-      return;
-    }
-    if (target.dataset.refreshMvu) {
-      syncFromMvu();
-      render();
-      return;
-    }
+    // 人物状态
+    if (target.dataset.charGroup) { state.charGroup = target.dataset.charGroup; render(); return; }
+    if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; state.privacyRevealed = false; render(); return; }
+    if (target.dataset.backCharlist) { state.selectedChar = null; state.privacyRevealed = false; render(); return; }
+    if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; state.privacyRevealed = false; render(); return; }
+    if (target.dataset.privacyMode) { state.privacyMode = target.dataset.privacyMode; state.privacyRevealed = false; render(); return; }
+    if (target.dataset.privacyReset) { state.privacyRevealed = false; render(); return; }
+    if (target.dataset.refreshMvu) { syncFromMvu(); render(); return; }
 
-    // 课程表事件
-    if (target.dataset.ttDay) {
-      state.timetableDay = Number(target.dataset.ttDay);
-      render();
-      return;
-    }
+    // 课程表
+    if (target.dataset.ttDay) { state.timetableDay = Number(target.dataset.ttDay); render(); return; }
 
-    // 微信通讯事件
-    if (target.dataset.wxMenu) {
-      state.chatMenuOpen = !state.chatMenuOpen;
-      render();
-      return;
-    }
-    if (target.dataset.wxTab) {
-      state.chatTab = target.dataset.wxTab;
-      state.chatMenuOpen = false;
-      render();
+    // 微信
+    if (target.dataset.wxMenu) { state.chatMenuOpen = !state.chatMenuOpen; render(); return; }
+    if (target.dataset.wxTab) { state.chatTab = target.dataset.wxTab; state.chatMenuOpen = false; render(); return; }
+    if (target.dataset.wxToggleStk) { state.chatStickerOpen = !state.chatStickerOpen; render(); return; }
+    if (target.dataset.sendSticker) {
+      const stk = state.stickers.find(s => s.id === target.dataset.sendSticker);
+      if (stk && state.activeChatId) await sendChatMessage(state.activeChatId, '', stk);
       return;
     }
     if (target.dataset.chatOpen !== undefined) {
       state.activeChatId = target.dataset.chatOpen || null;
       state.chatSyncStatus = '';
       state.chatMenuOpen = false;
-      render();
-      return;
+      state.chatStickerOpen = false;
+      render(); return;
     }
-    if (target.dataset.chatModal !== undefined) {
-      state.chatModal = target.dataset.chatModal || null;
-      state.chatMenuOpen = false;
-      render();
-      return;
-    }
+    if (target.dataset.chatModal !== undefined) { state.chatModal = target.dataset.chatModal || null; state.chatMenuOpen = false; render(); return; }
     if (target.dataset.chatClear) {
       const session = state.chatData.contacts.find(c => c.id === target.dataset.chatClear);
-      if (session) {
-        session.messages = [];
-        saveJSON(STORAGE_KEY_CHAT, state.chatData);
-        state.chatSyncStatus = '已清空当前聊天记录';
-        render();
-      }
+      if (session) { session.messages = []; saveJSON(STORAGE_KEY_CHAT, state.chatData); state.chatSyncStatus = '已清空当前聊天记录'; render(); }
       return;
     }
     if (target.dataset.confirmAddFriend) {
       const name = shadow.getElementById('st-new-friend-name')?.value.trim();
       const bio = shadow.getElementById('st-new-friend-bio')?.value.trim() || '';
       if (!name) return;
-      state.chatData.contacts.unshift({
-        id: 'friend_' + Date.now(),
-        type: 'single',
-        name,
-        members: [name],
-        bio,
-        messages: [],
-      });
+      state.chatData.contacts.unshift({ id: 'friend_' + Date.now(), type: 'single', name, members: [name], bio, messages: [] });
       saveJSON(STORAGE_KEY_CHAT, state.chatData);
-      state.chatModal = null;
-      state.chatTab = 'chats';
-      render();
-      return;
+      state.chatModal = null; state.chatTab = 'chats'; render(); return;
     }
     if (target.dataset.confirmCreateGroup) {
       const name = shadow.getElementById('st-new-group-name')?.value.trim();
       const members = Array.from(shadow.querySelectorAll('.st-grp-member:checked')).map(el => el.value);
-      if (!name || members.length < 2) {
-        alert('请填写群名并至少选择 2 名成员');
-        return;
-      }
-      state.chatData.contacts.unshift({
-        id: 'grp_' + Date.now(),
-        type: 'group',
-        name,
-        members,
-        bio: '',
-        messages: [],
-      });
+      if (!name || members.length < 2) { alert('请填写群名并至少选择 2 名成员'); return; }
+      state.chatData.contacts.unshift({ id: 'grp_' + Date.now(), type: 'group', name, members, bio: '', messages: [] });
       saveJSON(STORAGE_KEY_CHAT, state.chatData);
-      state.chatModal = null;
-      state.chatTab = 'chats';
-      render();
-      return;
+      state.chatModal = null; state.chatTab = 'chats'; render(); return;
     }
     if (target.dataset.sendChat) {
       const input = shadow.getElementById('st-chat-input');
-      const val = input?.value || '';
-      if (val.trim()) await sendChatMessage(target.dataset.sendChat, val);
+      if (input?.value.trim()) await sendChatMessage(target.dataset.sendChat, input.value);
       return;
     }
 
-    // 微博事件
-    if (target.dataset.wbGen) {
-      await generateWeiboFeed();
+    // 微博
+    if (target.dataset.wbTab) { state.weiboTab = target.dataset.wbTab; render(); return; }
+    if (target.dataset.wbBottom) { state.weiboBottomTab = target.dataset.wbBottom; render(); return; }
+    if (target.dataset.wbCompose !== undefined) { state.weiboComposeOpen = target.dataset.wbCompose === '1'; render(); return; }
+    if (target.dataset.wbInsertTopic) {
+      const ta = shadow.getElementById('st-wb-draft');
+      const cur = ta ? ta.value : state.weiboDraft;
+      state.weiboDraft = `${cur}#${target.dataset.wbInsertTopic}# `;
+      render(); return;
+    }
+    if (target.dataset.wbHot) {
+      state.weiboTab = 'recommend';
+      state.weiboBottomTab = 'home';
+      await generateWeiboFeed(target.dataset.wbHot);
       return;
     }
+    if (target.dataset.wbGen) { await generateWeiboFeed(); return; }
     if (target.dataset.wbPost) {
       const draft = shadow.getElementById('st-wb-draft')?.value.trim();
       if (!draft) return;
       const p = parseGameTime();
       state.weiboData.posts.unshift({
-        id: 'wb_' + Date.now(),
-        author: '我',
-        tag: '个人动态',
-        time: p.timeStr,
-        content: draft,
-        likes: 0,
-        liked: false,
-        comments: [],
+        id: 'wb_' + Date.now(), author: '我', tag: '学园客户端', time: p.timeStr,
+        content: draft, likes: 0, reposts: 0, liked: false, comments: [],
       });
-      state.weiboDraft = '';
-      saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
-      render();
+      state.weiboDraft = ''; state.weiboComposeOpen = false; state.weiboBottomTab = 'home'; state.weiboTab = 'recommend';
+      saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); return;
+    }
+    if (target.dataset.wbFollow) {
+      const author = target.dataset.wbFollow;
+      if (state.weiboFollowed.includes(author)) state.weiboFollowed = state.weiboFollowed.filter(x => x !== author);
+      else state.weiboFollowed.push(author);
+      render(); return;
+    }
+    if (target.dataset.wbRepost) {
+      const post = state.weiboData.posts.find(p => p.id === target.dataset.wbRepost);
+      if (post) { post.reposts = (Number(post.reposts) || 0) + 1; saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); }
       return;
     }
     if (target.dataset.wbLike) {
       const post = state.weiboData.posts.find(p => p.id === target.dataset.wbLike);
-      if (post) {
-        post.liked = !post.liked;
-        post.likes += post.liked ? 1 : -1;
-        saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
-        render();
-      }
+      if (post) { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); }
       return;
     }
     if (target.dataset.wbCommentToggle) {
-      state.weiboCommentTarget =
-        state.weiboCommentTarget === target.dataset.wbCommentToggle ? null : target.dataset.wbCommentToggle;
-      render();
-      return;
+      state.weiboCommentTarget = state.weiboCommentTarget === target.dataset.wbCommentToggle ? null : target.dataset.wbCommentToggle;
+      render(); return;
     }
     if (target.dataset.wbCmtSend) {
       const txt = shadow.getElementById('st-wb-cmt-input')?.value.trim();
       const post = state.weiboData.posts.find(p => p.id === target.dataset.wbCmtSend);
-      if (post && txt) {
-        post.comments.push({ author: '我', content: txt });
-        state.weiboCommentTarget = null;
-        saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
-        render();
-      }
+      if (post && txt) { post.comments.push({ author: '我', content: txt }); state.weiboCommentTarget = null; saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); }
       return;
     }
 
-    // 设置事件
+    // 设置：外观 / 表情包 / API
+    if (target.dataset.setTab) { state.settingsTab = target.dataset.setTab; state.apiTestStatus = ''; render(); return; }
+    if (target.dataset.setWp) {
+      state.config.wallpaperPreset = target.dataset.setWp;
+      state.config.customWallpaper = '';
+      saveJSON(STORAGE_KEY_CFG, state.config);
+      render(); return;
+    }
+    if (target.dataset.applyWpUrl) {
+      const u = shadow.getElementById('cfg-wp-url')?.value.trim();
+      if (u) { state.config.customWallpaper = u; saveJSON(STORAGE_KEY_CFG, state.config); render(); }
+      return;
+    }
+    if (target.dataset.clearWp) {
+      state.config.customWallpaper = '';
+      saveJSON(STORAGE_KEY_CFG, state.config);
+      render(); return;
+    }
+    if (target.dataset.addSticker) {
+      const note = shadow.getElementById('stk-note-input')?.value.trim();
+      const urlVal = shadow.getElementById('stk-url-input')?.value.trim();
+      const finalUrl = state.stickerPendingDataUrl || urlVal;
+      if (!note || !finalUrl) {
+        state.apiTestStatus = '⚠ 请填写表情备注，并提供图片链接或上传本地图片';
+        render(); return;
+      }
+      state.stickers.unshift({ id: 'stk_' + Date.now(), url: finalUrl, note });
+      state.stickerPendingDataUrl = '';
+      saveJSON(STORAGE_KEY_STICKERS, state.stickers);
+      state.apiTestStatus = `✓ 已添加表情「${note}」，微信对话中可互发`;
+      render(); return;
+    }
+    if (target.dataset.delSticker) {
+      state.stickers = state.stickers.filter(s => s.id !== target.dataset.delSticker);
+      saveJSON(STORAGE_KEY_STICKERS, state.stickers);
+      render(); return;
+    }
     if (target.dataset.cfgSave) {
-      state.config = {
+      state.config = Object.assign({}, state.config, {
         apiBaseUrl: shadow.getElementById('cfg-url')?.value.trim() || '',
         apiKey: shadow.getElementById('cfg-key')?.value.trim() || '',
         model: shadow.getElementById('cfg-model')?.value.trim() || '',
@@ -3091,11 +3458,10 @@
         acuIndexEntryName: shadow.getElementById('cfg-acu-entry')?.value.trim() || 'TavernDB-ACU-CustomExport-纪要索引',
         acuIndexCount: Math.max(0, Math.min(10, Number(shadow.getElementById('cfg-acu-count')?.value ?? 3))),
         acuUseSubApiIndex: Boolean(shadow.getElementById('cfg-acu-subapi')?.checked),
-      };
+      });
       saveJSON(STORAGE_KEY_CFG, state.config);
       state.apiTestStatus = '✓ 配置已保存到本地';
-      render();
-      return;
+      render(); return;
     }
     if (target.dataset.cfgTest) {
       state.apiTestStatus = '正在测试连接...';
