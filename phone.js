@@ -1819,18 +1819,27 @@
     }
   }
 
-  // ==================== 6. 作用域 Light DOM 挂载、写实矢量壁纸与高还原样式 ====================
-  // 放弃 Shadow DOM，改用带严格 #st-android-phone-host 作用域前缀的 Light DOM：
-  // 这样点击输入框时 parentDoc.activeElement 就是真实的 <input>/<textarea>，
-  // SillyTavern 主页面的快捷键/自动聚焦逻辑会原生识别正在打字，彻底消除 PC 需长按左键才能输入的问题。
-  const host = parentDoc.createElement('div');
+  // ==================== 6. 独立同源 iframe 沙盒挂载、写实矢量壁纸与高还原样式 ====================
+  // 采用独立同源 <iframe> 挂载小手机界面：
+  // 1) CSS 100% 物理隔离，酒馆全局样式（如 .avatar/.card/input）绝对无法污染手机排版；
+  // 2) 事件与焦点 100% 物理隔离，酒馆主页面的全局快捷键、捕获阶段监听与自动聚焦逻辑完全看不到 iframe 内的点击/输入，彻底根治 PC 需长按输入问题；
+  // 3) 折叠与展开时 iframe 仅占手机自身尺寸，绝不遮挡酒馆其他区域。
+  const host = parentDoc.createElement('iframe');
   host.id = HOST_ID;
-  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999;';
+  host.setAttribute('frameborder', '0');
+  host.setAttribute('allowtransparency', 'true');
+  host.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:48px;border:none;background:transparent;z-index:99999;margin:0;padding:0;overflow:hidden;color-scheme:normal;';
   parentDoc.body.appendChild(host);
 
-  const $id = id => host.querySelector('#' + id);
-  const $q = sel => host.querySelector(sel);
-  const $qa = sel => host.querySelectorAll(sel);
+  const uiWin = host.contentWindow;
+  const uiDoc = host.contentDocument || uiWin.document;
+  uiDoc.open();
+  uiDoc.write('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>');
+  uiDoc.close();
+
+  const $id = id => uiDoc.getElementById(id);
+  const $q = sel => uiDoc.querySelector(sel);
+  const $qa = sel => uiDoc.querySelectorAll(sel);
 
   // 内置 5 款原创安卓写实风景/质感矢量壁纸（采用单引号 + JS DOM 直赋，彻底修复切换失效）
   function svgBgUrl(svgStr) {
@@ -2002,53 +2011,28 @@
   };
 
   const CSS = `
-    #st-android-phone-host {
-      position: fixed !important;
-      inset: 0 !important;
-      pointer-events: none !important;
-      z-index: 99999 !important;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif !important;
-      font-size: 14px;
-      line-height: 1.4;
-      color: #f4f2f8;
-      text-align: left;
-      text-shadow: none;
-    }
-    #st-android-phone-host *,
-    #st-android-phone-host *::before,
-    #st-android-phone-host *::after {
-      box-sizing: border-box;
-    }
-    #st-android-phone-host button,
-    #st-android-phone-host input,
-    #st-android-phone-host textarea,
-    #st-android-phone-host select {
-      font-family: inherit;
-      box-shadow: none;
+    html, body {
       margin: 0;
-      min-width: 0;
-      max-width: none;
-      text-shadow: none;
-      outline: none;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: #f4f2f8;
     }
-    #st-android-phone-host input:not([type="checkbox"]):not([type="radio"]),
-    #st-android-phone-host textarea,
-    #st-android-phone-host select {
-      -webkit-appearance: none;
-      appearance: none;
-    }
-    #st-android-phone-host select {
-      -webkit-appearance: auto;
-      appearance: auto;
+    #st-phone-root {
+      width: 100%;
+      height: 100%;
     }
 
-    #st-android-phone-host * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    #st-android-phone-host { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; color: #f4f2f8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; color: #f4f2f8; }
 
     /* 可拖动悬浮胶囊 */
-    #st-android-phone-host .fab-wrap {
+    .fab-wrap {
       pointer-events: auto;
-      position: fixed;
+      position: relative;
       display: inline-flex;
       align-items: center;
       border-radius: 999px;
@@ -2060,7 +2044,7 @@
       backdrop-filter: blur(14px);
       overflow: hidden;
     }
-    #st-android-phone-host .fab-drag-handle {
+    .fab-drag-handle {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -2072,8 +2056,8 @@
       line-height: 1;
       border-right: 1px solid rgba(255, 255, 255, 0.12);
     }
-    #st-android-phone-host .fab-drag-handle:active { cursor: grabbing; color: #fff; background: rgba(255, 255, 255, 0.08); }
-    #st-android-phone-host .fab-open-btn {
+    .fab-drag-handle:active { cursor: grabbing; color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .fab-open-btn {
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -2086,30 +2070,28 @@
       letter-spacing: 0.3px;
       cursor: pointer;
     }
-    #st-android-phone-host .fab-open-btn:active { background: rgba(255, 255, 255, 0.12); }
-    #st-android-phone-host .fab-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .fab-open-btn:active { background: rgba(255, 255, 255, 0.12); }
+    .fab-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
 
     /* 旗舰机悬浮机身 */
-    #st-android-phone-host .phone-window {
+    .phone-window {
       pointer-events: auto;
-      position: fixed;
-      width: 372px;
-      max-width: calc(100vw - 14px);
-      height: 736px;
-      max-height: calc(100vh - 20px);
+      position: relative;
+      width: 100%;
+      height: 100%;
       border-radius: 42px;
       padding: 8px;
       background: linear-gradient(155deg, #2d3142, #0f111a 60%, #232635);
-      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), 0 0 0 1.2px rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 0 0 1.2px rgba(255, 255, 255, 0.18);
       display: flex;
       flex-direction: column;
     }
-    #st-android-phone-host input, #st-android-phone-host textarea, #st-android-phone-host select {
+    input, textarea, select {
       user-select: text !important;
       -webkit-user-select: text !important;
       pointer-events: auto;
     }
-    #st-android-phone-host .android-screen {
+    .android-screen {
       flex: 1;
       min-height: 0;
       border-radius: 34px;
@@ -2119,11 +2101,11 @@
       position: relative;
       background: linear-gradient(180deg, #131830 0%, #1c1542 40%, #2f124c 78%, #10061a 100%);
     }
-    #st-android-phone-host .android-screen.light-mode { background: #EDEDED; color: #191919; }
-    #st-android-phone-host .android-screen.weibo-light { background: #FFFFFF; color: #191919; }
+    .android-screen.light-mode { background: #EDEDED; color: #191919; }
+    .android-screen.weibo-light { background: #FFFFFF; color: #191919; }
 
     /* 状态栏（顶栏拖动区） */
-    #st-android-phone-host .sys-bar {
+    .sys-bar {
       height: 36px;
       padding: 0 18px;
       display: flex;
@@ -2139,10 +2121,10 @@
       position: relative;
       z-index: 6;
     }
-    #st-android-phone-host .sys-bar:active { cursor: grabbing; }
-    #st-android-phone-host .android-screen.light-mode .sys-bar { background: #EDEDED; color: #191919; text-shadow: none; }
-    #st-android-phone-host .android-screen.weibo-light .sys-bar { background: #FFFFFF; color: #191919; text-shadow: none; }
-    #st-android-phone-host .sys-drag-pill {
+    .sys-bar:active { cursor: grabbing; }
+    .android-screen.light-mode .sys-bar { background: #EDEDED; color: #191919; text-shadow: none; }
+    .android-screen.weibo-light .sys-bar { background: #FFFFFF; color: #191919; text-shadow: none; }
+    .sys-drag-pill {
       position: absolute;
       left: 50%;
       top: 9px;
@@ -2154,8 +2136,8 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
       pointer-events: none;
     }
-    #st-android-phone-host .sys-icons { display: flex; align-items: center; gap: 6px; }
-    #st-android-phone-host .close-phone-btn {
+    .sys-icons { display: flex; align-items: center; gap: 6px; }
+    .close-phone-btn {
       margin-left: 4px;
       background: rgba(255, 255, 255, 0.2);
       border: none;
@@ -2169,10 +2151,10 @@
       align-items: center;
       justify-content: center;
     }
-    #st-android-phone-host .android-screen.light-mode .close-phone-btn, #st-android-phone-host .android-screen.weibo-light .close-phone-btn { background: rgba(0, 0, 0, 0.08); }
+    .android-screen.light-mode .close-phone-btn, .android-screen.weibo-light .close-phone-btn { background: rgba(0, 0, 0, 0.08); }
 
     /* 内容视口 */
-    #st-android-phone-host .screen-body {
+    .screen-body {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
@@ -2181,13 +2163,13 @@
       scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
       user-select: text;
     }
-    #st-android-phone-host .screen-body.home-mode {
+    .screen-body.home-mode {
       display: flex;
       flex-direction: column;
       padding: 10px 16px 10px;
       overflow: hidden;
     }
-    #st-android-phone-host .screen-body.full-app-mode {
+    .screen-body.full-app-mode {
       padding: 0;
       overflow: hidden;
       display: flex;
@@ -2195,7 +2177,7 @@
     }
 
     /* 底部手势横条 */
-    #st-android-phone-host .gesture-bar {
+    .gesture-bar {
       height: 20px;
       flex-shrink: 0;
       display: flex;
@@ -2203,36 +2185,36 @@
       justify-content: center;
       cursor: pointer;
     }
-    #st-android-phone-host .android-screen.light-mode .gesture-bar { background: #F7F7F7; }
-    #st-android-phone-host .android-screen.weibo-light .gesture-bar { background: #FFFFFF; }
-    #st-android-phone-host .gesture-pill {
+    .android-screen.light-mode .gesture-bar { background: #F7F7F7; }
+    .android-screen.weibo-light .gesture-bar { background: #FFFFFF; }
+    .gesture-pill {
       width: 116px;
       height: 4px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.65);
       transition: width 0.15s;
     }
-    #st-android-phone-host .android-screen.light-mode .gesture-pill, #st-android-phone-host .android-screen.weibo-light .gesture-pill { background: rgba(0, 0, 0, 0.28); }
+    .android-screen.light-mode .gesture-pill, .android-screen.weibo-light .gesture-pill { background: rgba(0, 0, 0, 0.28); }
 
     /* ── 标准现代安卓主页（原创 Material You 风格） ── */
-    #st-android-phone-host .android-hero {
+    .android-hero {
       padding: 20px 6px 18px;
       color: #fff;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
     }
-    #st-android-phone-host .android-clock {
+    .android-clock {
       font-size: 56px;
       font-weight: 300;
       letter-spacing: -1.5px;
       line-height: 1;
     }
-    #st-android-phone-host .android-date {
+    .android-date {
       margin-top: 8px;
       font-size: 14.5px;
       font-weight: 500;
       color: rgba(255, 255, 255, 0.92);
     }
-    #st-android-phone-host .android-meta-bar {
+    .android-meta-bar {
       margin: 0 0 22px;
       padding: 10px 14px;
       border-radius: 999px;
@@ -2247,7 +2229,7 @@
       font-size: 12px;
       cursor: pointer;
     }
-    #st-android-phone-host .android-meta-left {
+    .android-meta-left {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -2256,7 +2238,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    #st-android-phone-host .android-meta-pill {
+    .android-meta-pill {
       padding: 2px 8px;
       border-radius: 999px;
       background: rgba(0, 0, 0, 0.26);
@@ -2264,13 +2246,13 @@
       flex-shrink: 0;
     }
 
-    #st-android-phone-host .app-grid {
+    .app-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 20px 8px;
       padding: 4px 0;
     }
-    #st-android-phone-host .app-tile {
+    .app-tile {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -2281,7 +2263,7 @@
       color: #fff;
       padding: 0;
     }
-    #st-android-phone-host .app-icon {
+    .app-icon {
       width: 54px;
       height: 54px;
       border-radius: 16px;
@@ -2293,26 +2275,26 @@
       position: relative;
       overflow: hidden;
     }
-    #st-android-phone-host .app-tile:hover .app-icon { transform: scale(1.06); }
-    #st-android-phone-host .app-tile:active .app-icon { transform: scale(0.94); }
-    #st-android-phone-host .app-name {
+    .app-tile:hover .app-icon { transform: scale(1.06); }
+    .app-tile:active .app-icon { transform: scale(0.94); }
+    .app-name {
       font-size: 11.5px;
       font-weight: 500;
       color: #fff;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
       white-space: nowrap;
     }
-    #st-android-phone-host .ic-cal-dyn { background: #ffffff; flex-direction: column; justify-content: center; }
-    #st-android-phone-host .ic-cal-wk { font-size: 9.5px; font-weight: 700; color: #e11d48; line-height: 1.1; }
-    #st-android-phone-host .ic-cal-day { font-size: 25px; font-weight: 600; color: #18181b; line-height: 1.05; margin-top: 1px; }
-    #st-android-phone-host .ic-char { background: linear-gradient(145deg, #f43f8e, #db2777); }
-    #st-android-phone-host .ic-table { background: linear-gradient(145deg, #6366f1, #4338ca); }
-    #st-android-phone-host .ic-chat { background: linear-gradient(145deg, #1ad46f, #06ad56); }
-    #st-android-phone-host .ic-weibo { background: linear-gradient(145deg, #fde047, #facc15); }
-    #st-android-phone-host .ic-set { background: linear-gradient(145deg, #e2e8f0, #94a3b8); }
+    .ic-cal-dyn { background: #ffffff; flex-direction: column; justify-content: center; }
+    .ic-cal-wk { font-size: 9.5px; font-weight: 700; color: #e11d48; line-height: 1.1; }
+    .ic-cal-day { font-size: 25px; font-weight: 600; color: #18181b; line-height: 1.05; margin-top: 1px; }
+    .ic-char { background: linear-gradient(145deg, #f43f8e, #db2777); }
+    .ic-table { background: linear-gradient(145deg, #6366f1, #4338ca); }
+    .ic-chat { background: linear-gradient(145deg, #1ad46f, #06ad56); }
+    .ic-weibo { background: linear-gradient(145deg, #fde047, #facc15); }
+    .ic-set { background: linear-gradient(145deg, #e2e8f0, #94a3b8); }
 
-    #st-android-phone-host .home-spacer { flex: 1; }
-    #st-android-phone-host .home-dock {
+    .home-spacer { flex: 1; }
+    .home-dock {
       margin-top: 10px;
       padding: 10px 14px;
       border-radius: 26px;
@@ -2324,10 +2306,10 @@
       gap: 8px;
       align-items: center;
     }
-    #st-android-phone-host .home-dock .app-icon { width: 48px; height: 48px; border-radius: 14px; }
+    .home-dock .app-icon { width: 48px; height: 48px; border-radius: 14px; }
 
     /* ── 通用暗色 App（日历/人物/课程/设置） ── */
-    #st-android-phone-host .app-header {
+    .app-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -2335,8 +2317,8 @@
       padding-bottom: 10px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
-    #st-android-phone-host .app-head-left { display: flex; align-items: center; gap: 6px; }
-    #st-android-phone-host .icon-back-btn {
+    .app-head-left { display: flex; align-items: center; gap: 6px; }
+    .icon-back-btn {
       background: transparent;
       border: none;
       color: rgba(255, 255, 255, 0.9);
@@ -2348,9 +2330,9 @@
       justify-content: center;
       cursor: pointer;
     }
-    #st-android-phone-host .icon-back-btn:hover { background: rgba(255, 255, 255, 0.1); }
-    #st-android-phone-host .app-title { font-size: 16px; font-weight: 600; }
-    #st-android-phone-host .btn-sm {
+    .icon-back-btn:hover { background: rgba(255, 255, 255, 0.1); }
+    .app-title { font-size: 16px; font-weight: 600; }
+    .btn-sm {
       padding: 5px 11px;
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.2);
@@ -2361,9 +2343,9 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-    #st-android-phone-host .btn-sm:hover { background: rgba(255, 255, 255, 0.22); }
-    #st-android-phone-host .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
-    #st-android-phone-host .pill-tag {
+    .btn-sm:hover { background: rgba(255, 255, 255, 0.22); }
+    .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pill-tag {
       display: inline-block;
       padding: 2px 8px;
       border-radius: 999px;
@@ -2372,7 +2354,7 @@
       color: #ffdf85;
       border: 1px solid rgba(255, 223, 133, 0.3);
     }
-    #st-android-phone-host .card {
+    .card {
       background: rgba(255, 255, 255, 0.07);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 14px;
@@ -2381,7 +2363,7 @@
     }
 
     /* ── 人物状态 & 掀衣掀裙小游戏 ── */
-    #st-android-phone-host .seg-bar {
+    .seg-bar {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 4px;
@@ -2390,7 +2372,7 @@
       border-radius: 11px;
       margin-bottom: 12px;
     }
-    #st-android-phone-host .seg-btn {
+    .seg-btn {
       border: none;
       background: transparent;
       color: rgba(255, 255, 255, 0.68);
@@ -2399,8 +2381,8 @@
       font-size: 12px;
       cursor: pointer;
     }
-    #st-android-phone-host .seg-btn.active { background: rgba(255, 255, 255, 0.18); color: #fff; font-weight: 600; }
-    #st-android-phone-host .char-card {
+    .seg-btn.active { background: rgba(255, 255, 255, 0.18); color: #fff; font-weight: 600; }
+    .char-card {
       display: flex;
       align-items: center;
       gap: 12px;
@@ -2411,8 +2393,8 @@
       margin-bottom: 8px;
       cursor: pointer;
     }
-    #st-android-phone-host .char-card:hover { background: rgba(255, 255, 255, 0.12); }
-    #st-android-phone-host .avatar {
+    .char-card:hover { background: rgba(255, 255, 255, 0.12); }
+    .avatar {
       width: 42px;
       height: 42px;
       border-radius: 12px;
@@ -2424,15 +2406,15 @@
       color: #fff;
       flex-shrink: 0;
     }
-    #st-android-phone-host .char-meta { flex: 1; min-width: 0; }
-    #st-android-phone-host .char-name-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
-    #st-android-phone-host .char-sub { font-size: 11.5px; color: rgba(255, 255, 255, 0.65); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #st-android-phone-host .mini-bars { display: flex; gap: 8px; margin-top: 5px; font-size: 10.5px; color: #ffdf85; }
-    #st-android-phone-host .prog-track { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); overflow: hidden; margin-top: 4px; }
-    #st-android-phone-host .prog-favor { height: 100%; background: linear-gradient(90deg, #d99b1e, #ffdf85); }
-    #st-android-phone-host .prog-hypno { height: 100%; background: linear-gradient(90deg, #8b3dff, #e0aaff); }
-    #st-android-phone-host .sub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0; }
-    #st-android-phone-host .sub-tab {
+    .char-meta { flex: 1; min-width: 0; }
+    .char-name-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
+    .char-sub { font-size: 11.5px; color: rgba(255, 255, 255, 0.65); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-bars { display: flex; gap: 8px; margin-top: 5px; font-size: 10.5px; color: #ffdf85; }
+    .prog-track { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); overflow: hidden; margin-top: 4px; }
+    .prog-favor { height: 100%; background: linear-gradient(90deg, #d99b1e, #ffdf85); }
+    .prog-hypno { height: 100%; background: linear-gradient(90deg, #8b3dff, #e0aaff); }
+    .sub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0; }
+    .sub-tab {
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid transparent;
       color: rgba(255, 255, 255, 0.68);
@@ -2441,9 +2423,9 @@
       font-size: 11.5px;
       cursor: pointer;
     }
-    #st-android-phone-host .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.4); background: rgba(255, 255, 255, 0.14); }
-    #st-android-phone-host .garment-mode-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
-    #st-android-phone-host .garment-mode-btn {
+    .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.4); background: rgba(255, 255, 255, 0.14); }
+    .garment-mode-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+    .garment-mode-btn {
       padding: 7px 8px;
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -2452,8 +2434,8 @@
       font-size: 12px;
       cursor: pointer;
     }
-    #st-android-phone-host .garment-mode-btn.active { background: rgba(236, 72, 153, 0.24); border-color: rgba(244, 114, 182, 0.6); color: #fbcfe8; font-weight: 600; }
-    #st-android-phone-host .garment-stage {
+    .garment-mode-btn.active { background: rgba(236, 72, 153, 0.24); border-color: rgba(244, 114, 182, 0.6); color: #fbcfe8; font-weight: 600; }
+    .garment-stage {
       position: relative;
       height: 196px;
       border-radius: 16px;
@@ -2463,7 +2445,7 @@
       user-select: none;
       touch-action: none;
     }
-    #st-android-phone-host .garment-secret {
+    .garment-secret {
       position: absolute;
       inset: 0;
       padding: 18px 16px;
@@ -2474,7 +2456,7 @@
       text-align: center;
       gap: 8px;
     }
-    #st-android-phone-host .garment-secret-label {
+    .garment-secret-label {
       font-size: 11px;
       letter-spacing: 1px;
       color: rgba(244, 114, 182, 0.85);
@@ -2483,9 +2465,9 @@
       background: rgba(244, 114, 182, 0.14);
       border: 1px solid rgba(244, 114, 182, 0.3);
     }
-    #st-android-phone-host .garment-secret-val { font-size: 14px; line-height: 1.6; color: #fce7f3; font-weight: 500; max-height: 108px; overflow-y: auto; }
-    #st-android-phone-host .garment-secret-val.sealed { color: rgba(255, 255, 255, 0.55); font-size: 13px; }
-    #st-android-phone-host .garment-curtain {
+    .garment-secret-val { font-size: 14px; line-height: 1.6; color: #fce7f3; font-weight: 500; max-height: 108px; overflow-y: auto; }
+    .garment-secret-val.sealed { color: rgba(255, 255, 255, 0.55); font-size: 13px; }
+    .garment-curtain {
       position: absolute;
       inset: 0;
       cursor: grab;
@@ -2498,350 +2480,351 @@
       will-change: transform;
       box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
     }
-    #st-android-phone-host .garment-curtain:active { cursor: grabbing; }
-    #st-android-phone-host .garment-curtain.snapping { transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
-    #st-android-phone-host .garment-curtain.skirt-fabric {
+    .garment-curtain:active { cursor: grabbing; }
+    .garment-curtain.snapping { transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .garment-curtain.skirt-fabric {
       background: repeating-linear-gradient(90deg, rgba(255,255,255,0.94) 0px, rgba(241,238,248,0.96) 14px, rgba(205,198,222,0.95) 18px, rgba(248,246,252,0.96) 22px);
       border-bottom: 4px solid #6b3fa0;
     }
-    #st-android-phone-host .garment-curtain.shirt-fabric {
+    .garment-curtain.shirt-fabric {
       background: linear-gradient(180deg, #3c2647 0%, #2d1b36 45%, #f5f3f7 45%, #e8e4ee 100%);
       border-bottom: 4px solid #d49fff;
     }
-    #st-android-phone-host .garment-collar-detail {
+    .garment-collar-detail {
       position: absolute; top: 16px; width: 44px; height: 54px;
       background: linear-gradient(180deg, #f59e0b, #d97706);
       clip-path: polygon(25% 0%, 75% 0%, 100% 78%, 50% 100%, 0% 78%);
       pointer-events: none;
     }
-    #st-android-phone-host .garment-waist-band { position: absolute; top: 0; left: 0; right: 0; height: 20px; background: linear-gradient(90deg, #4b2569, #6b3fa0, #4b2569); pointer-events: none; }
-    #st-android-phone-host .garment-pull-pill { padding: 6px 14px; border-radius: 999px; background: rgba(24, 14, 38, 0.84); color: #fff; font-size: 12px; pointer-events: none; }
-    #st-android-phone-host .garment-toast {
+    .garment-waist-band { position: absolute; top: 0; left: 0; right: 0; height: 20px; background: linear-gradient(90deg, #4b2569, #6b3fa0, #4b2569); pointer-events: none; }
+    .garment-pull-pill { padding: 6px 14px; border-radius: 999px; background: rgba(24, 14, 38, 0.84); color: #fff; font-size: 12px; pointer-events: none; }
+    .garment-toast {
       position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
       padding: 4px 12px; border-radius: 999px; background: rgba(20, 8, 30, 0.88);
       border: 1px solid rgba(244, 114, 182, 0.45); color: #fbcfe8; font-size: 11.5px;
       white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.18s; z-index: 6;
     }
-    #st-android-phone-host .garment-toast.show { opacity: 1; }
-    #st-android-phone-host .garment-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 11.5px; color: rgba(255, 255, 255, 0.68); }
+    .garment-toast.show { opacity: 1; }
+    .garment-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 11.5px; color: rgba(255, 255, 255, 0.68); }
 
     /* ── 日历 & 课程表 ── */
-    #st-android-phone-host .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
-    #st-android-phone-host .cal-cell {
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cal-cell {
       padding: 6px 2px; border-radius: 9px; background: rgba(255, 255, 255, 0.05);
       font-size: 12px; cursor: pointer; min-height: 38px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
-    #st-android-phone-host .cal-cell.today { background: #2563eb; color: #fff; font-weight: 700; }
-    #st-android-phone-host .cal-cell.selected { outline: 1.5px solid #ffdf85; }
-    #st-android-phone-host .cal-dot { width: 4px; height: 4px; border-radius: 50%; background: #ffdf85; margin-top: 2px; }
-    #st-android-phone-host .tt-row {
+    .cal-cell.today { background: #2563eb; color: #fff; font-weight: 700; }
+    .cal-cell.selected { outline: 1.5px solid #ffdf85; }
+    .cal-dot { width: 4px; height: 4px; border-radius: 50%; background: #ffdf85; margin-top: 2px; }
+    .tt-row {
       display: flex; justify-content: space-between; align-items: center;
       padding: 10px 12px; border-radius: 11px; background: rgba(255, 255, 255, 0.06);
       margin-bottom: 7px; font-size: 12.5px;
     }
-    #st-android-phone-host .tt-row.current { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+    .tt-row.current { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0; }
 
     /* ── 设置：壁纸与表情包管理 ── */
-    #st-android-phone-host .input-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
-    #st-android-phone-host .text-input {
+    .input-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+    .text-input {
       flex: 1; min-width: 0; width: 100%; padding: 8px 11px; border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(10, 10, 20, 0.55);
       color: #fff; font-size: 12.5px; outline: none;
     }
-    #st-android-phone-host .field-label { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.72); margin: 9px 0 4px; }
-    #st-android-phone-host .wp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
-    #st-android-phone-host .wp-swatch {
+    .field-label { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.72); margin: 9px 0 4px; }
+    .wp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .wp-swatch {
       border-radius: 12px; height: 68px; cursor: pointer; position: relative;
       border: 2px solid transparent; overflow: hidden; display: flex; align-items: flex-end;
       padding: 5px; font-size: 11px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.7);
     }
-    #st-android-phone-host .wp-swatch.active { border-color: #ffdf85; box-shadow: 0 0 0 2px rgba(255,223,133,0.3); }
-    #st-android-phone-host .stk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-    #st-android-phone-host .stk-card {
+    .wp-swatch.active { border-color: #ffdf85; box-shadow: 0 0 0 2px rgba(255,223,133,0.3); }
+    .stk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .stk-card {
       position: relative; border-radius: 10px; background: rgba(255,255,255,0.08);
       border: 1px solid rgba(255,255,255,0.12); padding: 6px; text-align: center;
     }
-    #st-android-phone-host .stk-card img { width: 100%; height: 68px; object-fit: contain; border-radius: 6px; background: rgba(0,0,0,0.18); }
-    #st-android-phone-host .stk-note { font-size: 10.5px; color: rgba(255,255,255,0.85); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #st-android-phone-host .stk-del {
+    .stk-card img { width: 100%; height: 68px; object-fit: contain; border-radius: 6px; background: rgba(0,0,0,0.18); }
+    .stk-note { font-size: 10.5px; color: rgba(255,255,255,0.85); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stk-del {
       position: absolute; top: 3px; right: 3px; width: 18px; height: 18px;
       border-radius: 50%; border: none; background: rgba(0,0,0,0.65); color: #fff;
       font-size: 11px; cursor: pointer; line-height: 18px;
     }
 
     /* ==================== 微信高还原样式（含搜索栏与表情包托盘） ==================== */
-    #st-android-phone-host .wx-app { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #EDEDED; color: #191919; position: relative; }
-    #st-android-phone-host .wx-header {
+    .wx-app { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #EDEDED; color: #191919; position: relative; }
+    .wx-header {
       height: 44px; padding: 0 12px; background: #EDEDED; border-bottom: 1px solid #DFDFDF;
       display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; position: relative; z-index: 10;
     }
-    #st-android-phone-host .wx-header-title {
+    .wx-header-title {
       font-size: 16px; font-weight: 600; color: #191919; position: absolute; left: 50%; transform: translateX(-50%);
       max-width: 62%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    #st-android-phone-host .wx-icon-btn {
+    .wx-icon-btn {
       background: transparent; border: none; color: #191919; width: 32px; height: 32px;
       border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    #st-android-phone-host .wx-icon-btn:hover { background: rgba(0, 0, 0, 0.06); }
-    #st-android-phone-host .wx-search-wrap { padding: 7px 12px; background: #EDEDED; flex-shrink: 0; }
-    #st-android-phone-host .wx-search-box {
+    .wx-icon-btn:hover { background: rgba(0, 0, 0, 0.06); }
+    .wx-search-wrap { padding: 7px 12px; background: #EDEDED; flex-shrink: 0; }
+    .wx-search-box {
       display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
       border-radius: 6px; background: #FFFFFF; color: #9A9A9A;
     }
-    #st-android-phone-host .wx-search-input {
+    .wx-search-input {
       flex: 1; border: none; outline: none; background: transparent; font-size: 13px; color: #191919;
     }
-    #st-android-phone-host .wx-popover {
+    .wx-popover {
       position: absolute; top: 42px; right: 10px; width: 136px; background: #4C4C4C;
       border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); z-index: 25; overflow: hidden;
     }
-    #st-android-phone-host .wx-popover-item {
+    .wx-popover-item {
       width: 100%; padding: 11px 14px; background: transparent; border: none;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08); color: #fff; font-size: 13.5px; text-align: left; cursor: pointer;
     }
-    #st-android-phone-host .wx-popover-item:last-child { border-bottom: none; }
-    #st-android-phone-host .wx-popover-item:hover { background: rgba(255, 255, 255, 0.08); }
-    #st-android-phone-host .wx-scroll { flex: 1; min-height: 0; overflow-y: auto; background: #FFFFFF; }
-    #st-android-phone-host .wx-scroll-gray { flex: 1; min-height: 0; overflow-y: auto; background: #EDEDED; }
-    #st-android-phone-host .wx-row {
+    .wx-popover-item:last-child { border-bottom: none; }
+    .wx-popover-item:hover { background: rgba(255, 255, 255, 0.08); }
+    .wx-scroll { flex: 1; min-height: 0; overflow-y: auto; background: #FFFFFF; }
+    .wx-scroll-gray { flex: 1; min-height: 0; overflow-y: auto; background: #EDEDED; }
+    .wx-row {
       display: flex; align-items: center; gap: 11px; padding: 10px 14px; background: #FFFFFF; cursor: pointer; position: relative;
     }
-    #st-android-phone-host .wx-row:hover { background: #F5F5F5; }
-    #st-android-phone-host .wx-row::after { content: ''; position: absolute; left: 69px; right: 0; bottom: 0; height: 1px; background: #ECECEC; }
-    #st-android-phone-host .wx-avatar {
+    .wx-row:hover { background: #F5F5F5; }
+    .wx-row::after { content: ''; position: absolute; left: 69px; right: 0; bottom: 0; height: 1px; background: #ECECEC; }
+    .wx-avatar {
       width: 44px; height: 44px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
       font-size: 17px; font-weight: 600; color: #fff; flex-shrink: 0;
     }
-    #st-android-phone-host .wx-avatar-sm {
+    .wx-avatar-sm {
       width: 38px; height: 38px; border-radius: 5px; display: flex; align-items: center; justify-content: center;
       font-size: 15px; font-weight: 600; color: #fff; flex-shrink: 0;
     }
-    #st-android-phone-host .wx-group-grid {
+    .wx-group-grid {
       width: 44px; height: 44px; border-radius: 6px; background: #DDDEE0; padding: 2px;
       display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; flex-shrink: 0;
     }
-    #st-android-phone-host .wx-group-cell { border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: #fff; }
-    #st-android-phone-host .wx-row-main { flex: 1; min-width: 0; }
-    #st-android-phone-host .wx-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    #st-android-phone-host .wx-row-name { font-size: 15px; font-weight: 500; color: #191919; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #st-android-phone-host .wx-row-time { font-size: 11px; color: #B2B2B2; flex-shrink: 0; }
-    #st-android-phone-host .wx-row-sub { font-size: 12.5px; color: #9A9A9A; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #st-android-phone-host .wx-sec-title { padding: 5px 14px; font-size: 11.5px; color: #888; background: #EDEDED; }
-    #st-android-phone-host .wx-msg-area { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; background: #EDEDED; display: flex; flex-direction: column; gap: 12px; }
-    #st-android-phone-host .wx-time-chip { align-self: center; font-size: 11px; color: #9A9A9A; background: rgba(0, 0, 0, 0.05); padding: 2px 8px; border-radius: 4px; }
-    #st-android-phone-host .wx-msg-row { display: flex; align-items: flex-start; gap: 9px; }
-    #st-android-phone-host .wx-msg-row.me { flex-direction: row-reverse; }
-    #st-android-phone-host .wx-msg-col { display: flex; flex-direction: column; max-width: 72%; }
-    #st-android-phone-host .wx-msg-row.me .wx-msg-col { align-items: flex-end; }
-    #st-android-phone-host .wx-sender-name { font-size: 11px; color: #888; margin-bottom: 3px; padding-left: 2px; }
-    #st-android-phone-host .wx-bubble {
+    .wx-group-cell { border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: #fff; }
+    .wx-row-main { flex: 1; min-width: 0; }
+    .wx-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .wx-row-name { font-size: 15px; font-weight: 500; color: #191919; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wx-row-time { font-size: 11px; color: #B2B2B2; flex-shrink: 0; }
+    .wx-row-sub { font-size: 12.5px; color: #9A9A9A; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wx-sec-title { padding: 5px 14px; font-size: 11.5px; color: #888; background: #EDEDED; }
+    .wx-msg-area { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; background: #EDEDED; display: flex; flex-direction: column; gap: 12px; }
+    .wx-time-chip { align-self: center; font-size: 11px; color: #9A9A9A; background: rgba(0, 0, 0, 0.05); padding: 2px 8px; border-radius: 4px; }
+    .wx-msg-row { display: flex; align-items: flex-start; gap: 9px; }
+    .wx-msg-row.me { flex-direction: row-reverse; }
+    .wx-msg-col { display: flex; flex-direction: column; max-width: 72%; }
+    .wx-msg-row.me .wx-msg-col { align-items: flex-end; }
+    .wx-sender-name { font-size: 11px; color: #888; margin-bottom: 3px; padding-left: 2px; }
+    .wx-bubble {
       position: relative; padding: 9px 12px; border-radius: 6px; font-size: 14px; line-height: 1.5;
       color: #191919; word-break: break-word; white-space: pre-wrap;
     }
-    #st-android-phone-host .wx-bubble.other { background: #FFFFFF; border: 1px solid #E5E5E5; }
-    #st-android-phone-host .wx-bubble.other::before {
+    .wx-bubble.other { background: #FFFFFF; border: 1px solid #E5E5E5; }
+    .wx-bubble.other::before {
       content: ''; position: absolute; left: -6px; top: 12px;
       border-width: 5px 6px 5px 0; border-style: solid; border-color: transparent #FFFFFF transparent transparent;
     }
-    #st-android-phone-host .wx-bubble.me { background: #95EC69; }
-    #st-android-phone-host .wx-bubble.me::after {
+    .wx-bubble.me { background: #95EC69; }
+    .wx-bubble.me::after {
       content: ''; position: absolute; right: -6px; top: 12px;
       border-width: 5px 0 5px 6px; border-style: solid; border-color: transparent transparent transparent #95EC69;
     }
-    #st-android-phone-host .wx-voice-btn {
+    .wx-voice-btn {
       display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
       min-width: 78px; max-width: 196px; user-select: none; border: none; text-align: left;
     }
-    #st-android-phone-host .wx-voice-dur { font-size: 13px; color: #191919; font-weight: 500; }
-    #st-android-phone-host .wx-voice-wave { width: 16px; height: 16px; flex-shrink: 0; color: #191919; }
+    .wx-voice-dur { font-size: 13px; color: #191919; font-weight: 500; }
+    .wx-voice-wave { width: 16px; height: 16px; flex-shrink: 0; color: #191919; }
     @keyframes wxWavePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
-    #st-android-phone-host .wx-voice-playing .wx-voice-wave { animation: wxWavePulse 0.55s ease-in-out infinite; color: #07C160; }
-    #st-android-phone-host .wx-voice-unread { width: 7px; height: 7px; border-radius: 50%; background: #FA5151; flex-shrink: 0; }
-    #st-android-phone-host .wx-voice-stt {
+    .wx-voice-playing .wx-voice-wave { animation: wxWavePulse 0.55s ease-in-out infinite; color: #07C160; }
+    .wx-voice-unread { width: 7px; height: 7px; border-radius: 50%; background: #FA5151; flex-shrink: 0; }
+    .wx-voice-stt {
       margin-top: 5px; padding: 8px 10px; border-radius: 6px; background: #FFFFFF;
       border: 1px solid #E5E5E5; font-size: 12.5px; line-height: 1.5; color: #333;
       word-break: break-word;
     }
-    #st-android-phone-host .wx-voice-stt-tag { font-size: 10.5px; color: #999; margin-bottom: 3px; }
-    #st-android-phone-host .wx-sticker-img {
+    .wx-voice-stt-tag { font-size: 10.5px; color: #999; margin-bottom: 3px; }
+    .wx-sticker-img {
       max-width: 124px; max-height: 124px; border-radius: 8px; display: block;
       background: rgba(255, 255, 255, 0.65); box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
-    #st-android-phone-host .wx-msg-wrap { display: flex; align-items: center; gap: 5px; }
-    #st-android-phone-host .wx-msg-row.me .wx-msg-wrap { flex-direction: row-reverse; }
-    #st-android-phone-host .wx-msg-del {
+    .wx-msg-wrap { display: flex; align-items: center; gap: 5px; }
+    .wx-msg-row.me .wx-msg-wrap { flex-direction: row-reverse; }
+    .wx-msg-del {
       border: none; background: rgba(0, 0, 0, 0.08); color: #888;
       width: 18px; height: 18px; border-radius: 50%; font-size: 11px; line-height: 18px;
       cursor: pointer; opacity: 0.45; transition: opacity 0.15s, background 0.15s; flex-shrink: 0;
     }
-    #st-android-phone-host .wx-msg-row:hover .wx-msg-del, #st-android-phone-host .wx-msg-del:active { opacity: 1; background: rgba(239, 68, 68, 0.18); color: #dc2626; }
-    #st-android-phone-host .wx-avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
-    #st-android-phone-host .wx-row-del {
+    .wx-msg-row:hover .wx-msg-del, .wx-msg-del:active { opacity: 1; background: rgba(239, 68, 68, 0.18); color: #dc2626; }
+    .wx-avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+    .wx-row-del {
       border: none; background: transparent; color: #bbb; width: 24px; height: 24px;
       border-radius: 6px; font-size: 13px; cursor: pointer; flex-shrink: 0;
     }
-    #st-android-phone-host .wx-row-del:hover { background: #FEE2E2; color: #DC2626; }
-    #st-android-phone-host .app-tile.dragging { opacity: 0.45; transform: scale(0.92); }
-    #st-android-phone-host .app-tile.drop-target .app-icon { outline: 2.5px solid #ffdf85; transform: scale(1.08); }
-    #st-android-phone-host .wx-sync-tip { text-align: center; font-size: 11px; color: #07C160; padding: 4px 10px; background: #EDEDED; flex-shrink: 0; }
-    #st-android-phone-host .wx-sticker-drawer {
+    .wx-row-del:hover { background: #FEE2E2; color: #DC2626; }
+    .app-tile.dragging { opacity: 0.45; transform: scale(0.92); }
+    .app-tile.drop-target .app-icon { outline: 2.5px solid #ffdf85; transform: scale(1.08); }
+    .wx-sync-tip { text-align: center; font-size: 11px; color: #07C160; padding: 4px 10px; background: #EDEDED; flex-shrink: 0; }
+    .wx-sticker-drawer {
       flex-shrink: 0; max-height: 168px; overflow-y: auto; background: #F7F7F7;
       border-top: 1px solid #DFDFDF; padding: 10px;
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
     }
-    #st-android-phone-host .wx-stk-pick {
+    .wx-stk-pick {
       border: 1px solid #E5E5E5; background: #fff; border-radius: 8px; padding: 4px;
       cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
     }
-    #st-android-phone-host .wx-stk-pick:hover { border-color: #07C160; }
-    #st-android-phone-host .wx-stk-pick img { width: 52px; height: 52px; object-fit: contain; }
-    #st-android-phone-host .wx-stk-pick span { font-size: 10px; color: #666; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #st-android-phone-host .wx-input-bar {
+    .wx-stk-pick:hover { border-color: #07C160; }
+    .wx-stk-pick img { width: 52px; height: 52px; object-fit: contain; }
+    .wx-stk-pick span { font-size: 10px; color: #666; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wx-input-bar {
       flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 8px 10px;
       background: #F7F7F7; border-top: 1px solid #DFDFDF;
     }
-    #st-android-phone-host .wx-input {
+    .wx-input {
       flex: 1; min-width: 0; height: 36px; padding: 0 11px; border-radius: 6px;
       border: 1px solid #E4E4E4; background: #FFFFFF; color: #191919; font-size: 14px; outline: none;
     }
-    #st-android-phone-host .wx-input:focus { border-color: #07C160; }
-    #st-android-phone-host .wx-send-btn {
+    .wx-input:focus { border-color: #07C160; }
+    .wx-send-btn {
       height: 36px; padding: 0 13px; border-radius: 6px; border: none; background: #07C160;
       color: #FFFFFF; font-size: 13.5px; font-weight: 500; white-space: nowrap; flex-shrink: 0; cursor: pointer;
     }
-    #st-android-phone-host .wx-send-btn:disabled { background: #A7E3C3; cursor: not-allowed; }
-    #st-android-phone-host .wx-ai-btn {
+    .wx-send-btn:disabled { background: #A7E3C3; cursor: not-allowed; }
+    .wx-ai-btn {
       height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid #07C160;
       background: #E8F8EE; color: #06AD56; font-size: 12.5px; font-weight: 600;
       white-space: nowrap; flex-shrink: 0; cursor: pointer;
     }
-    #st-android-phone-host .wx-ai-btn:hover { background: #D7F3E2; }
-    #st-android-phone-host .wx-ai-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    #st-android-phone-host .wx-tabbar {
+    .wx-ai-btn:hover { background: #D7F3E2; }
+    .wx-ai-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .wx-tabbar {
       height: 52px; flex-shrink: 0; background: #F7F7F7; border-top: 1px solid #E2E2E2;
       display: grid; grid-template-columns: repeat(2, 1fr);
     }
-    #st-android-phone-host .wx-tab {
+    .wx-tab {
       background: transparent; border: none; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 2px; font-size: 10.5px; color: #555; cursor: pointer;
     }
-    #st-android-phone-host .wx-tab.active { color: #07C160; font-weight: 500; }
-    #st-android-phone-host .wx-form-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    #st-android-phone-host .wx-form-card { background: #FFFFFF; border-radius: 8px; padding: 12px 14px; border: 1px solid #E5E5E5; }
-    #st-android-phone-host .wx-form-label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
-    #st-android-phone-host .wx-form-input {
+    .wx-tab.active { color: #07C160; font-weight: 500; }
+    .wx-form-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .wx-form-card { background: #FFFFFF; border-radius: 8px; padding: 12px 14px; border: 1px solid #E5E5E5; }
+    .wx-form-label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
+    .wx-form-input {
       width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #DCDCDC;
       background: #FAFAFA; color: #191919; font-size: 13.5px; outline: none;
     }
-    #st-android-phone-host .wx-primary-btn {
+    .wx-primary-btn {
       width: 100%; padding: 10px; border-radius: 6px; border: none; background: #07C160;
       color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
     }
 
     /* ==================== 原生微博高还原样式（参考图2 + 真实微博细节） ==================== */
-    #st-android-phone-host .wb-app { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #F2F2F2; color: #222; position: relative; }
-    #st-android-phone-host .wb-topbar {
+    .wb-app { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #F2F2F2; color: #222; position: relative; }
+    .wb-topbar {
       background: #FFFFFF; padding: 6px 12px 8px; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
     }
-    #st-android-phone-host .wb-search-pill {
+    .wb-search-pill {
       flex: 1; height: 32px; border-radius: 999px; background: #F2F3F5;
       display: flex; align-items: center; gap: 6px; padding: 0 11px; color: #999;
     }
-    #st-android-phone-host .wb-search-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 12.5px; color: #222; }
-    #st-android-phone-host .wb-top-btn {
+    .wb-search-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 12.5px; color: #222; }
+    .wb-top-btn {
       width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent;
       color: #333; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
     }
-    #st-android-phone-host .wb-top-btn:hover { background: #F2F3F5; }
+    .wb-top-btn:hover { background: #F2F3F5; }
     @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    #st-android-phone-host .wb-spinning { animation: spin360 0.9s linear infinite; }
+    .wb-spinning { animation: spin360 0.9s linear infinite; }
 
-    #st-android-phone-host .wb-subtab {
+    .wb-subtab {
       border: none; background: transparent; padding: 9px 0 10px; font-size: 14px; color: #666;
       cursor: pointer; position: relative; font-weight: 500;
     }
-    #st-android-phone-host .wb-subtab.active { color: #111; font-weight: 700; }
-    #st-android-phone-host .wb-subtab.active::after {
+    .wb-subtab.active { color: #111; font-weight: 700; }
+    .wb-subtab.active::after {
       content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
       width: 24px; height: 3px; border-radius: 99px; background: #FF8200;
     }
 
-    #st-android-phone-host .wb-feed { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; display: flex; flex-direction: column; gap: 8px; }
-    #st-android-phone-host .wb-card { background: #FFFFFF; padding: 13px 14px 10px; }
-    #st-android-phone-host .wb-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
-    #st-android-phone-host .wb-ava {
+    .wb-feed { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+    .wb-card { background: #FFFFFF; padding: 13px 14px 10px; }
+    .wb-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+    .wb-ava {
       width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
       color: #fff; font-weight: 700; font-size: 15px; position: relative; flex-shrink: 0;
     }
-    #st-android-phone-host .wb-v-badge {
+    .wb-v-badge {
       position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%;
       background: #FF8200; color: #fff; font-size: 9px; font-weight: 800; border: 1.5px solid #fff;
       display: flex; align-items: center; justify-content: center;
     }
-    #st-android-phone-host .wb-author-meta { flex: 1; min-width: 0; }
-    #st-android-phone-host .wb-author-name { font-size: 14px; font-weight: 600; color: #222; display: flex; align-items: center; gap: 5px; }
-    #st-android-phone-host .wb-author-sub { font-size: 11px; color: #939393; margin-top: 2px; }
-    #st-android-phone-host .wb-follow-btn {
+    .wb-author-meta { flex: 1; min-width: 0; }
+    .wb-author-name { font-size: 14px; font-weight: 600; color: #222; display: flex; align-items: center; gap: 5px; }
+    .wb-author-sub { font-size: 11px; color: #939393; margin-top: 2px; }
+    .wb-follow-btn {
       padding: 3px 10px; border-radius: 999px; border: 1px solid #FF8200; background: #FFF7EE;
       color: #FF8200; font-size: 11.5px; font-weight: 500; cursor: pointer; flex-shrink: 0;
     }
-    #st-android-phone-host .wb-follow-btn.followed { border-color: #DCDCDC; background: #F5F5F5; color: #888; }
-    #st-android-phone-host .wb-body-txt { font-size: 14px; line-height: 1.62; color: #222; word-break: break-word; margin-bottom: 10px; }
-    #st-android-phone-host .wb-topic-link { color: #4E7EBA; font-weight: 500; }
-    #st-android-phone-host .wb-action-bar {
+    .wb-follow-btn.followed { border-color: #DCDCDC; background: #F5F5F5; color: #888; }
+    .wb-body-txt { font-size: 14px; line-height: 1.62; color: #222; word-break: break-word; margin-bottom: 10px; }
+    .wb-topic-link { color: #4E7EBA; font-weight: 500; }
+    .wb-action-bar {
       display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #F2F2F2; padding-top: 8px;
     }
-    #st-android-phone-host .wb-act-btn {
+    .wb-act-btn {
       background: transparent; border: none; display: inline-flex; align-items: center; justify-content: center;
       gap: 5px; font-size: 12px; color: #666; cursor: pointer; padding: 2px 0;
     }
-    #st-android-phone-host .wb-act-btn.liked { color: #FF8200; font-weight: 600; }
-    #st-android-phone-host .wb-cmt-box {
+    .wb-act-btn.liked { color: #FF8200; font-weight: 600; }
+    .wb-cmt-box {
       margin-top: 9px; padding: 8px 10px; border-radius: 8px; background: #F7F7F8;
       display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #333;
     }
-    #st-android-phone-host .wb-cmt-author { color: #4E7EBA; font-weight: 600; }
+    .wb-cmt-author { color: #4E7EBA; font-weight: 600; }
 
     /* 微博热搜榜 */
-    #st-android-phone-host .wb-hot-row {
+    .wb-hot-row {
       display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: #FFFFFF;
       border-bottom: 1px solid #F3F3F3; cursor: pointer;
     }
-    #st-android-phone-host .wb-hot-row:hover { background: #FAFAFA; }
-    #st-android-phone-host .wb-hot-rank { width: 20px; text-align: center; font-weight: 800; font-size: 14px; color: #999; }
-    #st-android-phone-host .wb-hot-rank.top { color: #F26D5F; }
-    #st-android-phone-host .wb-hot-title { flex: 1; font-size: 14px; color: #222; font-weight: 500; }
-    #st-android-phone-host .wb-hot-heat { font-size: 11px; color: #999; }
-    #st-android-phone-host .wb-hot-tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; color: #fff; }
+    .wb-hot-row:hover { background: #FAFAFA; }
+    .wb-hot-rank { width: 20px; text-align: center; font-weight: 800; font-size: 14px; color: #999; }
+    .wb-hot-rank.top { color: #F26D5F; }
+    .wb-hot-title { flex: 1; font-size: 14px; color: #222; font-weight: 500; }
+    .wb-hot-heat { font-size: 11px; color: #999; }
+    .wb-hot-tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; color: #fff; }
 
     /* 微博底部 4 栏导航（含居中橙色大 + 按钮） */
-    #st-android-phone-host .wb-bottombar {
+    .wb-bottombar {
       height: 54px; flex-shrink: 0; background: #FFFFFF; border-top: 1px solid #EBEBEB;
       display: grid; grid-template-columns: 1fr 1fr 1.1fr 1fr; align-items: center;
     }
-    #st-android-phone-host .wb-nav-item {
+    .wb-nav-item {
       background: transparent; border: none; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 2px; font-size: 10.5px; color: #666; cursor: pointer;
     }
-    #st-android-phone-host .wb-nav-item.active { color: #FF8200; font-weight: 600; }
-    #st-android-phone-host .wb-compose-overlay {
+    .wb-nav-item.active { color: #FF8200; font-weight: 600; }
+    .wb-compose-overlay {
       position: absolute; inset: 0; background: #FFFFFF; z-index: 20; display: flex; flex-direction: column;
     }
-    #st-android-phone-host .wb-compose-area {
+    .wb-compose-area {
       flex: 1; width: 100%; border: none; outline: none; padding: 14px; font-size: 15px;
       line-height: 1.6; color: #222; resize: none; font-family: inherit;
     }
   `;
 
-  const styleEl = parentDoc.createElement('style');
+  const styleEl = uiDoc.createElement('style');
   styleEl.id = STYLE_ID;
   styleEl.textContent = CSS;
-  (parentDoc.head || parentDoc.documentElement || host).appendChild(styleEl);
+  (uiDoc.head || uiDoc.documentElement).appendChild(styleEl);
 
-  const rootEl = parentDoc.createElement('div');
-  host.appendChild(rootEl);
+  const rootEl = uiDoc.createElement('div');
+  rootEl.id = 'st-phone-root';
+  uiDoc.body.appendChild(rootEl);
 
   function esc(str) {
     return String(str ?? '')
@@ -3914,14 +3897,9 @@
     return Math.max(min, Math.min(max, val));
   }
 
-  function applyElementPos(el, xKey, yKey, defaultXFn, defaultYFn) {
-    if (!el) return;
+  function applyHostPos(w, h, xKey, yKey, defaultXFn, defaultYFn) {
     const vw = parentWin.innerWidth || 390;
     const vh = parentWin.innerHeight || 800;
-    const rect = el.getBoundingClientRect();
-    const w = rect.width || 120;
-    const h = rect.height || 40;
-
     let x = state.pos[xKey];
     let y = state.pos[yKey];
     if (typeof x !== 'number' || Number.isNaN(x)) x = defaultXFn(vw, w);
@@ -3929,12 +3907,36 @@
 
     x = clamp(x, 6, Math.max(6, vw - w - 6));
     y = clamp(y, 6, Math.max(6, vh - h - 6));
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
+    host.style.width = `${w}px`;
+    host.style.height = `${h}px`;
+    host.style.left = `${x}px`;
+    host.style.top = `${y}px`;
   }
 
-  function makeDraggable(handleEl, targetEl, xKey, yKey) {
-    if (!handleEl || !targetEl) return;
+  function applyHostFrameLayout() {
+    const vw = parentWin.innerWidth || 390;
+    const vh = parentWin.innerHeight || 800;
+    if (!state.isOpen) {
+      host.style.width = '220px';
+      host.style.height = '60px';
+      host.style.borderRadius = '999px';
+      host.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.48)';
+      const fabWrap = $id('st-fab-wrap');
+      const r = fabWrap ? fabWrap.getBoundingClientRect() : null;
+      const w = r && r.width > 40 ? Math.ceil(r.width) : 136;
+      const h = r && r.height > 24 ? Math.ceil(r.height) : 42;
+      applyHostPos(w, h, 'fabX', 'fabY', (W, fw) => W - fw - 16, (H, fh) => H - fh - 88);
+    } else {
+      const w = Math.min(372, Math.max(280, vw - 14));
+      const h = Math.min(736, Math.max(420, vh - 20));
+      host.style.borderRadius = '42px';
+      host.style.boxShadow = '0 24px 64px rgba(0, 0, 0, 0.72)';
+      applyHostPos(w, h, 'winX', 'winY', (W, pw) => Math.round((W - pw) / 2), (H, ph) => Math.round((H - ph) / 2));
+    }
+  }
+
+  function makeDraggable(handleEl, _targetEl, xKey, yKey) {
+    if (!handleEl) return;
     handleEl.addEventListener('pointerdown', e => {
       if (e.button && e.button !== 0) return;
       if (e.target?.closest?.('button[data-toggle-phone]')) return;
@@ -3942,9 +3944,9 @@
 
       const pid = e.pointerId;
       try { handleEl.setPointerCapture(pid); } catch {}
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const rect = targetEl.getBoundingClientRect();
+      const startSX = e.screenX;
+      const startSY = e.screenY;
+      const rect = host.getBoundingClientRect();
       const origLeft = rect.left;
       const origTop = rect.top;
 
@@ -3952,10 +3954,10 @@
         if (ev.pointerId !== pid) return;
         const vw = parentWin.innerWidth || 390;
         const vh = parentWin.innerHeight || 800;
-        const nx = clamp(origLeft + (ev.clientX - startX), 6, Math.max(6, vw - rect.width - 6));
-        const ny = clamp(origTop + (ev.clientY - startY), 6, Math.max(6, vh - rect.height - 6));
-        targetEl.style.left = `${nx}px`;
-        targetEl.style.top = `${ny}px`;
+        const nx = clamp(origLeft + (ev.screenX - startSX), 6, Math.max(6, vw - rect.width - 6));
+        const ny = clamp(origTop + (ev.screenY - startSY), 6, Math.max(6, vh - rect.height - 6));
+        host.style.left = `${nx}px`;
+        host.style.top = `${ny}px`;
         state.pos[xKey] = nx;
         state.pos[yKey] = ny;
       };
@@ -4075,7 +4077,7 @@
         </div>`;
       const fabWrap = $id('st-fab-wrap');
       const fabDrag = $id('st-fab-drag');
-      applyElementPos(fabWrap, 'fabX', 'fabY', (vw, w) => vw - w - 16, (vh, h) => vh - h - 88);
+      applyHostFrameLayout();
       makeDraggable(fabDrag, fabWrap, 'fabX', 'fabY');
       return;
     }
@@ -4136,7 +4138,7 @@
     const barEl = $id('st-sys-bar');
     const screenEl = $id('st-android-screen');
     if (isHome) applyHomeWallpaper(screenEl);
-    applyElementPos(winEl, 'winX', 'winY', (vw, w) => Math.round((vw - w) / 2), (vh, h) => Math.round((vh - h) / 2));
+    applyHostFrameLayout();
     makeDraggable(barEl, winEl, 'winX', 'winY');
 
     // 保留同页面滚动位置，防止点击微博评论/点赞或开关设置时跳回顶部
@@ -4253,7 +4255,7 @@
             }
             if (!dragging) return;
             appGrid.querySelectorAll('.app-tile').forEach(t => t.classList.remove('drop-target'));
-            const hit = parentDoc.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.app-tile[data-app-id]');
+            const hit = uiDoc.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.app-tile[data-app-id]');
             if (hit && hit.dataset.appId !== srcId) {
               overAppId = hit.dataset.appId;
               hit.classList.add('drop-target');
@@ -4264,9 +4266,9 @@
 
           const onUp = ev => {
             if (ev.pointerId !== pid) return;
-            parentWin.removeEventListener('pointermove', onMove, true);
-            parentWin.removeEventListener('pointerup', onUp, true);
-            parentWin.removeEventListener('pointercancel', onUp, true);
+            uiWin.removeEventListener('pointermove', onMove, true);
+            uiWin.removeEventListener('pointerup', onUp, true);
+            uiWin.removeEventListener('pointercancel', onUp, true);
             tile.classList.remove('dragging');
             appGrid.querySelectorAll('.app-tile').forEach(t => t.classList.remove('drop-target'));
 
@@ -4292,9 +4294,9 @@
             overAppId = null;
           };
 
-          parentWin.addEventListener('pointermove', onMove, true);
-          parentWin.addEventListener('pointerup', onUp, true);
-          parentWin.addEventListener('pointercancel', onUp, true);
+          uiWin.addEventListener('pointermove', onMove, true);
+          uiWin.addEventListener('pointerup', onUp, true);
+          uiWin.addEventListener('pointercancel', onUp, true);
         });
       });
     }
@@ -4320,6 +4322,32 @@
     if (newFriendBioEl) newFriendBioEl.addEventListener('input', e => { state.newFriendBio = e.target.value; });
     const newGroupNameEl = $id('st-new-group-name');
     if (newGroupNameEl) newGroupNameEl.addEventListener('input', e => { state.newGroupName = e.target.value; });
+
+    // 设置页所有输入框实时同步到内存，防止任何重绘导致已输入内容丢失
+    const bindCfgInput = (id, key, transform) => {
+      const el = $id(id);
+      if (!el) return;
+      el.addEventListener('input', e => {
+        state.config[key] = transform ? transform(e.target.value) : e.target.value;
+      });
+    };
+    bindCfgInput('cfg-url', 'apiBaseUrl');
+    bindCfgInput('cfg-key', 'apiKey');
+    bindCfgInput('cfg-model', 'model');
+    bindCfgInput('cfg-floors', 'contextFloors', v => Number(v) || 8);
+    bindCfgInput('cfg-entry', 'lorebookEntryName');
+    bindCfgInput('cfg-acu-entry', 'acuIndexEntryName');
+    bindCfgInput('cfg-acu-count', 'acuIndexCount', v => Math.max(0, Math.min(10, Number(v) || 0)));
+    bindCfgInput('cfg-custom-sys', 'customSystemPrompt');
+    const bindCfgCheck = (id, key) => {
+      const el = $id(id);
+      if (!el) return;
+      el.addEventListener('change', e => { state.config[key] = Boolean(e.target.checked); });
+    };
+    bindCfgCheck('cfg-acu-subapi', 'acuUseSubApiIndex');
+    bindCfgCheck('cfg-autosave', 'autoSaveLorebook');
+    bindCfgCheck('cfg-toolcall', 'useToolCalling');
+    bindCfgCheck('cfg-use-preset', 'useTavernPreset');
 
     const wbDraftEl = $id('st-wb-draft');
     if (wbDraftEl) {
@@ -4391,20 +4419,7 @@
     bindGarmentMiniGame();
   }
 
-  // 阻止手机容器内的键盘、输入法与鼠标/触控事件冒泡到酒馆主页面，
-  // 既防止酒馆全局快捷键拦截打字，也防止主页面点击监听误触发失焦或关闭抽屉
-  [
-    'keydown', 'keypress', 'keyup', 'input', 'beforeinput',
-    'compositionstart', 'compositionupdate', 'compositionend',
-    'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend',
-  ].forEach(evtName => {
-    host.addEventListener(evtName, e => {
-      e.stopPropagation();
-    });
-  });
-
-  host.addEventListener('click', async e => {
-    e.stopPropagation();
+  uiDoc.addEventListener('click', async e => {
     const rawTarget = e.target;
     const elTarget = rawTarget && rawTarget.nodeType === 1 ? rawTarget : rawTarget?.parentElement;
     if (!elTarget || typeof elTarget.closest !== 'function') return;
@@ -4865,8 +4880,8 @@
 
   // ==================== 9. 同步与事件监听初始化 ====================
   function isTypingInPhone() {
-    const active = parentDoc.activeElement;
-    if (!active || !host.contains(active)) return false;
+    const active = uiDoc.activeElement;
+    if (!active) return false;
     const tag = active.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(active.isContentEditable);
   }
@@ -4887,10 +4902,7 @@
   const onResize = () => {
     // 手机弹出虚拟键盘时会触发 resize，打字期间不移动窗口，防止打断焦点或把输入框顶出屏幕
     if (isTypingInPhone()) return;
-    const fabWrap = $id('st-fab-wrap');
-    if (fabWrap) applyElementPos(fabWrap, 'fabX', 'fabY', (vw, w) => vw - w - 16, (vh, h) => vh - h - 88);
-    const winEl = $id('st-phone-win');
-    if (winEl) applyElementPos(winEl, 'winX', 'winY', (vw, w) => Math.round((vw - w) / 2), (vh, h) => Math.round((vh - h) / 2));
+    applyHostFrameLayout();
   };
   parentWin.addEventListener('resize', onResize);
 
