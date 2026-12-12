@@ -338,6 +338,8 @@
     weiboComposeOpen: false,
     weiboDraft: '',
     weiboCommentTarget: null,
+    weiboCommentDraft: '',
+    weiboCommentJustOpened: false,
     weiboFollowed: ['日高舞夜', '鹦川流衣', '静内萤火', '丰乡沙流', '富川紫云', '田浦汐见'],
 
     // 聊天表情包、自定义头像与聊天设置面板
@@ -3516,7 +3518,7 @@
                   ${
                     state.weiboCommentTarget === p.id
                       ? `<div style="display:flex;gap:6px;margin-top:4px;">
-                           <input id="st-wb-cmt-input" class="wx-input" style="height:30px;font-size:12.5px;" placeholder="友善评论...">
+                           <input id="st-wb-cmt-input" class="wx-input" style="height:30px;font-size:12.5px;" value="${esc(state.weiboCommentDraft || '')}" placeholder="友善评论...">
                            <button class="wx-send-btn" style="height:30px;background:#FF8200;font-size:12px;" data-wb-cmt-send="${esc(p.id)}" ${state.weiboReactingId ? 'disabled' : ''}>发送</button>
                          </div>`
                       : ''
@@ -4101,10 +4103,14 @@
       }
     }
 
-    // 微博评论输入框不触发滚顶聚焦 + 回车发送
+    // 微博评论输入框草稿同步 + 仅在刚展开时聚焦 + 回车发送
     const wbCmtInput = shadow.getElementById('st-wb-cmt-input');
     if (wbCmtInput) {
-      try { wbCmtInput.focus({ preventScroll: true }); } catch {}
+      wbCmtInput.addEventListener('input', ev => { state.weiboCommentDraft = ev.target.value; });
+      if (state.weiboCommentJustOpened) {
+        state.weiboCommentJustOpened = false;
+        try { wbCmtInput.focus({ preventScroll: true }); } catch {}
+      }
       wbCmtInput.addEventListener('keydown', ev => {
         if (ev.key === 'Enter') {
           ev.preventDefault();
@@ -4330,11 +4336,39 @@
     });
   });
 
+  const isTextField = el => {
+    if (!el) return false;
+    if (el.tagName === 'TEXTAREA') return !el.disabled && !el.readOnly;
+    if (el.tagName === 'INPUT') {
+      const t = (el.type || 'text').toLowerCase();
+      if (['checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'range', 'color'].includes(t)) return false;
+      return !el.disabled && !el.readOnly;
+    }
+    return Boolean(el.isContentEditable);
+  };
+
+  function reclaimInputFocus(el) {
+    if (!isTextField(el)) return;
+    const ensure = () => {
+      if (el.isConnected && shadow.activeElement !== el) {
+        try { el.focus({ preventScroll: true }); } catch {}
+      }
+    };
+    setTimeout(ensure, 0);
+    if (typeof parentWin.requestAnimationFrame === 'function') {
+      parentWin.requestAnimationFrame(ensure);
+    }
+  }
+
   ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'focusin'].forEach(evtName => {
     shadow.addEventListener(evtName, e => {
-      const tag = e.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+      const el = e.target;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) {
         e.stopPropagation();
+        if (evtName === 'mouseup' || evtName === 'pointerup' || evtName === 'click' || evtName === 'touchend') {
+          reclaimInputFocus(el);
+        }
       }
     });
   });
@@ -4641,15 +4675,25 @@
       return;
     }
     if (target.dataset.wbCommentToggle) {
-      state.weiboCommentTarget = state.weiboCommentTarget === target.dataset.wbCommentToggle ? null : target.dataset.wbCommentToggle;
+      const nextId = target.dataset.wbCommentToggle;
+      if (state.weiboCommentTarget === nextId) {
+        state.weiboCommentTarget = null;
+        state.weiboCommentJustOpened = false;
+      } else {
+        if (state.weiboCommentTarget !== nextId) state.weiboCommentDraft = '';
+        state.weiboCommentTarget = nextId;
+        state.weiboCommentJustOpened = true;
+      }
       render(); return;
     }
     if (target.dataset.wbCmtSend) {
-      const txt = shadow.getElementById('st-wb-cmt-input')?.value.trim();
+      const txt = (shadow.getElementById('st-wb-cmt-input')?.value || state.weiboCommentDraft || '').trim();
       const post = state.weiboData.posts.find(p => p.id === target.dataset.wbCmtSend);
       if (post && txt) {
         post.comments.push({ author: '我', content: txt });
         state.weiboCommentTarget = null;
+        state.weiboCommentDraft = '';
+        state.weiboCommentJustOpened = false;
         saveWeiboData();
         render();
         await generateWeiboReactions(post, 'comment', txt);
