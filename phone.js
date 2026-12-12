@@ -4330,10 +4330,10 @@
     });
   });
 
-  ['mousedown', 'pointerdown', 'touchstart'].forEach(evtName => {
+  ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'focusin'].forEach(evtName => {
     shadow.addEventListener(evtName, e => {
       const tag = e.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
         e.stopPropagation();
       }
     });
