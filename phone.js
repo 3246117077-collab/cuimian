@@ -1,5 +1,5 @@
 /**
- * 酒馆助手 (JS-Slash-Runner) 前端小手机脚本 — 重制旗舰版 v3.1 (PC 焦点护盾加固版)
+ * 酒馆助手 (JS-Slash-Runner) 前端小手机脚本 — 重制旗舰版 v3.2 (PC 焦点护盾 + 精绘隐私掀裙互动版)
  *
  * 适用环境：SillyTavern + 酒馆助手 (JS-Slash-Runner) + MagVarUpdate (MVU)
  * 适配变量：世界（游戏模式/当前章节/当前时间/当前地点）+ 六大固定角色 + 其他角色（好感度/催眠度/催眠深度/当前状态/脸部描写/当前穿着/内衣/短期暗示/永久暗示）
@@ -283,8 +283,8 @@
     charFilter: 'all', // all | heroine | sidekick | other
     selectedChar: null,
     charDetailTab: 'face', // face | clothes | privacy | hints
-    privacyMode: 'skirt', // skirt | shirt
     privacyRevealed: false,
+    privacyStripped: false,
 
     // 日历 & 课程表子状态
     calYear: 2013,
@@ -1888,57 +1888,92 @@
     }
     .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.42); background: rgba(255, 255, 255, 0.14); font-weight: 600; }
 
-    /* 掀衣掀裙隐私防线交互 */
-    .garment-mode-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
-    .garment-mode-btn {
-      padding: 7px 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.05); color: rgba(255, 255, 255, 0.72); font-size: 12px; cursor: pointer;
+    /* 精绘隐私掀裙互动框（自适应小手机窄屏，未暴露锁死拖不动） */
+    .peek-card { padding: 10px !important; }
+    .peek-stage {
+      position: relative; width: 100%; height: 318px; border-radius: 16px; overflow: hidden;
+      background: radial-gradient(circle at 50% 34%, #2d144a 0%, #160a26 68%, #0d0518 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
+      user-select: none; -webkit-user-select: none; touch-action: none;
     }
-    .garment-mode-btn.active { background: rgba(236, 72, 153, 0.24); border-color: rgba(244, 114, 182, 0.6); color: #fbcfe8; font-weight: 600; }
-    .garment-stage {
-      position: relative; height: 196px; border-radius: 16px; overflow: hidden;
-      background: radial-gradient(circle at 50% 65%, #3a1236 0%, #19091f 68%, #100614 100%);
-      border: 1px solid rgba(244, 114, 182, 0.28); user-select: none; touch-action: none;
+    .peek-stage.is-sealed { cursor: not-allowed; }
+    .peek-hypno-aura {
+      position: absolute; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.45s ease;
+      background: radial-gradient(circle at 50% 48%, rgba(236, 72, 153, 0.22), rgba(168, 85, 247, 0.14) 55%, transparent 78%);
     }
-    .garment-secret {
-      position: absolute; inset: 0; padding: 18px 16px; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; text-align: center; gap: 8px;
+    .peek-hypno-aura.active { opacity: 1; }
+    .peek-svg-wrap {
+      position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; z-index: 5;
+      pointer-events: auto;
     }
-    .garment-secret-label {
-      font-size: 11px; letter-spacing: 1px; color: rgba(244, 114, 182, 0.9); padding: 2px 10px;
-      border-radius: 99px; background: rgba(244, 114, 182, 0.14); border: 1px solid rgba(244, 114, 182, 0.32);
+    .peek-svg-wrap svg { width: 100%; height: 100%; display: block; }
+    .peek-svg-wrap .panty-interactive { cursor: pointer; transition: filter 0.18s ease; }
+    .peek-svg-wrap .panty-interactive:hover { filter: drop-shadow(0 0 8px rgba(244, 114, 182, 0.45)); }
+    .peek-sealed-back {
+      position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 18px;
+      color: rgba(255, 255, 255, 0.55); font-size: 12px; pointer-events: none;
     }
-    .garment-secret-val { font-size: 14px; line-height: 1.6; color: #fce7f3; font-weight: 500; max-height: 108px; overflow-y: auto; }
-    .garment-secret-val.sealed { color: rgba(255, 255, 255, 0.56); font-size: 13px; }
-    .garment-curtain {
-      position: absolute; inset: 0; cursor: grab; touch-action: none; display: flex; flex-direction: column;
-      align-items: center; justify-content: flex-end; padding-bottom: 14px; will-change: transform;
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+    .peek-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; display: block;
+      cursor: grab; touch-action: none;
     }
-    .garment-curtain:active { cursor: grabbing; }
-    .garment-curtain.snapping { transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
-    .garment-curtain.skirt-fabric {
-      background: repeating-linear-gradient(90deg, rgba(255,255,255,0.94) 0px, rgba(241,238,248,0.96) 14px, rgba(205,198,222,0.95) 18px, rgba(248,246,252,0.96) 22px);
-      border-bottom: 4px solid #6b3fa0;
+    .peek-canvas:active { cursor: grabbing; }
+    .peek-stage.is-sealed .peek-canvas { cursor: not-allowed; }
+    .peek-top-bar {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 16;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none;
     }
-    .garment-curtain.shirt-fabric {
-      background: linear-gradient(180deg, #3c2647 0%, #2d1b36 45%, #f5f3f7 45%, #e8e4ee 100%);
-      border-bottom: 4px solid #d49fff;
+    .peek-badge {
+      padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+      background: rgba(16, 8, 28, 0.78); border: 1px solid rgba(244, 114, 182, 0.34);
+      color: #fbcfe8; backdrop-filter: blur(6px); max-width: 56%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    .garment-collar-detail {
-      position: absolute; top: 16px; width: 44px; height: 54px;
-      background: linear-gradient(180deg, #f59e0b, #d97706);
-      clip-path: polygon(25% 0%, 75% 0%, 100% 78%, 50% 100%, 0% 78%); pointer-events: none;
+    .peek-badge.leg { border-color: rgba(192, 132, 252, 0.35); color: #e9d5ff; max-width: 44%; }
+    .peek-toast {
+      position: absolute; left: 50%; bottom: 14px; transform: translate(-50%, 8px); z-index: 20;
+      padding: 6px 12px; border-radius: 999px; max-width: 88%; text-align: center;
+      background: rgba(18, 9, 34, 0.9); border: 1px solid rgba(244, 114, 182, 0.45);
+      color: #fdf2f8; font-size: 11.5px; pointer-events: none; opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .garment-waist-band { position: absolute; top: 0; left: 0; right: 0; height: 20px; background: linear-gradient(90deg, #4b2569, #6b3fa0, #4b2569); pointer-events: none; }
-    .garment-pull-pill { padding: 6px 14px; border-radius: 999px; background: rgba(24, 14, 38, 0.84); color: #fff; font-size: 12px; pointer-events: none; }
-    .garment-toast {
-      position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 4px 12px;
-      border-radius: 999px; background: rgba(20, 8, 30, 0.88); border: 1px solid rgba(244, 114, 182, 0.45);
-      color: #fbcfe8; font-size: 11.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.18s; z-index: 6;
+    .peek-toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .peek-info-box {
+      margin-top: 8px; padding: 8px 10px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .garment-toast.show { opacity: 1; }
-    .garment-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 11.5px; color: rgba(255, 255, 255, 0.68); }
+    .peek-info-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;
+    }
+    .peek-info-label {
+      font-size: 10.5px; font-weight: 600; color: #f9a8d4; letter-spacing: 0.4px;
+    }
+    .peek-info-tags {
+      font-size: 10px; color: rgba(233, 213, 255, 0.72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .peek-info-text {
+      font-size: 12px; line-height: 1.5; color: #fce7f3; word-break: break-word;
+    }
+    .peek-info-text.muted { color: rgba(255, 255, 255, 0.52); }
+    .peek-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;
+    }
+    .peek-btn {
+      padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity 0.18s, transform 0.12s;
+    }
+    .peek-btn:active:not(:disabled) { transform: scale(0.97); }
+    .peek-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .peek-btn-primary {
+      background: linear-gradient(135deg, #9333ea, #ec4899); color: #fff; border-color: rgba(244, 114, 182, 0.45);
+    }
+    .peek-btn-strip {
+      background: rgba(236, 72, 153, 0.18); color: #fbcfe8; border-color: rgba(244, 114, 182, 0.42);
+    }
+    .peek-btn-strip.active {
+      background: linear-gradient(135deg, #db2777, #9333ea); color: #fff;
+    }
 
     .hint-item {
       padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.24);
@@ -2480,37 +2515,58 @@
     } else if (state.charDetailTab === 'clothes') {
       tabHtml = `<div class="card" style="font-size:13px;line-height:1.68;">${esc(rec.当前穿着 || '暂无穿着描写')}</div>`;
     } else if (state.charDetailTab === 'privacy') {
-      const underwear = String(rec.内衣 || '未暴露');
-      const sealed = underwear === '未暴露';
-      const isSkirt = state.privacyMode !== 'shirt';
+      const underwear = String(rec.内衣 || '未暴露').trim();
+      const clothes = String(rec.当前穿着 || '').trim();
+      const depth = Number(rec.催眠深度) || 0;
+      const sealed = !underwear || underwear === '未暴露' || underwear.includes('未暴露') || underwear === '未知';
       const isRevealed = !sealed && state.privacyRevealed;
-      const initLift = isRevealed ? -92 : 0;
+      const isStripped = !sealed && isRevealed && depth > 100 && state.privacyStripped;
+      const legInfo = parseLegwear(clothes, underwear);
+      const canStrip = !sealed && isRevealed && depth > 100;
       tabHtml = `
-        <div class="card">
-          <div class="garment-mode-bar">
-            <button class="garment-mode-btn ${isSkirt ? 'active' : ''}" data-privacy-mode="skirt">掀裙摆</button>
-            <button class="garment-mode-btn ${!isSkirt ? 'active' : ''}" data-privacy-mode="shirt">掀上衣</button>
-          </div>
-          <div id="st-garment-stage" class="garment-stage" data-sealed="${sealed ? '1' : '0'}">
-            <div class="garment-secret">
-              <span class="garment-secret-label">${sealed ? '防线未破' : '隐私变量 · 内衣'}</span>
-              <div class="garment-secret-val ${sealed ? 'sealed' : ''}">
-                ${sealed ? '当前未暴露，无法强行掀开' : esc(underwear)}
-              </div>
+        <div class="card peek-card">
+          <div id="st-peek-stage" class="peek-stage ${sealed ? 'is-sealed' : ''}"
+               data-sealed="${sealed ? '1' : '0'}"
+               data-depth="${depth}"
+               data-underwear="${esc(underwear)}"
+               data-clothes="${esc(clothes)}">
+            <div class="peek-top-bar">
+              <span id="st-peek-badge" class="peek-badge">
+                ${sealed ? '🔒 未暴露 · 拖不动' : isStripped ? '已褪下胖次' : isRevealed ? '向下拉整理裙摆' : '按住裙摆向上掀'}
+              </span>
+              ${!sealed ? `<span class="peek-badge leg">腿部：${esc(legInfo.label)}</span>` : ''}
             </div>
-            <div id="st-garment-toast" class="garment-toast"></div>
-            <div id="st-garment-curtain" class="garment-curtain ${isSkirt ? 'skirt-fabric' : 'shirt-fabric'}" style="transform: translateY(${initLift}%);">
-              ${isSkirt ? '<div class="garment-waist-band"></div>' : '<div class="garment-collar-detail"></div>'}
-              <div id="st-garment-pill" class="garment-pull-pill">
-                ${isRevealed ? '▼ 向下拉整理好衣物' : isSkirt ? '▲ 按住裙摆向上掀起' : '▲ 按住衣摆向上掀起'}
-              </div>
+            <div id="st-peek-aura" class="peek-hypno-aura ${!sealed && depth > 100 ? 'active' : ''}"></div>
+            ${sealed
+              ? `<div class="peek-sealed-back">
+                   <div style="font-size:20px;">🔒</div>
+                   <div>防线未破 · 尚未暴露</div>
+                 </div>`
+              : `<div id="st-peek-svg-wrap" class="peek-svg-wrap"></div>`
+            }
+            <canvas id="st-peek-canvas" class="peek-canvas"></canvas>
+            <div id="st-peek-toast" class="peek-toast"></div>
+          </div>
+          <div class="peek-info-box">
+            <div class="peek-info-head">
+              <span class="peek-info-label">${sealed ? '防线未破' : '隐私变量 · 内衣'}</span>
+              <span id="st-peek-tags" class="peek-info-tags">${sealed ? '未暴露' : ''}</span>
+            </div>
+            <div id="st-peek-desc" class="peek-info-text ${sealed || !isRevealed ? 'muted' : ''}">
+              ${sealed
+                ? '当前处于未暴露状态，裙摆被牢牢压住无法掀起。'
+                : isRevealed
+                  ? esc(underwear)
+                  : '向上掀起裙摆后查看当前胖次样式描写…'}
             </div>
           </div>
-          <div class="garment-footer">
-            <span id="st-garment-status">
-              ${sealed ? '状态：未暴露（拉动会有弹性阻力）' : isRevealed ? '状态：已掀起显露' : '状态：已暴露（向上拉过 55% 即可掀起）'}
-            </span>
-            ${isRevealed ? '<button class="btn-sm" data-privacy-reset="1">整理好</button>' : ''}
+          <div class="peek-actions">
+            <button id="st-peek-lift-btn" class="peek-btn peek-btn-primary" ${sealed ? 'disabled' : ''}>
+              ${sealed ? '尚未暴露 · 无法掀开' : isRevealed ? '整理放下裙摆' : '一键掀开裙摆'}
+            </button>
+            <button id="st-peek-strip-btn" class="peek-btn peek-btn-strip ${isStripped ? 'active' : ''}" ${canStrip ? '' : 'disabled'}>
+              ${sealed ? '尚未暴露' : depth > 100 ? (isStripped ? '帮她穿回胖次' : '褪下胖次') : '深度>100可褪下'}
+            </button>
           </div>
         </div>`;
     } else {
@@ -3233,88 +3289,1165 @@
     });
   }
 
+  let peekAnimRaf = 0;
+  let peekAudioCtx = null;
+
+  // ==================== 2. 索引「当前穿着」判定 12 种袜类 / 光腿 ====================
+      function parseLegwear(clothesText, underwearText) {
+        const cTxt = String(clothesText || '');
+        const src = `${cTxt} ${underwearText || ''}`;
+
+        const hasLongCue = /连裤袜|丝袜|黑丝|白丝|肉丝|灰丝|咖啡丝|棕丝|马油袜|油亮|油光|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜/.test(src);
+        if (!hasLongCue || (/短袜|船袜|中筒袜|光腿|赤脚/.test(cTxt) && !/连裤袜|过膝|大腿袜|马油袜|长筒袜|吊带袜|黑丝|白丝|肉丝|灰丝|渔网|网袜/.test(cTxt))) {
+          return { type: 'bare', label: '光腿' };
+        }
+
+        if (/渔网|网袜|网格丝袜/.test(src)) {
+          const whiteNet = /白.*(?:渔网|网袜)/.test(src);
+          return { type: 'fishnet', label: whiteNet ? '白渔网袜' : '黑渔网袜', whiteNet, isTights: true };
+        }
+
+        if (/马油袜|油亮|油光|亮面丝袜/.test(src)) {
+          const ctxStr = src.match(/.{0,8}(?:马油袜|油亮|油光|亮面丝袜)/)?.[0] || '';
+          if (/白/.test(ctxStr)) return { type: 'oiled_white', label: '白色马油袜', isTights: true };
+          if (/肤|肉|裸/.test(ctxStr)) return { type: 'oiled_skin', label: '肤色马油袜', isTights: true };
+          return { type: 'oiled_black', label: '黑色马油袜', isTights: true };
+        }
+
+        if (/吊带袜|过膝|大腿袜|长筒袜/.test(src)) {
+          const hasGarter = /吊带/.test(src);
+          const isJkStripe = /三道杠|条纹.*(?:过膝|大腿袜|长筒)|学院.*过膝/.test(src);
+          let color = '#24192e', edge = '#140c1d', label = hasGarter ? '黑蕾丝吊带袜' : (isJkStripe ? '条纹过膝袜' : '过膝大腿袜');
+          if (/深紫褐|紫褐|紫/.test(src)) {
+            color = '#3b1f3e'; edge = '#210e24'; label = '深紫褐过膝袜';
+          } else if (/白丝|白色.*(?:过膝|大腿袜|长筒袜|吊带袜)/.test(src)) {
+            color = '#f5f1fa'; edge = '#d5cde0'; label = hasGarter ? '白蕾丝吊带袜' : '白色过膝袜';
+          } else if (/黑丝|黑色.*(?:过膝|大腿袜|长筒袜|吊带袜)/.test(src)) {
+            color = '#1b1623'; edge = '#0c0912'; label = hasGarter ? '黑蕾丝吊带袜' : '黑色过膝袜';
+          }
+          const goldTrim = /金边|金色滚边|金/.test(src);
+          return {
+            type: 'thigh_high',
+            label: goldTrim ? `${label}(金边)` : label,
+            color, edge, goldTrim, hasGarter, isJkStripe,
+            isTights: false
+          };
+        }
+
+        if (/肉丝|肤色.*(?:丝袜|连裤袜)|肉色.*(?:丝袜|连裤袜)/.test(src)) {
+          return { type: 'skin_tights', label: '哑光肉丝', isTights: true };
+        }
+
+        if (/灰丝|烟灰|灰色.*(?:丝袜|连裤袜)|咖啡丝|棕丝/.test(src)) {
+          const isBrown = /咖啡|棕/.test(src);
+          return { type: 'gray_tights', label: isBrown ? '咖啡色丝袜' : '烟灰丝袜', isBrown, isTights: true };
+        }
+
+        if (/白丝|白色.*(?:连裤袜|丝袜)|纯白.*连裤袜/.test(src)) {
+          return { type: 'white_tights', label: '白丝连裤袜', isTights: true };
+        }
+
+        return { type: 'black_tights', label: '黑丝连裤袜', isTights: true };
+      }
+
+      // ==================== 3. 单独索引「内衣」解析 10 种胖次 ====================
+      function parsePantyStyle(text) {
+        const s = String(text || '');
+
+        let main = '#fcf9ff', mid = '#f0e8f8', dark = '#d8cae9', stroke = '#b9a3d6', bow = '#c084fc', stripeColor = 'rgba(139,92,246,0.28)';
+        if (/黑|墨黑|纯黑|暗黑/.test(s)) {
+          main = '#2e2938'; mid = '#211d29'; dark = '#120f18'; stroke = '#5a506e'; bow = /暗红|红/.test(s) ? '#e11d48' : '#a855f7'; stripeColor = 'rgba(255,255,255,0.18)';
+        } else if (/酒红|暗红|绯红|深红|红/.test(s)) {
+          main = '#ae1642'; mid = '#890f32'; dark = '#58071f'; stroke = '#fb7185'; bow = /金/.test(s) ? '#fbbf24' : '#fda4af'; stripeColor = 'rgba(255,220,230,0.26)';
+        } else if (/桃粉|玫红|艳粉/.test(s)) {
+          main = '#f472b6'; mid = '#ec4899'; dark = '#be185d'; stroke = '#fbcfe8'; bow = '#ffffff'; stripeColor = 'rgba(255,255,255,0.35)';
+        } else if (/粉|樱|浅粉/.test(s)) {
+          main = '#fde4f2'; mid = '#fbcfe8'; dark = '#f472b6'; stroke = '#ec4899'; bow = '#ffffff'; stripeColor = 'rgba(236,72,153,0.24)';
+        } else if (/墨绿|深绿|绿|薄荷|翠/.test(s)) {
+          const light = /薄荷|浅绿/.test(s);
+          main = light ? '#b8f7dc' : '#146f69';
+          mid = light ? '#6ee7b7' : '#0f544f';
+          dark = light ? '#10b981' : '#083330';
+          stroke = '#2dd4bf';
+          bow = /金/.test(s) ? '#fde047' : '#fef08a';
+          stripeColor = 'rgba(255,255,255,0.24)';
+        } else if (/藏青|深蓝/.test(s)) {
+          main = '#1e3a8a'; mid = '#1d3174'; dark = '#111d4a'; stroke = '#60a5fa'; bow = '#f8fafc'; stripeColor = 'rgba(255,255,255,0.28)';
+        } else if (/蓝白|天蓝|浅蓝|蓝|海/.test(s)) {
+          main = '#e8f6ff'; mid = '#bae6fd'; dark = '#7dd3fc'; stroke = '#60a5fa'; bow = '#3b82f6'; stripeColor = 'rgba(59,130,246,0.38)';
+        } else if (/明黄|鹅黄|黄|柠檬/.test(s)) {
+          main = '#fef5ad'; mid = '#fef08a'; dark = '#facc15'; stroke = '#eab308'; bow = '#ffffff'; stripeColor = 'rgba(255,255,255,0.48)';
+        } else if (/暖杏|米|杏|奶油|香槟|肉/.test(s)) {
+          main = '#fff2e2'; mid = '#fed7aa'; dark = '#fdba74'; stroke = '#fb923c'; bow = '#fff7ed'; stripeColor = 'rgba(251,146,60,0.25)';
+        } else if (/紫|薰衣草|丁香/.test(s)) {
+          main = '#efe0ff'; mid = '#dfc2ff'; dark = '#c084fc'; stroke = '#a855f7'; bow = '#f472b6'; stripeColor = 'rgba(168,85,247,0.28)';
+        } else if (/灰|银/.test(s)) {
+          main = '#e2e8f0'; mid = '#cbd5e1'; dark = '#94a3b8'; stroke = '#64748b'; bow = '#f472b6'; stripeColor = 'rgba(255,255,255,0.35)';
+        } else if (/象牙|纯白|白|雪/.test(s)) {
+          main = '#fffdff'; mid = '#f4eefb'; dark = '#ddd2ed'; stroke = '#c5b1e2'; bow = /紫/.test(s) ? '#a855f7' : (/蓝/.test(s) ? '#60a5fa' : '#f472b6');
+        }
+
+        let pantyType = 'classic';
+        if (/平角|四角|安全裤|短裤/.test(s)) pantyType = 'boyshort';
+        else if (/细带|双带|T字|丁字/.test(s)) pantyType = 'string';
+        else if (/镂空|开孔|心形/.test(s)) pantyType = 'hollow';
+        else if (/侧腰蕾丝|拼接|侧镂空/.test(s)) pantyType = 'side_lace';
+        else if (/猫耳|兔耳|萌系/.test(s)) pantyType = 'cat_ear';
+        else if (/垂坠|双丝带/.test(s)) pantyType = 'ribbon_back';
+        else if (/系带|绑带/.test(s)) pantyType = 'tie';
+        else if (/荷叶边|蓬松|公主|蛋糕/.test(s)) pantyType = 'frill';
+        else if (/高叉|性感|轻奢/.test(s)) pantyType = 'highcut';
+
+        let pattern = 'solid';
+        if (/条纹|横条/.test(s)) pattern = 'stripes';
+        else if (/格纹|格子|格/.test(s)) pattern = 'plaid';
+        else if (/小熊|动物/.test(s)) pattern = 'bear';
+        else if (/爱心|桃心/.test(s)) pattern = 'hearts';
+        else if (/碎花|暗纹|花纹/.test(s)) pattern = 'floral';
+        else if (/波点|圆点|印花/.test(s)) pattern = 'dots';
+
+        const hasBow = /蝴蝶结|缎带结/.test(s);
+        const hasLace = /蕾丝|花边|荷叶边/.test(s);
+        const isSheer = /半透明|透明|薄纱|透视/.test(s);
+        const isSatin = /缎面|丝质|丝绸|真丝|轻奢/.test(s);
+        const hasJewel = /宝石|吊坠|挂饰|金/.test(s);
+
+        const typeNames = {
+          classic: '经典低腰', tie: '侧边系带', frill: '蓬松荷叶边', highcut: '高叉剪裁',
+          boyshort: '平角四角', string: '极细双带', hollow: '心形镂空', ribbon_back: '垂坠丝带',
+          side_lace: '侧蕾丝拼接', cat_ear: '猫耳萌系'
+        };
+        const patNames = { solid: '纯色', stripes: '条纹', plaid: '格纹', bear: '小熊', hearts: '爱心', floral: '暗纹', dots: '波点' };
+
+        const tags = [typeNames[pantyType], patNames[pattern]];
+        if (hasLace) tags.push('蕾丝');
+        if (hasBow) tags.push('蝴蝶结');
+        if (isSheer) tags.push('半透');
+
+        return { main, mid, dark, stroke, bow, stripeColor, pantyType, pattern, hasBow, hasLace, isSheer, isSatin, hasJewel, tags };
+      }
+
+      // ==================== 4. 精细手办/二次元CG级下半身 + 物理双腿分柱丝袜 + 精工胖次 SVG ====================
+      function buildLowerBodySvg(underwearText, clothesText, stripped) {
+        const st = parsePantyStyle(underwearText);
+        const leg = parseLegwear(clothesText, underwearText);
+        const uid = 'cg_' + Math.random().toString(36).slice(2, 7);
+        const fillOp = st.isSheer ? '0.74' : '0.98';
+        const isThighHigh = leg.type === 'thigh_high';
+
+        // 1. 胖次图案定义
+        let patternDef = '';
+        if (st.pattern === 'stripes') {
+          patternDef = `<pattern id="${uid}_pat" width="18" height="10" patternUnits="userSpaceOnUse"><rect width="18" height="4.6" fill="${st.stripeColor}"/></pattern>`;
+        } else if (st.pattern === 'plaid') {
+          patternDef = `<pattern id="${uid}_pat" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="2.2" y="6" fill="rgba(255,255,255,0.45)"/><rect width="2.2" height="16" x="6" fill="rgba(255,255,255,0.45)"/></pattern>`;
+        } else if (st.pattern === 'dots') {
+          patternDef = `<pattern id="${uid}_pat" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="2" fill="rgba(255,255,255,0.66)"/></pattern>`;
+        } else if (st.pattern === 'hearts') {
+          patternDef = `<pattern id="${uid}_pat" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M9.5 13.5 C9.5 13.5 5.2 10.6 5.2 8 C5.2 6.6 6.3 5.6 7.5 5.6 C8.4 5.6 9.1 6.1 9.5 6.8 C9.9 6.1 10.6 5.6 11.5 5.6 C12.7 5.6 13.8 6.6 13.8 8 C13.8 10.6 9.5 13.5 9.5 13.5 Z" fill="rgba(255,255,255,0.5)"/></pattern>`;
+        } else if (st.pattern === 'bear') {
+          patternDef = `<pattern id="${uid}_pat" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="8.8" cy="8.8" r="2" fill="rgba(146,84,48,0.36)"/><circle cx="15.2" cy="8.8" r="2" fill="rgba(146,84,48,0.36)"/><circle cx="12" cy="12.8" r="4.2" fill="rgba(146,84,48,0.34)"/><circle cx="12" cy="13.8" r="1.5" fill="rgba(255,255,255,0.62)"/></pattern>`;
+        } else if (st.pattern === 'floral') {
+          patternDef = `<pattern id="${uid}_pat" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="7.5" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="14.2" cy="10" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="13" cy="14" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="9" cy="14" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="7.8" cy="10" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="11" cy="11" r="1.4" fill="rgba(253,224,71,0.54)"/></pattern>`;
+        }
+        const hasPat = st.pattern !== 'solid';
+
+        // 2. 精细手办/芭比级下半身轮廓：纤细腰窝 -> 柔和骨盆胯弧 -> 饱满修长双腿（穿长筒过膝袜时自带绝对领域微勒肉弧度！）
+        const lowerBodyPath = isThighHigh ? `
+          M122 0
+          C121 26 116 52 104 82
+          C88 118 75 152 75 190
+          C75 224 80 252 84 268
+          C85 274 87 279 90 283
+          C88 289 90 318 101 360
+          L110 400
+          L164 400
+          C166 352 170 306 173 283
+          C171 278 171.5 272 173.5 264
+          C176 254 178.4 246 180 245
+          C181.6 246 184 254 186.5 264
+          C188.5 272 189 278 187 283
+          C190 306 194 352 196 400
+          L250 400
+          L259 360
+          C270 318 272 289 270 283
+          C273 279 275 274 276 268
+          C280 252 285 224 285 190
+          C285 152 272 118 256 82
+          C244 52 239 26 238 0
+          Z
+        ` : `
+          M122 0
+          C121 26 116 52 104 82
+          C88 118 75 152 75 190
+          C75 234 84 288 100 358
+          L110 400
+          L164 400
+          C166 350 170 298 175 260
+          C177.2 249 178.6 246 180 245
+          C181.4 246 182.8 249 185 260
+          C190 298 194 350 196 400
+          L250 400
+          L260 358
+          C276 288 285 234 285 190
+          C285 152 272 118 256 82
+          C244 52 239 26 238 0
+          Z
+        `;
+
+        // 3. 连裤袜专用精准裁剪路径：顶部严格对齐腰带下缘（Q180 120），绝无一像素袜面或渔网超出胯口腰带！
+        const tightsClipPath = `M64 104 Q180 120 296 104 L296 404 L64 404 Z`;
+        const waistbandPath = `M64 96 Q180 112 296 96 L296 110 Q180 126 64 110 Z`;
+
+        // 4. 构建 12 种无缝单层基底 + 立体柔边丝袜渲染（彻底消除 y=215..245 叠层暗带、消除高光硬端点与胯口溢出）
+        function buildTightsStyle(cfg) {
+          const {
+            baseFill, edgeCol, innerEdgeCol,
+            waistFill, waistStroke, meshPatId, meshOp,
+            glossy, glossOp, sheenTint
+          } = cfg;
+          const sheenCol = sheenTint || 'rgba(255,250,255,0.22)';
+          return `
+            <g clip-path="url(#${uid}_bodyClip)">
+              <g clip-path="url(#${uid}_tightsClip)">
+                <!-- 单层均匀透肉基底（绝无上下遮罩叠加导致的横条暗带！） -->
+                <rect x="64" y="96" width="232" height="310" fill="${baseFill}"/>
+
+                <!-- 外侧胯线到小腿的顺滑连续菲涅尔暗边 -->
+                <path d="M96 100 C80 144 75 186 77 234 C80 286 90 342 104 402" fill="none" stroke="${edgeCol}" stroke-width="26" filter="url(#${uid}_blur12)"/>
+                <path d="M264 100 C280 144 285 186 283 234 C280 286 270 342 256 402" fill="none" stroke="${edgeCol}" stroke-width="26" filter="url(#${uid}_blur12)"/>
+
+                <!-- 左右腿内侧柔和立体暗边（克制通透，绝不发黑） -->
+                <path d="M174 252 C170 302 167 352 164 402" fill="none" stroke="${innerEdgeCol}" stroke-width="14" filter="url(#${uid}_blur10)"/>
+                <path d="M186 252 C190 302 193 352 196 402" fill="none" stroke="${innerEdgeCol}" stroke-width="14" filter="url(#${uid}_blur10)"/>
+
+                <!-- 极细微尼龙针织微纹理 -->
+                ${meshPatId ? `<rect x="64" y="98" width="232" height="306" fill="url(#${meshPatId})" opacity="${meshOp}"/>` : ''}
+
+                <!-- 丝袜表面三维光泽：纵向渐隐高光，从胯部平滑过渡到大腿，绝无生硬亮斑端点 -->
+                ${glossy ? `
+                  <ellipse cx="110" cy="182" rx="18" ry="38" transform="rotate(-12 110 182)" fill="rgba(255,252,255,${(glossOp * 0.28).toFixed(2)})" filter="url(#${uid}_blur12)"/>
+                  <ellipse cx="250" cy="182" rx="18" ry="38" transform="rotate(12 250 182)" fill="rgba(255,252,255,${(glossOp * 0.28).toFixed(2)})" filter="url(#${uid}_blur12)"/>
+                  <path d="M124 196 C122 258 126 330 135 402" fill="none" stroke="url(#${uid}_glossWide)" stroke-width="28" stroke-linecap="round" filter="url(#${uid}_blur12)"/>
+                  <path d="M126 208 C124 268 128 334 136 400" fill="none" stroke="url(#${uid}_glossCore)" stroke-width="8" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
+                  <path d="M127 220 C125 276 129 338 136 398" fill="none" stroke="url(#${uid}_glossEdge)" stroke-width="2" stroke-linecap="round" filter="url(#${uid}_blur1)"/>
+
+                  <path d="M236 196 C238 258 234 330 225 402" fill="none" stroke="url(#${uid}_glossWide)" stroke-width="28" stroke-linecap="round" filter="url(#${uid}_blur12)"/>
+                  <path d="M234 208 C236 268 232 334 224 400" fill="none" stroke="url(#${uid}_glossCore)" stroke-width="8" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
+                  <path d="M233 220 C235 276 231 338 224 398" fill="none" stroke="url(#${uid}_glossEdge)" stroke-width="2" stroke-linecap="round" filter="url(#${uid}_blur1)"/>
+                ` : `
+                  <ellipse cx="129" cy="316" rx="18" ry="84" transform="rotate(-5 129 316)" fill="${sheenCol}" filter="url(#${uid}_blur12)"/>
+                  <ellipse cx="231" cy="316" rx="18" ry="84" transform="rotate(5 231 316)" fill="${sheenCol}" filter="url(#${uid}_blur12)"/>
+                `}
+              </g>
+
+              <path d="M64 95 Q180 111 296 95" fill="none" stroke="rgba(148,80,72,0.22)" stroke-width="3" filter="url(#${uid}_blur3)"/>
+              <path d="${waistbandPath}" fill="${waistFill}"/>
+              <path d="M64 98 Q180 114 296 98" fill="none" stroke="${waistStroke}" stroke-width="0.9" stroke-dasharray="3 2.5" opacity="0.55"/>
+              <path d="M64 108 Q180 124 296 108" fill="none" stroke="${waistStroke}" stroke-width="0.9" stroke-dasharray="3 2.5" opacity="0.5"/>
+            </g>
+          `;
+        }
+
+        let legwearLayer = '';
+        if (leg.type === 'black_tights') {
+          legwearLayer = buildTightsStyle({
+            baseFill: 'rgba(28, 22, 38, 0.5)',
+            edgeCol: 'rgba(10, 7, 16, 0.76)',
+            innerEdgeCol: 'rgba(16, 12, 24, 0.44)',
+            waistFill: 'rgba(14, 11, 22, 0.9)',
+            waistStroke: 'rgba(255,255,255,0.45)',
+            meshPatId: `${uid}_silkMesh`,
+            meshOp: '0.12',
+            glossy: false,
+            sheenTint: 'rgba(255,244,252,0.18)'
+          });
+        } else if (leg.type === 'white_tights') {
+          legwearLayer = buildTightsStyle({
+            baseFill: 'rgba(252, 248, 255, 0.56)',
+            edgeCol: 'rgba(208, 198, 226, 0.7)',
+            innerEdgeCol: 'rgba(216, 206, 232, 0.48)',
+            waistFill: 'rgba(252, 248, 255, 0.94)',
+            waistStroke: 'rgba(186,174,204,0.65)',
+            meshPatId: `${uid}_silkMeshLight`,
+            meshOp: '0.12',
+            glossy: false,
+            sheenTint: 'rgba(255,255,255,0.42)'
+          });
+        } else if (leg.type === 'skin_tights') {
+          legwearLayer = buildTightsStyle({
+            baseFill: 'rgba(232, 184, 162, 0.16)',
+            edgeCol: 'rgba(182, 126, 104, 0.34)',
+            innerEdgeCol: 'rgba(186, 130, 108, 0.2)',
+            waistFill: 'rgba(196, 148, 126, 0.46)',
+            waistStroke: 'rgba(255,240,232,0.55)',
+            meshPatId: `${uid}_silkMesh`,
+            meshOp: '0.07',
+            glossy: false,
+            sheenTint: 'rgba(255,248,242,0.22)'
+          });
+        } else if (leg.type === 'gray_tights') {
+          const isB = !!leg.isBrown;
+          legwearLayer = buildTightsStyle({
+            baseFill: isB ? 'rgba(104, 68, 52, 0.46)' : 'rgba(84, 90, 106, 0.46)',
+            edgeCol: isB ? 'rgba(56, 32, 22, 0.72)' : 'rgba(42, 46, 60, 0.72)',
+            innerEdgeCol: isB ? 'rgba(66, 38, 28, 0.42)' : 'rgba(50, 54, 68, 0.42)',
+            waistFill: isB ? 'rgba(62, 38, 28, 0.88)' : 'rgba(46, 50, 62, 0.88)',
+            waistStroke: 'rgba(255,255,255,0.4)',
+            meshPatId: `${uid}_silkMesh`,
+            meshOp: '0.12',
+            glossy: false,
+            sheenTint: 'rgba(255,250,255,0.18)'
+          });
+        } else if (leg.type === 'oiled_black' || leg.type === 'oiled_skin' || leg.type === 'oiled_white') {
+          const isBlk = leg.type === 'oiled_black';
+          const isWht = leg.type === 'oiled_white';
+          legwearLayer = buildTightsStyle({
+            baseFill: isBlk ? 'rgba(24, 18, 34, 0.54)' : (isWht ? 'rgba(252, 248, 255, 0.54)' : 'rgba(226, 174, 150, 0.2)'),
+            edgeCol: isBlk ? 'rgba(8, 6, 14, 0.8)' : (isWht ? 'rgba(206, 196, 226, 0.74)' : 'rgba(182, 124, 102, 0.4)'),
+            innerEdgeCol: isBlk ? 'rgba(16, 12, 24, 0.42)' : (isWht ? 'rgba(214, 204, 232, 0.48)' : 'rgba(182, 124, 102, 0.24)'),
+            waistFill: isBlk ? 'rgba(10, 8, 18, 0.92)' : (isWht ? 'rgba(255, 252, 255, 0.94)' : 'rgba(202, 148, 122, 0.56)'),
+            waistStroke: isWht ? 'rgba(186,174,204,0.6)' : 'rgba(255,255,255,0.45)',
+            meshPatId: `${uid}_silkMesh`,
+            meshOp: '0.08',
+            glossy: true,
+            glossOp: isWht ? 0.76 : (isBlk ? 0.86 : 0.72)
+          });
+        } else if (leg.type === 'fishnet') {
+          const netPat = leg.whiteNet ? `url(#${uid}_fishnetWhite)` : `url(#${uid}_fishnetBlack)`;
+          const waistCol = leg.whiteNet ? 'rgba(255,252,255,0.92)' : 'rgba(16,12,24,0.92)';
+          legwearLayer = `
+            <g clip-path="url(#${uid}_bodyClip)">
+              <g clip-path="url(#${uid}_tightsClip)">
+                <rect x="64" y="100" width="232" height="304" fill="${netPat}"/>
+                <path d="M96 100 C80 144 75 186 77 234 C80 286 90 342 104 402" fill="none" stroke="rgba(18,10,24,0.26)" stroke-width="20" filter="url(#${uid}_blur10)"/>
+                <path d="M264 100 C280 144 285 186 283 234 C280 286 270 342 256 402" fill="none" stroke="rgba(18,10,24,0.26)" stroke-width="20" filter="url(#${uid}_blur10)"/>
+              </g>
+              <path d="M64 95 Q180 111 296 95" fill="none" stroke="rgba(148,80,72,0.22)" stroke-width="3" filter="url(#${uid}_blur3)"/>
+              <path d="${waistbandPath}" fill="${waistCol}"/>
+              <path d="M64 98 Q180 114 296 98" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.9" stroke-dasharray="3 2.5"/>
+            </g>
+          `;
+        } else if (leg.type === 'thigh_high') {
+          const c = leg.color;
+          const e = leg.edge;
+          const isWhite = c.toLowerCase().startsWith('#f');
+          let topDecor = '';
+          if (leg.goldTrim) {
+            topDecor = `
+              <path d="M74 286 Q128 300 177 285" fill="none" stroke="#eab308" stroke-width="3.2"/>
+              <path d="M74 293 Q128 307 177 292" fill="none" stroke="#fde047" stroke-width="1.3" opacity="0.88"/>
+              <path d="M183 285 Q232 300 286 286" fill="none" stroke="#eab308" stroke-width="3.2"/>
+              <path d="M183 292 Q232 307 286 293" fill="none" stroke="#fde047" stroke-width="1.3" opacity="0.88"/>
+            `;
+          } else if (leg.isJkStripe) {
+            topDecor = `
+              <path d="M74 287 Q128 301 177 286" fill="none" stroke="#ffffff" stroke-width="4.2"/>
+              <path d="M74 296 Q128 310 177 295" fill="none" stroke="#ffffff" stroke-width="2.1"/>
+              <path d="M74 303 Q128 317 177 302" fill="none" stroke="#ffffff" stroke-width="2.1"/>
+              <path d="M183 286 Q232 301 286 287" fill="none" stroke="#ffffff" stroke-width="4.2"/>
+              <path d="M183 295 Q232 310 286 296" fill="none" stroke="#ffffff" stroke-width="2.1"/>
+              <path d="M183 302 Q232 317 286 303" fill="none" stroke="#ffffff" stroke-width="2.1"/>
+            `;
+          } else {
+            topDecor = `
+              <path d="M74 280 Q128 294 177 279 L177 299 Q128 314 74 300 Z" fill="${e}" opacity="0.72"/>
+              <path d="M183 279 Q232 294 286 280 L286 300 Q232 314 183 299 Z" fill="${e}" opacity="0.72"/>
+              <path d="M84 283 Q94 276 104 287 Q114 280 124 290 Q134 283 144 291 Q154 283 164 288 Q170 280 176 282" fill="none" stroke="${isWhite ? '#ffffff' : 'rgba(255,255,255,0.68)'}" stroke-width="2.3" stroke-linecap="round"/>
+              <path d="M184 282 Q190 280 196 288 Q206 283 216 291 Q226 283 236 290 Q246 280 256 287 Q266 276 276 283" fill="none" stroke="${isWhite ? '#ffffff' : 'rgba(255,255,255,0.68)'}" stroke-width="2.3" stroke-linecap="round"/>
+            `;
+          }
+
+          legwearLayer = `
+            <g clip-path="url(#${uid}_bodyClip)">
+              <path d="M80 274 Q128 288 176 274" fill="none" stroke="rgba(164,84,74,0.4)" stroke-width="5" filter="url(#${uid}_blur3)"/>
+              <path d="M184 274 Q232 288 280 274" fill="none" stroke="rgba(164,84,74,0.4)" stroke-width="5" filter="url(#${uid}_blur3)"/>
+              <ellipse cx="128" cy="264" rx="26" ry="8" fill="rgba(255,250,245,0.48)" filter="url(#${uid}_blur4)"/>
+              <ellipse cx="232" cy="264" rx="26" ry="8" fill="rgba(255,250,245,0.48)" filter="url(#${uid}_blur4)"/>
+
+              <path d="M74 280 Q128 294 177 279 L177 404 L74 404 Z" fill="url(#${uid}_sockLGrad)"/>
+              <path d="M183 279 Q232 294 286 280 L286 404 L183 404 Z" fill="url(#${uid}_sockRGrad)"/>
+              <path d="M74 280 Q128 294 177 279 L177 404 L74 404 Z" fill="url(#${uid}_silkMesh)" opacity="0.18"/>
+              <path d="M183 279 Q232 294 286 280 L286 404 L183 404 Z" fill="url(#${uid}_silkMesh)" opacity="0.18"/>
+              ${topDecor}
+              <ellipse cx="130" cy="348" rx="16" ry="48" transform="rotate(-4 130 348)" fill="rgba(255,255,255,${isWhite ? '0.46' : '0.18'})" filter="url(#${uid}_blur10)"/>
+              <ellipse cx="230" cy="348" rx="16" ry="48" transform="rotate(4 230 348)" fill="rgba(255,255,255,${isWhite ? '0.46' : '0.18'})" filter="url(#${uid}_blur10)"/>
+              ${leg.hasGarter ? `
+                <g stroke="${isWhite ? '#e9d5ff' : '#1b1526'}" stroke-width="3.4" fill="none">
+                  <path d="M116 140 C115 190 118 238 121 285"/>
+                  <path d="M244 140 C245 190 242 238 239 285"/>
+                </g>
+                <g fill="#fbbf24" stroke="#78350f" stroke-width="0.8">
+                  <rect x="117" y="276" width="8" height="10" rx="2"/>
+                  <rect x="235" y="276" width="8" height="10" rx="2"/>
+                </g>
+              ` : ''}
+            </g>
+          `;
+        }
+
+        // 5. 精工胖次层（穿着态：带立体受光/松紧压痕/织物褶皱；褪下态：严格贴合双腿外廓与腿缝拉伸感！）
+        let pantyMarkup = '';
+
+        if (stripped) {
+          // 褪至大腿中段的立体缠绕褶皱胖次（严格贴合大腿轮廓，中间跨过腿缝时有自然下垂与褶皱张力）
+          const slippedPath = `
+            M92 302
+            C116 309 148 313 180 315
+            C212 313 244 309 268 302
+            C269 314 267 327 263 338
+            C238 346 210 347 180 343
+            C150 347 122 346 97 338
+            C93 327 91 314 92 302 Z
+          `;
+          pantyMarkup = `
+            <g id="panty-hit" class="panty-interactive">
+              <!-- 投射在双腿/丝袜上的立体遮蔽阴影 -->
+              <g clip-path="url(#${uid}_bodyClip)">
+                <path d="M90 307 C118 315 148 319 180 321 C212 319 242 315 270 307 L265 346 C238 354 210 355 180 351 C150 355 122 354 95 346 Z"
+                      fill="rgba(58,24,28,0.34)" filter="url(#${uid}_blur6)"/>
+              </g>
+              <!-- 主布料 -->
+              <path d="${slippedPath}" fill="url(#${uid}_fabric)" fill-opacity="${fillOp}" stroke="${st.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+              ${hasPat ? `<path d="${slippedPath}" fill="url(#${uid}_pat)" opacity="0.86"/>` : ''}
+              <path d="${slippedPath}" fill="url(#${uid}_panty3d)"/>
+              <path d="${slippedPath}" fill="url(#${uid}_sheen)"/>
+              <!-- 松紧卷边与自然堆叠褶皱 -->
+              <path d="M94 306 C122 313 152 317 180 319 C208 317 238 313 266 306" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M95 316 C126 324 156 326 180 325 C204 326 234 324 265 316" fill="none" stroke="rgba(0,0,0,0.2)" stroke-width="1.4" stroke-linecap="round"/>
+              <path d="M97 328 C126 336 156 337 180 334 C204 337 234 336 263 328" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="1.3" stroke-linecap="round"/>
+              <!-- 腿缝处布料轻微凹陷张力折痕 -->
+              <path d="M168 314 C174 326 176 336 180 342 C184 336 186 326 192 314" fill="none" stroke="rgba(0,0,0,0.16)" stroke-width="1.3" stroke-linecap="round"/>
+              ${st.hasBow ? `
+                <g id="panty-bow" class="panty-interactive">
+                  <path d="M180 318 C168 310 162 318 169 325 C173 328 177 324 180 321 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.24)" stroke-width="0.9"/>
+                  <path d="M180 318 C192 310 198 318 191 325 C187 328 183 324 180 321 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.24)" stroke-width="0.9"/>
+                  <circle cx="180" cy="320" r="3.6" fill="${st.hasJewel ? '#fde047' : st.bow}" stroke="rgba(255,255,255,0.8)" stroke-width="1"/>
+                </g>
+              ` : ''}
+            </g>
+          `;
+        } else {
+          // 正常穿着态：精细贴合骨盆弧度 + 立体阴影与褶皱
+          let pantyPath = `M86 122 Q180 142 274 122 C273 144 260 168 238 194 C220 214 206 234 197 248 Q180 255 163 248 C154 234 140 214 122 194 C100 168 87 144 86 122 Z`;
+          let pantyExtra = '';
+          let pantyCutout = '';
+          let pantyStitches = `
+            <path d="M88 127 Q180 147 272 127" fill="none" stroke="rgba(255,255,255,0.48)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+            <path d="M90 140 C104 168 136 210 164 246" fill="none" stroke="rgba(0,0,0,0.16)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+            <path d="M270 140 C256 168 224 210 196 246" fill="none" stroke="rgba(0,0,0,0.16)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+          `;
+
+          if (st.pantyType === 'boyshort') {
+            pantyPath = `M85 119 Q180 135 275 119 C282 153 284 190 282 224 Q242 234 200 228 Q188 242 180 246 Q172 242 160 228 Q118 234 78 224 C76 190 78 153 85 119 Z`;
+            pantyStitches = `
+              <path d="M85 119 Q180 135 275 119 L276 130 Q180 146 84 130 Z" fill="${st.stroke}" opacity="0.65"/>
+              <path d="M79 219 Q118 229 160 223 M281 219 Q242 229 200 223" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="2.1" stroke-dasharray="4 3"/>
+            `;
+          } else if (st.pantyType === 'string') {
+            pantyPath = `M112 134 Q180 150 248 134 C238 168 212 210 195 248 Q180 255 165 248 C148 210 122 168 112 134 Z`;
+            pantyStitches = `
+              <path d="M82 118 Q98 128 112 134 M80 130 Q96 137 111 140" fill="none" stroke="${st.stroke}" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M278 118 Q262 128 248 134 M280 130 Q264 137 249 140" fill="none" stroke="${st.stroke}" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="112" cy="136" r="4" fill="none" stroke="#fbbf24" stroke-width="1.9"/>
+              <circle cx="248" cy="136" r="4" fill="none" stroke="#fbbf24" stroke-width="1.9"/>
+            `;
+          } else if (st.pantyType === 'hollow') {
+            pantyPath = `M86 120 Q180 140 274 120 C272 144 258 168 238 194 C220 214 206 234 197 248 Q180 255 163 248 C154 234 140 214 122 194 C102 168 88 144 86 120 Z`;
+            pantyCutout = `
+              <path d="M180 178 C180 178 165 167 165 157 C165 151 169 147 174 147 C177 147 179 149 180 151 C181 149 183 147 186 147 C191 147 195 151 195 157 C195 167 180 178 180 178 Z"
+                    fill="#fbe0d4" stroke="rgba(255,255,255,0.92)" stroke-width="1.8"/>
+              <path d="M169 154 L191 165 M191 154 L169 165" fill="none" stroke="${st.bow}" stroke-width="1.5" opacity="0.85"/>
+            `;
+            pantyExtra = `<path d="M88 122 Q180 142 272 122" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="3.2" stroke-dasharray="4 3" stroke-linecap="round"/>`;
+          } else if (st.pantyType === 'side_lace') {
+            pantyPath = `M118 126 Q180 142 242 126 C238 166 218 208 198 248 Q180 255 162 248 C142 208 122 166 118 126 Z`;
+            pantyExtra = `
+              <path d="M84 116 Q102 122 118 126 C122 160 138 196 158 242 C126 200 90 158 84 116 Z" fill="${st.main}" fill-opacity="0.34" stroke="rgba(255,255,255,0.76)" stroke-width="1.4" stroke-dasharray="3 2"/>
+              <path d="M276 116 Q258 122 242 126 C238 160 222 196 202 242 C234 200 270 158 276 116 Z" fill="${st.main}" fill-opacity="0.34" stroke="rgba(255,255,255,0.76)" stroke-width="1.4" stroke-dasharray="3 2"/>
+            `;
+          } else if (st.pantyType === 'cat_ear') {
+            pantyPath = `M86 124 Q132 136 156 136 L166 120 L176 136 L184 136 L194 120 L204 136 Q228 136 274 124 C272 148 258 170 238 194 C220 214 206 234 197 248 Q180 255 163 248 C154 234 140 214 122 194 C102 170 88 148 86 124 Z`;
+            pantyExtra = `
+              <path d="M161 132 L166 124 L171 132 Z M189 132 L194 124 L199 132 Z" fill="#fda4af" opacity="0.88"/>
+              <circle cx="171" cy="150" r="2.1" fill="rgba(90,50,40,0.65)"/>
+              <circle cx="189" cy="150" r="2.1" fill="rgba(90,50,40,0.65)"/>
+              <path d="M176 155 Q180 159 184 155" fill="none" stroke="rgba(90,50,40,0.6)" stroke-width="1.4" stroke-linecap="round"/>
+            `;
+          } else if (st.pantyType === 'highcut') {
+            pantyPath = `M84 112 Q180 140 276 112 C266 148 232 194 198 248 Q180 255 162 248 C128 194 94 148 84 112 Z`;
+            pantyExtra = `
+              <path d="M86 116 C102 154 136 198 162 248" fill="none" stroke="rgba(255,255,255,0.66)" stroke-width="2.4" stroke-dasharray="4 3"/>
+              <path d="M274 116 C258 154 224 198 198 248" fill="none" stroke="rgba(255,255,255,0.66)" stroke-width="2.4" stroke-dasharray="4 3"/>
+            `;
+          } else if (st.pantyType === 'frill') {
+            pantyExtra = `
+              <path d="M84 123 Q96 113 108 126 Q120 116 132 130 Q144 120 156 133 Q168 123 180 135 Q192 123 204 133 Q216 120 228 130 Q240 116 252 126 Q264 113 276 123"
+                    fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="5.8" stroke-linecap="round"/>
+              <path d="M90 146 C108 178 134 212 162 248" fill="none" stroke="rgba(255,255,255,0.86)" stroke-width="4.6" stroke-dasharray="7 3" stroke-linecap="round"/>
+              <path d="M270 146 C252 178 226 212 198 248" fill="none" stroke="rgba(255,255,255,0.86)" stroke-width="4.6" stroke-dasharray="7 3" stroke-linecap="round"/>
+            `;
+          } else if (st.pantyType === 'ribbon_back') {
+            pantyExtra = `
+              <path d="M87 124 Q180 144 273 124" fill="none" stroke="${st.bow}" stroke-width="3.2" opacity="0.9"/>
+              <path d="M102 134 C94 168 92 202 98 234 M258 134 C266 168 268 202 262 234" fill="none" stroke="${st.bow}" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="102" cy="134" r="3.6" fill="${st.bow}" stroke="#fff" stroke-width="1"/>
+              <circle cx="258" cy="134" r="3.6" fill="${st.bow}" stroke="#fff" stroke-width="1"/>
+            `;
+          } else if (st.hasLace) {
+            pantyExtra = `
+              <path d="M87 122 Q99 115 111 126 Q123 119 135 130 Q147 123 159 133 Q171 126 180 135 Q189 126 201 133 Q213 123 225 130 Q237 119 249 126 Q261 115 273 122"
+                    fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="2.6" stroke-linecap="round"/>
+            `;
+          }
+
+          const sideTies = (st.pantyType === 'tie') ? `
+            <g stroke="${st.bow}" stroke-width="2.5" fill="none" stroke-linecap="round">
+              <path d="M86 126 C70 118 64 129 72 137 C78 142 84 133 86 126"/>
+              <path d="M84 131 C72 150 67 172 70 192"/>
+              <path d="M85 131 C78 154 76 172 80 187"/>
+              <path d="M274 126 C290 118 296 129 288 137 C282 142 276 133 274 126"/>
+              <path d="M276 131 C288 150 293 172 290 192"/>
+              <path d="M275 131 C282 154 284 172 280 187"/>
+            </g>
+          ` : '';
+
+          const pantyBow = st.hasBow ? `
+            <g id="panty-bow" class="panty-interactive" role="button" tabindex="0">
+              <path d="M180 139 C166 127 157 138 166 146 C172 151 177 145 180 142 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.22)" stroke-width="0.9"/>
+              <path d="M180 139 C194 127 203 138 194 146 C188 151 183 145 180 142 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.22)" stroke-width="0.9"/>
+              <path d="M178 143 C174 152 170 160 167 165" fill="none" stroke="${st.bow}" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M182 143 C186 152 190 160 193 165" fill="none" stroke="${st.bow}" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="180" cy="141" r="4.2" fill="${st.hasJewel ? '#fde047' : st.bow}" stroke="rgba(255,255,255,0.8)" stroke-width="1.1"/>
+            </g>
+          ` : '';
+
+          pantyMarkup = `
+            <g id="panty-hit" class="panty-interactive">
+              <!-- 胖次边缘压肤柔和投影 -->
+              <g clip-path="url(#${uid}_bodyClip)">
+                <path d="${pantyPath}" transform="translate(0, 3.5)" fill="rgba(116,56,52,0.26)" filter="url(#${uid}_blur4)"/>
+              </g>
+              <path d="${pantyPath}" fill="url(#${uid}_fabric)" fill-opacity="${fillOp}" stroke="${st.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+              ${hasPat ? `<path d="${pantyPath}" fill="url(#${uid}_pat)" opacity="0.88"/>` : ''}
+              <path d="${pantyPath}" fill="url(#${uid}_panty3d)"/>
+              <path d="${pantyPath}" fill="url(#${uid}_sheen)"/>
+              <!-- 细腻布料自然张力褶皱与中缝柔光 -->
+              <path d="M138 158 Q180 171 222 158" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M150 184 Q180 195 210 184" fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M162 214 Q180 222 198 214" fill="none" stroke="rgba(0,0,0,0.1)" stroke-width="1.1" stroke-linecap="round"/>
+              <path d="M167 224 Q180 230 193 224" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-dasharray="2.5 2.5"/>
+              ${pantyCutout}
+              ${pantyStitches}
+              ${pantyExtra}
+              ${sideTies}
+            </g>
+            ${pantyBow}
+          `;
+        }
+
+        return {
+          tags: [...st.tags, leg.label],
+          legLabel: leg.label,
+          svg: `
+            <svg viewBox="0 0 360 400" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="${uid}_blur1" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="1.2"/></filter>
+                <filter id="${uid}_blur3" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="2.8"/></filter>
+                <filter id="${uid}_blur4" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="4.2"/></filter>
+                <filter id="${uid}_blur6" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="6.5"/></filter>
+                <filter id="${uid}_blur10" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="10"/></filter>
+                <filter id="${uid}_blur12" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="13"/></filter>
+
+                <clipPath id="${uid}_bodyClip"><path d="${lowerBodyPath}"/></clipPath>
+                <clipPath id="${uid}_tightsClip"><path d="${tightsClipPath}"/></clipPath>
+
+                <!-- 上胯与双腿圆柱无缝柔边衔接遮罩（彻底消除横切接缝！） -->
+                <linearGradient id="${uid}_hipMaskG" x1="0" y1="212" x2="0" y2="254" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#000000"/>
+                </linearGradient>
+                <mask id="${uid}_hipMask">
+                  <rect x="0" y="0" width="360" height="256" fill="url(#${uid}_hipMaskG)"/>
+                </mask>
+                <linearGradient id="${uid}_legMaskG" x1="0" y1="212" x2="0" y2="254" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#000000"/>
+                  <stop offset="100%" stop-color="#ffffff"/>
+                </linearGradient>
+                <mask id="${uid}_legMask">
+                  <rect x="0" y="210" width="360" height="196" fill="url(#${uid}_legMaskG)"/>
+                </mask>
+
+                <pattern id="${uid}_silkMesh" width="5.5" height="5.5" patternUnits="userSpaceOnUse">
+                  <path d="M0 5.5 L5.5 0 M0 0 L5.5 5.5" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="0.55"/>
+                </pattern>
+                <pattern id="${uid}_silkMeshLight" width="5.5" height="5.5" patternUnits="userSpaceOnUse">
+                  <path d="M0 5.5 L5.5 0 M0 0 L5.5 5.5" fill="none" stroke="rgba(176,162,196,0.3)" stroke-width="0.55"/>
+                </pattern>
+                <pattern id="${uid}_fishnetBlack" width="13" height="13" patternUnits="userSpaceOnUse">
+                  <path d="M0 6.5 L6.5 0 L13 6.5 L6.5 13 Z" fill="none" stroke="rgba(14,10,20,0.82)" stroke-width="1.25"/>
+                </pattern>
+                <pattern id="${uid}_fishnetWhite" width="13" height="13" patternUnits="userSpaceOnUse">
+                  <path d="M0 6.5 L6.5 0 L13 6.5 L6.5 13 Z" fill="none" stroke="rgba(255,250,255,0.86)" stroke-width="1.25"/>
+                </pattern>
+
+                <!-- 精致手办/二次元CG多层次通透肌肤渐变 -->
+                <linearGradient id="${uid}_skin" x1="72" y1="0" x2="288" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#d99484"/>
+                  <stop offset="10%" stop-color="#eeb3a2"/>
+                  <stop offset="26%" stop-color="#fbd5c5"/>
+                  <stop offset="50%" stop-color="#fff3ec"/>
+                  <stop offset="74%" stop-color="#fbd5c5"/>
+                  <stop offset="90%" stop-color="#eeb3a2"/>
+                  <stop offset="100%" stop-color="#d99484"/>
+                </linearGradient>
+                <linearGradient id="${uid}_skinVert" x1="0" y1="0" x2="0" y2="400" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="rgba(164,92,84,0.16)"/>
+                  <stop offset="18%" stop-color="rgba(255,255,255,0.06)"/>
+                  <stop offset="58%" stop-color="rgba(255,255,255,0)"/>
+                  <stop offset="100%" stop-color="rgba(144,76,72,0.18)"/>
+                </linearGradient>
+                <!-- 左右大腿独立肌肤3D圆柱受光（让光腿也有精致手办般的圆润立体感！） -->
+                <linearGradient id="${uid}_skinLegL" x1="78" y1="0" x2="178" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="rgba(194,120,108,0.2)"/>
+                  <stop offset="22%" stop-color="rgba(255,244,238,0.08)"/>
+                  <stop offset="48%" stop-color="rgba(255,252,248,0.38)"/>
+                  <stop offset="78%" stop-color="rgba(220,148,136,0.12)"/>
+                  <stop offset="100%" stop-color="rgba(190,116,106,0.18)"/>
+                </linearGradient>
+                <linearGradient id="${uid}_skinLegR" x1="182" y1="0" x2="282" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="rgba(190,116,106,0.18)"/>
+                  <stop offset="22%" stop-color="rgba(220,148,136,0.12)"/>
+                  <stop offset="52%" stop-color="rgba(255,252,248,0.38)"/>
+                  <stop offset="78%" stop-color="rgba(255,244,238,0.08)"/>
+                  <stop offset="100%" stop-color="rgba(194,120,108,0.2)"/>
+                </linearGradient>
+                <radialGradient id="${uid}_blush" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fb7185" stop-opacity="0.22"/>
+                  <stop offset="65%" stop-color="#fda4af" stop-opacity="0.08"/>
+                  <stop offset="100%" stop-color="#fb7185" stop-opacity="0"/>
+                </radialGradient>
+
+                <!-- 马油袜纵向渐隐油亮高光渐变（从胯部0透明平滑过渡到大腿，彻底消除亮斑断层） -->
+                <linearGradient id="${uid}_glossWide" x1="0" y1="194" x2="0" y2="400" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                  <stop offset="28%" stop-color="#fff8fc" stop-opacity="0.32"/>
+                  <stop offset="65%" stop-color="#ffffff" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.16"/>
+                </linearGradient>
+                <linearGradient id="${uid}_glossCore" x1="0" y1="206" x2="0" y2="400" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                  <stop offset="28%" stop-color="#ffffff" stop-opacity="0.58"/>
+                  <stop offset="68%" stop-color="#ffffff" stop-opacity="0.5"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.28"/>
+                </linearGradient>
+                <linearGradient id="${uid}_glossEdge" x1="0" y1="218" x2="0" y2="398" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                  <stop offset="30%" stop-color="#ffffff" stop-opacity="0.68"/>
+                  <stop offset="72%" stop-color="#ffffff" stop-opacity="0.52"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24"/>
+                </linearGradient>
+
+                <!-- 过膝大腿袜左右腿各自独立3D圆柱渐变 -->
+                <linearGradient id="${uid}_sockLGrad" x1="82" y1="0" x2="176" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="${leg.edge || '#140b1d'}"/>
+                  <stop offset="26%" stop-color="${leg.color || '#3b1f3e'}"/>
+                  <stop offset="54%" stop-color="${leg.color || '#3b1f3e'}"/>
+                  <stop offset="100%" stop-color="${leg.edge || '#140b1d'}"/>
+                </linearGradient>
+                <linearGradient id="${uid}_sockRGrad" x1="184" y1="0" x2="278" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="${leg.edge || '#140b1d'}"/>
+                  <stop offset="46%" stop-color="${leg.color || '#3b1f3e'}"/>
+                  <stop offset="74%" stop-color="${leg.color || '#3b1f3e'}"/>
+                  <stop offset="100%" stop-color="${leg.edge || '#140b1d'}"/>
+                </linearGradient>
+
+                <!-- 胖次立体受光渐变 -->
+                <linearGradient id="${uid}_fabric" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="${st.main}"/>
+                  <stop offset="52%" stop-color="${st.mid}"/>
+                  <stop offset="100%" stop-color="${st.dark}"/>
+                </linearGradient>
+                <linearGradient id="${uid}_panty3d" x1="84" y1="0" x2="276" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="rgba(0,0,0,0.22)"/>
+                  <stop offset="22%" stop-color="rgba(255,255,255,0.06)"/>
+                  <stop offset="50%" stop-color="rgba(255,255,255,0.2)"/>
+                  <stop offset="78%" stop-color="rgba(255,255,255,0.04)"/>
+                  <stop offset="100%" stop-color="rgba(0,0,0,0.22)"/>
+                </linearGradient>
+                <linearGradient id="${uid}_sheen" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="rgba(255,255,255,${st.isSatin ? '0.46' : '0.18'})"/>
+                  <stop offset="48%" stop-color="rgba(255,255,255,0.02)"/>
+                  <stop offset="100%" stop-color="rgba(0,0,0,0.22)"/>
+                </linearGradient>
+                ${patternDef}
+              </defs>
+
+              <!-- 1. 手办级无缝肌肤底层 -->
+              <path d="${lowerBodyPath}" fill="url(#${uid}_skin)"/>
+              <path d="${lowerBodyPath}" fill="url(#${uid}_skinVert)"/>
+
+              <!-- 2. 精细手办/二次元CG多层次人体光影与解剖塑形 -->
+              <g clip-path="url(#${uid}_bodyClip)">
+                <!-- 左右大腿独立圆柱立体光影（无任何横切接缝！） -->
+                <rect x="64" y="210" width="116" height="196" fill="url(#${uid}_skinLegL)" mask="url(#${uid}_legMask)"/>
+                <rect x="180" y="210" width="116" height="196" fill="url(#${uid}_skinLegR)" mask="url(#${uid}_legMask)"/>
+
+                <!-- 环境紫调边缘反光（让人物真实融入暗紫舞台光感） -->
+                <path d="${lowerBodyPath}" fill="none" stroke="rgba(216,180,254,0.28)" stroke-width="5" filter="url(#${uid}_blur4)"/>
+
+                <!-- 纤腰两侧收束柔影 + 小腹柔润饱满高光 -->
+                <ellipse cx="114" cy="36" rx="14" ry="38" transform="rotate(-12 114 36)" fill="rgba(164,88,80,0.22)" filter="url(#${uid}_blur10)"/>
+                <ellipse cx="246" cy="36" rx="14" ry="38" transform="rotate(12 246 36)" fill="rgba(164,88,80,0.22)" filter="url(#${uid}_blur10)"/>
+                <ellipse cx="180" cy="144" rx="44" ry="32" fill="rgba(255,252,248,0.34)" filter="url(#${uid}_blur12)"/>
+
+                <!-- 腹部中线（腹白线）与立体精致肚脐 -->
+                <path d="M180 4 C180 22 180 40 180 54" fill="none" stroke="rgba(166,94,86,0.22)" stroke-width="2.6" stroke-linecap="round" filter="url(#${uid}_blur3)"/>
+                <ellipse cx="180" cy="64" rx="4.6" ry="6.4" fill="rgba(162,88,78,0.24)" filter="url(#${uid}_blur3)"/>
+                <path d="M177.2 61 Q180 68.5 182.8 61" fill="none" stroke="rgba(148,74,66,0.56)" stroke-width="1.65" stroke-linecap="round"/>
+                <path d="M178.2 69.5 Q180 71.5 181.8 69.5" fill="none" stroke="rgba(255,252,248,0.7)" stroke-width="1.2" stroke-linecap="round"/>
+
+                <!-- 精致髂骨/盆骨高光 + 清透暖粉腹股沟柔线（明亮通透，绝不发黑） -->
+                <ellipse cx="109" cy="126" rx="12" ry="24" transform="rotate(-18 109 126)" fill="rgba(255,252,248,0.44)" filter="url(#${uid}_blur6)"/>
+                <ellipse cx="251" cy="126" rx="12" ry="24" transform="rotate(18 251 126)" fill="rgba(255,252,248,0.44)" filter="url(#${uid}_blur6)"/>
+                <path d="M108 134 C124 168 145 202 169 236" fill="none" stroke="rgba(196,118,108,0.16)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
+                <path d="M252 134 C236 168 215 202 191 236" fill="none" stroke="rgba(196,118,108,0.16)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
+
+                <!-- 二次元精细手办式圆润“小馒头”体积受光与柔桃红过渡（饱满柔和、克制干净） -->
+                <ellipse cx="180" cy="204" rx="26" ry="30" fill="rgba(255,251,248,0.52)" filter="url(#${uid}_blur6)"/>
+                <ellipse cx="180" cy="222" rx="17" ry="18" fill="rgba(251,146,162,0.16)" filter="url(#${uid}_blur6)"/>
+                <path d="M164 233 Q172 243 179 244 M196 233 Q188 243 181 244" fill="none" stroke="rgba(182,106,98,0.28)" stroke-width="1.4" stroke-linecap="round" filter="url(#${uid}_blur1)"/>
+
+                <!-- 胯侧与大腿前侧暖桃红次表面散射红晕（SSS通透血色感） -->
+                <ellipse cx="116" cy="202" rx="34" ry="28" fill="url(#${uid}_blush)"/>
+                <ellipse cx="244" cy="202" rx="34" ry="28" fill="url(#${uid}_blush)"/>
+                <ellipse cx="132" cy="284" rx="26" ry="40" fill="url(#${uid}_blush)" opacity="0.54"/>
+                <ellipse cx="228" cy="284" rx="26" ry="40" fill="url(#${uid}_blush)" opacity="0.54"/>
+
+                <!-- 大腿前侧股四头肌与缝匠肌柔滑雕塑高光 + 极浅肌理过渡（丰富光腿立体细节） -->
+                <ellipse cx="128" cy="316" rx="17" ry="78" transform="rotate(-5 128 316)" fill="rgba(255,253,250,0.48)" filter="url(#${uid}_blur10)"/>
+                <ellipse cx="232" cy="316" rx="17" ry="78" transform="rotate(5 232 316)" fill="rgba(255,253,250,0.48)" filter="url(#${uid}_blur10)"/>
+                <path d="M104 226 C116 266 134 316 150 378" fill="none" stroke="rgba(196,118,108,0.13)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
+                <path d="M256 226 C244 266 226 316 210 378" fill="none" stroke="rgba(196,118,108,0.13)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
+                <path d="M84 224 C86 276 96 334 108 394" fill="none" stroke="rgba(255,244,248,0.34)" stroke-width="3.5" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
+                <path d="M276 224 C274 276 264 334 252 394" fill="none" stroke="rgba(255,244,248,0.34)" stroke-width="3.5" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
+
+                <!-- 腿缝内侧清透暖影（大幅调浅，绝不发黑！） -->
+                <path d="M173 250 C171 300 168 352 165 400" fill="none" stroke="rgba(186,112,102,0.15)" stroke-width="7.5" filter="url(#${uid}_blur6)"/>
+                <path d="M187 250 C189 300 192 352 195 400" fill="none" stroke="rgba(186,112,102,0.15)" stroke-width="7.5" filter="url(#${uid}_blur6)"/>
+              </g>
+
+              <!-- 3. 二次元暖棕细腻外轮廓线稿 -->
+              <path d="${lowerBodyPath}" fill="none" stroke="rgba(142, 74, 70, 0.5)" stroke-width="1.4"/>
+
+              <!-- 4. 物理双腿分柱丝袜层 -->
+              ${legwearLayer}
+
+              <!-- 5. 精工胖次层（穿着态 / 褪至大腿立体褶皱态） -->
+              ${pantyMarkup}
+            </svg>
+          `
+        };
+      }
+
+  function playPeekTone(type) {
+    try {
+      const Ctx = (uiWin && (uiWin.AudioContext || uiWin.webkitAudioContext)) || window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!peekAudioCtx) peekAudioCtx = new Ctx();
+      if (peekAudioCtx.state === 'suspended') peekAudioCtx.resume().catch(() => {});
+      const now = peekAudioCtx.currentTime;
+      if (type === 'rustle') {
+        const len = Math.floor(peekAudioCtx.sampleRate * 0.055);
+        const buf = peekAudioCtx.createBuffer(1, len, peekAudioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.4));
+        const src = peekAudioCtx.createBufferSource();
+        src.buffer = buf;
+        const flt = peekAudioCtx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.value = 1750;
+        const g = peekAudioCtx.createGain();
+        g.gain.setValueAtTime(0.035, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        src.connect(flt).connect(g).connect(peekAudioCtx.destination);
+        src.start(now);
+      } else {
+        const osc = peekAudioCtx.createOscillator();
+        const g = peekAudioCtx.createGain();
+        osc.type = type === 'deny' ? 'triangle' : 'sine';
+        const f1 = type === 'deny' ? 190 : type === 'strip' ? 390 : 520;
+        const f2 = type === 'deny' ? 135 : type === 'strip' ? 620 : 780;
+        osc.frequency.setValueAtTime(f1, now);
+        osc.frequency.exponentialRampToValueAtTime(f2, now + 0.16);
+        g.gain.setValueAtTime(0.045, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(g).connect(peekAudioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      }
+    } catch {}
+  }
+
+  function detectSkirtPalette(clothesText) {
+    const t = String(clothesText || '');
+    if (/黑.*裙|深灰.*裙|暗.*裙/.test(t)) return { light: '#353147', mid: '#262336', shadow: '#191626', trim: '#a855f7' };
+    if (/藏青|海军|蓝.*裙/.test(t)) return { light: '#3b4a7a', mid: '#2a365e', shadow: '#1c2544', trim: '#f8fafc' };
+    if (/红.*裙|酒红.*裙/.test(t)) return { light: '#8b2948', mid: '#6e1d38', shadow: '#4c1125', trim: '#facc15' };
+    if (/格.*裙|格纹/.test(t)) return { light: '#dcd4eb', mid: '#c4b8db', shadow: '#9c8db8', trim: '#7e22ce' };
+    return { light: '#f8f6fc', mid: '#ebe6f5', shadow: '#cfc6e3', trim: '#eab308' };
+  }
+
   function bindGarmentMiniGame() {
-    const stage = $id('st-garment-stage');
-    const curtain = $id('st-garment-curtain');
-    const toast = $id('st-garment-toast');
-    const pill = $id('st-garment-pill');
-    const statusEl = $id('st-garment-status');
-    if (!stage || !curtain) return;
+    if (peekAnimRaf) { cancelAnimationFrame(peekAnimRaf); peekAnimRaf = 0; }
+    const stage = $id('st-peek-stage');
+    const canvas = $id('st-peek-canvas');
+    if (!stage || !canvas) return;
+
+    const svgWrap = $id('st-peek-svg-wrap');
+    const toastEl = $id('st-peek-toast');
+    const badgeEl = $id('st-peek-badge');
+    const tagsEl = $id('st-peek-tags');
+    const descEl = $id('st-peek-desc');
+    const liftBtn = $id('st-peek-lift-btn');
+    const stripBtn = $id('st-peek-strip-btn');
 
     const sealed = stage.dataset.sealed === '1';
-    const isSkirt = state.privacyMode !== 'shirt';
-    let toastTimer = null;
+    const depth = Number(stage.dataset.depth) || 0;
+    const underwear = stage.dataset.underwear || '未暴露';
+    const clothes = stage.dataset.clothes || '';
+    const skirtPal = detectSkirtPalette(clothes);
 
-    const showToast = msg => {
-      if (!toast) return;
-      toast.textContent = msg;
-      toast.classList.add('show');
+    let toastTimer = null;
+    const showToast = (msg, ms = 1800) => {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('show'), 1400);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
     };
 
-    curtain.addEventListener('pointerdown', e => {
-      if (e.button && e.button !== 0) return;
-      e.preventDefault();
-      const pid = e.pointerId;
-      try { curtain.setPointerCapture(pid); } catch {}
-      curtain.classList.remove('snapping');
-      const startY = e.clientY;
-      const stageH = stage.getBoundingClientRect().height || 196;
-      const startPct = (!sealed && state.privacyRevealed) ? -92 : 0;
-      let currentPct = startPct;
+    // 渲染精绘下半身 + 丝袜 + 胖次 SVG（未暴露时绝不渲染底层）
+    const renderBodySvg = () => {
+      if (sealed || !svgWrap) return;
+      const stripped = state.privacyRevealed && depth > 100 && state.privacyStripped;
+      const res = buildLowerBodySvg(underwear, clothes, stripped);
+      svgWrap.innerHTML = res.svg;
+      if (tagsEl) tagsEl.textContent = res.tags.slice(0, 4).join(' · ');
 
-      const onMove = ev => {
-        if (ev.pointerId !== pid) return;
-        const targetPct = startPct + ((ev.clientY - startY) / stageH) * 100;
-        if (sealed) {
-          const pullUp = Math.max(0, -targetPct);
-          const resisted = 30 * (1 - Math.exp(-pullUp / 38));
-          const jitter = pullUp > 18 ? Math.sin(pullUp * 0.8) * 1.8 : 0;
-          currentPct = -resisted;
-          curtain.style.transform = `translate(${jitter}px, ${currentPct}%) scaleY(${1 - resisted * 0.0022})`;
-          if (statusEl) statusEl.textContent = `阻力抵抗中… (${Math.round(resisted)}%)`;
+      const hit = svgWrap.querySelector('#panty-hit');
+      const bow = svgWrap.querySelector('#panty-bow');
+      const onPantyTap = ev => {
+        ev.stopPropagation();
+        if (!state.privacyRevealed) return;
+        playPeekTone('chime');
+        if (stripped) {
+          showToast(depth > 125 ? '「……唔，视线好烫……随你喜欢……」' : '「……已经褪下来了，不要一直盯着看……」');
         } else {
-          currentPct = clamp(targetPct, -94, 0);
-          const liftAmt = -currentPct;
-          curtain.style.transform = `translateY(${currentPct}%) scaleY(${1 - liftAmt * 0.0012})`;
-          if (statusEl) statusEl.textContent = liftAmt >= 55 ? '松手即可完全掀起' : `正在掀起… ${Math.round(liftAmt)}%`;
+          showToast(depth > 100 ? '「……嗯？想再进一步的话，可以试试褪下哦……」' : '「……别乱碰那里啦……」');
         }
       };
+      if (hit) hit.addEventListener('click', onPantyTap);
+      if (bow) bow.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (!state.privacyRevealed) return;
+        playPeekTone('chime');
+        showToast('轻触了蝴蝶结，布料微微颤动了一下…');
+      });
+    };
 
-      const onUp = ev => {
-        if (ev.pointerId !== pid) return;
-        try { curtain.releasePointerCapture(pid); } catch {}
-        curtain.removeEventListener('pointermove', onMove);
-        curtain.removeEventListener('pointerup', onUp);
-        curtain.removeEventListener('pointercancel', onUp);
-        curtain.classList.add('snapping');
+    const syncControls = () => {
+      const isRev = !sealed && state.privacyRevealed;
+      const isStr = isRev && depth > 100 && state.privacyStripped;
+      if (badgeEl) {
+        badgeEl.textContent = sealed
+          ? '🔒 未暴露 · 拖不动'
+          : isStr
+            ? '已褪下胖次'
+            : isRev
+              ? '向下拉整理裙摆'
+              : '按住裙摆向上掀';
+      }
+      if (descEl) {
+        descEl.classList.toggle('muted', sealed || !isRev);
+        descEl.textContent = sealed
+          ? '当前处于未暴露状态，裙摆被牢牢压住无法掀起。'
+          : isRev
+            ? underwear
+            : '向上掀起裙摆后查看当前胖次样式描写…';
+      }
+      if (liftBtn) {
+        liftBtn.disabled = sealed;
+        liftBtn.textContent = sealed ? '尚未暴露 · 无法掀开' : isRev ? '整理放下裙摆' : '一键掀开裙摆';
+      }
+      if (stripBtn) {
+        const canStrip = !sealed && isRev && depth > 100;
+        stripBtn.disabled = !canStrip;
+        stripBtn.classList.toggle('active', isStr);
+        stripBtn.textContent = sealed ? '尚未暴露' : depth > 100 ? (isStr ? '帮她穿回胖次' : '褪下胖次') : '深度>100可褪下';
+      }
+    };
 
+    renderBodySvg();
+    syncControls();
+
+    // 2D 软体百褶裙物理网格
+    const ctx = canvas.getContext('2d');
+    const COLS = 11;
+    const ROWS = 8;
+    const rect = stage.getBoundingClientRect();
+    const width = Math.max(220, Math.round(rect.width || 292));
+    const height = Math.max(260, Math.round(rect.height || 318));
+    const dpr = Math.min((uiWin && uiWin.devicePixelRatio) || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const restTop = 0;
+    const restBottom = height * 0.96;
+    const pts = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const u = c / (COLS - 1);
+        const v = r / (ROWS - 1);
+        const x = u * width;
+        const y = restTop + v * (restBottom - restTop);
+        pts.push({ x, y, vx: 0, vy: 0, rx: x, ry: y, u, v });
+      }
+    }
+    const idx = (r, c) => r * COLS + c;
+
+    let dragging = false;
+    let activePid = null;
+    let dragX = width / 2;
+    let dragStartY = 0;
+    let dragStartLift = 0;
+    let targetLift = (!sealed && state.privacyRevealed) ? 1 : 0;
+    let currentLift = targetLift;
+    let sealedShake = 0;
+    let lastRustleAt = 0;
+    const sparkles = [];
+
+    if (currentLift > 0.5) {
+      for (const p of pts) p.y = p.ry * 0.14;
+    }
+
+    const spawnSparkles = (cx, cy, n = 12) => {
+      for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1 + Math.random() * 2.2;
+        sparkles.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 0.6, life: 1, r: 1.8 + Math.random() * 2, col: i % 2 ? '#f472b6' : '#fde68a' });
+      }
+    };
+
+    const setRevealed = next => {
+      if (sealed) return;
+      const changed = state.privacyRevealed !== next;
+      state.privacyRevealed = next;
+      if (!next) state.privacyStripped = false;
+      targetLift = next ? 1 : 0;
+      renderBodySvg();
+      syncControls();
+      if (changed) {
+        playPeekTone(next ? 'chime' : 'rustle');
+        if (next) spawnSparkles(width * 0.5, height * 0.48, 14);
+      }
+    };
+
+    if (liftBtn) {
+      liftBtn.addEventListener('click', () => {
         if (sealed) {
-          curtain.style.transform = 'translateY(0%) scaleY(1)';
-          if (currentPct < -10) showToast(isSkirt ? '裙摆被按住了，防线未破…' : '衣摆拉不动，防线未破…');
-          if (statusEl) statusEl.textContent = '状态：未暴露（拉动会有弹性阻力）';
-        } else if (-currentPct >= 55) {
-          state.privacyRevealed = true;
-          curtain.style.transform = 'translateY(-92%) scaleY(1)';
-          if (pill) pill.textContent = '▼ 向下拉整理好衣物';
-          showToast('已掀起！');
-          setTimeout(() => render(), 360);
-        } else {
-          state.privacyRevealed = false;
-          curtain.style.transform = 'translateY(0%) scaleY(1)';
-          if (pill) pill.textContent = isSkirt ? '▲ 按住裙摆向上掀起' : '▲ 按住衣摆向上掀起';
-          if (statusEl) statusEl.textContent = '状态：已暴露（向上拉过 55% 即可掀起）';
+          playPeekTone('deny');
+          sealedShake = 1;
+          showToast('尚未暴露，防线未破，无法掀开…');
+          return;
         }
-      };
+        setRevealed(!state.privacyRevealed);
+      });
+    }
 
-      curtain.addEventListener('pointermove', onMove);
-      curtain.addEventListener('pointerup', onUp);
-      curtain.addEventListener('pointercancel', onUp);
+    if (stripBtn) {
+      stripBtn.addEventListener('click', () => {
+        if (sealed || !state.privacyRevealed || depth <= 100) return;
+        state.privacyStripped = !state.privacyStripped;
+        playPeekTone('strip');
+        renderBodySvg();
+        syncControls();
+        if (state.privacyStripped) {
+          spawnSparkles(width * 0.5, height * 0.72, 16);
+          showToast('催眠深度已破百，胖次顺从地褪至大腿…');
+        } else {
+          showToast('已帮她重新整理穿好。');
+        }
+      });
+    }
+
+    const getLocalPos = ev => {
+      const br = canvas.getBoundingClientRect();
+      return {
+        x: ((ev.clientX - br.left) / (br.width || width)) * width,
+        y: ((ev.clientY - br.top) / (br.height || height)) * height
+      };
+    };
+
+    canvas.addEventListener('pointerdown', ev => {
+      if (ev.button && ev.button !== 0) return;
+      const pos = getLocalPos(ev);
+      if (!sealed && state.privacyRevealed && pos.y > height * 0.24) {
+        const hit = svgWrap && svgWrap.querySelector('#panty-hit');
+        if (hit) hit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        return;
+      }
+      ev.preventDefault();
+      if (sealed) {
+        // 未暴露：完全拖不动，仅触发微弱紧绷震颤与提示
+        sealedShake = 1;
+        playPeekTone('deny');
+        showToast('防线未破，裙摆牢牢压住完全拖不动…');
+        return;
+      }
+      dragging = true;
+      activePid = ev.pointerId;
+      dragX = pos.x;
+      dragStartY = pos.y;
+      dragStartLift = currentLift;
+      try { canvas.setPointerCapture(activePid); } catch {}
     });
+
+    canvas.addEventListener('pointermove', ev => {
+      if (!dragging || ev.pointerId !== activePid || sealed) return;
+      const pos = getLocalPos(ev);
+      dragX = pos.x;
+      const dy = dragStartY - pos.y;
+      const nextLift = clamp(dragStartLift + dy / (height * 0.62), 0, 1);
+      if (Math.abs(nextLift - targetLift) > 0.08 && Date.now() - lastRustleAt > 120) {
+        lastRustleAt = Date.now();
+        playPeekTone('rustle');
+      }
+      targetLift = nextLift;
+    });
+
+    const endDrag = ev => {
+      if (!dragging || ev.pointerId !== activePid) return;
+      dragging = false;
+      try { canvas.releasePointerCapture(activePid); } catch {}
+      activePid = null;
+      if (targetLift >= 0.45) {
+        setRevealed(true);
+      } else {
+        setRevealed(false);
+      }
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    const roundRect = (x, y, w, h, r) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    };
+
+    const tick = () => {
+      if (!stage.isConnected) { peekAnimRaf = 0; return; }
+      currentLift += (targetLift - currentLift) * (dragging ? 0.34 : 0.16);
+      if (sealedShake > 0.01) sealedShake *= 0.84;
+      else sealedShake = 0;
+
+      const shakeX = sealed ? Math.sin(Date.now() * 0.08) * sealedShake * 2.8 : 0;
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const p = pts[idx(r, c)];
+          const distU = Math.abs(p.u - dragX / width);
+          const localBoost = dragging ? Math.max(0, 1 - distU * 1.45) * 0.16 : 0;
+          const effLift = sealed ? 0 : clamp(currentLift + localBoost * currentLift, 0, 1);
+          const goalY = p.ry * (1 - effLift * 0.86);
+          const goalX = p.rx + shakeX * p.v + Math.sin(p.u * Math.PI * 2) * effLift * 3.5;
+          p.vy = (p.vy + (goalY - p.y) * 0.24) * 0.72;
+          p.vx = (p.vx + (goalX - p.x) * 0.24) * 0.72;
+          p.y += p.vy;
+          p.x += p.vx;
+        }
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      for (let c = 0; c < COLS - 1; c++) {
+        const p0 = pts[idx(0, c)];
+        const p1 = pts[idx(0, c + 1)];
+        const grad = ctx.createLinearGradient(p0.x, 0, p1.x, 0);
+        grad.addColorStop(0, skirtPal.shadow);
+        grad.addColorStop(0.28, skirtPal.light);
+        grad.addColorStop(0.66, skirtPal.mid);
+        grad.addColorStop(1, skirtPal.shadow);
+
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        for (let r = 1; r < ROWS; r++) ctx.lineTo(pts[idx(r, c)].x, pts[idx(r, c)].y);
+        for (let r = ROWS - 1; r >= 0; r--) ctx.lineTo(pts[idx(r, c + 1)].x, pts[idx(r, c + 1)].y);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      for (let c = 0; c < COLS; c++) {
+        const p = pts[idx(ROWS - 1, c)];
+        if (c === 0) ctx.moveTo(p.x, p.y - 3);
+        else ctx.lineTo(p.x, p.y - 3);
+      }
+      ctx.strokeStyle = skirtPal.trim;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      if (currentLift < 0.25) {
+        const midBot = pts[idx(ROWS - 1, Math.floor(COLS / 2))];
+        const cx = width * 0.5 + shakeX;
+        const cy = Math.min(height - 26, midBot.y - 24);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - currentLift * 4);
+        ctx.fillStyle = 'rgba(18, 9, 32, 0.84)';
+        ctx.strokeStyle = sealed ? 'rgba(255, 255, 255, 0.28)' : 'rgba(244, 114, 182, 0.58)';
+        ctx.lineWidth = 1.2;
+        roundRect(cx - 66, cy - 14, 132, 28, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = sealed ? 'rgba(255, 255, 255, 0.72)' : '#fdf2f8';
+        ctx.font = '600 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sealed ? '🔒 尚未暴露 · 拖不动' : '▲ 抓起裙摆向上掀', cx, cy);
+        ctx.restore();
+      }
+
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const sp = sparkles[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vy += 0.05;
+        sp.life -= 0.028;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sp.life);
+        ctx.fillStyle = sp.col;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        if (sp.life <= 0) sparkles.splice(i, 1);
+      }
+
+      peekAnimRaf = requestAnimationFrame(tick);
+    };
+
+    peekAnimRaf = requestAnimationFrame(tick);
   }
 
   function render() {
+    if (peekAnimRaf) { cancelAnimationFrame(peekAnimRaf); peekAnimRaf = 0; }
     if (!uiMounted || !rootEl || !uiDoc) return;
 
     // 若用户正在用中文/日文输入法拼字（IME 组合阶段），延后重绘，绝不打断候选词框
@@ -3819,11 +4952,9 @@
 
       // 人物状态
       if (target.dataset.charFilter) { state.charFilter = target.dataset.charFilter; render(); return; }
-      if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; state.privacyRevealed = false; render(); return; }
-      if (target.dataset.backCharlist) { state.selectedChar = null; state.privacyRevealed = false; render(); return; }
-      if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; state.privacyRevealed = false; render(); return; }
-      if (target.dataset.privacyMode) { state.privacyMode = target.dataset.privacyMode; state.privacyRevealed = false; render(); return; }
-      if (target.dataset.privacyReset) { state.privacyRevealed = false; render(); return; }
+      if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
+      if (target.dataset.backCharlist) { state.selectedChar = null; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
+      if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
       if (target.dataset.refreshMvu) { syncFromMvu(); render(); return; }
 
       // 课程表
