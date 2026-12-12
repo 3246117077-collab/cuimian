@@ -1,5 +1,5 @@
 /**
- * 酒馆助手 (JS-Slash-Runner) 前端小手机脚本 — 重制旗舰版 v3.2 (PC 焦点护盾 + 精绘隐私掀裙互动版)
+ * 酒馆助手 (JS-Slash-Runner) 前端小手机脚本 — 重制旗舰版 v3.3 (PC 焦点护盾 + 精绘隐私掀裙 + 设置开关与全量世界书修复版)
  *
  * 适用环境：SillyTavern + 酒馆助手 (JS-Slash-Runner) + MagVarUpdate (MVU)
  * 适配变量：世界（游戏模式/当前章节/当前时间/当前地点）+ 六大固定角色 + 其他角色（好感度/催眠度/催眠深度/当前状态/脸部描写/当前穿着/内衣/短期暗示/永久暗示）
@@ -601,25 +601,80 @@
     return sessionTitle ? `${base}（${sessionTitle}）` : base;
   }
 
+  function normalizeLoreEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const comment = String(raw.comment ?? raw.name ?? raw.title ?? '').trim();
+    const content = String(raw.content ?? '').trim();
+    const keys = Array.isArray(raw.keys)
+      ? raw.keys
+      : (Array.isArray(raw.strategy?.keys) ? raw.strategy.keys : (Array.isArray(raw.key) ? raw.key : []));
+    const enabled = raw.enabled !== false && raw.disable !== true;
+    const isConstant = Boolean(raw.constant === true || raw.strategy?.type === 'constant');
+    return { ...raw, comment, content, keys, enabled, isConstant };
+  }
+
   async function loadAllCharLorebookEntries() {
     const all = [];
     try {
       const bookNames = new Set();
       if (typeof getCurrentCharPrimaryLorebook === 'function') {
-        const primary = await getCurrentCharPrimaryLorebook();
-        if (primary) bookNames.add(primary);
+        try {
+          const primary = await getCurrentCharPrimaryLorebook();
+          if (primary) bookNames.add(primary);
+        } catch {}
       }
       if (typeof getCharWorldbookNames === 'function') {
-        const wb = await getCharWorldbookNames('current');
-        if (wb?.primary) bookNames.add(wb.primary);
-        if (Array.isArray(wb?.additional)) wb.additional.forEach(n => n && bookNames.add(n));
-      }
-      if (typeof getLorebookEntries !== 'function') return all;
-      for (const bn of bookNames) {
         try {
-          const entries = await getLorebookEntries(bn);
-          if (Array.isArray(entries)) entries.forEach(e => all.push({ bookName: bn, entry: e }));
+          const wb = await getCharWorldbookNames('current');
+          if (wb?.primary) bookNames.add(wb.primary);
+          if (Array.isArray(wb?.additional)) wb.additional.forEach(n => n && bookNames.add(n));
         } catch {}
+      }
+      if (typeof getChatWorldbookName === 'function') {
+        try {
+          const chatWb = await getChatWorldbookName('current');
+          if (chatWb) bookNames.add(chatWb);
+        } catch {}
+      }
+      if (typeof getGlobalWorldbookNames === 'function') {
+        try {
+          const globals = await getGlobalWorldbookNames();
+          if (Array.isArray(globals)) globals.forEach(n => n && bookNames.add(n));
+        } catch {}
+      } else if (typeof getGlobalLorebooks === 'function') {
+        try {
+          const globals = await getGlobalLorebooks();
+          if (Array.isArray(globals)) globals.forEach(n => n && bookNames.add(n));
+        } catch {}
+      }
+
+      const fetchBook = async bn => {
+        if (typeof getLorebookEntries === 'function') {
+          try {
+            const entries = await getLorebookEntries(bn);
+            if (Array.isArray(entries) && entries.length) return entries;
+          } catch {}
+        }
+        if (typeof getWorldbook === 'function') {
+          try {
+            const entries = await getWorldbook(bn);
+            if (Array.isArray(entries) && entries.length) return entries;
+          } catch {}
+        }
+        return [];
+      };
+
+      const seenKey = new Set();
+      for (const bn of bookNames) {
+        const entries = await fetchBook(bn);
+        for (const raw of entries) {
+          const entry = normalizeLoreEntry(raw);
+          if (!entry) continue;
+          const dedupId = `${bn}::${entry.uid ?? entry.comment}::${entry.content.slice(0, 40)}`;
+          if (seenKey.has(dedupId)) continue;
+          seenKey.add(dedupId);
+          all.push({ bookName: bn, entry });
+        }
       }
     } catch (e) {
       console.warn('[AndroidPhone] 加载世界书失败:', e);
@@ -760,6 +815,7 @@
         if (title.includes(kw)) score += isMember ? 8 : 5;
         if (cleanBody.includes(kw)) score += isMember ? 3 : 1.5;
       }
+      if (entry.isConstant) score += 6;
       if (isChatMem && members.some(m => title.includes(m) || keysStr.includes(m))) score += 5;
       if (score <= 0) continue;
 
@@ -1354,10 +1410,13 @@
     render();
     try {
       const storyCtx = await getRecentStoryContext(state.config.contextFloors);
-      const [loreCtx, acu] = await Promise.all([
-        getLorebookPersona(FIXED_CHAR_NAMES),
-        retrieveAcuSummaries({ members: FIXED_CHAR_NAMES, queryText: '校园日常 近期事件 八卦', storySnippet: storyCtx.slice(-600) }),
+      const allCharNames = Array.from(new Set([...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
+      const wbQuery = [topicHint, '校园 学园 微博 论坛 世界观 设定 近期事件 八卦', storyCtx.slice(-500)].filter(Boolean).join(' ');
+      const [brainMem, acu] = await Promise.all([
+        retrieveBrainMemories({ members: allCharNames, queryText: wbQuery, maxPersona: 8, maxMemories: 5 }),
+        retrieveAcuSummaries({ members: allCharNames, queryText: wbQuery, storySnippet: storyCtx.slice(-600) }),
       ]);
+      const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
       const parsed = parseGameTime();
       const charStates = FIXED_CHAR_NAMES
         .map(name => {
@@ -1379,7 +1438,7 @@
         `【当前地点】${state.statData?.世界?.当前地点 || '学园'}`,
         charStates ? `【角色当前数值状态】\n${charStates}` : '',
         acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
-        loreCtx ? `【世界书参考】\n${loreCtx.slice(0, 1800)}` : '',
+        loreCtx ? `【世界书设定与背景】\n${loreCtx.slice(0, 4500)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
         topicHint
           ? `请围绕热搜话题「${topicHint}」生成 3 条新的校园微博动态，正文带 #${topicHint}# 标签。`
@@ -1462,11 +1521,13 @@
     render();
     try {
       const storyCtx = await getRecentStoryContext(state.config.contextFloors);
-      const relevantMembers = Array.from(new Set([...(post.author && post.author !== '我' ? [post.author] : []), ...FIXED_CHAR_NAMES]));
-      const [loreCtx, acu] = await Promise.all([
-        getLorebookPersona(relevantMembers),
+      const relevantMembers = Array.from(new Set([...(post.author && post.author !== '我' ? [post.author] : []), ...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
+      const reactQuery = `${post.content || ''} ${userComment || ''} 校园 微博 论坛 ${storyCtx.slice(-400)}`;
+      const [brainMem, acu] = await Promise.all([
+        retrieveBrainMemories({ members: relevantMembers, queryText: reactQuery, maxPersona: 8, maxMemories: 4 }),
         retrieveAcuSummaries({ members: relevantMembers, queryText: `${post.content || ''} ${userComment || ''}`, storySnippet: storyCtx.slice(-600) }),
       ]);
+      const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
       const parsed = parseGameTime();
       const charStates = relevantMembers
         .map(name => {
@@ -1488,7 +1549,7 @@
         `【当前地点】${state.statData?.世界?.当前地点 || '学园'}`,
         charStates ? `【角色当前数值状态】\n${charStates}` : '',
         acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
-        loreCtx ? `【世界书参考】\n${loreCtx.slice(0, 1800)}` : '',
+        loreCtx ? `【世界书设定与背景】\n${loreCtx.slice(0, 4500)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
         `【目标微博】\n作者：${post.author}\n内容：${post.content}`,
         existingCmts ? `【已有评论】\n${existingCmts}` : '',
@@ -1840,6 +1901,37 @@
     }
     .btn-sm:hover { background: rgba(255, 255, 255, 0.22); }
     .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+    .cfg-toggle-row {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 8px; padding: 8px 10px; border-radius: 10px; text-align: left;
+      background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f4f2f8; font-size: 12px; cursor: pointer; user-select: none;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .cfg-toggle-row:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.22); }
+    .cfg-toggle-row.is-on { border-color: rgba(7, 193, 96, 0.45); background: rgba(7, 193, 96, 0.1); }
+    .cfg-switch {
+      width: 36px; height: 20px; border-radius: 999px; flex-shrink: 0; position: relative;
+      background: rgba(255, 255, 255, 0.22); transition: background 0.18s ease; pointer-events: none;
+    }
+    .cfg-toggle-row.is-on .cfg-switch { background: #07C160; }
+    .cfg-switch-knob {
+      position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.18s ease;
+    }
+    .cfg-toggle-row.is-on .cfg-switch-knob { transform: translateX(16px); }
+    .cfg-preset-row {
+      width: 100%; display: flex; align-items: center; gap: 6px; padding: 5px 4px;
+      background: transparent; border: none; color: #f4f2f8; font-size: 11.5px;
+      text-align: left; cursor: pointer; border-radius: 6px;
+    }
+    .cfg-preset-row:hover { background: rgba(255, 255, 255, 0.07); }
+    .cfg-check-dot {
+      width: 15px; height: 15px; border-radius: 4px; flex-shrink: 0; display: inline-flex;
+      align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+      border: 1.5px solid rgba(255, 255, 255, 0.45); color: #fff; pointer-events: none;
+    }
+    .cfg-preset-row.is-checked .cfg-check-dot { background: #07C160; border-color: #07C160; }
     .pill-tag {
       display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px;
       background: rgba(255, 223, 133, 0.16); color: #ffdf85; border: 1px solid rgba(255, 223, 133, 0.32);
@@ -3098,24 +3190,24 @@
           <label class="field-label">每次自动索引绿灯纪要条数（0 为关闭，建议 2-5）</label>
           <input id="cfg-acu-count" type="number" min="0" max="10" class="text-input" value="${Number(cfg.acuIndexCount ?? 3)}">
 
-          <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;">
-            <input id="cfg-acu-subapi" type="checkbox" ${cfg.acuUseSubApiIndex !== false ? 'checked' : ''} style="accent-color:#07C160;">
+          <button type="button" class="cfg-toggle-row ${cfg.acuUseSubApiIndex !== false ? 'is-on' : ''}" data-cfg-toggle="acuUseSubApiIndex">
             <span>使用副 API 读蓝灯概要表自动挑选 AM 编号</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;">
-            <input id="cfg-autosave" type="checkbox" ${cfg.autoSaveLorebook ? 'checked' : ''} style="accent-color:#07C160;">
+            <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
+          </button>
+          <button type="button" class="cfg-toggle-row ${cfg.autoSaveLorebook ? 'is-on' : ''}" data-cfg-toggle="autoSaveLorebook">
             <span>通讯消息自动按时间戳保存到角色主世界书</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;">
-            <input id="cfg-toolcall" type="checkbox" ${cfg.useToolCalling ? 'checked' : ''} style="accent-color:#07C160;">
+            <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
+          </button>
+          <button type="button" class="cfg-toggle-row ${cfg.useToolCalling ? 'is-on' : ''}" data-cfg-toggle="useToolCalling">
             <span>副 API 启用工具调用 (Function Calling)</span>
-          </label>
+            <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
+          </button>
 
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
-            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#ffdf85;">
-              <input id="cfg-use-preset" type="checkbox" ${cfg.useTavernPreset ? 'checked' : ''} style="accent-color:#07C160;">
+            <button type="button" class="cfg-toggle-row ${cfg.useTavernPreset ? 'is-on' : ''}" data-cfg-toggle="useTavernPreset" style="margin-top:0;color:#ffdf85;font-weight:600;">
               <span>读取酒馆预设栏条目（附加到私聊与微博提示词）</span>
-            </label>
+              <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
+            </button>
             <div class="input-row" style="margin-top:8px;">
               <select id="cfg-preset-select" class="text-input" style="padding:7px 8px;">
                 <option value="in_use" ${(cfg.tavernPresetName || 'in_use') === 'in_use' ? 'selected' : ''}>当前酒馆启用中的预设</option>
@@ -3135,7 +3227,7 @@
                       </span>
                     </div>
                     ${state.presetEntries
-                      .map(p => `<label style="display:flex;align-items:center;gap:6px;font-size:11.5px;padding:3px 0;cursor:pointer;"><input type="checkbox" class="cfg-preset-item" value="${esc(p.id)}" ${(cfg.selectedPresetPromptIds || []).includes(p.id) ? 'checked' : ''} style="accent-color:#07C160;"><span style="color:#ffdf85;font-size:10px;">[${esc(p.role)}]</span><span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</span></label>`)
+                      .map(p => { const isCk = (cfg.selectedPresetPromptIds || []).includes(p.id); return `<button type="button" class="cfg-preset-row ${isCk ? 'is-checked' : ''}" data-toggle-preset-item="${esc(p.id)}"><span class="cfg-check-dot">${isCk ? '✓' : ''}</span><span style="color:#ffdf85;font-size:10px;">[${esc(p.role)}]</span><span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</span></button>`; })
                       .join('')}
                   </div>`
                 : ''
@@ -4893,7 +4985,7 @@
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-filter],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-filter],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -5172,6 +5264,25 @@
         await fetchSubApiModels(curUrl, curKey);
         return;
       }
+      if (target.dataset.cfgToggle) {
+        const key = target.dataset.cfgToggle;
+        const curVal = key === 'acuUseSubApiIndex' ? (state.config[key] !== false) : Boolean(state.config[key]);
+        state.config[key] = !curVal;
+        saveJSON(STORAGE_KEY_CFG, state.config);
+        if (key === 'useTavernPreset' && state.config[key] && !state.presetEntries.length) {
+          await refreshTavernPresets(state.config.tavernPresetName || 'in_use');
+        }
+        render(); return;
+      }
+      if (target.dataset.togglePresetItem) {
+        const pid = target.dataset.togglePresetItem;
+        const cur = new Set(state.config.selectedPresetPromptIds || []);
+        if (cur.has(pid)) cur.delete(pid);
+        else cur.add(pid);
+        state.config.selectedPresetPromptIds = Array.from(cur);
+        saveJSON(STORAGE_KEY_CFG, state.config);
+        render(); return;
+      }
       if (target.dataset.loadPresets) {
         const selName = $id('cfg-preset-select')?.value || 'in_use';
         state.config.tavernPresetName = selName; state.config.selectedPresetPromptIds = [];
@@ -5210,17 +5321,15 @@
           temperature: 0.85,
           contextFloors: Number($id('cfg-floors')?.value) || 8,
           lorebookEntryName: $id('cfg-entry')?.value.trim() || '聊天记录',
-          autoSaveLorebook: Boolean($id('cfg-autosave')?.checked),
+          autoSaveLorebook: Boolean(state.config.autoSaveLorebook),
           acuIndexEntryName: $id('cfg-acu-entry')?.value.trim() || 'TavernDB-ACU-CustomExport-纪要索引',
           acuIndexCount: Math.max(0, Math.min(10, Number($id('cfg-acu-count')?.value ?? 3))),
-          acuUseSubApiIndex: Boolean($id('cfg-acu-subapi')?.checked),
-          useToolCalling: Boolean($id('cfg-toolcall')?.checked),
+          acuUseSubApiIndex: state.config.acuUseSubApiIndex !== false,
+          useToolCalling: Boolean(state.config.useToolCalling),
           customSystemPrompt: $id('cfg-custom-sys')?.value || '',
-          useTavernPreset: Boolean($id('cfg-use-preset')?.checked),
+          useTavernPreset: Boolean(state.config.useTavernPreset),
           tavernPresetName: $id('cfg-preset-select')?.value || state.config.tavernPresetName || 'in_use',
-          selectedPresetPromptIds: state.presetEntries.length
-            ? Array.from($qa('.cfg-preset-item:checked')).map(el => el.value)
-            : (state.config.selectedPresetPromptIds || []),
+          selectedPresetPromptIds: Array.isArray(state.config.selectedPresetPromptIds) ? state.config.selectedPresetPromptIds : [],
         });
         saveJSON(STORAGE_KEY_CFG, state.config);
         state.apiTestStatus = '配置已保存到本地';
