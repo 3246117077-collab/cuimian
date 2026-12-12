@@ -331,6 +331,7 @@
     avatars: loadJSON(STORAGE_KEY_AVATARS, {}),
     settingsTab: 'appearance',
     stickerPendingDataUrl: '',
+    stickerPendingNote: '',
     presetNames: [],
     presetEntries: [],
     presetLoadStatus: '',
@@ -2312,11 +2313,27 @@
     return renderPersonAvatar(session.name, small ? 'wx-avatar-sm' : 'wx-avatar');
   }
 
-  function compressImageFile(file, maxSize = 640, quality = 0.82) {
+  function compressImageFile(file, maxSize = 640, quality = 0.82, { preserveGif = true, preserveAlpha = false } = {}) {
     return new Promise((resolve, reject) => {
+      const mime = String(file?.type || '').toLowerCase();
+      const name = String(file?.name || '').toLowerCase();
+      const isGif = mime === 'image/gif' || name.endsWith('.gif');
+      const isWebp = mime === 'image/webp' || name.endsWith('.webp');
+      const isPng = mime === 'image/png' || name.endsWith('.png');
+
+      if (preserveGif && isGif && file.size > 2.5 * 1024 * 1024) {
+        reject(new Error('GIF 体积超过 2.5MB，请压缩后上传或直接粘贴图片链接 (URL)'));
+        return;
+      }
+
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('读取图片失败'));
       reader.onload = () => {
+        // GIF 动态图（及小体积动态 WebP）直接保留原始 DataURL，绝不经 Canvas 压成静态图
+        if (preserveGif && (isGif || (isWebp && file.size <= 1.2 * 1024 * 1024))) {
+          resolve(String(reader.result || ''));
+          return;
+        }
         const img = new Image();
         img.onerror = () => reject(new Error('解析图片失败'));
         img.onload = () => {
@@ -2333,8 +2350,11 @@
           const canvas = parentDoc.createElement('canvas');
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          const outMime = (preserveAlpha && (isPng || isWebp)) ? 'image/png' : 'image/jpeg';
+          resolve(outMime === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality));
         };
         img.src = reader.result;
       };
@@ -3145,10 +3165,11 @@
         <div class="card">
           <div style="font-size:13px;font-weight:600;">添加聊天表情图片（角色会根据备注自动发送）</div>
           <label class="field-label">表情备注 / 情绪描述</label>
-          <input id="stk-note-input" class="text-input" placeholder="必填，例如：害羞捂脸、冷漠推眼镜">
-          <label class="field-label">表情图片链接 (URL) 或本地上传</label>
-          <input id="stk-url-input" class="text-input" placeholder="粘贴图片 URL（上传本地图则可留空）">
-          <input id="stk-file-input" type="file" accept="image/*" class="text-input" style="margin-top:6px;padding:6px;">
+          <input id="stk-note-input" class="text-input" value="${esc(state.stickerPendingNote || '')}" placeholder="必填，例如：害羞捂脸、冷漠推眼镜">
+          <label class="field-label">表情图片链接 (URL) 或本地上传（支持 GIF 动图 / PNG / WebP）</label>
+          <input id="stk-url-input" class="text-input" placeholder="粘贴图片/GIF URL（上传本地图则可留空）">
+          <input id="stk-file-input" type="file" accept="image/gif,image/webp,image/png,image/jpeg,image/*" class="text-input" style="margin-top:6px;padding:6px;">
+          ${state.stickerPendingDataUrl ? `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.06);"><img src="${esc(state.stickerPendingDataUrl)}" style="width:44px;height:44px;object-fit:contain;border-radius:6px;background:rgba(0,0,0,0.25);"><span style="font-size:11px;color:#86efac;">预览已就绪（支持动图播放）</span></div>` : ''}
           <button class="btn-sm" style="margin-top:10px;width:100%;padding:8px;background:rgba(7,193,96,0.35);border-color:rgba(7,193,96,0.6);" data-add-sticker="1">添加到表情包库</button>
           ${state.apiTestStatus ? `<div style="margin-top:7px;font-size:11.5px;color:#ffdf85;">${esc(state.apiTestStatus)}</div>` : ''}
         </div>
@@ -4883,14 +4904,20 @@
       });
     }
 
+    bindVal('stk-note-input', v => { state.stickerPendingNote = v; });
     const stkFile = $id('stk-file-input');
     if (stkFile) {
       stkFile.addEventListener('change', async e => {
         const file = e.target.files?.[0];
         if (!file) return;
+        const curNote = $id('stk-note-input')?.value;
+        if (curNote !== undefined) state.stickerPendingNote = curNote;
         try {
-          state.stickerPendingDataUrl = await compressImageFile(file, 220, 0.84);
-          state.apiTestStatus = '✓ 已选好本地图片，请填写备注后点击「添加到表情包库」';
+          state.stickerPendingDataUrl = await compressImageFile(file, 240, 0.86, { preserveGif: true, preserveAlpha: true });
+          const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
+          state.apiTestStatus = isGif
+            ? '✓ 已载入 GIF 动态表情，请填写备注后点击「添加到表情包库」'
+            : '✓ 已选好本地图片，请填写备注后点击「添加到表情包库」';
           render();
         } catch (err) {
           uiAlert('表情图片读取失败：' + err.message);
@@ -5295,13 +5322,20 @@
       if (target.dataset.applyWpUrl) { const u = $id('cfg-wp-url')?.value.trim(); if (u) { state.config.customWallpaper = u; saveJSON(STORAGE_KEY_CFG, state.config); render(); } return; }
       if (target.dataset.clearWp) { state.config.customWallpaper = ''; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
       if (target.dataset.addSticker) {
-        const note = $id('stk-note-input')?.value.trim();
+        const note = ($id('stk-note-input')?.value || state.stickerPendingNote || '').trim();
         const finalUrl = state.stickerPendingDataUrl || ($id('stk-url-input')?.value.trim() || '');
         if (!note || !finalUrl) { state.apiTestStatus = '请填写表情备注，并提供图片链接或上传本地图片'; render(); return; }
-        state.stickers.unshift({ id: 'stk_' + Date.now(), url: finalUrl, note });
-        state.stickerPendingDataUrl = '';
-        saveJSON(STORAGE_KEY_STICKERS, state.stickers);
-        state.apiTestStatus = `已添加表情「${note}」`;
+        const newItem = { id: 'stk_' + Date.now(), url: finalUrl, note };
+        state.stickers.unshift(newItem);
+        try {
+          localStorage.setItem(STORAGE_KEY_STICKERS, JSON.stringify(state.stickers));
+          state.stickerPendingDataUrl = '';
+          state.stickerPendingNote = '';
+          state.apiTestStatus = `已添加表情「${note}」`;
+        } catch (err) {
+          state.stickers.shift();
+          state.apiTestStatus = '保存失败：浏览器本地存储空间已满，请压缩 GIF 体积或改填图床 URL';
+        }
         render(); return;
       }
       if (target.dataset.delSticker) { state.stickers = state.stickers.filter(s => s.id !== target.dataset.delSticker); saveJSON(STORAGE_KEY_STICKERS, state.stickers); render(); return; }
