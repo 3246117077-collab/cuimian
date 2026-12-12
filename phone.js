@@ -315,6 +315,10 @@
     chatMenuOpen: false,
     activeChatId: null,
     chatModal: null, // null | 'add_friend' | 'create_group'
+    newFriendName: '',
+    newFriendBio: '',
+    newGroupName: '',
+    newGroupMembers: [],
     chatSending: false,
     chatSyncStatus: '',
 
@@ -3083,11 +3087,11 @@
             <div class="wx-form-box">
               <div class="wx-form-card">
                 <label class="wx-form-label">对方姓名 / 昵称</label>
-                <input id="st-new-friend-name" class="wx-form-input" placeholder="例如：图书管理员 / 保健室老师">
+                <input id="st-new-friend-name" class="wx-form-input" value="${esc(state.newFriendName)}" placeholder="例如：图书管理员 / 保健室老师">
               </div>
               <div class="wx-form-card">
                 <label class="wx-form-label">人设备注（可选，若世界书已有可留空）</label>
-                <input id="st-new-friend-bio" class="wx-form-input" placeholder="性格、身份、说话习惯等">
+                <input id="st-new-friend-bio" class="wx-form-input" value="${esc(state.newFriendBio)}" placeholder="性格、身份、说话习惯等">
               </div>
               <button class="wx-primary-btn" data-confirm-add-friend="1">添加到通讯录</button>
             </div>
@@ -3096,17 +3100,21 @@
     }
 
     if (state.chatModal === 'create_group') {
-      const checks = state.chatData.contacts
-        .filter(c => c.type === 'single')
-        .map(
-          c => `
-            <label style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #EFEFEF;font-size:14px;cursor:pointer;">
-              <input type="checkbox" class="st-grp-member" value="${esc(c.name)}" style="width:16px;height:16px;accent-color:#07C160;">
-              ${renderWxAvatar(c, true)}
-              <span>${esc(c.name)}</span>
-            </label>`
-        )
-        .join('');
+      const singles = state.chatData.contacts.filter(c => c.type === 'single');
+      const selectedSet = new Set(state.newGroupMembers || []);
+      const checks = singles.length
+        ? singles
+            .map(c => {
+              const checked = selectedSet.has(c.name);
+              return `
+                <div data-toggle-grp-member="${esc(c.name)}" style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #EFEFEF;font-size:14px;cursor:pointer;user-select:none;">
+                  <span style="width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:1.5px solid ${checked ? '#07C160' : '#CCCCCC'};background:${checked ? '#07C160' : '#FFFFFF'};color:#FFFFFF;font-size:12px;font-weight:700;">${checked ? '✓' : ''}</span>
+                  ${renderWxAvatar(c, true)}
+                  <span style="flex:1;color:#191919;">${esc(c.name)}</span>
+                </div>`;
+            })
+            .join('')
+        : '<div style="padding:12px 0;font-size:12.5px;color:#888;text-align:center;">暂无可选好友</div>';
       return `
         <div class="wx-app">
           <div class="wx-header">
@@ -3118,10 +3126,10 @@
             <div class="wx-form-box">
               <div class="wx-form-card">
                 <label class="wx-form-label">群聊名称</label>
-                <input id="st-new-group-name" class="wx-form-input" placeholder="例如：学生会内部群">
+                <input id="st-new-group-name" class="wx-form-input" value="${esc(state.newGroupName)}" placeholder="例如：学生会内部群">
               </div>
               <div class="wx-form-card">
-                <label class="wx-form-label">选择群成员（至少 2 人）</label>
+                <label class="wx-form-label">选择群成员（已选 ${selectedSet.size} 人，至少 2 人）</label>
                 ${checks}
               </div>
               <button class="wx-primary-btn" data-confirm-create-group="1">完成建群</button>
@@ -3935,6 +3943,7 @@
       screenBody: shadow.querySelector('.screen-body')?.scrollTop || 0,
       wbFeed: shadow.querySelector('.wb-feed')?.scrollTop || 0,
       wxScroll: shadow.querySelector('.wx-scroll')?.scrollTop || 0,
+      wxScrollGray: shadow.querySelector('.wx-scroll-gray')?.scrollTop || 0,
       wxMsgArea: shadow.getElementById('st-wx-msg-area')?.scrollTop || 0,
     };
 
@@ -3974,6 +3983,8 @@
       if (sb && prevScroll.screenBody > 0) sb.scrollTop = prevScroll.screenBody;
       const wxf = shadow.querySelector('.wx-scroll');
       if (wxf && prevScroll.wxScroll > 0) wxf.scrollTop = prevScroll.wxScroll;
+      const wxg = shadow.querySelector('.wx-scroll-gray');
+      if (wxg && prevScroll.wxScrollGray > 0) wxg.scrollTop = prevScroll.wxScrollGray;
       if (prevWbTab === (state.weiboBottomTab + '_' + state.weiboTab)) {
         const wbf = shadow.querySelector('.wb-feed');
         if (wbf && prevScroll.wbFeed > 0) wbf.scrollTop = prevScroll.wbFeed;
@@ -4132,6 +4143,13 @@
     }
 
     // 微信 / 微博搜索框绑定
+    const newFriendNameEl = shadow.getElementById('st-new-friend-name');
+    if (newFriendNameEl) newFriendNameEl.addEventListener('input', e => { state.newFriendName = e.target.value; });
+    const newFriendBioEl = shadow.getElementById('st-new-friend-bio');
+    if (newFriendBioEl) newFriendBioEl.addEventListener('input', e => { state.newFriendBio = e.target.value; });
+    const newGroupNameEl = shadow.getElementById('st-new-group-name');
+    if (newGroupNameEl) newGroupNameEl.addEventListener('input', e => { state.newGroupName = e.target.value; });
+
     const wxSearch = shadow.getElementById('st-wx-search');
     if (wxSearch) {
       wxSearch.addEventListener('input', e => {
@@ -4189,7 +4207,7 @@
 
   shadow.addEventListener('click', async e => {
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-reset-current-save]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-reset-current-save]'
     );
 
     if (!target) {
@@ -4275,7 +4293,26 @@
       state.chatStickerOpen = false;
       render(); return;
     }
-    if (target.dataset.chatModal !== undefined) { state.chatModal = target.dataset.chatModal || null; state.chatMenuOpen = false; render(); return; }
+    if (target.dataset.chatModal !== undefined) {
+      state.chatModal = target.dataset.chatModal || null;
+      state.chatMenuOpen = false;
+      state.newFriendName = '';
+      state.newFriendBio = '';
+      state.newGroupName = '';
+      state.newGroupMembers = [];
+      render(); return;
+    }
+    if (target.dataset.toggleGrpMember) {
+      const mName = target.dataset.toggleGrpMember;
+      const gnEl = shadow.getElementById('st-new-group-name');
+      if (gnEl) state.newGroupName = gnEl.value;
+      if (state.newGroupMembers.includes(mName)) {
+        state.newGroupMembers = state.newGroupMembers.filter(x => x !== mName);
+      } else {
+        state.newGroupMembers = [...state.newGroupMembers, mName];
+      }
+      render(); return;
+    }
     if (target.dataset.wxSettings !== undefined) {
       state.chatSettingsOpen = target.dataset.wxSettings === '1';
       render(); return;
@@ -4357,19 +4394,27 @@
       return;
     }
     if (target.dataset.confirmAddFriend) {
-      const name = shadow.getElementById('st-new-friend-name')?.value.trim();
-      const bio = shadow.getElementById('st-new-friend-bio')?.value.trim() || '';
-      if (!name) return;
-      state.chatData.contacts.unshift({ id: 'friend_' + Date.now(), type: 'single', name, members: [name], bio, messages: [] });
+      const name = (shadow.getElementById('st-new-friend-name')?.value || state.newFriendName || '').trim();
+      const bio = (shadow.getElementById('st-new-friend-bio')?.value || state.newFriendBio || '').trim();
+      if (!name) { uiAlert('请先输入对方姓名或昵称'); return; }
+      const existing = state.chatData.contacts.find(c => c.type === 'single' && c.name === name);
+      if (existing) {
+        existing.hiddenInChatList = false;
+        if (bio) existing.bio = bio;
+      } else {
+        state.chatData.contacts.unshift({ id: 'friend_' + Date.now(), type: 'single', name, members: [name], bio, messages: [], hiddenInChatList: false });
+      }
       saveChatData();
+      state.newFriendName = ''; state.newFriendBio = '';
       state.chatModal = null; state.chatTab = 'chats'; render(); return;
     }
     if (target.dataset.confirmCreateGroup) {
-      const name = shadow.getElementById('st-new-group-name')?.value.trim();
-      const members = Array.from(shadow.querySelectorAll('.st-grp-member:checked')).map(el => el.value);
+      const name = (shadow.getElementById('st-new-group-name')?.value || state.newGroupName || '').trim();
+      const members = Array.isArray(state.newGroupMembers) ? state.newGroupMembers.slice() : [];
       if (!name || members.length < 2) { uiAlert('请填写群名并至少选择 2 名成员'); return; }
       state.chatData.contacts.unshift({ id: 'grp_' + Date.now(), type: 'group', name, members, bio: '', messages: [] });
       saveChatData();
+      state.newGroupName = ''; state.newGroupMembers = [];
       state.chatModal = null; state.chatTab = 'chats'; render(); return;
     }
     if (target.dataset.sendChat) {
@@ -4588,7 +4633,12 @@
     render();
   }
 
-  const onResize = () => render();
+  const onResize = () => {
+    const fabWrap = shadow.getElementById('st-fab-wrap');
+    if (fabWrap) applyElementPos(fabWrap, 'fabX', 'fabY', (vw, w) => vw - w - 16, (vh, h) => vh - h - 88);
+    const winEl = shadow.getElementById('st-phone-win');
+    if (winEl) applyElementPos(winEl, 'winX', 'winY', (vw, w) => Math.round((vw - w) / 2), (vh, h) => Math.round((vh - h) / 2));
+  };
   parentWin.addEventListener('resize', onResize);
 
   const unsubscribers = [];
