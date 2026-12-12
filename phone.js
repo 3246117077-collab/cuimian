@@ -7,7 +7,7 @@
  * 功能模块：
  * 1. 悬浮手机入口 + 现代安卓主屏幕（实时同步 MVU 世界时间、时段、章节、地点、模式）
  * 2. 日历 App（继承月历网格、节日事件、近期日程）
- * 3. 人物状态 App（三大女主 / 三小跟班 / 其他角色分组切换，含神态、穿着、滑动剥开隐私防线、Record 暗示展示）
+ * 3. 人物状态 App（统一角色列表 + 微信头像同步，含神态、穿着、滑动剥开隐私防线、Record 暗示展示）
  * 4. 课程表 App（周一至周五完整课表，自动高亮今日与当前节次）
  * 5. 通讯 App（添加好友、创建群聊、读取世界书人设+正文+MVU状态、调用副API聊天、同步保存到世界书）
  * 6. 微博 App（调用副API结合剧情生成校园微博/论坛动态与角色评论、支持发帖/点赞/评论）
@@ -20,14 +20,16 @@
   // ==================== 0. 热重载清理 ====================
   const HOST_ID = 'st-android-phone-host';
   const STORAGE_KEY_CFG = 'st_android_phone_cfg_v1';
-  const STORAGE_KEY_CHAT = 'st_android_phone_chats_v1';
-  const STORAGE_KEY_WEIBO = 'st_android_phone_weibo_v1';
+  const STORAGE_KEY_CHAT_PREFIX = 'st_android_phone_chats_v2::';
+  const STORAGE_KEY_WEIBO_PREFIX = 'st_android_phone_weibo_v2::';
   const STORAGE_KEY_POS = 'st_android_phone_pos_v2';
   const STORAGE_KEY_STICKERS = 'st_android_phone_stickers_v1';
   const STORAGE_KEY_AVATARS = 'st_android_phone_avatars_v1';
 
   const parentWin = window.parent || window;
   const parentDoc = parentWin.document || document;
+  const uiAlert = msg => (typeof parentWin.alert === 'function' ? parentWin.alert(msg) : uiAlert(msg));
+  const uiConfirm = msg => (typeof parentWin.confirm === 'function' ? uiConfirm(msg) : confirm(msg));
 
   if (typeof parentWin.__ST_ANDROID_PHONE_CLEANUP__ === 'function') {
     try {
@@ -37,37 +39,17 @@
     }
   }
 
-  // ==================== 1. 常量与分组配置 ====================
-  const CHAR_GROUPS = [
-    {
-      id: 'heroines',
-      label: '三大女主',
-      color: '#d49fff',
-      members: [
-        { name: '日高舞夜', tag: '女主', color: '#8e54e9', avatar: '舞' },
-        { name: '鹦川流衣', tag: '教师', color: '#4776e6', avatar: '流' },
-        { name: '静内萤火', tag: '元气', color: '#f857a6', avatar: '萤' },
-      ],
-    },
-    {
-      id: 'sidekicks',
-      label: '三小跟班',
-      color: '#ffdf85',
-      members: [
-        { name: '丰乡沙流', tag: '跟班', color: '#11998e', avatar: '沙' },
-        { name: '富川紫云', tag: '跟班', color: '#9d50bb', avatar: '紫' },
-        { name: '田浦汐见', tag: '跟班', color: '#f2994a', avatar: '汐' },
-      ],
-    },
-    {
-      id: 'others',
-      label: '其他角色',
-      color: '#8ec5ff',
-      members: [], // 动态从 stat_data.其他角色 读取
-    },
+  // ==================== 1. 常量与角色配置 ====================
+  const FIXED_CHARS = [
+    { name: '日高舞夜', color: '#8e54e9', avatar: '舞' },
+    { name: '鹦川流衣', color: '#4776e6', avatar: '流' },
+    { name: '静内萤火', color: '#f857a6', avatar: '萤' },
+    { name: '丰乡沙流', color: '#11998e', avatar: '沙' },
+    { name: '富川紫云', color: '#9d50bb', avatar: '紫' },
+    { name: '田浦汐见', color: '#f2994a', avatar: '汐' },
   ];
 
-  const FIXED_CHAR_NAMES = CHAR_GROUPS.slice(0, 2).flatMap(g => g.members.map(m => m.name));
+  const FIXED_CHAR_NAMES = FIXED_CHARS.map(m => m.name);
 
   // 继承原正则状态栏课表数据
   const TIMETABLE_DATA = {
@@ -249,19 +231,75 @@
     ],
   };
 
+  function getCurrentSaveKey() {
+    try {
+      const ctx =
+        (parentWin.SillyTavern && typeof parentWin.SillyTavern.getContext === 'function' && parentWin.SillyTavern.getContext()) ||
+        (typeof SillyTavern !== 'undefined' && typeof SillyTavern.getContext === 'function' && SillyTavern.getContext()) ||
+        null;
+      const cid =
+        (ctx && ctx.chatId) ||
+        (typeof getCurrentChatId === 'function' ? getCurrentChatId() : '') ||
+        '';
+      if (cid && String(cid).trim()) return String(cid).trim();
+    } catch {}
+    return 'default';
+  }
+
+  function getCurrentChatMessageCount() {
+    try {
+      if (typeof getLastMessageId === 'function') {
+        const lastId = Number(getLastMessageId());
+        if (Number.isFinite(lastId) && lastId >= 0) return lastId + 1;
+      }
+      const ctx =
+        (parentWin.SillyTavern && typeof parentWin.SillyTavern.getContext === 'function' && parentWin.SillyTavern.getContext()) ||
+        (typeof SillyTavern !== 'undefined' && typeof SillyTavern.getContext === 'function' && SillyTavern.getContext()) ||
+        null;
+      if (ctx && Array.isArray(ctx.chat)) return ctx.chat.length;
+    } catch {}
+    return -1;
+  }
+
+  function cloneDefaultChats() {
+    return JSON.parse(JSON.stringify(defaultChats));
+  }
+
+  function cloneDefaultWeibo() {
+    return JSON.parse(JSON.stringify(defaultWeibo));
+  }
+
+  function hasLocalKey(key) {
+    try {
+      return parentWin.localStorage.getItem(key) !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  function saveChatData() {
+    const key = STORAGE_KEY_CHAT_PREFIX + (state.currentSaveKey || getCurrentSaveKey());
+    saveJSON(key, state.chatData);
+  }
+
+  function saveWeiboData() {
+    const key = STORAGE_KEY_WEIBO_PREFIX + (state.currentSaveKey || getCurrentSaveKey());
+    saveJSON(key, state.weiboData);
+  }
+
+  const initialSaveKey = getCurrentSaveKey();
+
   const state = {
+    currentSaveKey: initialSaveKey,
     isOpen: false,
     activeApp: 'home', // home | calendar | characters | timetable | chat | weibo | settings
     statData: null,
 
     // 人物状态子状态
-    charGroup: 'heroines', // heroines | sidekicks | others
     selectedChar: null, // null 表示角色列表页，字符串表示进入角色详情页
     charDetailTab: 'face', // face | clothes | privacy | hints
     privacyMode: 'skirt', // skirt | shirt
     privacyRevealed: false,
-    peekProgress: 0,
-    snapTimer: null,
 
     // 日历子状态
     calYear: 2013,
@@ -270,10 +308,9 @@
 
     // 课程表子状态
     timetableDay: 4, // 1-5
-    timetableMode: 'day', // day | week
 
     // 通讯子状态（微信风）
-    chatData: loadJSON(STORAGE_KEY_CHAT, defaultChats),
+    chatData: loadJSON(STORAGE_KEY_CHAT_PREFIX + initialSaveKey, cloneDefaultChats()),
     chatTab: 'chats', // chats | contacts
     chatMenuOpen: false,
     activeChatId: null,
@@ -285,13 +322,7 @@
     pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
 
     // 微博子状态（高还原原生微博）
-    weiboData: (() => {
-      const loaded = loadJSON(STORAGE_KEY_WEIBO, defaultWeibo);
-      if (loaded && Array.isArray(loaded.posts) && loaded.posts.length === 1 && loaded.posts[0]?.id === 'wb_init_1') {
-        return JSON.parse(JSON.stringify(defaultWeibo));
-      }
-      return loaded;
-    })(),
+    weiboData: loadJSON(STORAGE_KEY_WEIBO_PREFIX + initialSaveKey, cloneDefaultWeibo()),
     weiboLoading: false,
     weiboReactingId: null,
     weiboTab: 'recommend', // follow | recommend | hot
@@ -848,6 +879,94 @@
     }
   }
 
+  // 判断某条世界书条目是否属于本手机脚本写入的私聊归档记录（绝不误删主线/人设/类脑纪要条目）
+  function isArchivedChatLorebookEntry(entry) {
+    const title = String(entry?.comment || '').trim();
+    if (!title) return false;
+    const suffix = String(state.config.lorebookEntryName || '聊天记录').trim() || '聊天记录';
+    if (title === suffix || title === '聊天记录') return true;
+    // 匹配「YYYY年M月D日H点M分的聊天记录（对象）」或自定义后缀时间戳条目
+    if (/^\d{4}年\d{1,2}月\d{1,2}日\d{1,2}点\d{1,2}分的.+（.+）$/.test(title)) return true;
+    if (title.includes(`分的${suffix}（`) || title.includes('分的聊天记录（')) return true;
+    return false;
+  }
+
+  // 删除角色主世界书中旧存档留下的私聊归档条目
+  async function clearArchivedChatLorebookEntries() {
+    try {
+      if (typeof getCurrentCharPrimaryLorebook !== 'function') {
+        return { ok: false, count: 0, msg: '未检测到酒馆助手世界书 API' };
+      }
+      const bookName = await getCurrentCharPrimaryLorebook();
+      if (!bookName) return { ok: false, count: 0, msg: '当前角色卡未绑定主世界书' };
+      if (typeof getLorebookEntries !== 'function') {
+        return { ok: false, count: 0, msg: '当前环境不支持读取世界书条目' };
+      }
+      const entries = (await getLorebookEntries(bookName)) || [];
+      const toDelete = entries.filter(isArchivedChatLorebookEntry);
+      if (!toDelete.length) {
+        return { ok: true, count: 0, msg: '主世界书中没有旧的私聊记录条目' };
+      }
+      const uids = toDelete.map(e => e.uid).filter(u => u !== undefined && u !== null);
+      if (typeof deleteLorebookEntries === 'function' && uids.length) {
+        await deleteLorebookEntries(bookName, uids);
+      } else if (typeof replaceLorebookEntries === 'function') {
+        const remaining = entries.filter(e => !isArchivedChatLorebookEntry(e));
+        await replaceLorebookEntries(bookName, remaining);
+      } else if (typeof deleteWorldbookEntries === 'function') {
+        await deleteWorldbookEntries(bookName, isArchivedChatLorebookEntry);
+      } else {
+        return { ok: false, count: 0, msg: '当前酒馆助手版本不支持删除世界书条目' };
+      }
+      return { ok: true, count: toDelete.length, msg: `已清理 ${toDelete.length} 条旧世界书私聊条目` };
+    } catch (e) {
+      console.error('[AndroidPhone] 清理旧世界书私聊条目失败:', e);
+      return { ok: false, count: 0, msg: '清理旧世界书私聊条目异常: ' + e.message };
+    }
+  }
+
+  // 切换存档或开新档时，按档加载/初始化微信与微博，并仅在全新存档时自动清理老的世界书私聊条目
+  // 绝不重置：角色头像、表情包、副 API、提示词、预设、壁纸、App 顺序
+  async function syncSaveScopedState(forceResetCurrent = false) {
+    const saveKey = getCurrentSaveKey();
+    const chatKey = STORAGE_KEY_CHAT_PREFIX + saveKey;
+    const weiboKey = STORAGE_KEY_WEIBO_PREFIX + saveKey;
+    const isUnseenSave = !hasLocalKey(chatKey) && !hasLocalKey(weiboKey);
+    const msgCount = getCurrentChatMessageCount();
+    const isBrandNewChat = isUnseenSave && (msgCount >= 0 && msgCount <= 2);
+
+    state.currentSaveKey = saveKey;
+
+    if (forceResetCurrent || isUnseenSave) {
+      state.chatData = cloneDefaultChats();
+      state.weiboData = cloneDefaultWeibo();
+      state.activeChatId = null;
+      state.chatSettingsOpen = false;
+      state.chatMenuOpen = false;
+      state.chatStickerOpen = false;
+      state.weiboCommentTarget = null;
+      state.weiboComposeOpen = false;
+      state.selectedChar = null;
+      ensureDynamicContacts();
+      saveChatData();
+      saveWeiboData();
+      if (forceResetCurrent || isBrandNewChat) {
+        const res = await clearArchivedChatLorebookEntries();
+        if (forceResetCurrent) return res;
+      }
+      return { ok: true, count: 0, msg: '已为当前新档初始化独立微信与微博' };
+    } else {
+      state.chatData = loadJSON(chatKey, cloneDefaultChats());
+      state.weiboData = loadJSON(weiboKey, cloneDefaultWeibo());
+      state.activeChatId = null;
+      state.chatSettingsOpen = false;
+      state.weiboCommentTarget = null;
+      state.selectedChar = null;
+      ensureDynamicContacts();
+      return { ok: true, count: 0, msg: '已切换至该存档的独立微信与微博' };
+    }
+  }
+
   // ==================== 3.5 酒馆预设栏读取桥接层 ====================
   function normalizePresetPrompts(rawPreset) {
     const list = Array.isArray(rawPreset?.prompts)
@@ -998,7 +1117,8 @@
 
     // 优先使用用户配置的 OpenAI 兼容副 API
     if (apiBaseUrl && apiKey && model) {
-      const endpoint = apiBaseUrl.replace(/\/+$/, '') + '/chat/completions';
+      const cleanBase = apiBaseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '');
+      const endpoint = cleanBase + '/chat/completions';
       const presetMsgs = usePreset ? await buildSelectedPresetMessages() : [];
       const allMessages = [
         ...presetMsgs,
@@ -1093,7 +1213,7 @@
         changed = true;
       }
     }
-    if (changed) saveJSON(STORAGE_KEY_CHAT, state.chatData);
+    if (changed) saveChatData();
   }
 
   function findStickerByNote(noteQuery) {
@@ -1179,7 +1299,7 @@
     }
     state.chatStickerOpen = false;
     state.chatSyncStatus = '消息已发出，可继续输入或点击「AI回复」';
-    saveJSON(STORAGE_KEY_CHAT, state.chatData);
+    saveChatData();
     render();
   }
 
@@ -1321,7 +1441,7 @@
       // 标记本轮用户消息已同步
       const userLines = pendingUserMsgs.map(m => `我: ${m.text}`);
       pendingUserMsgs.forEach(m => { delete m.unsynced; });
-      saveJSON(STORAGE_KEY_CHAT, state.chatData);
+      saveChatData();
 
       const idxTip = acu.codes.length
         ? `已索引纪要 ${acu.codes.join(',')}`
@@ -1457,16 +1577,17 @@
           time: String(p.time || parsed.timeStr),
           content: String(p.content || ''),
           likes: Number(p.likes) || Math.floor(Math.random() * 30 + 3),
+          reposts: Number(p.reposts) || Math.floor(Math.random() * 6),
           liked: false,
           comments: Array.isArray(p.comments)
             ? p.comments.map(c => ({ author: String(c.author || '路人'), content: String(c.content || '') }))
             : [],
         }));
         state.weiboData.posts = [...mapped, ...state.weiboData.posts].slice(0, 30);
-        saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
+        saveWeiboData();
       }
     } catch (e) {
-      alert('生成微博失败：' + e.message);
+      uiAlert('生成微博失败：' + e.message);
     } finally {
       state.weiboLoading = false;
       render();
@@ -1601,10 +1722,10 @@
             });
           }
         });
-        saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
+        saveWeiboData();
       }
     } catch (e) {
-      alert('微博副 API 互动生成失败：' + e.message);
+      uiAlert('微博副 API 互动生成失败：' + e.message);
     } finally {
       state.weiboReactingId = null;
       render();
@@ -2475,11 +2596,6 @@
     .wb-topbar {
       background: #FFFFFF; padding: 6px 12px 8px; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
     }
-    .wb-logo-txt {
-      font-size: 18px; font-weight: 800; letter-spacing: 0.5px;
-      background: linear-gradient(135deg, #ff8200, #e6162d);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; flex-shrink: 0;
-    }
     .wb-search-pill {
       flex: 1; height: 32px; border-radius: 999px; background: #F2F3F5;
       display: flex; align-items: center; gap: 6px; padding: 0 11px; color: #999;
@@ -2493,10 +2609,6 @@
     @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .wb-spinning { animation: spin360 0.9s linear infinite; }
 
-    .wb-subtabs {
-      background: #FFFFFF; border-bottom: 1px solid #EFEFEF;
-      display: grid; grid-template-columns: repeat(3, 1fr); flex-shrink: 0;
-    }
     .wb-subtab {
       border: none; background: transparent; padding: 9px 0 10px; font-size: 14px; color: #666;
       cursor: pointer; position: relative; font-weight: 500;
@@ -2565,12 +2677,6 @@
       justify-content: center; gap: 2px; font-size: 10.5px; color: #666; cursor: pointer;
     }
     .wb-nav-item.active { color: #FF8200; font-weight: 600; }
-    .wb-plus-btn {
-      width: 44px; height: 34px; border-radius: 11px; border: none; margin: 0 auto;
-      background: linear-gradient(135deg, #ff9900, #ff6a00); color: #fff;
-      font-size: 24px; font-weight: 400; line-height: 32px; cursor: pointer;
-      box-shadow: 0 4px 10px rgba(255, 130, 0, 0.35);
-    }
     .wb-compose-overlay {
       position: absolute; inset: 0; background: #FFFFFF; z-index: 20; display: flex; flex-direction: column;
     }
@@ -2610,10 +2716,8 @@
   }
 
   function getCharColor(name) {
-    for (const g of CHAR_GROUPS) {
-      const m = g.members.find(item => item.name === name);
-      if (m) return m.color;
-    }
+    const m = FIXED_CHARS.find(item => item.name === name);
+    if (m) return m.color;
     const palette = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
     let h = 0;
     for (const ch of String(name || 'A')) h = (h * 31 + ch.charCodeAt(0)) % palette.length;
@@ -2788,7 +2892,7 @@
   function renderCharacters() {
     if (state.selectedChar) return renderCharacterDetail(state.selectedChar);
 
-    const fixedMembers = CHAR_GROUPS.slice(0, 2).flatMap(g => g.members);
+    const fixedMembers = FIXED_CHARS;
     const othersObj = state.statData?.其他角色 || {};
     const dynamicMembers = Object.keys(othersObj)
       .filter(name => !fixedMembers.some(m => m.name === name))
@@ -3611,6 +3715,10 @@
             <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-save="1">保存配置</button>
             <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-test="1">测试副API</button>
           </div>
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+            <button class="btn-sm" style="width:100%;padding:9px;color:#fca5a5;border-color:rgba(248,113,113,0.45);" data-reset-current-save="1">重置当前存档微信/微博并清理旧世界书私聊条目</button>
+            <div style="margin-top:5px;font-size:11px;color:rgba(255,255,255,0.55);line-height:1.45;">仅重置本档微信/微博并删除主世界书中的私聊归档条目；角色头像、表情包、副 API 与提示词均会保留。</div>
+          </div>
           ${state.apiTestStatus ? `<div style="margin-top:8px;font-size:11.5px;color:#ffdf85;">${esc(state.apiTestStatus)}</div>` : ''}
         </div>`;
     }
@@ -3819,17 +3927,22 @@
     const prevScreen = shadow.getElementById('st-android-screen');
     const prevApp = prevScreen?.dataset?.app || '';
     const prevWbTab = prevScreen?.dataset?.wbTab || '';
+    const prevChatId = prevScreen?.dataset?.chatId || '';
+    const prevMsgCount = Number(prevScreen?.dataset?.msgCount || -1);
+    const curChatSess = state.activeChatId ? state.chatData.contacts.find(c => c.id === state.activeChatId) : null;
+    const curMsgCount = curChatSess ? curChatSess.messages.length : -1;
     const prevScroll = {
       screenBody: shadow.querySelector('.screen-body')?.scrollTop || 0,
       wbFeed: shadow.querySelector('.wb-feed')?.scrollTop || 0,
       wxScroll: shadow.querySelector('.wx-scroll')?.scrollTop || 0,
+      wxMsgArea: shadow.getElementById('st-wx-msg-area')?.scrollTop || 0,
     };
 
     const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : '';
     const bodyCls = isHome ? 'home-mode' : isWechat || isWeibo ? 'full-app-mode' : '';
     rootEl.innerHTML = `
       <div id="st-phone-win" class="phone-window">
-        <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}">
+        <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}" data-chat-id="${esc(state.activeChatId || '')}" data-msg-count="${curMsgCount}">
           <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动窗口">
             <span>${esc(parsed.timeStr)}</span>
             <div class="sys-drag-pill"></div>
@@ -3890,16 +4003,19 @@
       });
     }
 
-    // 微信聊天室自动滚到底部 + 回车发送
+    // 微信聊天室背景与滚动（仅首次进入或有新消息时滚到底部，删旧消息时保留原位）
     const wxMsgArea = shadow.getElementById('st-wx-msg-area');
     if (wxMsgArea) {
-      const curSess = state.chatData.contacts.find(c => c.id === state.activeChatId);
-      if (curSess?.chatBg) {
-        wxMsgArea.style.backgroundImage = `url('${curSess.chatBg.replace(/'/g, "\'")}')`;
+      if (curChatSess?.chatBg) {
+        wxMsgArea.style.backgroundImage = `url('${curChatSess.chatBg.replace(/'/g, "\\'")}')`;
         wxMsgArea.style.backgroundSize = 'cover';
         wxMsgArea.style.backgroundPosition = 'center';
       }
-      wxMsgArea.scrollTop = wxMsgArea.scrollHeight;
+      if (prevChatId === (state.activeChatId || '') && curMsgCount <= prevMsgCount && !state.chatSending) {
+        wxMsgArea.scrollTop = prevScroll.wxMsgArea;
+      } else {
+        wxMsgArea.scrollTop = wxMsgArea.scrollHeight;
+      }
     }
 
     // 绑定微信头像与聊天背景本地上传
@@ -3915,7 +4031,7 @@
           saveJSON(STORAGE_KEY_AVATARS, state.avatars);
           render();
         } catch (err) {
-          alert('头像上传失败：' + err.message);
+          uiAlert('头像上传失败：' + err.message);
         }
       });
     });
@@ -3929,10 +4045,10 @@
         if (!file || !sess) return;
         try {
           sess.chatBg = await compressImageFile(file, 640, 0.8);
-          saveJSON(STORAGE_KEY_CHAT, state.chatData);
+          saveChatData();
           render();
         } catch (err) {
-          alert('聊天背景上传失败：' + err.message);
+          uiAlert('聊天背景上传失败：' + err.message);
         }
       });
     }
@@ -4047,7 +4163,7 @@
           saveJSON(STORAGE_KEY_CFG, state.config);
           render();
         } catch (err) {
-          alert('壁纸上传失败：' + err.message);
+          uiAlert('壁纸上传失败：' + err.message);
         }
       });
     }
@@ -4063,7 +4179,7 @@
           state.apiTestStatus = '✓ 已选好本地图片，请填写备注后点击「添加到表情包库」';
           render();
         } catch (err) {
-          alert('表情图片读取失败：' + err.message);
+          uiAlert('表情图片读取失败：' + err.message);
         }
       });
     }
@@ -4073,7 +4189,7 @@
 
   shadow.addEventListener('click', async e => {
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-reset-current-save]'
     );
 
     if (!target) {
@@ -4125,7 +4241,6 @@
     if (target.dataset.calDay) { state.calSelectedDay = Number(target.dataset.calDay); render(); return; }
 
     // 人物状态
-    if (target.dataset.charGroup) { state.charGroup = target.dataset.charGroup; render(); return; }
     if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; state.privacyRevealed = false; render(); return; }
     if (target.dataset.backCharlist) { state.selectedChar = null; state.privacyRevealed = false; render(); return; }
     if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; state.privacyRevealed = false; render(); return; }
@@ -4151,7 +4266,7 @@
         const sess = state.chatData.contacts.find(c => c.id === openId);
         if (sess && sess.hiddenInChatList) {
           sess.hiddenInChatList = false;
-          saveJSON(STORAGE_KEY_CHAT, state.chatData);
+          saveChatData();
         }
       }
       state.activeChatId = openId;
@@ -4169,9 +4284,9 @@
       const idx = Number(target.dataset.delMsg);
       const session = state.chatData.contacts.find(c => c.id === state.activeChatId);
       if (session && idx >= 0 && idx < session.messages.length) {
-        if (!parentWin.confirm('确定删除这条消息吗？')) return;
+        if (!uiConfirm('确定删除这条消息吗？')) return;
         session.messages.splice(idx, 1);
-        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        saveChatData();
         render();
       }
       return;
@@ -4181,10 +4296,10 @@
       const sess = state.chatData.contacts.find(c => c.id === sid);
       if (!sess) return;
       if (sess.type === 'group') {
-        if (!parentWin.confirm(`确定删除并退出群聊「${sess.name}」吗？聊天记录也将一并清除。`)) return;
+        if (!uiConfirm(`确定删除并退出群聊「${sess.name}」吗？聊天记录也将一并清除。`)) return;
         state.chatData.contacts = state.chatData.contacts.filter(c => c.id !== sid);
       } else {
-        if (!parentWin.confirm(`确定删除与「${sess.name}」的聊天会话并清空记录吗？\n（好友仍会保留在「通讯录」中，随时可重新发起聊天）`)) return;
+        if (!uiConfirm(`确定删除与「${sess.name}」的聊天会话并清空记录吗？\n（好友仍会保留在「通讯录」中，随时可重新发起聊天）`)) return;
         sess.messages = [];
         sess.hiddenInChatList = true;
       }
@@ -4192,7 +4307,7 @@
         state.activeChatId = null;
         state.chatSettingsOpen = false;
       }
-      saveJSON(STORAGE_KEY_CHAT, state.chatData);
+      saveChatData();
       render(); return;
     }
     if (target.dataset.wxSaveAva) {
@@ -4215,7 +4330,7 @@
       const u = shadow.getElementById('wx-bg-url')?.value.trim();
       if (sess && u) {
         sess.chatBg = u;
-        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        saveChatData();
         render();
       }
       return;
@@ -4224,7 +4339,7 @@
       const sess = state.chatData.contacts.find(c => c.id === target.dataset.wxResetBg);
       if (sess) {
         sess.chatBg = '';
-        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        saveChatData();
         render();
       }
       return;
@@ -4232,10 +4347,10 @@
     if (target.dataset.chatClear) {
       const session = state.chatData.contacts.find(c => c.id === target.dataset.chatClear);
       if (session) {
-        if (!parentWin.confirm(`确定清空与「${session.name}」的所有聊天记录吗？`)) return;
+        if (!uiConfirm(`确定清空与「${session.name}」的所有聊天记录吗？`)) return;
         session.messages = [];
         state.chatSettingsOpen = false;
-        saveJSON(STORAGE_KEY_CHAT, state.chatData);
+        saveChatData();
         state.chatSyncStatus = '已清空当前聊天记录';
         render();
       }
@@ -4246,15 +4361,15 @@
       const bio = shadow.getElementById('st-new-friend-bio')?.value.trim() || '';
       if (!name) return;
       state.chatData.contacts.unshift({ id: 'friend_' + Date.now(), type: 'single', name, members: [name], bio, messages: [] });
-      saveJSON(STORAGE_KEY_CHAT, state.chatData);
+      saveChatData();
       state.chatModal = null; state.chatTab = 'chats'; render(); return;
     }
     if (target.dataset.confirmCreateGroup) {
       const name = shadow.getElementById('st-new-group-name')?.value.trim();
       const members = Array.from(shadow.querySelectorAll('.st-grp-member:checked')).map(el => el.value);
-      if (!name || members.length < 2) { alert('请填写群名并至少选择 2 名成员'); return; }
+      if (!name || members.length < 2) { uiAlert('请填写群名并至少选择 2 名成员'); return; }
       state.chatData.contacts.unshift({ id: 'grp_' + Date.now(), type: 'group', name, members, bio: '', messages: [] });
-      saveJSON(STORAGE_KEY_CHAT, state.chatData);
+      saveChatData();
       state.chatModal = null; state.chatTab = 'chats'; render(); return;
     }
     if (target.dataset.sendChat) {
@@ -4294,7 +4409,7 @@
       };
       state.weiboData.posts.unshift(newPost);
       state.weiboDraft = ''; state.weiboComposeOpen = false; state.weiboBottomTab = 'home'; state.weiboTab = 'recommend';
-      saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
+      saveWeiboData();
       render();
       await generateWeiboReactions(newPost, 'post');
       return;
@@ -4307,12 +4422,12 @@
     }
     if (target.dataset.wbRepost) {
       const post = state.weiboData.posts.find(p => p.id === target.dataset.wbRepost);
-      if (post) { post.reposts = (Number(post.reposts) || 0) + 1; saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); }
+      if (post) { post.reposts = (Number(post.reposts) || 0) + 1; saveWeiboData(); render(); }
       return;
     }
     if (target.dataset.wbLike) {
       const post = state.weiboData.posts.find(p => p.id === target.dataset.wbLike);
-      if (post) { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; saveJSON(STORAGE_KEY_WEIBO, state.weiboData); render(); }
+      if (post) { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; saveWeiboData(); render(); }
       return;
     }
     if (target.dataset.wbCommentToggle) {
@@ -4325,7 +4440,7 @@
       if (post && txt) {
         post.comments.push({ author: '我', content: txt });
         state.weiboCommentTarget = null;
-        saveJSON(STORAGE_KEY_WEIBO, state.weiboData);
+        saveWeiboData();
         render();
         await generateWeiboReactions(post, 'comment', txt);
       }
@@ -4408,6 +4523,15 @@
       saveJSON(STORAGE_KEY_STICKERS, state.stickers);
       render(); return;
     }
+    if (target.dataset.resetCurrentSave) {
+      if (!uiConfirm('确定重置当前存档的微信聊天记录、自定义好友/群聊和微博动态，并删除角色主世界书中的旧私聊条目吗？\n（不会重置头像、表情包、副 API 和提示词）')) return;
+      state.apiTestStatus = '正在重置本档数据并清理旧世界书私聊条目...';
+      render();
+      const res = await syncSaveScopedState(true);
+      state.apiTestStatus = `✓ 本档微信/微博已重置（${res?.msg || '已完成'}）`;
+      render();
+      return;
+    }
     if (target.dataset.cfgSave) {
       state.config = Object.assign({}, state.config, {
         apiBaseUrl: shadow.getElementById('cfg-url')?.value.trim() || '',
@@ -4433,6 +4557,12 @@
       render(); return;
     }
     if (target.dataset.cfgTest) {
+      const curUrl = shadow.getElementById('cfg-url')?.value.trim();
+      const curKey = shadow.getElementById('cfg-key')?.value.trim();
+      const curModel = shadow.getElementById('cfg-model')?.value.trim();
+      if (curUrl !== undefined) state.config.apiBaseUrl = curUrl;
+      if (curKey !== undefined) state.config.apiKey = curKey;
+      if (curModel !== undefined) state.config.model = curModel;
       state.apiTestStatus = '正在测试连接...';
       render();
       try {
@@ -4484,15 +4614,18 @@
       }
       if (typeof tavern_events !== 'undefined') {
         bind(tavern_events.MESSAGE_RECEIVED, syncFromMvu);
-        bind(tavern_events.CHAT_CHANGED, syncFromMvu);
+        bind(tavern_events.CHAT_CHANGED, async () => {
+          await syncSaveScopedState(false);
+          syncFromMvu();
+        });
       }
     }
 
+    await syncSaveScopedState(false);
     syncFromMvu();
   }
 
   parentWin.__ST_ANDROID_PHONE_CLEANUP__ = () => {
-    if (state.snapTimer) clearInterval(state.snapTimer);
     parentWin.removeEventListener('resize', onResize);
     unsubscribers.forEach(fn => {
       try { fn(); } catch {}
