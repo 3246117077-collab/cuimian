@@ -4932,15 +4932,62 @@
     syncFromMvu();
   }
 
-  parentWin.__ST_ANDROID_PHONE_CLEANUP__ = () => {
-    if (state.voicePlayTimer) clearTimeout(state.voicePlayTimer);
-    parentWin.removeEventListener('resize', onResize);
+  let cleanedUp = false;
+  let frameObserver = null;
+  let frameWatchTimer = null;
+
+  function cleanup() {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (state.voicePlayTimer) {
+      clearTimeout(state.voicePlayTimer);
+      state.voicePlayTimer = null;
+    }
+    if (frameObserver) {
+      try { frameObserver.disconnect(); } catch {}
+      frameObserver = null;
+    }
+    if (frameWatchTimer) {
+      try { parentWin.clearInterval(frameWatchTimer); } catch {}
+      frameWatchTimer = null;
+    }
+    try { parentWin.removeEventListener('resize', onResize); } catch {}
+    try { window.removeEventListener('pagehide', cleanup); } catch {}
+    try { window.removeEventListener('unload', cleanup); } catch {}
+    try { window.removeEventListener('beforeunload', cleanup); } catch {}
     unsubscribers.forEach(fn => {
       try { fn(); } catch {}
     });
-    host.remove();
-    styleEl.remove();
-  };
+    unsubscribers.length = 0;
+    try { host.remove(); } catch {}
+    try { styleEl.remove(); } catch {}
+    if (parentWin.__ST_ANDROID_PHONE_CLEANUP__ === cleanup) {
+      try { delete parentWin.__ST_ANDROID_PHONE_CLEANUP__; } catch { parentWin.__ST_ANDROID_PHONE_CLEANUP__ = null; }
+    }
+  }
+
+  parentWin.__ST_ANDROID_PHONE_CLEANUP__ = cleanup;
+
+  // 关闭/停用酒馆助手脚本时自动清理挂载在主页面的小手机按钮与样式，无需手动刷新
+  window.addEventListener('pagehide', cleanup);
+  window.addEventListener('unload', cleanup);
+  window.addEventListener('beforeunload', cleanup);
+
+  try {
+    const frameEl = window !== parentWin ? window.frameElement : null;
+    if (frameEl) {
+      if (frameEl.parentNode && typeof parentWin.MutationObserver === 'function') {
+        frameObserver = new parentWin.MutationObserver(() => {
+          if (!frameEl.isConnected) cleanup();
+        });
+        frameObserver.observe(frameEl.parentNode, { childList: true });
+      }
+      // 兜底监听外层容器被整体移除的场景
+      frameWatchTimer = parentWin.setInterval(() => {
+        if (!frameEl.isConnected) cleanup();
+      }, 600);
+    }
+  } catch {}
 
   // 先立即渲染悬浮入口，避免等待 MVU 初始化期间按钮无响应
   render();
