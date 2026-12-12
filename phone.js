@@ -180,8 +180,13 @@
     acuIndexEntryName: 'TavernDB-ACU-CustomExport-纪要索引',
     acuIndexCount: 3,
     acuUseSubApiIndex: true,
-    wallpaperPreset: 'sunset_silk',
+    wallpaperPreset: 'alpine_dawn',
     customWallpaper: '',
+    useToolCalling: false,
+    customSystemPrompt: '',
+    useTavernPreset: false,
+    tavernPresetName: 'in_use',
+    selectedPresetPromptIds: [], // 空数组表示默认带上该预设中所有已启用的有效条目
   };
 
   const defaultChats = {
@@ -264,6 +269,9 @@
     chatSearch: '',
     settingsTab: 'appearance', // appearance | stickers | api
     stickerPendingDataUrl: '',
+    presetNames: [],
+    presetEntries: [],
+    presetLoadStatus: '',
 
     // 副 API 设置
     config: Object.assign({}, defaultConfig, loadJSON(STORAGE_KEY_CFG, {})),
@@ -738,27 +746,165 @@
     }
   }
 
-  // ==================== 4. 副 API 请求层（含酒馆主 API 回退） ====================
-  async function callSubApi(systemPrompt, userPrompt) {
-    const { apiBaseUrl, apiKey, model, temperature } = state.config;
+  // ==================== 3.5 酒馆预设栏读取桥接层 ====================
+  function normalizePresetPrompts(rawPreset) {
+    const list = Array.isArray(rawPreset?.prompts)
+      ? rawPreset.prompts
+      : Array.isArray(rawPreset?.prompt_order)
+        ? rawPreset.prompt_order
+        : [];
+    return list
+      .filter(p => p && !p.marker && typeof p.content === 'string' && p.content.trim().length > 0)
+      .map((p, idx) => ({
+        id: String(p.id || p.identifier || `p_${idx}`),
+        name: String(p.name || p.identifier || `条目 ${idx + 1}`),
+        role: ['system', 'user', 'assistant'].includes(p.role) ? p.role : 'system',
+        enabled: p.enabled !== false,
+        content: p.content.trim(),
+      }));
+  }
+
+  async function refreshTavernPresets(targetPresetName = state.config.tavernPresetName || 'in_use') {
+    const names = [];
+    let entries = [];
+    let sourceLabel = '';
+
+    try {
+      // 方式 1：酒馆助手 (JS-Slash-Runner) 原生 Preset API
+      const fnGetNames =
+        typeof getPresetNames === 'function'
+          ? getPresetNames
+          : typeof TavernHelper !== 'undefined' && typeof TavernHelper.getPresetNames === 'function'
+            ? TavernHelper.getPresetNames
+            : null;
+
+      const fnGetPreset =
+        typeof getPreset === 'function'
+          ? getPreset
+          : typeof TavernHelper !== 'undefined' && typeof TavernHelper.getPreset === 'function'
+            ? TavernHelper.getPreset
+            : null;
+
+      if (fnGetNames) {
+        const resNames = await fnGetNames();
+        if (Array.isArray(resNames)) resNames.forEach(n => n && names.push(String(n)));
+      }
+
+      if (fnGetPreset) {
+        const presetObj = await fnGetPreset(targetPresetName || 'in_use');
+        if (presetObj) {
+          entries = normalizePresetPrompts(presetObj);
+          sourceLabel = `酒馆预设栏（${targetPresetName === 'in_use' ? '当前启用预设' : targetPresetName}）`;
+        }
+      }
+
+      // 方式 2：回退读取 SillyTavern 核心上下文中的当前 Chat Completion 预设
+      if (!entries.length) {
+        const ctx = parentWin.SillyTavern?.getContext?.();
+        const oaiPrompts = ctx?.chatCompletionSettings?.prompts;
+        if (Array.isArray(oaiPrompts) && oaiPrompts.length) {
+          entries = normalizePresetPrompts({ prompts: oaiPrompts });
+          sourceLabel = '酒馆当前激活预设 (ChatCompletion)';
+        }
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] 读取酒馆预设失败:', e);
+      state.presetLoadStatus = `读取预设失败：${e.message}`;
+      return;
+    }
+
+    state.presetNames = Array.from(new Set(names));
+    state.presetEntries = entries;
+
+    if (entries.length) {
+      // 如果尚未手动勾选过，默认选中所有在酒馆中已启用的非空条目
+      const validIds = new Set(entries.map(e => e.id));
+      const kept = (state.config.selectedPresetPromptIds || []).filter(id => validIds.has(id));
+      if (!kept.length && (!state.config.selectedPresetPromptIds || !state.config.selectedPresetPromptIds.length)) {
+        state.config.selectedPresetPromptIds = entries.filter(e => e.enabled).map(e => e.id);
+      }
+      state.presetLoadStatus = `已读取 ${sourceLabel}：共 ${entries.length} 条有效预设条目`;
+    } else {
+      state.presetLoadStatus = '未读取到预设条目（请确认酒馆已加载 Chat Completion 预设且开启酒馆助手预设权限）';
+    }
+  }
+
+  async function buildSelectedPresetMessages() {
+    if (!state.config.useTavernPreset) return [];
+    if (!state.presetEntries.length) {
+      await refreshTavernPresets(state.config.tavernPresetName || 'in_use');
+    }
+    if (!state.presetEntries.length) return [];
+
+    const selectedSet = new Set(state.config.selectedPresetPromptIds || []);
+    const chosen = selectedSet.size
+      ? state.presetEntries.filter(e => selectedSet.has(e.id))
+      : state.presetEntries.filter(e => e.enabled);
+
+    return chosen.map(e => ({
+      role: e.role,
+      content: sanitizePromptText(e.content),
+    })).filter(m => m.content);
+  }
+
+  // ==================== 4. 副 API 请求层（支持 Function Calling 工具调用 + 主 API 回退） ====================
+  async function callSubApi(systemPrompt, userPrompt, toolSpec = null, usePreset = false) {
+    const { apiBaseUrl, apiKey, model, temperature, useToolCalling, customSystemPrompt } = state.config;
+    const finalSystem = customSystemPrompt && customSystemPrompt.trim()
+      ? `${systemPrompt}\n\n${customSystemPrompt.trim()}`
+      : systemPrompt;
 
     // 优先使用用户配置的 OpenAI 兼容副 API
     if (apiBaseUrl && apiKey && model) {
       const endpoint = apiBaseUrl.replace(/\/+$/, '') + '/chat/completions';
+      const presetMsgs = usePreset ? await buildSelectedPresetMessages() : [];
+      const allMessages = [
+        ...presetMsgs,
+        { role: 'system', content: finalSystem },
+        { role: 'user', content: userPrompt },
+      ];
+      const baseBody = {
+        model,
+        temperature: Number(temperature) || 0.85,
+        messages: allMessages,
+      };
+
+      // 若在设置中开启了「工具调用」且本次请求提供了 toolSpec，优先以 Function Calling 结构化返回
+      if (useToolCalling && toolSpec) {
+        try {
+          const toolBody = Object.assign({}, baseBody, {
+            tools: [{ type: 'function', function: toolSpec }],
+            tool_choice: { type: 'function', function: { name: toolSpec.name } },
+          });
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify(toolBody),
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            const msg = data?.choices?.[0]?.message;
+            const argsStr = msg?.tool_calls?.[0]?.function?.arguments;
+            if (argsStr) {
+              return { __toolArgs: typeof argsStr === 'string' ? JSON.parse(argsStr) : argsStr };
+            }
+            if (msg?.content) return msg.content.trim();
+          }
+        } catch (err) {
+          console.warn('[AndroidPhone] 工具调用模式回退普通对话模式:', err);
+        }
+      }
+
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-          model,
-          temperature: Number(temperature) || 0.85,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-        }),
+        body: JSON.stringify(baseBody),
       });
       if (!resp.ok) {
         const errText = await resp.text().catch(() => '');
@@ -772,16 +918,18 @@
 
     // 若未填副 API Key，尝试回退到酒馆助手内置 generateRaw（发送前再次清洗 EJS 标签，彻底杜绝编译报错）
     if (typeof generateRaw === 'function') {
+      const presetMsgs = usePreset ? await buildSelectedPresetMessages() : [];
       const res = await generateRaw({
         ordered_prompts: [
-          { role: 'system', content: sanitizePromptText(systemPrompt) },
+          ...presetMsgs,
+          { role: 'system', content: sanitizePromptText(finalSystem) },
           { role: 'user', content: sanitizePromptText(userPrompt) },
         ],
       });
       return String(res || '').trim();
     }
 
-    throw new Error('请先在「API设置」中填写副 API 地址、Key 与模型名');
+    throw new Error('请先在「设置 → API与记忆」中填写副 API 地址、Key 与模型名');
   }
 
   // ==================== 5. 业务逻辑（通讯 & 微博） ====================
@@ -858,10 +1006,11 @@
     }
   }
 
-  async function sendChatMessage(chatId, text, stickerObj = null) {
+  // 仅发送本地消息或表情包（不触发副 API，支持连发多条消息和表情后再点「AI回复」）
+  function queueChatMessage(chatId, text, stickerObj = null) {
     const session = state.chatData.contacts.find(c => c.id === chatId);
     const cleanInput = stickerObj ? `[表情:${stickerObj.note}]` : String(text || '').trim();
-    if (!session || !cleanInput || state.chatSending) return;
+    if (!session || !cleanInput) return;
 
     const parsed = parseGameTime();
     if (stickerObj) {
@@ -873,6 +1022,7 @@
         stickerUrl: stickerObj.url,
         stickerNote: stickerObj.note,
         time: parsed.timeStr,
+        unsynced: true,
       });
     } else {
       session.messages.push({
@@ -881,33 +1031,47 @@
         type: 'text',
         text: cleanInput,
         time: parsed.timeStr,
+        unsynced: true,
       });
     }
     state.chatStickerOpen = false;
+    state.chatSyncStatus = '消息已发出，可继续输入或点击「AI回复」';
     saveJSON(STORAGE_KEY_CHAT, state.chatData);
+    render();
+  }
+
+  // 点击「AI回复」后，才执行类脑纪要索引、调用副 API 生成回复并写入时间戳世界书
+  async function triggerAiReply(chatId) {
+    const session = state.chatData.contacts.find(c => c.id === chatId);
+    if (!session || state.chatSending) return;
+
+    const parsed = parseGameTime();
+    const pendingUserMsgs = session.messages.filter(m => m.isMe && m.unsynced);
+    const latestUserText = pendingUserMsgs.length
+      ? pendingUserMsgs.map(m => m.text).join('\n')
+      : (session.messages[session.messages.length - 1]?.text || '发起日常问候');
+
     state.chatSending = true;
-    state.chatSyncStatus = '对方正在输入...';
+    state.chatSyncStatus = '正在检索类脑纪要与记忆...';
     render();
 
     try {
       const storyCtx = await getRecentStoryContext(state.config.contextFloors);
       const recentSnippet = session.messages
-        .slice(-3)
+        .slice(-5)
         .map(m => m.text)
         .join(' ');
-      state.chatSyncStatus = '正在检索类脑纪要与记忆...';
-      render();
 
       const [brain, acu] = await Promise.all([
         retrieveBrainMemories({
           members: session.members,
-          queryText: `${text} ${recentSnippet}`,
+          queryText: `${latestUserText} ${recentSnippet}`,
           maxPersona: 5,
           maxMemories: 4,
         }),
         retrieveAcuSummaries({
           members: session.members,
-          queryText: `${text} ${recentSnippet}`,
+          queryText: `${latestUserText} ${recentSnippet}`,
           storySnippet: storyCtx.slice(-500),
         }),
       ]);
@@ -917,7 +1081,6 @@
         : '对方正在输入...';
       render();
 
-      // 汇总参与角色当前 MVU 数值状态
       const memberStates = session.members
         .map(name => {
           const rec = getCharRecord(name);
@@ -933,7 +1096,7 @@
         .join('\n');
 
       const recentChat = session.messages
-        .slice(-10)
+        .slice(-12)
         .map(m => `${m.sender}: ${m.text}`)
         .join('\n');
 
@@ -945,8 +1108,8 @@
         : '';
 
       const systemPrompt = (isGroup
-        ? `你正在扮演手机群聊「${session.name}」里的角色们（成员：${session.members.join('、')}）。请结合人设、当前数值状态与最近正文剧情，以自然真实的手机聊天口吻回复。严格按每行「角色名：消息内容」的格式输出 1 到 3 条回复，不要输出旁白或多余解释。`
-        : `你正在扮演「${session.name}」在手机聊天软件中与用户私聊。请严格贴合人设、当前好感度/催眠深度/暗示与最近正文剧情，用自然的手机聊天短句回复，不要输出动作描写或多余前后缀。`) + stickerGuide;
+        ? `你正在扮演手机群聊「${session.name}」里的角色们（成员：${session.members.join('、')}）。请结合人设、当前数值状态与最近正文剧情，以自然真实的手机聊天口吻回复。严格按每行「角色名：消息内容」的格式输出 1 到 4 条简短回复，不要输出旁白或多余解释。`
+        : `你正在扮演「${session.name}」在手机微信中与用户私聊。请严格贴合人设、当前好感度/催眠深度/暗示与最近正文剧情，用自然真实的手机聊天短句回复，不要输出动作描写或多余前后缀。\n模拟真人连发微信的习惯：你可以将一次回复拆分为 1 到 4 条简短消息，每条消息单独占一行（不要加序号或引号）。`) + stickerGuide;
 
       const userPrompt = [
         `【当前世界】时间：${state.statData?.世界?.当前时间 || '未知'}；地点：${state.statData?.世界?.当前地点 || '未知'}；章节：${state.statData?.世界?.当前章节 || '第1章'}`,
@@ -956,31 +1119,75 @@
         brain.memoryCtx ? `【往期微信聊天记录与关联记忆】\n${brain.memoryCtx}` : '',
         `【最近正文剧情】\n${storyCtx}`,
         `【本次微信聊天上下文】\n${recentChat}`,
-        `请结合人设、索引到的历史记忆与最近剧情，回复用户的最后一条消息。`,
+        `请结合人设、索引到的历史记忆与最近剧情，回复用户最新发来的消息。`,
       ]
         .filter(Boolean)
         .join('\n\n');
 
-      const replyRaw = await callSubApi(systemPrompt, userPrompt);
+      const chatToolSpec = {
+        name: 'submit_chat_reply',
+        description: '提交一条或多条微信聊天回复消息（支持连发多条短句及表情标记）',
+        parameters: {
+          type: 'object',
+          properties: {
+            messages: {
+              type: 'array',
+              description: '按发送顺序排列的 1 到 4 条简短消息',
+              items: {
+                type: 'object',
+                properties: {
+                  sender: { type: 'string', description: '发送者角色名' },
+                  text: { type: 'string', description: '消息正文，可包含 [表情:备注]' },
+                },
+                required: ['sender', 'text'],
+              },
+            },
+          },
+          required: ['messages'],
+        },
+      };
+
+      const replyRes = await callSubApi(systemPrompt, userPrompt, chatToolSpec, true);
       const replyLines = [];
 
-      if (isGroup) {
-        const lines = replyRaw.split('\n').map(s => s.trim()).filter(Boolean);
-        for (const line of lines) {
-          const match = line.match(/^([^:：]{1,12})[:：]\s*(.+)$/);
-          const sender = match ? match[1].trim() : session.members[0];
-          const content = match ? match[2].trim() : line;
-          pushParsedReplyMessages(session, sender, content, parsed.timeStr, replyLines);
+      if (replyRes && typeof replyRes === 'object' && Array.isArray(replyRes.__toolArgs?.messages)) {
+        for (const item of replyRes.__toolArgs.messages) {
+          const sender = isGroup ? String(item.sender || session.members[0]).trim() : session.name;
+          const content = String(item.text || '').trim();
+          if (content) pushParsedReplyMessages(session, sender, content, parsed.timeStr, replyLines);
         }
       } else {
-        pushParsedReplyMessages(session, session.name, replyRaw, parsed.timeStr, replyLines);
+        const replyRaw = String(replyRes || '').trim();
+        const lines = replyRaw.split('\n').map(s => s.trim()).filter(Boolean);
+        if (isGroup) {
+          for (const line of lines) {
+            const match = line.match(/^([^:：]{1,12})[:：]\s*(.+)$/);
+            const sender = match ? match[1].trim() : session.members[0];
+            const content = match ? match[2].trim() : line;
+            pushParsedReplyMessages(session, sender, content, parsed.timeStr, replyLines);
+          }
+        } else {
+          // 私聊支持按换行拆分为多条连续气泡（最多 5 条防刷屏）
+          const chunks = lines.length ? lines.slice(0, 5) : [replyRaw];
+          for (const chunk of chunks) {
+            pushParsedReplyMessages(session, session.name, chunk, parsed.timeStr, replyLines);
+          }
+        }
       }
 
+      // 标记本轮用户消息已同步
+      const userLines = pendingUserMsgs.map(m => `我: ${m.text}`);
+      pendingUserMsgs.forEach(m => { delete m.unsynced; });
       saveJSON(STORAGE_KEY_CHAT, state.chatData);
 
-      const idxTip = acu.codes.length ? `已索引纪要 ${acu.codes.join(',')}` : (brain.hitCount > 0 ? `已索引 ${brain.hitCount} 条记忆` : '已关联正文');
+      const idxTip = acu.codes.length
+        ? `已索引纪要 ${acu.codes.join(',')}`
+        : brain.hitCount > 0
+          ? `已索引 ${brain.hitCount} 条记忆`
+          : '已关联正文';
+
       if (state.config.autoSaveLorebook) {
-        const transcript = `我: ${cleanInput}\n${replyLines.join('\n')}`;
+        const transcript = [...userLines, ...replyLines].join('\n');
         const syncRes = await saveChatToLorebook(session, transcript);
         state.chatSyncStatus = syncRes.ok
           ? `✓ ${idxTip} · ${syncRes.msg}`
@@ -1039,10 +1246,52 @@
         .filter(Boolean)
         .join('\n\n');
 
-      const raw = await callSubApi(systemPrompt, userPrompt);
-      const jsonMatch = raw.match(/\[[\s\S]*\]/);
-      if (!jsonMatch) throw new Error('返回内容不是有效的 JSON 数组');
-      const items = JSON.parse(jsonMatch[0]);
+      const weiboToolSpec = {
+        name: 'submit_weibo_posts',
+        description: '提交生成的 3 条校园微博动态',
+        parameters: {
+          type: 'object',
+          properties: {
+            posts: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  author: { type: 'string' },
+                  tag: { type: 'string' },
+                  time: { type: 'string' },
+                  content: { type: 'string' },
+                  likes: { type: 'number' },
+                  comments: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        author: { type: 'string' },
+                        content: { type: 'string' },
+                      },
+                      required: ['author', 'content'],
+                    },
+                  },
+                },
+                required: ['author', 'content'],
+              },
+            },
+          },
+          required: ['posts'],
+        },
+      };
+
+      const res = await callSubApi(systemPrompt, userPrompt, weiboToolSpec, true);
+      let items = [];
+      if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.posts)) {
+        items = res.__toolArgs.posts;
+      } else {
+        const raw = String(res || '');
+        const jsonMatch = raw.match(/\[[\s\S]*\]/);
+        if (!jsonMatch) throw new Error('返回内容不是有效的 JSON 数组');
+        items = JSON.parse(jsonMatch[0]);
+      }
 
       if (Array.isArray(items) && items.length) {
         const mapped = items.map((p, idx) => ({
@@ -1076,149 +1325,146 @@
 
   const shadow = host.attachShadow({ mode: 'open' });
 
-  // 内置 5 款写实流体矢量壁纸（支持设置里一键切换或自定义图片）
-  function svgBg(svgStr) {
-    return `url("data:image/svg+xml;utf8,${encodeURIComponent(svgStr.trim())}")`;
+  // 内置 5 款原创安卓写实风景/质感矢量壁纸（采用单引号 + JS DOM 直赋，彻底修复切换失效）
+  function svgBgUrl(svgStr) {
+    return `url('data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr.trim())}')`;
   }
 
   const WALLPAPERS = [
     {
-      id: 'sunset_silk',
-      name: '暮光流丝',
-      preview: 'linear-gradient(135deg, #f3c6a8, #e6b5c4 45%, #1d4a6d 75%, #07192d)',
-      cssBg: svgBg(`
+      id: 'alpine_dawn',
+      name: '晨曦山峦',
+      preview: 'linear-gradient(180deg, #1b2845 0%, #4b6584 42%, #d19c7b 74%, #1f2433 100%)',
+      bgValue: svgBgUrl(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#f5d5be"/>
-              <stop offset="38%" stop-color="#e7b9c7"/>
-              <stop offset="70%" stop-color="#3c6e8f"/>
-              <stop offset="100%" stop-color="#07192b"/>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#141e38"/>
+              <stop offset="40%" stop-color="#354f73"/>
+              <stop offset="70%" stop-color="#c98e74"/>
+              <stop offset="100%" stop-color="#191d2b"/>
             </linearGradient>
-            <linearGradient id="g2" x1="15%" y1="0%" x2="85%" y2="100%">
-              <stop offset="0%" stop-color="#ffd9bd" stop-opacity="0.92"/>
-              <stop offset="52%" stop-color="#efb8c5" stop-opacity="0.72"/>
-              <stop offset="100%" stop-color="#224b6e" stop-opacity="0.95"/>
-            </linearGradient>
-            <linearGradient id="g3" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#04101f"/>
-              <stop offset="55%" stop-color="#0e3656"/>
-              <stop offset="100%" stop-color="#5d8ba8" stop-opacity="0.85"/>
-            </linearGradient>
-            <radialGradient id="glow" cx="76%" cy="22%" r="55%">
-              <stop offset="0%" stop-color="#fff0dc" stop-opacity="0.85"/>
-              <stop offset="100%" stop-color="#f2b8c6" stop-opacity="0"/>
+            <radialGradient id="sun" cx="68%" cy="46%" r="36%">
+              <stop offset="0%" stop-color="#ffe7c2" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#e59d7a" stop-opacity="0"/>
             </radialGradient>
           </defs>
-          <rect width="390" height="844" fill="url(#g1)"/>
-          <ellipse cx="290" cy="180" rx="220" ry="190" fill="url(#glow)"/>
-          <path d="M-40 160 C 90 120, 210 260, 175 470 C 145 640, 20 710, -40 860 L -40 160 Z" fill="url(#g2)"/>
-          <path d="M430 190 C 260 220, 210 410, 140 590 C 85 730, 30 800, -20 860 L 430 860 Z" fill="url(#g3)"/>
-          <path d="M430 340 C 300 390, 260 560, 170 720 C 120 800, 80 840, 40 860 L 430 860 Z" fill="#061627" opacity="0.65"/>
+          <rect width="390" height="844" fill="url(#sky)"/>
+          <circle cx="265" cy="390" r="165" fill="url(#sun)"/>
+          <path d="M0 510 L75 430 L155 478 L255 395 L340 462 L390 432 L390 844 L0 844 Z" fill="#2a344d" opacity="0.88"/>
+          <path d="M0 585 L105 510 L195 555 L305 475 L390 540 L390 844 L0 844 Z" fill="#1d2438"/>
+          <path d="M0 675 L130 618 L255 660 L390 600 L390 844 L0 844 Z" fill="#111624"/>
         </svg>
       `),
     },
     {
-      id: 'midnight_aurora',
-      name: '午夜极光',
-      preview: 'linear-gradient(135deg, #131836, #431670, #12061e)',
-      cssBg: svgBg(`
+      id: 'sky_clouds',
+      name: '晴空微云',
+      preview: 'linear-gradient(180deg, #1d5fa7 0%, #5ca0d3 55%, #b8d8f0 100%)',
+      bgValue: svgBgUrl(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="a1" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#10152e"/>
-              <stop offset="45%" stop-color="#22144b"/>
-              <stop offset="78%" stop-color="#43106c"/>
-              <stop offset="100%" stop-color="#0d0518"/>
+            <linearGradient id="csky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#185296"/>
+              <stop offset="52%" stop-color="#4e91c9"/>
+              <stop offset="100%" stop-color="#bddcf2"/>
             </linearGradient>
-            <radialGradient id="a2" cx="25%" cy="32%" r="60%">
-              <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.48"/>
-              <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+            <radialGradient id="cld" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
             </radialGradient>
-            <radialGradient id="a3" cx="85%" cy="62%" r="55%">
+          </defs>
+          <rect width="390" height="844" fill="url(#csky)"/>
+          <ellipse cx="90" cy="540" rx="190" ry="75" fill="url(#cld)"/>
+          <ellipse cx="290" cy="610" rx="210" ry="85" fill="url(#cld)"/>
+          <ellipse cx="190" cy="740" rx="260" ry="110" fill="url(#cld)"/>
+        </svg>
+      `),
+    },
+    {
+      id: 'neon_rain',
+      name: '霓虹夜雨',
+      preview: 'linear-gradient(180deg, #0d1126 0%, #1d1a46 48%, #3c1854 82%, #0a0b14 100%)',
+      bgValue: svgBgUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="nr" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0b1024"/>
+              <stop offset="55%" stop-color="#1b1842"/>
+              <stop offset="100%" stop-color="#0b0c16"/>
+            </linearGradient>
+            <radialGradient id="p1" cx="24%" cy="34%" r="48%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="p2" cx="80%" cy="66%" r="50%">
               <stop offset="0%" stop-color="#ec4899" stop-opacity="0.34"/>
               <stop offset="100%" stop-color="#ec4899" stop-opacity="0"/>
             </radialGradient>
           </defs>
-          <rect width="390" height="844" fill="url(#a1)"/>
-          <circle cx="95" cy="270" r="240" fill="url(#a2)"/>
-          <circle cx="330" cy="520" r="220" fill="url(#a3)"/>
+          <rect width="390" height="844" fill="url(#nr)"/>
+          <circle cx="95" cy="290" r="200" fill="url(#p1)"/>
+          <circle cx="310" cy="560" r="210" fill="url(#p2)"/>
+          <g stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.2">
+            <line x1="50" y1="80" x2="36" y2="170"/><line x1="145" y1="140" x2="132" y2="230"/>
+            <line x1="255" y1="90" x2="242" y2="185"/><line x1="335" y1="210" x2="322" y2="305"/>
+            <line x1="90" y1="440" x2="76" y2="540"/><line x1="280" y1="470" x2="266" y2="565"/>
+          </g>
         </svg>
       `),
     },
     {
-      id: 'sakura_mist',
-      name: '樱雾晴空',
-      preview: 'linear-gradient(135deg, #fde2eb, #c7defa, #5c7ea8)',
-      cssBg: svgBg(`
+      id: 'forest_mist',
+      name: '静谧森雾',
+      preview: 'linear-gradient(180deg, #132a2e 0%, #244b4c 52%, #0c1c1e 100%)',
+      bgValue: svgBgUrl(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="s1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#fce1ec"/>
-              <stop offset="48%" stop-color="#d8e7fb"/>
-              <stop offset="100%" stop-color="#4e709d"/>
-            </linearGradient>
-            <linearGradient id="s2" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#f9c2d8" stop-opacity="0.7"/>
-              <stop offset="100%" stop-color="#9dbce6" stop-opacity="0.4"/>
+            <linearGradient id="fm" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#102529"/>
+              <stop offset="50%" stop-color="#264e4d"/>
+              <stop offset="100%" stop-color="#0b181a"/>
             </linearGradient>
           </defs>
-          <rect width="390" height="844" fill="url(#s1)"/>
-          <path d="M-30 280 C 110 210, 260 320, 420 220 L 420 860 L -30 860 Z" fill="url(#s2)"/>
-          <path d="M-30 560 C 120 470, 250 610, 420 510 L 420 860 L -30 860 Z" fill="#2c4972" opacity="0.52"/>
+          <rect width="390" height="844" fill="url(#fm)"/>
+          <path d="M0 540 Q 110 490 210 535 T 390 520 L 390 844 L 0 844 Z" fill="#183637" opacity="0.85"/>
+          <path d="M0 640 Q 140 595 260 645 T 390 620 L 390 844 L 0 844 Z" fill="#0e2426"/>
         </svg>
       `),
     },
     {
-      id: 'ocean_glass',
-      name: '深海琉璃',
-      preview: 'linear-gradient(135deg, #0d3b66, #1d7874, #071e22)',
-      cssBg: svgBg(`
+      id: 'slate_minimal',
+      name: '深岩极简',
+      preview: 'linear-gradient(180deg, #1f2430 0%, #2e3442 55%, #12151c 100%)',
+      bgValue: svgBgUrl(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="o1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#0b2948"/>
-              <stop offset="50%" stop-color="#14586a"/>
-              <stop offset="100%" stop-color="#06181f"/>
+            <linearGradient id="sm" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#222733"/>
+              <stop offset="55%" stop-color="#2c3342"/>
+              <stop offset="100%" stop-color="#11141c"/>
             </linearGradient>
           </defs>
-          <rect width="390" height="844" fill="url(#o1)"/>
-          <path d="M-20 120 Q 195 280 410 150 L 410 460 Q 195 340 -20 500 Z" fill="#38bdf8" opacity="0.16"/>
-          <path d="M-20 420 Q 210 560 410 430 L 410 860 L -20 860 Z" fill="#041219" opacity="0.55"/>
-        </svg>
-      `),
-    },
-    {
-      id: 'obsidian_gold',
-      name: '暗夜鎏金',
-      preview: 'linear-gradient(135deg, #1b1b22, #382e24, #0d0d11)',
-      cssBg: svgBg(`
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="b1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#1b1b24"/>
-              <stop offset="55%" stop-color="#28211b"/>
-              <stop offset="100%" stop-color="#0c0c10"/>
-            </linearGradient>
-            <radialGradient id="b2" cx="72%" cy="28%" r="55%">
-              <stop offset="0%" stop-color="#eab308" stop-opacity="0.28"/>
-              <stop offset="100%" stop-color="#eab308" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-          <rect width="390" height="844" fill="url(#b1)"/>
-          <circle cx="280" cy="230" r="230" fill="url(#b2)"/>
-          <path d="M-20 620 C 130 520, 260 660, 410 540 L 410 860 L -20 860 Z" fill="#08080c" opacity="0.72"/>
+          <rect width="390" height="844" fill="url(#sm)"/>
+          <circle cx="310" cy="180" r="180" fill="#ffffff" opacity="0.04"/>
+          <circle cx="70" cy="680" r="210" fill="#ffffff" opacity="0.03"/>
         </svg>
       `),
     },
   ];
 
-  function getHomeWallpaperStyle() {
+  function applyHomeWallpaper(screenEl) {
+    if (!screenEl) return;
     if (state.config.customWallpaper) {
-      return `background-image: linear-gradient(180deg, rgba(10,12,24,0.22), rgba(10,12,24,0.34)), url("${state.config.customWallpaper.replace(/"/g, '\\"')}"); background-size: cover; background-position: center;`;
+      screenEl.style.backgroundImage = `linear-gradient(180deg, rgba(10,12,24,0.24), rgba(10,12,24,0.38)), url('${state.config.customWallpaper.replace(/'/g, "\\'")}')`;
+      screenEl.style.backgroundSize = 'cover';
+      screenEl.style.backgroundPosition = 'center';
+      return;
     }
     const wp = WALLPAPERS.find(w => w.id === state.config.wallpaperPreset) || WALLPAPERS[0];
-    return `background-image: ${wp.cssBg}; background-size: cover; background-position: center;`;
+    screenEl.style.backgroundImage = wp.bgValue;
+    screenEl.style.backgroundSize = 'cover';
+    screenEl.style.backgroundPosition = 'center';
   }
 
   // 高精细度矢量 SVG 图标集（含正版风格微博大眼标、微信双气泡、机械齿轮等）
@@ -1419,84 +1665,61 @@
     .android-screen.light-mode .gesture-pill,
     .android-screen.weibo-light .gesture-pill { background: rgba(0, 0, 0, 0.28); }
 
-    /* ── 写实旗舰主页（参考图1质感） ── */
-    .home-date-row {
+    /* ── 标准现代安卓主页（原创 Material You 风格） ── */
+    .android-hero {
+      padding: 20px 6px 18px;
+      color: #fff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+    .android-clock {
+      font-size: 56px;
+      font-weight: 300;
+      letter-spacing: -1.5px;
+      line-height: 1;
+    }
+    .android-date {
+      margin-top: 8px;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.92);
+    }
+    .android-meta-bar {
+      margin: 0 0 22px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(18px);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 4px 2px 12px;
+      gap: 8px;
       color: #fff;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+      font-size: 12px;
+      cursor: pointer;
     }
-    .home-date-big { font-size: 19px; font-weight: 600; letter-spacing: 0.4px; }
-    .home-period-badge {
-      font-size: 11.5px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(12px);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-
-    .widget-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .w-card-dark {
-      border-radius: 22px;
-      padding: 14px;
-      background: rgba(30, 24, 42, 0.56);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(18px);
-      color: #fff;
+    .android-meta-left {
       display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 124px;
-      position: relative;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      white-space: nowrap;
       overflow: hidden;
-      cursor: pointer;
+      text-overflow: ellipsis;
     }
-    .w-card-dark::after {
-      content: '';
-      position: absolute;
-      right: -22px;
-      top: -12px;
-      width: 88px;
-      height: 88px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      pointer-events: none;
+    .android-meta-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.26);
+      font-size: 11px;
+      flex-shrink: 0;
     }
-    .w-label { font-size: 10px; letter-spacing: 1.2px; opacity: 0.72; text-transform: uppercase; }
-    .w-clock { font-size: 36px; font-weight: 300; letter-spacing: -1px; line-height: 1.05; margin: 6px 0 4px; }
-    .w-sub { font-size: 11.5px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .w-card-light {
-      border-radius: 22px;
-      padding: 14px;
-      background: rgba(255, 255, 255, 0.76);
-      border: 1px solid rgba(255, 255, 255, 0.55);
-      backdrop-filter: blur(18px);
-      color: #1f2430;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 124px;
-      cursor: pointer;
-    }
-    .w-num { font-size: 34px; font-weight: 600; line-height: 1; color: #181c28; margin: 6px 0 4px; }
-    .w-num span { font-size: 13px; font-weight: 400; color: #525866; margin-left: 2px; }
-    .w-light-sub { font-size: 11px; color: #525866; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .app-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 18px 8px;
-      padding: 2px 0;
+      gap: 20px 8px;
+      padding: 4px 0;
     }
     .app-tile {
       display: flex;
@@ -1512,11 +1735,11 @@
     .app-icon {
       width: 54px;
       height: 54px;
-      border-radius: 14px;
+      border-radius: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32);
       transition: transform 0.16s ease;
       position: relative;
       overflow: hidden;
@@ -1530,38 +1753,29 @@
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
       white-space: nowrap;
     }
-
-    /* 写实动态日历图标 */
-    .ic-cal-dyn {
-      background: #ffffff;
-      flex-direction: column;
-      justify-content: center;
-      gap: 0;
-    }
+    .ic-cal-dyn { background: #ffffff; flex-direction: column; justify-content: center; }
     .ic-cal-wk { font-size: 9.5px; font-weight: 700; color: #e11d48; line-height: 1.1; }
-    .ic-cal-day { font-size: 26px; font-weight: 600; color: #18181b; line-height: 1.05; margin-top: 1px; }
-
+    .ic-cal-day { font-size: 25px; font-weight: 600; color: #18181b; line-height: 1.05; margin-top: 1px; }
     .ic-char { background: linear-gradient(145deg, #f43f8e, #db2777); }
     .ic-table { background: linear-gradient(145deg, #6366f1, #4338ca); }
     .ic-chat { background: linear-gradient(145deg, #1ad46f, #06ad56); }
     .ic-weibo { background: linear-gradient(145deg, #fde047, #facc15); }
     .ic-set { background: linear-gradient(145deg, #e2e8f0, #94a3b8); }
 
-    /* 底部毛玻璃 Dock 栏 */
     .home-spacer { flex: 1; }
     .home-dock {
       margin-top: 10px;
       padding: 10px 14px;
       border-radius: 26px;
-      background: rgba(255, 255, 255, 0.22);
-      border: 1px solid rgba(255, 255, 255, 0.26);
+      background: rgba(15, 20, 32, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       backdrop-filter: blur(20px);
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       align-items: center;
     }
-    .home-dock .app-icon { width: 50px; height: 50px; border-radius: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.22); }
+    .home-dock .app-icon { width: 48px; height: 48px; border-radius: 14px; }
 
     /* ── 通用暗色 App（日历/人物/课程/设置） ── */
     .app-header {
@@ -1918,6 +2132,13 @@
       color: #FFFFFF; font-size: 13.5px; font-weight: 500; white-space: nowrap; flex-shrink: 0; cursor: pointer;
     }
     .wx-send-btn:disabled { background: #A7E3C3; cursor: not-allowed; }
+    .wx-ai-btn {
+      height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid #07C160;
+      background: #E8F8EE; color: #06AD56; font-size: 12.5px; font-weight: 600;
+      white-space: nowrap; flex-shrink: 0; cursor: pointer;
+    }
+    .wx-ai-btn:hover { background: #D7F3E2; }
+    .wx-ai-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .wx-tabbar {
       height: 52px; flex-shrink: 0; background: #F7F7F7; border-top: 1px solid #E2E2E2;
       display: grid; grid-template-columns: repeat(2, 1fr);
@@ -2137,26 +2358,21 @@
   function renderHome(parsed) {
     const world = state.statData?.世界 || {};
     const period = getCurrentPeriod(parsed);
-    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`] || '普通授课日';
-    const totalChars = FIXED_CHAR_NAMES.length + getOtherCharNames().length;
+    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`];
 
     return `
-      <div class="home-date-row">
-        <div class="home-date-big">${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)}</div>
-        <span class="home-period-badge">${esc(period)}</span>
+      <div class="android-hero">
+        <div class="android-clock">${esc(parsed.timeStr)}</div>
+        <div class="android-date">${parsed.year}年${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)} · ${esc(period)}</div>
       </div>
 
-      <div class="widget-grid">
-        <div class="w-card-dark" data-open-app="calendar">
-          <div class="w-label">${esc(world.游戏模式 || '自由模式')}</div>
-          <div class="w-clock">${esc(parsed.timeStr)}</div>
-          <div class="w-sub">${esc(world.当前章节 || '第1章')} · ${esc(world.当前地点 || '图书馆')}</div>
+      <div class="android-meta-bar" data-open-app="calendar" title="点击查看学园日历">
+        <div class="android-meta-left">
+          <span>${esc(world.当前地点 || '图书馆')}</span>
+          <span style="opacity:0.5;">|</span>
+          <span>${esc(eventToday || world.当前章节 || '第1章')}</span>
         </div>
-        <div class="w-card-light" data-open-app="characters">
-          <div class="w-label" style="color:#6b7280;">已建档角色</div>
-          <div class="w-num">${totalChars}<span>人</span></div>
-          <div class="w-light-sub">${esc(eventToday)} ›</div>
-        </div>
+        <span class="android-meta-pill">${esc(world.游戏模式 || '自由模式')}</span>
       </div>
 
       <div class="app-grid">
@@ -2175,13 +2391,13 @@
           <div class="app-icon ic-table">${ICONS.timetable}</div>
           <span class="app-name">课程表</span>
         </button>
-        <button class="app-tile" data-open-app="weibo">
-          <div class="app-icon ic-weibo">${ICONS.weibo}</div>
-          <span class="app-name">微博</span>
-        </button>
         <button class="app-tile" data-open-app="chat">
           <div class="app-icon ic-chat">${ICONS.wechat}</div>
           <span class="app-name">微信</span>
+        </button>
+        <button class="app-tile" data-open-app="weibo">
+          <div class="app-icon ic-weibo">${ICONS.weibo}</div>
+          <span class="app-name">微博</span>
         </button>
         <button class="app-tile" data-open-app="settings">
           <div class="app-icon ic-set">${ICONS.settings}</div>
@@ -2561,9 +2777,10 @@
           ${state.chatSyncStatus ? `<div class="wx-sync-tip">${esc(state.chatSyncStatus)}</div>` : ''}
           ${drawerHtml}
           <div class="wx-input-bar">
-            <button class="wx-icon-btn" data-wx-toggle-stk="1" title="表情包" style="color:${state.chatStickerOpen ? '#07C160' : '#444'};">${ICONS.smile}</button>
-            <input id="st-chat-input" class="wx-input" placeholder="输入消息..." ${state.chatSending ? 'disabled' : ''}>
+            <button class="wx-icon-btn" data-wx-toggle-stk="1" title="表情包（直接发送不耗API）" style="color:${state.chatStickerOpen ? '#07C160' : '#444'};">${ICONS.smile}</button>
+            <input id="st-chat-input" class="wx-input" placeholder="输入消息（回车仅发送）..." ${state.chatSending ? 'disabled' : ''}>
             <button class="wx-send-btn" data-send-chat="${esc(session.id)}" ${state.chatSending ? 'disabled' : ''}>发送</button>
+            <button class="wx-ai-btn" data-trigger-ai="${esc(session.id)}" title="让角色思考并回复" ${state.chatSending ? 'disabled' : ''}>${state.chatSending ? '思考中' : 'AI回复'}</button>
           </div>
         </div>`;
     }
@@ -2811,33 +3028,38 @@
 
     return `
       <div class="wb-app">
-        <div class="wb-topbar">
+        <div class="wb-topbar" style="border-bottom:1px solid #F0F0F0;">
           <button class="wb-top-btn" data-open-app="home" title="返回主页">${ICONS.back}</button>
-          <span class="wb-logo-txt">微博</span>
-          <div class="wb-search-pill">
-            ${ICONS.search}
-            <input id="st-wb-search" class="wb-search-input" value="${esc(state.weiboSearch)}" placeholder="大家都在搜：#${esc(eventToday)}#">
-          </div>
-          <button class="wb-top-btn ${state.weiboLoading ? 'wb-spinning' : ''}" data-wb-gen="1" title="刷一刷生成新微博" ${state.weiboLoading ? 'disabled' : ''}>${ICONS.refresh}</button>
+          ${
+            state.weiboBottomTab === 'home'
+              ? `<div style="flex:1;display:flex;justify-content:center;gap:20px;">
+                  <button class="wb-subtab ${state.weiboTab === 'follow' ? 'active' : ''}" style="padding:6px 2px;" data-wb-tab="follow">关注</button>
+                  <button class="wb-subtab ${state.weiboTab === 'recommend' ? 'active' : ''}" style="padding:6px 2px;" data-wb-tab="recommend">发现</button>
+                  <button class="wb-subtab ${state.weiboTab === 'hot' ? 'active' : ''}" style="padding:6px 2px;" data-wb-tab="hot">热榜</button>
+                </div>`
+              : `<div style="flex:1;text-align:center;font-size:15px;font-weight:700;color:#222;">${state.weiboBottomTab === 'msg' ? '互动消息' : '我的主页'}</div>`
+          }
+          <button class="wb-top-btn ${state.weiboLoading ? 'wb-spinning' : ''}" data-wb-gen="1" title="刷一刷生成动态" ${state.weiboLoading ? 'disabled' : ''}>${ICONS.refresh}</button>
+          <button class="wb-top-btn" style="background:#FF8200;color:#fff;width:26px;height:26px;font-size:17px;line-height:26px;" data-wb-compose="1" title="写微博">+</button>
         </div>
 
         ${
-          state.weiboBottomTab === 'home'
-            ? `<div class="wb-subtabs">
-                <button class="wb-subtab ${state.weiboTab === 'follow' ? 'active' : ''}" data-wb-tab="follow">关注</button>
-                <button class="wb-subtab ${state.weiboTab === 'recommend' ? 'active' : ''}" data-wb-tab="recommend">推荐</button>
-                <button class="wb-subtab ${state.weiboTab === 'hot' ? 'active' : ''}" data-wb-tab="hot">热搜</button>
+          state.weiboBottomTab === 'home' && state.weiboTab !== 'hot'
+            ? `<div style="background:#FFFFFF;padding:6px 12px 8px;border-bottom:1px solid #EFEFEF;flex-shrink:0;">
+                <div class="wb-search-pill">
+                  ${ICONS.search}
+                  <input id="st-wb-search" class="wb-search-input" value="${esc(state.weiboSearch)}" placeholder="搜索校园微博 / #${esc(eventToday)}#">
+                </div>
               </div>`
             : ''
         }
 
         ${mainHtml}
 
-        <div class="wb-bottombar">
+        <div class="wb-bottombar" style="grid-template-columns:repeat(3,1fr);">
           <button class="wb-nav-item ${state.weiboBottomTab === 'home' ? 'active' : ''}" data-wb-bottom="home">${ICONS.wbHome}<span>首页</span></button>
           <button class="wb-nav-item ${state.weiboBottomTab === 'msg' ? 'active' : ''}" data-wb-bottom="msg">${ICONS.wbMsg}<span>消息</span></button>
-          <button class="wb-plus-btn" data-wb-compose="1" title="发微博">+</button>
-          <button class="wb-nav-item ${state.weiboBottomTab === 'me' ? 'active' : ''}" data-wb-bottom="me">${ICONS.wbMe}<span>我</span></button>
+          <button class="wb-nav-item ${state.weiboBottomTab === 'me' ? 'active' : ''}" data-wb-bottom="me">${ICONS.wbMe}<span>我的</span></button>
         </div>
         ${composeModal}
       </div>`;
@@ -2938,6 +3160,58 @@
             <input id="cfg-autosave" type="checkbox" ${cfg.autoSaveLorebook ? 'checked' : ''} style="accent-color:#07C160;">
             <span>通讯消息自动按时间戳保存到角色主世界书</span>
           </label>
+
+          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;">
+            <input id="cfg-toolcall" type="checkbox" ${cfg.useToolCalling ? 'checked' : ''} style="accent-color:#07C160;">
+            <span>副 API 启用工具调用 (Function Calling 结构化输出)</span>
+          </label>
+
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#ffdf85;">
+              <input id="cfg-use-preset" type="checkbox" ${cfg.useTavernPreset ? 'checked' : ''} style="accent-color:#07C160;">
+              <span>读取酒馆预设栏条目（自动附加到私聊与微博提示词）</span>
+            </label>
+
+            <div class="input-row" style="margin-top:8px;">
+              <select id="cfg-preset-select" class="text-input" style="padding:7px 8px;">
+                <option value="in_use" ${(cfg.tavernPresetName || 'in_use') === 'in_use' ? 'selected' : ''}>当前酒馆启用中的预设</option>
+                ${state.presetNames
+                  .map(n => `<option value="${esc(n)}" ${cfg.tavernPresetName === n ? 'selected' : ''}>${esc(n)}</option>`)
+                  .join('')}
+              </select>
+              <button class="btn-sm" data-load-presets="1">读取预设</button>
+            </div>
+
+            ${state.presetLoadStatus ? `<div style="margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">${esc(state.presetLoadStatus)}</div>` : ''}
+
+            ${
+              state.presetEntries.length
+                ? `<div style="margin-top:8px;max-height:148px;overflow-y:auto;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.1);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px;color:rgba(255,255,255,0.65);">
+                      <span>勾选要注入的预设条目（已选 ${(cfg.selectedPresetPromptIds || []).length}/${state.presetEntries.length}）</span>
+                      <span style="display:flex;gap:6px;">
+                        <button class="btn-sm" style="padding:2px 6px;font-size:10.5px;" data-preset-all="1">全选启用</button>
+                        <button class="btn-sm" style="padding:2px 6px;font-size:10.5px;" data-preset-none="1">清空</button>
+                      </span>
+                    </div>
+                    ${state.presetEntries
+                      .map(p => {
+                        const checked = (cfg.selectedPresetPromptIds || []).includes(p.id);
+                        return `
+                          <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;padding:3px 0;cursor:pointer;">
+                            <input type="checkbox" class="cfg-preset-item" value="${esc(p.id)}" ${checked ? 'checked' : ''} style="accent-color:#07C160;">
+                            <span style="color:#ffdf85;font-size:10px;">[${esc(p.role)}]</span>
+                            <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</span>
+                          </label>`;
+                      })
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </div>
+
+          <label class="field-label" style="margin-top:12px;">自定义补充系统提示词（可选，追加到聊天与微博 System Prompt 末尾）</label>
+          <textarea id="cfg-custom-sys" class="text-input" rows="3" style="resize:vertical;font-family:inherit;" placeholder="例如：文风要求、语气偏好或角色口癖补充...">${esc(cfg.customSystemPrompt || '')}</textarea>
 
           <div style="display:flex;gap:8px;margin-top:14px;">
             <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-save="1">保存配置</button>
@@ -3150,11 +3424,9 @@
     const isWeibo = state.activeApp === 'weibo';
     const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : '';
     const bodyCls = isHome ? 'home-mode' : isWechat || isWeibo ? 'full-app-mode' : '';
-    const screenStyle = isHome ? getHomeWallpaperStyle() : '';
-
     rootEl.innerHTML = `
       <div id="st-phone-win" class="phone-window">
-        <div class="android-screen ${screenCls}" style="${screenStyle}">
+        <div id="st-android-screen" class="android-screen ${screenCls}">
           <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动窗口">
             <span>${esc(parsed.timeStr)}</span>
             <div class="sys-drag-pill"></div>
@@ -3175,6 +3447,8 @@
 
     const winEl = shadow.getElementById('st-phone-win');
     const barEl = shadow.getElementById('st-sys-bar');
+    const screenEl = shadow.getElementById('st-android-screen');
+    if (isHome) applyHomeWallpaper(screenEl);
     applyElementPos(winEl, 'winX', 'winY', (vw, w) => Math.round((vw - w) / 2), (vh, h) => Math.round((vh - h) / 2));
     makeDraggable(barEl, winEl, 'winX', 'winY');
 
@@ -3186,7 +3460,7 @@
       wxInput.addEventListener('keydown', async e => {
         if (e.key === 'Enter' && !e.shiftKey && !state.chatSending) {
           e.preventDefault();
-          if (wxInput.value.trim() && state.activeChatId) await sendChatMessage(state.activeChatId, wxInput.value);
+          if (wxInput.value.trim() && state.activeChatId) queueChatMessage(state.activeChatId, wxInput.value);
         }
       });
     }
@@ -3249,7 +3523,7 @@
 
   shadow.addEventListener('click', async e => {
     const target = e.target.closest(
-      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-cfg-save],[data-cfg-test]'
+      '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-char-group],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-send-sticker],[data-open-stickers-cfg],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test]'
     );
 
     if (!target) {
@@ -3316,7 +3590,7 @@
     if (target.dataset.wxToggleStk) { state.chatStickerOpen = !state.chatStickerOpen; render(); return; }
     if (target.dataset.sendSticker) {
       const stk = state.stickers.find(s => s.id === target.dataset.sendSticker);
-      if (stk && state.activeChatId) await sendChatMessage(state.activeChatId, '', stk);
+      if (stk && state.activeChatId) queueChatMessage(state.activeChatId, '', stk);
       return;
     }
     if (target.dataset.chatOpen !== undefined) {
@@ -3350,7 +3624,11 @@
     }
     if (target.dataset.sendChat) {
       const input = shadow.getElementById('st-chat-input');
-      if (input?.value.trim()) await sendChatMessage(target.dataset.sendChat, input.value);
+      if (input?.value.trim()) queueChatMessage(target.dataset.sendChat, input.value);
+      return;
+    }
+    if (target.dataset.triggerAi) {
+      await triggerAiReply(target.dataset.triggerAi);
       return;
     }
 
@@ -3410,7 +3688,36 @@
     }
 
     // 设置：外观 / 表情包 / API
-    if (target.dataset.setTab) { state.settingsTab = target.dataset.setTab; state.apiTestStatus = ''; render(); return; }
+    if (target.dataset.setTab) {
+      state.settingsTab = target.dataset.setTab;
+      state.apiTestStatus = '';
+      if (state.settingsTab === 'api' && !state.presetEntries.length) {
+        await refreshTavernPresets(state.config.tavernPresetName || 'in_use');
+      }
+      render();
+      return;
+    }
+    if (target.dataset.loadPresets) {
+      const selName = shadow.getElementById('cfg-preset-select')?.value || 'in_use';
+      state.config.tavernPresetName = selName;
+      state.config.selectedPresetPromptIds = [];
+      await refreshTavernPresets(selName);
+      saveJSON(STORAGE_KEY_CFG, state.config);
+      render();
+      return;
+    }
+    if (target.dataset.presetAll) {
+      state.config.selectedPresetPromptIds = state.presetEntries.filter(p => p.enabled).map(p => p.id);
+      saveJSON(STORAGE_KEY_CFG, state.config);
+      render();
+      return;
+    }
+    if (target.dataset.presetNone) {
+      state.config.selectedPresetPromptIds = [];
+      saveJSON(STORAGE_KEY_CFG, state.config);
+      render();
+      return;
+    }
     if (target.dataset.setWp) {
       state.config.wallpaperPreset = target.dataset.setWp;
       state.config.customWallpaper = '';
@@ -3458,6 +3765,13 @@
         acuIndexEntryName: shadow.getElementById('cfg-acu-entry')?.value.trim() || 'TavernDB-ACU-CustomExport-纪要索引',
         acuIndexCount: Math.max(0, Math.min(10, Number(shadow.getElementById('cfg-acu-count')?.value ?? 3))),
         acuUseSubApiIndex: Boolean(shadow.getElementById('cfg-acu-subapi')?.checked),
+        useToolCalling: Boolean(shadow.getElementById('cfg-toolcall')?.checked),
+        customSystemPrompt: shadow.getElementById('cfg-custom-sys')?.value || '',
+        useTavernPreset: Boolean(shadow.getElementById('cfg-use-preset')?.checked),
+        tavernPresetName: shadow.getElementById('cfg-preset-select')?.value || state.config.tavernPresetName || 'in_use',
+        selectedPresetPromptIds: state.presetEntries.length
+          ? Array.from(shadow.querySelectorAll('.cfg-preset-item:checked')).map(el => el.value)
+          : (state.config.selectedPresetPromptIds || []),
       });
       saveJSON(STORAGE_KEY_CFG, state.config);
       state.apiTestStatus = '✓ 配置已保存到本地';
