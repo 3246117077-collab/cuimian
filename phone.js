@@ -225,6 +225,7 @@
     useTavernPreset: false,
     tavernPresetName: 'in_use',
     selectedPresetPromptIds: [],
+    enableProactiveMsg: false,
     appOrder: [...DEFAULT_APP_ORDER],
   };
 
@@ -236,6 +237,7 @@
       members: [name],
       bio: '',
       messages: [],
+      unread: 0,
       hiddenInChatList: false,
     })),
   };
@@ -254,6 +256,22 @@
         comments: [
           { author: '糖分补给站', content: '竟然抢到了限量布丁，羡慕哭了！' },
           { author: '富川紫云', content: '萤火你走路看着点路，别边走边吃又撞到人。' },
+        ],
+      },
+      {
+        id: 'wb_init_th_1',
+        board: 'treehole',
+        isAnonymous: true,
+        author: '匿名同学 #2048',
+        tag: '校园匿名树洞',
+        time: '18:12',
+        content: '树洞问一下，刚才在图书馆二楼靠窗那排是不是出什么事了？路过的时候看到平时超严肃的学姐眼神有点呆呆的，叫了两声才回过神，脸还红得离谱……是发烧了吗还是在聊什么秘密？',
+        likes: 61,
+        reposts: 4,
+        liked: false,
+        comments: [
+          { author: '匿名同学 #7731', content: '我也看到了！！而且旁边好像还坐着个男生，气氛怪怪的' },
+          { author: '匿名同学 #0915', content: '不会吧，高岭之花居然也会发呆？蹲一个后续瓜' },
         ],
       },
       {
@@ -384,6 +402,11 @@
     modelFetchStatus: '',
     config: Object.assign({}, defaultConfig, loadJSON(STORAGE_KEY_CFG, {})),
     apiTestStatus: '',
+    proactiveInitialized: false,
+    lastProactiveWorldKey: '',
+    proactiveBusy: false,
+    lastProactiveAt: 0,
+    proactiveTypingId: null,
   };
 
   // ==================== 2.5 PC 输入焦点护盾（Focus Lock Shield）状态 ====================
@@ -1095,6 +1118,29 @@
     return chosen.map(e => ({ role: e.role, content: sanitizePromptText(e.content) })).filter(m => m.content);
   }
 
+  function getTavernRequestHeaders() {
+    try {
+      const ctx = parentWin.SillyTavern?.getContext?.() || window.SillyTavern?.getContext?.();
+      if (ctx && typeof ctx.getRequestHeaders === 'function') {
+        return Object.assign({ 'Content-Type': 'application/json' }, ctx.getRequestHeaders());
+      }
+    } catch {}
+    try {
+      if (typeof parentWin.getRequestHeaders === 'function') {
+        return Object.assign({ 'Content-Type': 'application/json' }, parentWin.getRequestHeaders());
+      }
+    } catch {}
+    return { 'Content-Type': 'application/json' };
+  }
+
+  function parseModelListPayload(data) {
+    let list = [];
+    if (Array.isArray(data?.data)) list = data.data.map(m => String(m?.id || m?.name || '').trim());
+    else if (Array.isArray(data?.models)) list = data.models.map(m => String(m?.id || m?.name || '').replace(/^models\//, '').trim());
+    else if (Array.isArray(data)) list = data.map(m => (typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').trim()));
+    return Array.from(new Set(list.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  }
+
   async function fetchSubApiModels(baseUrlInput, apiKeyInput) {
     const rawUrl = String(baseUrlInput || '').trim();
     const rawKey = String(apiKeyInput || '').trim();
@@ -1103,11 +1149,45 @@
       render();
       return;
     }
-    state.modelFetchStatus = '正在读取模型列表...';
+    state.modelFetchStatus = '正在经酒馆后端读取模型列表...';
     render();
+    const cleanBase = rawUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '').replace(/\/models$/i, '');
+    let stErr = '';
+
+    // 1. 优先经过酒馆服务端转发读取模型列表，规避浏览器跨域 (CORS)
     try {
-      const cleanBase = rawUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '');
-      const modelsUrl = cleanBase.endsWith('/models') ? cleanBase : cleanBase + '/models';
+      const stResp = await parentWin.fetch('/api/backends/chat-completions/status', {
+        method: 'POST',
+        headers: getTavernRequestHeaders(),
+        body: JSON.stringify({
+          chat_completion_source: 'custom',
+          custom_url: cleanBase,
+          reverse_proxy: cleanBase,
+          api_key_custom: rawKey,
+          proxy_password: rawKey,
+          custom_model_id: state.config.model || '',
+        }),
+      });
+      if (stResp.ok) {
+        const data = await stResp.json().catch(() => null);
+        const unique = parseModelListPayload(data);
+        if (unique.length) {
+          state.fetchedModels = unique;
+          if (!state.config.model) state.config.model = unique[0];
+          state.modelFetchStatus = `已通过酒馆读取 ${unique.length} 个模型，可在下方下拉框选择`;
+          render();
+          return;
+        }
+      } else {
+        stErr = `酒馆转发 HTTP ${stResp.status}`;
+      }
+    } catch (e) {
+      stErr = e?.message || '酒馆转发失败';
+    }
+
+    // 2. 回退直接请求 /models
+    try {
+      const modelsUrl = cleanBase + '/models';
       const headers = rawKey ? { Authorization: `Bearer ${rawKey}` } : {};
       const resp = await fetch(modelsUrl, { method: 'GET', headers });
       if (!resp.ok) {
@@ -1115,17 +1195,13 @@
         throw new Error(`HTTP ${resp.status} ${errText.slice(0, 100)}`);
       }
       const data = await resp.json();
-      let list = [];
-      if (Array.isArray(data?.data)) list = data.data.map(m => String(m?.id || m?.name || '').trim());
-      else if (Array.isArray(data?.models)) list = data.models.map(m => String(m?.id || m?.name || '').replace(/^models\//, '').trim());
-      else if (Array.isArray(data)) list = data.map(m => (typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').trim()));
-      const unique = Array.from(new Set(list.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      const unique = parseModelListPayload(data);
       if (!unique.length) throw new Error('接口未返回可用模型列表');
       state.fetchedModels = unique;
       if (!state.config.model) state.config.model = unique[0];
       state.modelFetchStatus = `已读取 ${unique.length} 个模型，可在下方下拉框选择`;
     } catch (e) {
-      state.modelFetchStatus = '读取失败：' + e.message;
+      state.modelFetchStatus = `读取失败：${e.message}${stErr ? `（${stErr}）` : ''}`;
     }
     render();
   }
@@ -1150,22 +1226,112 @@
     return null;
   }
 
+  function extractSubApiCompletion(data, allowTool) {
+    if (!data || typeof data !== 'object') return null;
+    const msg = data?.choices?.[0]?.message;
+    if (allowTool && msg) {
+      const argsStr = msg?.tool_calls?.[0]?.function?.arguments || msg?.function_call?.arguments;
+      if (argsStr) {
+        const parsedArgs = typeof argsStr === 'string' ? tryParseJsonSafe(argsStr) : argsStr;
+        if (parsedArgs && typeof parsedArgs === 'object') return { __toolArgs: parsedArgs };
+      }
+    }
+    const rawContent = msg?.content ?? data?.choices?.[0]?.text ?? data?.content ?? '';
+    const text = stripAiNoise(typeof rawContent === 'string' ? rawContent : '');
+    return text || null;
+  }
+
   async function callSubApi(systemPrompt, userPrompt, toolSpec = null, usePreset = false) {
     const { apiBaseUrl, apiKey, model, temperature, useToolCalling, customSystemPrompt } = state.config;
     const finalSystem = customSystemPrompt && customSystemPrompt.trim()
       ? `${systemPrompt}\n\n${customSystemPrompt.trim()}`
       : systemPrompt;
+    const presetMsgs = usePreset ? await buildSelectedPresetMessages() : [];
+    const messages = [
+      ...presetMsgs,
+      { role: 'system', content: sanitizePromptText(finalSystem) },
+      { role: 'user', content: sanitizePromptText(userPrompt) },
+    ];
+    const tempVal = Number(temperature) || 0.85;
 
     if (apiBaseUrl && apiKey && model) {
       const cleanBase = apiBaseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '');
-      const endpoint = cleanBase + '/chat/completions';
-      const presetMsgs = usePreset ? await buildSelectedPresetMessages() : [];
-      const baseBody = {
+      const stBasePayload = {
+        chat_completion_source: 'custom',
+        custom_url: cleanBase,
+        reverse_proxy: cleanBase,
+        api_key_custom: apiKey,
+        proxy_password: apiKey,
         model,
-        temperature: Number(temperature) || 0.85,
-        messages: [...presetMsgs, { role: 'system', content: finalSystem }, { role: 'user', content: userPrompt }],
+        temperature: tempVal,
+        stream: false,
+        messages,
       };
+      let stProxyErr = '';
 
+      // 方案 1（首选）：通过酒馆后端 /api/backends/chat-completions/generate 转发
+      try {
+        const stHeaders = getTavernRequestHeaders();
+        if (useToolCalling && toolSpec) {
+          try {
+            const stToolResp = await parentWin.fetch('/api/backends/chat-completions/generate', {
+              method: 'POST',
+              headers: stHeaders,
+              body: JSON.stringify(Object.assign({}, stBasePayload, {
+                tools: [{ type: 'function', function: toolSpec }],
+                tool_choice: { type: 'function', function: { name: toolSpec.name } },
+              })),
+            });
+            if (stToolResp.ok) {
+              const parsed = extractSubApiCompletion(await stToolResp.json().catch(() => null), true);
+              if (parsed) return parsed;
+            }
+          } catch (toolErr) {
+            console.warn('[AndroidPhone] 酒馆转发工具调用回退普通模式:', toolErr);
+          }
+        }
+
+        const stResp = await parentWin.fetch('/api/backends/chat-completions/generate', {
+          method: 'POST',
+          headers: stHeaders,
+          body: JSON.stringify(stBasePayload),
+        });
+        if (stResp.ok) {
+          const parsed = extractSubApiCompletion(await stResp.json().catch(() => null), false);
+          if (parsed) return parsed;
+          stProxyErr = '酒馆转发返回空内容';
+        } else {
+          const errTxt = await stResp.text().catch(() => '');
+          stProxyErr = `酒馆转发 HTTP ${stResp.status}: ${errTxt.slice(0, 120)}`;
+        }
+      } catch (err) {
+        stProxyErr = err?.message || '酒馆后端转发异常';
+        console.warn('[AndroidPhone] 酒馆后端转发失败，尝试回退:', err);
+      }
+
+      // 方案 2（次选）：通过酒馆助手 generateRaw 的 custom_api 通道发送
+      if (typeof generateRaw === 'function') {
+        try {
+          const rawRes = await generateRaw({
+            ordered_prompts: messages,
+            custom_api: {
+              apiurl: cleanBase,
+              key: apiKey,
+              model,
+              source: 'openai',
+              temperature: tempVal,
+            },
+          });
+          const cleaned = stripAiNoise(rawRes);
+          if (cleaned) return cleaned;
+        } catch (err) {
+          console.warn('[AndroidPhone] generateRaw custom_api 回退直连:', err);
+        }
+      }
+
+      // 方案 3（兜底）：浏览器直连副 API
+      const endpoint = cleanBase + '/chat/completions';
+      const baseBody = { model, temperature: tempVal, messages };
       if (useToolCalling && toolSpec) {
         try {
           const resp = await fetch(endpoint, {
@@ -1177,18 +1343,10 @@
             })),
           });
           if (resp.ok) {
-            const data = await resp.json();
-            const msg = data?.choices?.[0]?.message;
-            const argsStr = msg?.tool_calls?.[0]?.function?.arguments || msg?.function_call?.arguments;
-            if (argsStr) {
-              const parsedArgs = typeof argsStr === 'string' ? tryParseJsonSafe(argsStr) : argsStr;
-              if (parsedArgs && typeof parsedArgs === 'object') return { __toolArgs: parsedArgs };
-            }
-            if (msg?.content) return stripAiNoise(msg.content);
+            const parsed = extractSubApiCompletion(await resp.json().catch(() => null), true);
+            if (parsed) return parsed;
           }
-        } catch (err) {
-          console.warn('[AndroidPhone] 工具调用回退普通对话模式:', err);
-        }
+        } catch {}
       }
 
       const resp = await fetch(endpoint, {
@@ -1198,23 +1356,15 @@
       });
       if (!resp.ok) {
         const errText = await resp.text().catch(() => '');
-        throw new Error(`副API HTTP ${resp.status}: ${errText.slice(0, 160)}`);
+        throw new Error(`副API HTTP ${resp.status}: ${errText.slice(0, 140)}${stProxyErr ? `（${stProxyErr}）` : ''}`);
       }
-      const data = await resp.json();
-      const text = stripAiNoise(data?.choices?.[0]?.message?.content);
-      if (!text) throw new Error('副API 返回内容为空');
-      return text;
+      const parsed = extractSubApiCompletion(await resp.json().catch(() => null), false);
+      if (!parsed) throw new Error('副API 返回内容为空');
+      return parsed;
     }
 
     if (typeof generateRaw === 'function') {
-      const presetMsgs = usePreset ? await buildSelectedPresetMessages() : [];
-      const res = await generateRaw({
-        ordered_prompts: [
-          ...presetMsgs,
-          { role: 'system', content: sanitizePromptText(finalSystem) },
-          { role: 'user', content: sanitizePromptText(userPrompt) },
-        ],
-      });
+      const res = await generateRaw({ ordered_prompts: messages });
       return String(res || '').trim();
     }
 
@@ -1627,10 +1777,14 @@
         .join('\n');
       const existingCmts = (post.comments || []).slice(-8).map(c => `${c.author}：${c.content}`).join('\n');
 
-      const systemPrompt =
-        triggerType === 'post'
-          ? `你是校园微博互动生成器。主角（我）刚发了一条微博，请结合剧情、角色好感度/催眠状态与世界书人设生成 2~4 条自然真实的评论（优先由世界书角色评论，校友用自然网名）。严格输出合法 JSON 对象：{"addLikes": 5, "comments": [{"author": "...", "content": "..."}]}`
-          : `你是校园微博评论回复生成器。主角（我）刚在「${post.author}」的微博下评论，请生成 1~3 条自然真实的后续回复（优先由原博作者及相关世界书角色回复）。严格输出合法 JSON 对象：{"addLikes": 1, "comments": [{"author": "...", "content": "..."}]}`;
+      const isTreeholePost = post.board === 'treehole';
+      const systemPrompt = isTreeholePost
+        ? (triggerType === 'post'
+            ? `你是「校园匿名树洞」吃瓜评论生成器。有人刚在校园匿名墙发了一条新树洞，请结合近期剧情与世界书背景，生成 2~4 条普通同学的匿名吃瓜回复（作者名用「匿名同学 #xxxx」或匿名马甲）。严格输出合法 JSON 对象：{"addLikes": 6, "comments": [{"author": "...", "content": "..."}]}`
+            : `你是「校园匿名树洞」评论区续写生成器。有匿名用户在树洞下留言了，请生成 1~3 条其他匿名同学（或原匿名楼主）的自然吃瓜接力回复。严格输出合法 JSON 对象：{"addLikes": 2, "comments": [{"author": "...", "content": "..."}]}`)
+        : (triggerType === 'post'
+            ? `你是校园微博互动生成器。主角（我）刚发了一条微博，请结合剧情、角色好感度/催眠状态与世界书人设生成 2~4 条自然真实的评论（优先由世界书角色评论，校友用自然网名）。严格输出合法 JSON 对象：{"addLikes": 5, "comments": [{"author": "...", "content": "..."}]}`
+            : `你是校园微博评论回复生成器。主角（我）刚在「${post.author}」的微博下评论，请生成 1~3 条自然真实的后续回复（优先由原博作者及相关世界书角色回复）。严格输出合法 JSON 对象：{"addLikes": 1, "comments": [{"author": "...", "content": "..."}]}`);
 
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
@@ -1686,6 +1840,250 @@
       uiAlert('微博副 API 互动生成失败：' + e.message);
     } finally {
       state.weiboReactingId = null;
+      render();
+    }
+  }
+
+  function getTotalUnreadCount() {
+    return (state.chatData?.contacts || []).reduce((sum, c) => sum + Math.max(0, Number(c.unread) || 0), 0);
+  }
+
+  async function triggerProactiveCharacterMessage(worldTime, worldLoc) {
+    if (!state.config.enableProactiveMsg || state.proactiveBusy) return;
+    const allNames = Array.from(new Set([...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
+    const candidates = allNames
+      .map(name => {
+        const rec = getCharRecord(name);
+        if (!rec) return null;
+        const aff = Number(rec.好感度) || 0;
+        const hyp = Number(rec.催眠度) || 0;
+        const depth = Number(rec.催眠深度) || 0;
+        if (aff < 35 && hyp < 25 && depth < 30) return null;
+        return { name, rec, aff, hyp, depth, weight: Math.max(10, aff + hyp * 1.2 + depth * 0.9) };
+      })
+      .filter(Boolean);
+    if (!candidates.length) return;
+
+    state.proactiveBusy = true;
+    state.lastProactiveAt = Date.now();
+    try {
+      const totalW = candidates.reduce((s, c) => s + c.weight, 0);
+      let roll = Math.random() * totalW;
+      let picked = candidates[0];
+      for (const c of candidates) {
+        roll -= c.weight;
+        if (roll <= 0) { picked = c; break; }
+      }
+
+      ensureDynamicContacts();
+      let sess = state.chatData.contacts.find(c => c.type === 'single' && c.name === picked.name);
+      if (!sess) {
+        sess = { id: 'char_' + picked.name, type: 'single', name: picked.name, members: [picked.name], bio: '', messages: [], unread: 0, hiddenInChatList: false };
+        state.chatData.contacts.unshift(sess);
+      }
+
+      const parsed = parseGameTime();
+      const storyCtx = await getRecentStoryContext(Math.min(6, Number(state.config.contextFloors) || 8));
+      const brainMem = await retrieveBrainMemories({
+        members: [picked.name],
+        queryText: `${picked.name} ${worldLoc || ''} 私聊 微信 ${storyCtx.slice(-300)}`,
+        maxPersona: 4,
+        maxMemories: 3,
+      });
+      const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
+      const highDepth = picked.depth >= 85;
+      const styleHint = highDepth
+        ? '你目前处于高催眠深度状态：先发一条迷迷糊糊发错的私密/依赖感很强的话并立刻慌张撤回（recallEgg=true），再补发 1 条强装镇定或支支吾吾掩饰的消息（followUp）。'
+        : picked.hyp >= 30 || picked.depth >= 40
+          ? '你受到催眠影响，语气略带恍惚、依赖或迷糊，主动给主角发 1~2 条简短微信（如日常吐槽、偷拍文字描述或差点发错的私密消息）。'
+          : '你对主角好感度较高，主动给主角发 1~2 条自然真实的日常微信（如吐槽当前见闻、分享小事、顺便问主角在干嘛）。';
+
+      const systemPrompt = `你是角色「${picked.name}」，现在正在手机微信上主动给主角发私聊消息。
+请严格贴合人设、当前时间地点、近期剧情和数值状态。
+${styleHint}
+严格输出合法 JSON 对象（不要 markdown 代码块）：
+{"messages": ["第一条短消息", "可选第二条短消息"], "recallEgg": ${highDepth ? 'true' : 'false'}, "followUp": "${highDepth ? '撤回后慌张掩饰的一句话' : ''}"}`;
+
+      const userPrompt = [
+        `【当前时间】${worldTime || parsed.raw}`,
+        `【当前地点】${worldLoc || state.statData?.世界?.当前地点 || '学园'}`,
+        `【角色数值】好感度 ${picked.aff}/100，催眠度 ${picked.hyp}%，催眠深度 ${picked.depth}/150，当前状态「${picked.rec.当前状态 || '正常'}」，当前穿着「${picked.rec.当前穿着 || '校服'}」`,
+        loreCtx ? `【角色设定与记忆】\n${loreCtx.slice(0, 2600)}` : '',
+        storyCtx ? `【最近正文剧情】\n${storyCtx.slice(-1600)}` : '',
+        `请以「${picked.name}」的口吻生成主动发给主角的微信消息。`,
+      ].filter(Boolean).join('\n\n');
+
+      const res = await callSubApi(systemPrompt, userPrompt, null, true);
+      const obj = typeof res === 'object' && res?.__toolArgs ? res.__toolArgs : tryParseJsonSafe(res);
+      let msgs = [];
+      let recallEgg = false;
+      let followUp = '';
+      if (obj && typeof obj === 'object') {
+        if (Array.isArray(obj.messages)) msgs = obj.messages.map(x => String(x || '').trim()).filter(Boolean).slice(0, 2);
+        else if (typeof obj.message === 'string' && obj.message.trim()) msgs = [obj.message.trim()];
+        recallEgg = Boolean(obj.recallEgg) && highDepth;
+        followUp = String(obj.followUp || '').trim();
+      } else if (typeof res === 'string' && res.trim()) {
+        msgs = [res.trim().slice(0, 120)];
+      }
+      if (!msgs.length && !followUp) return;
+
+      sess.hiddenInChatList = false;
+      const isViewingNow = state.isOpen && state.activeApp === 'chat' && state.activeChatId === sess.id;
+
+      const commitMessages = () => {
+        let added = 0;
+        if (recallEgg) {
+          sess.messages.push({ isMe: false, sender: picked.name, type: 'recall', text: `${picked.name} 撤回了一条消息`, time: parsed.timeStr });
+          added += 1;
+          const afterText = followUp || msgs[0];
+          if (afterText) {
+            sess.messages.push({ isMe: false, sender: picked.name, type: 'text', text: afterText, time: parsed.timeStr });
+            added += 1;
+          }
+        } else {
+          msgs.forEach(txt => {
+            sess.messages.push({ isMe: false, sender: picked.name, type: 'text', text: txt, time: parsed.timeStr });
+            added += 1;
+          });
+        }
+        if (!(state.isOpen && state.activeApp === 'chat' && state.activeChatId === sess.id)) {
+          sess.unread = (Number(sess.unread) || 0) + added;
+        }
+        // 将刚发来消息的会话置顶
+        const idx = state.chatData.contacts.indexOf(sess);
+        if (idx > 0) {
+          state.chatData.contacts.splice(idx, 1);
+          state.chatData.contacts.unshift(sess);
+        }
+        state.proactiveTypingId = null;
+        saveChatData();
+        if (!isTypingInPhone()) render();
+      };
+
+      if (recallEgg && isViewingNow) {
+        state.proactiveTypingId = sess.id;
+        render();
+        setTimeout(commitMessages, 1800);
+      } else {
+        commitMessages();
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] 主动消息生成失败:', e);
+      state.proactiveTypingId = null;
+    } finally {
+      state.proactiveBusy = false;
+    }
+  }
+
+  async function generateWeiboTreehole() {
+    if (state.weiboLoading) return;
+    state.weiboLoading = true;
+    render();
+    try {
+      const storyCtx = await getRecentStoryContext(state.config.contextFloors);
+      const allCharNames = Array.from(new Set([...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
+      const curLoc = state.statData?.世界?.当前地点 || '学园';
+      const thQuery = `${curLoc} 校园 匿名 树洞 八卦 目击 异常 ${storyCtx.slice(-500)}`;
+      const [brainMem, acu] = await Promise.all([
+        retrieveBrainMemories({ members: allCharNames, queryText: thQuery, maxPersona: 8, maxMemories: 5 }),
+        retrieveAcuSummaries({ members: allCharNames, queryText: thQuery, storySnippet: storyCtx.slice(-600) }),
+      ]);
+      const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
+      const parsed = parseGameTime();
+      const charStates = allCharNames
+        .map(name => {
+          const rec = getCharRecord(name);
+          if (!rec) return null;
+          return `- ${name}：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」，穿着「${rec.当前穿着 || '校服'}」`;
+        })
+        .filter(Boolean)
+        .join('\n');
+
+      const systemPrompt = `你是「校园匿名树洞」吃瓜舆论生成器。请根据最近几楼的正文剧情、世界书背景以及各女主当前的催眠度/状态，模拟普通同学在校园匿名墙发的 3 条匿名八卦贴与评论区讨论。
+【核心要求】
+1. 发帖人必须用匿名马甲（例如「匿名同学 #4821」「图书馆后排目击者」「刚路过走廊的吃瓜群众」等），绝不能直接暴露主角或女主隐私真相，而是以旁观普通学生的视角吐槽/八卦在「${curLoc}」或近期剧情里撞见的怪事（比如风纪委员眼神呆滞发红、平时高冷的学姐突然行为反常、和某男生举止微妙等）。
+2. 每条帖子附带 2~4 条匿名同学评论（模拟 1L/2L 吃瓜接力、补充目击细节或怀疑是不是发烧/谈恋爱了）。
+3. 严格输出合法 JSON 数组（不要 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
+
+      const userPrompt = [
+        `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
+        `【当前地点】${curLoc}`,
+        charStates ? `【角色当前状态】\n${charStates}` : '',
+        acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
+        loreCtx ? `【世界书设定与背景】\n${loreCtx.slice(0, 4500)}` : '',
+        `【最近正文剧情】\n${storyCtx}`,
+        `请生成 3 条最新的校园匿名树洞吃瓜贴。`,
+      ].filter(Boolean).join('\n\n');
+
+      const treeholeToolSpec = {
+        name: 'submit_treehole_posts',
+        description: '提交生成的 3 条校园匿名树洞八卦贴',
+        parameters: {
+          type: 'object',
+          properties: {
+            posts: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  author: { type: 'string' },
+                  tag: { type: 'string' },
+                  time: { type: 'string' },
+                  content: { type: 'string' },
+                  likes: { type: 'number' },
+                  comments: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: { author: { type: 'string' }, content: { type: 'string' } },
+                      required: ['author', 'content'],
+                    },
+                  },
+                },
+                required: ['author', 'content'],
+              },
+            },
+          },
+          required: ['posts'],
+        },
+      };
+
+      const res = await callSubApi(systemPrompt, userPrompt, treeholeToolSpec, true);
+      let items = [];
+      if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.posts)) {
+        items = res.__toolArgs.posts;
+      } else {
+        const parsedJson = tryParseJsonSafe(res);
+        if (Array.isArray(parsedJson)) items = parsedJson;
+        else if (parsedJson && Array.isArray(parsedJson.posts)) items = parsedJson.posts;
+        else if (parsedJson && Array.isArray(parsedJson.arguments?.posts)) items = parsedJson.arguments.posts;
+        else throw new Error('返回内容不是有效的树洞 JSON 数据');
+      }
+
+      if (items.length) {
+        const mapped = items.map((p, idx) => ({
+          id: `th_${Date.now()}_${idx}`,
+          board: 'treehole',
+          isAnonymous: true,
+          author: String(p.author || `匿名同学 #${Math.floor(1000 + Math.random() * 9000)}`),
+          tag: String(p.tag || '校园匿名树洞'),
+          time: String(p.time || parsed.timeStr),
+          content: String(p.content || ''),
+          likes: Number(p.likes) || Math.floor(Math.random() * 45 + 8),
+          reposts: Number(p.reposts) || Math.floor(Math.random() * 8),
+          liked: false,
+          comments: Array.isArray(p.comments)
+            ? p.comments.map((c, ci) => ({ author: String(c.author || `匿名同学 #${1000 + ci * 137}`), content: String(c.content || '') }))
+            : [],
+        }));
+        state.weiboData.posts = [...mapped, ...state.weiboData.posts].slice(0, 45);
+        saveWeiboData();
+      }
+    } catch (e) {
+      uiAlert('生成匿名树洞失败：' + e.message);
+    } finally {
+      state.weiboLoading = false;
       render();
     }
   }
@@ -1873,6 +2271,42 @@
     }
     .fab-open-btn:active { background: rgba(255, 255, 255, 0.12); }
     .fab-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .fab-unread-badge {
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      background: #ef4444; color: #fff; font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); line-height: 1;
+    }
+    .app-tile { position: relative; }
+    .app-unread-badge {
+      position: absolute; top: -4px; right: calc(50% - 31px); min-width: 18px; height: 18px;
+      padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff;
+      font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+      border: 1.5px solid rgba(15, 20, 36, 0.85); box-shadow: 0 2px 6px rgba(239, 68, 68, 0.55); z-index: 3; pointer-events: none;
+    }
+    .wx-ava-wrap { position: relative; flex-shrink: 0; }
+    .wx-unread-badge {
+      position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 999px; background: #FA5151; color: #fff; font-size: 10.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #fff; z-index: 2;
+    }
+    .wx-recall-pill {
+      align-self: center; font-size: 11.5px; color: #8c8c8c; background: rgba(0, 0, 0, 0.06);
+      padding: 3px 10px; border-radius: 999px; margin: 4px 0; text-align: center;
+    }
+    .wb-th-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; background: linear-gradient(135deg, #eef2ff, #f5f3ff);
+      border-bottom: 1px solid #e0e7ff; color: #4338ca; font-size: 12px;
+    }
+    .wb-th-pill {
+      display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px;
+      background: #ede9fe; color: #6d28d9; font-size: 10.5px; font-weight: 600; margin-left: 5px;
+    }
+    .wb-floor-tag {
+      display: inline-block; font-size: 10px; font-weight: 700; color: #6d28d9;
+      background: #ede9fe; padding: 0 4px; border-radius: 4px; margin-right: 4px;
+    }
 
     /* 旗舰钛金属机身 */
     .phone-window {
@@ -2474,11 +2908,17 @@
     return visibleChats
       .map(c => {
         const last = c.messages[c.messages.length - 1];
-        const previewText = last ? (last.type === 'voice' ? `[语音 ${last.duration || 4}"]` : last.text) : '';
-        const preview = last ? (last.isMe ? previewText : `${last.sender}: ${previewText}`) : '点击发起对话';
+        const previewText = last
+          ? (last.type === 'voice' ? `[语音 ${last.duration || 4}"]` : last.type === 'recall' ? '[撤回了一条消息]' : last.text)
+          : '';
+        const preview = last ? (last.isMe || last.type === 'recall' ? previewText : `${last.sender}: ${previewText}`) : '点击发起对话';
+        const unreadNum = Number(c.unread) || 0;
         return `
           <div class="wx-row" data-chat-open="${esc(c.id)}">
-            ${renderWxAvatar(c)}
+            <div class="wx-ava-wrap">
+              ${renderWxAvatar(c)}
+              ${unreadNum > 0 ? `<span class="wx-unread-badge">${unreadNum > 99 ? '99+' : unreadNum}</span>` : ''}
+            </div>
             <div class="wx-row-main">
               <div class="wx-row-top">
                 <span class="wx-row-name">${esc(c.name)}</span>
@@ -2493,20 +2933,25 @@
   }
 
   function renderWeiboPostCard(p) {
+    const isTreehole = p.board === 'treehole';
     const isFollowed = state.weiboFollowed.includes(p.author);
-    const isChar = FIXED_CHAR_NAMES.includes(p.author);
+    const isChar = !isTreehole && FIXED_CHAR_NAMES.includes(p.author);
+    const avaBg = isTreehole ? 'linear-gradient(135deg,#6366f1,#8b5cf6)' : (state.avatars?.[p.author] ? 'transparent' : getCharColor(p.author));
+    const avaInner = isTreehole
+      ? '匿'
+      : (state.avatars?.[p.author] ? `<img class="wx-avatar-img" style="border-radius:50%;" src="${esc(state.avatars[p.author])}" alt="${esc(p.author)}">` : esc(p.author[0] || '微'));
     return `
       <div class="wb-card">
         <div class="wb-card-head">
-          <div class="wb-ava" style="background:${state.avatars?.[p.author] ? 'transparent' : getCharColor(p.author)};">
-            ${state.avatars?.[p.author] ? `<img class="wx-avatar-img" style="border-radius:50%;" src="${esc(state.avatars[p.author])}" alt="${esc(p.author)}">` : esc(p.author[0] || '微')}
+          <div class="wb-ava" style="background:${avaBg};">
+            ${avaInner}
             ${isChar ? '<span class="wb-v-badge">V</span>' : ''}
           </div>
           <div class="wb-author-meta">
-            <div class="wb-author-name">${esc(p.author)}</div>
-            <div class="wb-author-sub">${esc(p.time)} · 来自 ${esc(p.tag || '学园客户端')}</div>
+            <div class="wb-author-name">${esc(p.author)}${isTreehole ? '<span class="wb-th-pill">匿名树洞</span>' : ''}</div>
+            <div class="wb-author-sub">${esc(p.time)} · 来自 ${esc(p.tag || (isTreehole ? '校园匿名墙' : '学园客户端'))}</div>
           </div>
-          ${p.author !== '我' ? `<button class="wb-follow-btn ${isFollowed ? 'followed' : ''}" data-wb-follow="${esc(p.author)}">${isFollowed ? '已关注' : '+ 关注'}</button>` : ''}
+          ${!isTreehole && p.author !== '我' ? `<button class="wb-follow-btn ${isFollowed ? 'followed' : ''}" data-wb-follow="${esc(p.author)}">${isFollowed ? '已关注' : '+ 关注'}</button>` : ''}
         </div>
         <div class="wb-body-txt">${formatWeiboText(p.content)}</div>
         <div class="wb-action-bar">
@@ -2517,8 +2962,8 @@
         ${
           p.comments.length || state.weiboCommentTarget === p.id || state.weiboReactingId === p.id
             ? `<div class="wb-cmt-box">
-                ${p.comments.map(c => `<div><span class="wb-cmt-author">${esc(c.author)}：</span>${esc(c.content)}</div>`).join('')}
-                ${state.weiboReactingId === p.id ? `<div style="font-size:11.5px;color:#FF8200;margin-top:4px;">副 API 正在检索记忆并生成角色评论...</div>` : ''}
+                ${p.comments.map((c, ci) => `<div>${isTreehole ? `<span class="wb-floor-tag">${ci + 1}L</span>` : ''}<span class="wb-cmt-author">${esc(c.author)}：</span>${esc(c.content)}</div>`).join('')}
+                ${state.weiboReactingId === p.id ? `<div style="font-size:11.5px;color:#FF8200;margin-top:4px;">${isTreehole ? '匿名校友正在围观吃瓜...' : '副 API 正在检索记忆并生成角色评论...'}</div>` : ''}
                 ${
                   state.weiboCommentTarget === p.id
                     ? `<div style="display:flex;gap:6px;margin-top:4px;">
@@ -2536,22 +2981,36 @@
   function buildWeiboFeedInnerHtml() {
     const searchKw = (state.weiboSearch || '').trim();
     let posts = state.weiboData.posts;
-    if (state.weiboTab === 'follow') posts = posts.filter(p => state.weiboFollowed.includes(p.author) || p.author === '我');
+    if (state.weiboTab === 'treehole') {
+      posts = posts.filter(p => p.board === 'treehole');
+    } else if (state.weiboTab === 'follow') {
+      posts = posts.filter(p => p.board !== 'treehole' && (state.weiboFollowed.includes(p.author) || p.author === '我'));
+    } else {
+      posts = posts.filter(p => p.board !== 'treehole');
+    }
     if (searchKw) posts = posts.filter(p => p.content.includes(searchKw) || p.author.includes(searchKw) || String(p.tag || '').includes(searchKw));
-    return posts.length
+    const thBanner = state.weiboTab === 'treehole'
+      ? `<div class="wb-th-banner">
+           <span><strong>校园匿名树洞</strong> · 实时八卦当前地点与剧情怪事</span>
+           <button class="wb-follow-btn" style="border-color:#6366f1;color:#4f46e5;background:#fff;flex-shrink:0;" data-wb-gen="1" ${state.weiboLoading ? 'disabled' : ''}>${state.weiboLoading ? '吃瓜中...' : '刷一刷吃瓜'}</button>
+         </div>`
+      : '';
+    return thBanner + (posts.length
       ? posts.map(renderWeiboPostCard).join('')
-      : `<div style="text-align:center;color:#999;font-size:13px;padding:64px 16px;">信息流还是空的 <button class="wb-follow-btn" style="margin-left:8px;padding:5px 14px;" data-wb-gen="1">${state.weiboLoading ? '刷新中...' : '刷新'}</button></div>`;
+      : `<div style="text-align:center;color:#999;font-size:13px;padding:64px 16px;">${state.weiboTab === 'treehole' ? '树洞暂时风平浪静' : '信息流还是空的'} <button class="wb-follow-btn" style="margin-left:8px;padding:5px 14px;" data-wb-gen="1">${state.weiboLoading ? '刷新中...' : '刷新'}</button></div>`);
   }
 
   function renderHome(parsed) {
     const world = state.statData?.世界 || {};
     const period = getCurrentPeriod(parsed);
     const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`];
+    const totalUnread = getTotalUnreadCount();
+    const wxBadgeHtml = totalUnread > 0 ? `<span class="app-unread-badge">${totalUnread > 99 ? '99+' : totalUnread}</span>` : '';
     const catalog = {
       calendar: `<button class="app-tile" data-app-id="calendar" data-open-app="calendar"><div class="app-icon ic-cal-dyn"><span class="ic-cal-wk">${esc(parsed.weekday)}</span><span class="ic-cal-day">${parsed.day}</span></div><span class="app-name">日历</span></button>`,
       characters: `<button class="app-tile" data-app-id="characters" data-open-app="characters"><div class="app-icon ic-char">${ICONS.characters}</div><span class="app-name">人物状态</span></button>`,
       timetable: `<button class="app-tile" data-app-id="timetable" data-open-app="timetable"><div class="app-icon ic-table">${ICONS.timetable}</div><span class="app-name">课程表</span></button>`,
-      chat: `<button class="app-tile" data-app-id="chat" data-open-app="chat"><div class="app-icon ic-chat">${ICONS.wechat}</div><span class="app-name">微信</span></button>`,
+      chat: `<button class="app-tile" data-app-id="chat" data-open-app="chat"><div class="app-icon ic-chat">${ICONS.wechat}</div>${wxBadgeHtml}<span class="app-name">微信</span></button>`,
       weibo: `<button class="app-tile" data-app-id="weibo" data-open-app="weibo"><div class="app-icon ic-weibo">${ICONS.weibo}</div><span class="app-name">微博</span></button>`,
       settings: `<button class="app-tile" data-app-id="settings" data-open-app="settings"><div class="app-icon ic-set">${ICONS.settings}</div><span class="app-name">设置</span></button>`,
     };
@@ -2576,7 +3035,7 @@
       <div id="st-app-grid" class="app-grid">${order.map(id => catalog[id] || '').join('')}</div>
       <div class="home-spacer"></div>
       <div class="home-dock">
-        <button class="app-tile" data-open-app="chat" title="微信"><div class="app-icon ic-chat">${ICONS.wechat}</div></button>
+        <button class="app-tile" data-open-app="chat" title="微信"><div class="app-icon ic-chat">${ICONS.wechat}</div>${wxBadgeHtml}</button>
         <button class="app-tile" data-open-app="weibo" title="微博"><div class="app-icon ic-weibo">${ICONS.weibo}</div></button>
         <button class="app-tile" data-open-app="characters" title="人物状态"><div class="app-icon ic-char">${ICONS.characters}</div></button>
         <button class="app-tile" data-open-app="settings" title="设置"><div class="app-icon ic-set">${ICONS.settings}</div></button>
@@ -3010,6 +3469,9 @@
         ? session.messages
             .map((m, idx) => {
               const showTime = idx === 0 || (m.time && m.time !== session.messages[idx - 1]?.time);
+              if (m.type === 'recall') {
+                return `${showTime && m.time ? `<div class="wx-time-chip">${esc(m.time)}</div>` : ''}<div class="wx-recall-pill">${esc(m.text || `${m.sender || '对方'} 撤回了一条消息`)}</div>`;
+              }
               const isVoice = m.type === 'voice';
               const isPlaying = isVoice && state.playingVoiceKey === `${session.id}:${idx}`;
               const voiceDur = Number(m.duration) || 4;
@@ -3066,7 +3528,7 @@
           </div>
           <div id="st-wx-msg-area" class="wx-msg-area">
             ${msgsHtml}
-            ${state.chatSending ? `<div class="wx-time-chip">对方正在输入...</div>` : ''}
+            ${state.chatSending || state.proactiveTypingId === session.id ? `<div class="wx-time-chip">对方正在输入...</div>` : ''}
           </div>
           ${state.chatSyncStatus ? `<div class="wx-sync-tip">${esc(state.chatSyncStatus)}</div>` : ''}
           ${drawerHtml}
@@ -3178,10 +3640,10 @@
         <div class="wb-compose-overlay">
           <div class="wx-header" style="background:#fff;">
             <button class="wx-icon-btn" style="font-size:14px;width:auto;padding:0 6px;" data-wb-compose="0">取消</button>
-            <div class="wx-header-title">发微博</div>
-            <button class="wx-send-btn" style="height:30px;background:#FF8200;border-radius:999px;font-size:13px;" data-wb-post="1">发送</button>
+            <div class="wx-header-title">${state.weiboTab === 'treehole' ? '发匿名树洞' : '发微博'}</div>
+            <button class="wx-send-btn" style="height:30px;background:${state.weiboTab === 'treehole' ? '#6366f1' : '#FF8200'};border-radius:999px;font-size:13px;" data-wb-post="1">发送</button>
           </div>
-          <textarea id="st-wb-draft" class="wb-compose-area" placeholder="分享此刻校园新鲜事...（支持输入 #话题#）">${esc(state.weiboDraft)}</textarea>
+          <textarea id="st-wb-draft" class="wb-compose-area" placeholder="${state.weiboTab === 'treehole' ? '匿名发布校园八卦或吐槽，不会暴露你的真实身份...' : '分享此刻校园新鲜事...（支持输入 #话题#）'}">${esc(state.weiboDraft)}</textarea>
           <div style="padding:10px 14px;border-top:1px solid #F0F0F0;display:flex;gap:8px;flex-wrap:wrap;">
             <button class="wb-follow-btn" data-wb-insert-topic="${esc(eventToday)}">#${esc(eventToday)}#</button>
             <button class="wb-follow-btn" data-wb-insert-topic="${esc(world.当前地点 || '图书馆')}打卡">#${esc(world.当前地点 || '图书馆')}打卡#</button>
@@ -3195,10 +3657,11 @@
           <button class="wb-top-btn" data-open-app="home" title="返回主页">${ICONS.back}</button>
           ${
             state.weiboBottomTab === 'home'
-              ? `<div style="flex:1;display:flex;justify-content:center;gap:20px;">
+              ? `<div style="flex:1;display:flex;justify-content:center;gap:14px;">
                   <button class="wb-subtab ${state.weiboTab === 'follow' ? 'active' : ''}" data-wb-tab="follow">关注</button>
                   <button class="wb-subtab ${state.weiboTab === 'recommend' ? 'active' : ''}" data-wb-tab="recommend">发现</button>
                   <button class="wb-subtab ${state.weiboTab === 'hot' ? 'active' : ''}" data-wb-tab="hot">热榜</button>
+                  <button class="wb-subtab ${state.weiboTab === 'treehole' ? 'active' : ''}" data-wb-tab="treehole">树洞</button>
                 </div>`
               : `<div style="flex:1;text-align:center;font-size:15px;font-weight:700;color:#222;">${state.weiboBottomTab === 'msg' ? '互动消息' : '我的主页'}</div>`
           }
@@ -3272,7 +3735,7 @@
     } else {
       panelHtml = `
         <div class="card">
-          <label class="field-label">副 API 接口地址 (OpenAI 兼容，留空回退酒馆主API)</label>
+          <label class="field-label">副 API 接口地址 (OpenAI 兼容，优先经酒馆后端转发；留空走酒馆主API)</label>
           <input id="cfg-url" class="text-input" value="${esc(cfg.apiBaseUrl)}" placeholder="https://api.openai.com/v1">
           <label class="field-label">API Key</label>
           <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
@@ -3309,6 +3772,10 @@
           </button>
           <button type="button" class="cfg-toggle-row ${cfg.useToolCalling ? 'is-on' : ''}" data-cfg-toggle="useToolCalling">
             <span>副 API 启用工具调用 (Function Calling)</span>
+            <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
+          </button>
+          <button type="button" class="cfg-toggle-row ${cfg.enableProactiveMsg ? 'is-on' : ''}" data-cfg-toggle="enableProactiveMsg">
+            <span>开启角色主动发消息（时间/地点推进时触发，默认关闭）</span>
             <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
           </button>
 
@@ -4667,13 +5134,14 @@
     const parsed = parseGameTime();
     if (!state.isOpen) {
       releaseInputLock();
+      const totalUnread = getTotalUnreadCount();
       rootEl.innerHTML = `
         <div id="st-fab-wrap" class="fab-wrap">
           <div id="st-fab-drag" class="fab-drag-handle" title="按住此处拖动按钮">⋮⋮</div>
-          <button id="st-fab-open" class="fab-open-btn" data-toggle-phone="1" title="点击展开手机">
+          <button id="st-fab-open" class="fab-open-btn" data-toggle-phone="1" title="${totalUnread > 0 ? `有 ${totalUnread} 条未读微信消息` : '点击展开手机'}">
             ${ICONS.phoneFab}
             <span>${esc(parsed.timeStr)}</span>
-            <span class="fab-dot"></span>
+            ${totalUnread > 0 ? `<span class="fab-unread-badge">${totalUnread > 99 ? '99+' : totalUnread}</span>` : '<span class="fab-dot"></span>'}
           </button>
         </div>`;
       applyHostFrameLayout();
@@ -5181,7 +5649,11 @@
         const openId = target.dataset.chatOpen || null;
         if (openId) {
           const sess = state.chatData.contacts.find(c => c.id === openId);
-          if (sess && sess.hiddenInChatList) { sess.hiddenInChatList = false; saveChatData(); }
+          if (sess && (sess.hiddenInChatList || Number(sess.unread) > 0)) {
+            sess.hiddenInChatList = false;
+            sess.unread = 0;
+            saveChatData();
+          }
         }
         state.activeChatId = openId;
         state.chatSyncStatus = '';
@@ -5309,14 +5781,35 @@
         render(); return;
       }
       if (target.dataset.wbHot) { releaseInputLock(); state.weiboTab = 'recommend'; state.weiboBottomTab = 'home'; await generateWeiboFeed(target.dataset.wbHot); return; }
-      if (target.dataset.wbGen) { await generateWeiboFeed(); return; }
+      if (target.dataset.wbGen) {
+        if (state.weiboTab === 'treehole') await generateWeiboTreehole();
+        else await generateWeiboFeed();
+        return;
+      }
       if (target.dataset.wbPost) {
         const draft = $id('st-wb-draft')?.value.trim();
         if (!draft) return;
         releaseInputLock();
-        const newPost = { id: 'wb_' + Date.now(), author: '我', tag: '学园客户端', time: parseGameTime().timeStr, content: draft, likes: 0, reposts: 0, liked: false, comments: [] };
+        const isTh = state.weiboTab === 'treehole';
+        const newPost = isTh
+          ? {
+              id: 'th_' + Date.now(),
+              board: 'treehole',
+              isAnonymous: true,
+              isMePost: true,
+              author: `匿名同学 #${Math.floor(1000 + Math.random() * 9000)}`,
+              tag: '校园匿名树洞',
+              time: parseGameTime().timeStr,
+              content: draft,
+              likes: 0,
+              reposts: 0,
+              liked: false,
+              comments: [],
+            }
+          : { id: 'wb_' + Date.now(), author: '我', tag: '学园客户端', time: parseGameTime().timeStr, content: draft, likes: 0, reposts: 0, liked: false, comments: [] };
         state.weiboData.posts.unshift(newPost);
-        state.weiboDraft = ''; state.weiboComposeOpen = false; state.weiboBottomTab = 'home'; state.weiboTab = 'recommend';
+        state.weiboDraft = ''; state.weiboComposeOpen = false; state.weiboBottomTab = 'home';
+        if (!isTh) state.weiboTab = 'recommend';
         saveWeiboData(); render();
         await generateWeiboReactions(newPost, 'post');
         return;
@@ -5354,7 +5847,8 @@
         const post = state.weiboData.posts.find(p => p.id === target.dataset.wbCmtSend);
         if (post && txt) {
           releaseInputLock();
-          post.comments.push({ author: '我', content: txt });
+          const cmtAuthor = post.board === 'treehole' ? (post.isMePost ? '匿名楼主' : '匿名同学') : '我';
+          post.comments.push({ author: cmtAuthor, content: txt });
           state.weiboCommentTarget = null; state.weiboCommentDraft = ''; state.weiboCommentJustOpened = false;
           saveWeiboData(); render();
           await generateWeiboReactions(post, 'comment', txt);
@@ -5486,13 +5980,24 @@
     return isTextField(uiDoc?.activeElement);
   }
 
-  function syncFromMvu() {
+  function syncFromMvu(allowProactive = false) {
     state.statData = getStatData();
     const p = parseGameTime();
     state.calYear = p.year;
     state.calMonth = p.month;
     state.calSelectedDay = p.day;
     if (p.weekDayNum >= 1 && p.weekDayNum <= 5) state.timetableDay = p.weekDayNum;
+    const world = state.statData?.世界 || {};
+    const curKey = `${world.当前时间 || ''}||${world.当前地点 || ''}`;
+    if (!state.proactiveInitialized) {
+      state.lastProactiveWorldKey = curKey;
+      state.proactiveInitialized = true;
+    } else if (curKey !== state.lastProactiveWorldKey && curKey !== '||') {
+      state.lastProactiveWorldKey = curKey;
+      if (allowProactive && state.config.enableProactiveMsg && !state.proactiveBusy && (Date.now() - state.lastProactiveAt > 30000)) {
+        void triggerProactiveCharacterMessage(world.当前时间, world.当前地点);
+      }
+    }
     if (!isTypingInPhone()) render();
   }
 
@@ -5532,15 +6037,16 @@
         if (typeof off === 'function') unsubscribers.push(off);
       };
       if (typeof Mvu !== 'undefined' && Mvu.events) {
-        bind(Mvu.events.VARIABLE_INITIALIZED, syncFromMvu);
-        bind(Mvu.events.VARIABLE_UPDATE_ENDED, syncFromMvu);
+        bind(Mvu.events.VARIABLE_INITIALIZED, () => syncFromMvu(false));
+        bind(Mvu.events.VARIABLE_UPDATE_ENDED, () => syncFromMvu(true));
       }
       if (typeof tavern_events !== 'undefined') {
-        bind(tavern_events.MESSAGE_RECEIVED, syncFromMvu);
+        bind(tavern_events.MESSAGE_RECEIVED, () => syncFromMvu(true));
         bind(tavern_events.CHAT_CHANGED, async () => {
           releaseInputLock();
+          state.proactiveInitialized = false;
           await syncSaveScopedState(false);
-          syncFromMvu();
+          syncFromMvu(false);
         });
       }
     }
