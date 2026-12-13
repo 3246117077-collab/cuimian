@@ -2397,7 +2397,7 @@ ${styleHint}
 
   async function addKomaroToMvuVariables() {
     const komaroRecord = {
-      好感度: 25,
+      好感度: 60,
       催眠度: 0,
       催眠深度: 0,
       当前状态: '呆呆跪坐在洒满金色晨光的坡道人行道上，鼻梁贴着歪掉的创可贴，眼眶泛红',
@@ -2451,25 +2451,15 @@ ${styleHint}
     const sess = state.chatData.contacts.find(c => c.type === 'single' && c.name === '小麻吕');
     if (sess) {
       sess.hiddenInChatList = false;
-      if (!sess.messages.length) {
-        sess.messages.push({
-          isMe: false,
-          sender: '小麻吕',
-          type: 'text',
-          text: '……那个，刚才在坡道捡到红豆面包的同学……谢谢你。你的袖子，真的很耀眼。',
-          time: parseGameTime().timeStr,
-        });
-        sess.unread = (Number(sess.unread) || 0) + 1;
-      }
       saveChatData();
     }
     return { ok: true, syncedToMvu, msg: syncedToMvu ? 'MVU 变量已新增「小麻吕」' : '已在手机端解锁「小麻吕」' };
   }
 
   async function injectKomaroOpeningStory() {
-    const storyMsg = `【异界来客 · 隐藏剧情触发：陆奥小麻吕】
-
-${KOMARO_OPENING_STORY}`;
+    const storyMsg = `<komaro_monologue>
+${KOMARO_OPENING_STORY}
+</komaro_monologue>`;
     try {
       if (typeof createChatMessages === 'function') {
         await createChatMessages([{ role: 'assistant', message: storyMsg }]);
@@ -4218,10 +4208,7 @@ ${KOMARO_OPENING_STORY}`;
 
         ${
           prog.unlocked
-            ? `<div style="display:flex;gap:8px;margin-top:12px;">
-                 <button class="vis-cta" style="margin-top:0;flex:1;" data-visitor-story="${state.visitorStoryOpen ? '0' : '1'}">${state.visitorStoryOpen ? '收起初遇剧情' : '重温初遇剧情'}</button>
-                 <button class="vis-cta" style="margin-top:0;flex:1;background:linear-gradient(135deg,#07c160,#10b981);" data-visitor-chat="小麻吕">去微信找她</button>
-               </div>`
+            ? `<button class="vis-cta" data-visitor-story="${state.visitorStoryOpen ? '0' : '1'}">${state.visitorStoryOpen ? '收起初遇剧情' : '重温初遇剧情'}</button>`
             : `<button class="vis-cta" data-visitor-trigger="normal" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? '正在前往坡道转角...' : prog.eligible ? '前往樱川坡道 · 触发初遇剧情' : '条件未达成（推进剧情后解锁）'}</button>`
         }
         ${state.visitorStatus ? `<div style="margin-top:8px;font-size:11px;line-height:1.5;color:#fde68a;background:rgba(0,0,0,0.28);padding:7px 9px;border-radius:9px;">${esc(state.visitorStatus)}</div>` : ''}
