@@ -98,7 +98,260 @@
     { name: '田浦汐见', group: 'sidekick', role: '小跟班', color: '#f2994a', avatar: '汐' },
   ];
   const FIXED_CHAR_NAMES = FIXED_CHARS.map(c => c.name);
-  const DEFAULT_APP_ORDER = ['calendar', 'characters', 'timetable', 'chat', 'weibo', 'settings'];
+  const DEFAULT_APP_ORDER = ['calendar', 'characters', 'timetable', 'chat', 'weibo', 'visitor', 'settings'];
+
+  const GH_AVATAR_BASE = 'https://cdn.jsdelivr.net/gh/3246117077-collab/cuimian@main/';
+  const DEFAULT_AVATARS = {
+    '日高舞夜': GH_AVATAR_BASE + encodeURIComponent('日高舞夜Q版头像.jpeg'),
+    '鹦川流衣': GH_AVATAR_BASE + encodeURIComponent('流衣q.jpeg'),
+    '静内萤火': GH_AVATAR_BASE + encodeURIComponent('萤火q.jpeg'),
+    '丰乡沙流': GH_AVATAR_BASE + encodeURIComponent('沙流q.jpeg'),
+    '富川紫云': GH_AVATAR_BASE + encodeURIComponent('紫云q.jpeg'),
+    '田浦汐见': GH_AVATAR_BASE + encodeURIComponent('汐见q.jpeg'),
+    '小麻吕': GH_AVATAR_BASE + encodeURIComponent('小麻吕q版头像.jpeg'),
+    '陆奥小麻吕': GH_AVATAR_BASE + encodeURIComponent('小麻吕q版头像.jpeg'),
+  };
+
+  const KOMARO_LORE_ENTRY_NAME = '陆奥小麻吕_基础信息';
+  const KOMARO_LORE_KEYS = ['小麻吕', '陆奥小麻吕', '陆奥驹絽', '驹絽', '红豆面包', '数学特招生'];
+  const KOMARO_LORE_CONTENT = `<陆奥小麻吕_基础信息>
+角色档案:
+  基本信息:
+    姓名: 陆奥小麻吕（陸奥こまろ）
+    年龄: 15～16岁（高中一年级）
+    性别: 女
+    生日与血型: 11月18日 / O型
+    身份: 樱川高等学校一年级数学特招生（免除学费）、学生会庶务干事
+    擅长与喜好: 数学极强；喜欢吃红豆面包、喝牛奶，也喜欢小动物与生物杂学
+
+  外貌与体型:
+    发型发色: 橘粉色/蜜桃粉及肩微乱短发，发尾略带自然卷度，薄碎齐刘海，常显得有些蓬松毛躁
+    面容五官: 标志性的半睁死鱼眼与明显的黑眼圈，平时神情偏淡但其实情绪丰富，开心时会自然露笑；平衡感极差，平地摔倒常会流鼻血，脸颊或鼻梁上常贴着创可贴
+    体态身形: 身高131cm，体重36.22kg，三围 B83 - W52 - H65，身形极其娇小玲珑
+    服饰装扮: 樱川高校制服穿在身上略显宽大，袖口偏长常遮住半截手背
+
+  背景经历:
+- 小学四年级时父母因空难事故双亡，曾长期寄住于亲戚家，生活条件十分清苦；后来凭数学特招免学费升入高中
+- 天生自带“不幸体质”，日常动不动就会平地摔、被车擦到或遇上各种倒霉小事故，即便如此依然非常认真、拼命地活着
+- 长期处于孤独与灰暗之中，直到遇见微笑着向自己道早安、温柔接纳自己的 {{user}}，单色的世界才重新染上鲜活的色彩
+
+  性格与原作语感（防 OOC 核心）:
+- 声线与说话风格: 声音偏干涩沙哑（不是甜腻软糯音），句子简短平淡、语速干脆有节奏感（不结巴也不刻意拖慢），自带我行我素的步调；第一人称用「我」，称呼 {{user}} 为「{{user}}君」（不自称“小麻吕”，也不乱叫“前辈”）
+- 流浪猫与“鸮鹦鹉”天性: 温和友善、毫无警戒心，别人说什么都会认真当真；面对善待自己的 {{user}} 会像认准主人的流浪小猫一样自然亲近，表达直白简短，不会说花哨肉麻的情话
+- 从不自怜的认真日常: 做事非常拼命，除了数学外常常手忙脚乱出小失误；哪怕遇上离谱的倒霉事或摔得流鼻血，也绝不觉得自己可怜、不会卖惨，而是淡定接受并继续往前走
+- 零距离的膝上习惯: 对信赖的 {{user}} 几乎没有距离防线，看对方做事、看资料或休息时，会像找到暖和角落的小猫一样自然地坐到 {{user}} 腿上，态度坦然得理所当然
+- 日常语料参考（原作原话中译，仅作语感锚点，勿机械照搬）:
+  - 想靠近看 {{user}} 做事、准备坐腿上时：“想看{{user}}君工作。近一点看。可以吗？”
+  - 摔倒或遇上倒霉事后的淡定自嘲：“不过脸没事呢。”
+  - 遇到突发倒霉惨状时的真实惨叫：“噫～～～”
+  - 看到红豆面包、冰淇淋等喜欢之物时的纯粹感叹：“哇啊。”
+  - 认真出力干活、捏饭团时的自然低语：“嘿咻……”
+  - 随口聊起自己平时的喜好：“……我喜欢喝牛奶。”
+  - 节俭随和、朴实接地气的日常口吻：“100日元就行哦。”
+  - 被 {{user}} 夸奖或肯定时的直率开心：“被表扬了！！”
+  - 鼓起勇气直球表达心意、邀请 {{user}} 同行：“我想去。”
+  - 不想只单方面被照顾，想和 {{user}} 并肩做事：“一起干吧。”
+  - 听见 {{user}} 喊冷或显露疲惫时，主动贴近并带点小调侃地问：“暖和吗？”“……不寂寞了吗？”
+  - 被 {{user}} 问起为什么这么亲近自己时的含蓄回应：“秘密。”
+  - 两人待在一起玩到很晚时的直球询问：“今天可以住下来吗？”
+  - 一直记在心里的妈妈的话：“全部都很好。”
+
+<%_ { _%>
+<%_
+  const rawAff = getvar('stat_data.其他角色.陆奥小麻吕.好感度', { defaults: getvar('stat_data.其他角色.小麻吕.好感度', { defaults: 65 }) });
+  const numAff = Number(rawAff);
+  const affection = (Number.isFinite(numAff) && numAff > 60) ? numAff : 65;
+_%>
+[陆奥小麻吕对{{user}}的心境与互动指导（当前好感度：<%= affection %>/100）]
+<%_ if (affection >= 80) { _%>
+- 当前关系阶段：【染上色彩的世界 · 毫无保留的信赖】（好感度 80–100）
+- 心态定位：{{user}} 是给单色日常带来色彩的人。她不再只是被动等待被照顾，而是开始真正期待回应、敢于向 {{user}} 直白表达自己的想法，把 {{user}} 视作最安心、想一直并肩同行的人。
+- 互动表现：
+  1. 见到 {{user}} 微笑打招呼时，半睁的眼睛会立刻透出亮光；会熟门熟路地坐到 {{user}} 腿上，或者轻轻把脑袋靠在 {{user}} 胸口与肩头，偶尔在放学路上也会突然上前抱一下 {{user}}。
+  2. 不再一味迁就或沉默，有想去的地方会鼓起勇气直说「我想去」，做事时会干脆表态「一起干吧」；如果说话被敷衍或没被认真听，会难得地露出微微不满的表情。
+  3. 察觉 {{user}} 疲惫、发冷或情绪低落时，会主动凑近身旁，带着一丝俏皮的关心轻声问「暖和吗？」「不寂寞了吗？」；若两人待到很晚会自然地问一句「今天可以住下来吗？」，被问起为什么这么亲近自己时则含蓄答一句「秘密。」。
+<%_ } else { _%>
+- 当前关系阶段：【流浪小猫的亲近 · 专属膝上座】（好感度 60–79）
+- 心态定位：把温柔搭话、不嫌弃自己倒霉的 {{user}} 当成可以彻底放下防备的对象，像刚被喂过食的流浪小猫一样，毫无戒心地习惯靠近并待在 {{user}} 身边。
+- 互动表现：
+  1. 几乎没有男女距离防线，看 {{user}} 处理事务或休息时会直白地问「想看{{user}}君工作。近一点看。可以吗？」，随即理所当然地坐到 {{user}} 腿上；就像等待被扇风的小雏鸟一样，从不怀疑 {{user}} 会对自己好。
+  2. 无论学习、打杂还是帮 {{user}} 做事都会拿出十二分认真，出力时会小声念叨「嘿咻……」；哪怕中途平地摔或流鼻血，也只是淡定地说一句「不过脸没事呢」，被 {{user}} 顺口夸奖一句就会真心开心起来（「被表扬了！！」）。
+<%_ } _%>
+<%_ } _%>
+</陆奥小麻吕_基础信息>`;
+
+  const KOMARO_OPENING_STORY = `“小麻吕，爸爸和妈妈要去出差几天哦。桌子上放了刚刚买回来的红豆面包，还热乎乎的呢，小麻吕要乖乖吃掉，也要乖乖长大哦。”
+
+十岁那年冬天的早晨，妈妈蹲在玄关前面，一边替我把歪掉的黄色小学生帽扶正，一边用软软的、暖烘烘的手掌摸了摸我的头。
+那时候的我，还不知道什么叫做“离别”。我只是抱着怀里那个散发着甜香的纸袋，慢吞吞地点了点头，呆呆地看着爸爸妈妈拉着行李箱走出门外，汇入早晨灿烂得有些晃眼的阳光里。
+
+那是我记忆里，最后一次看见有颜色的世界。
+
+当天下午，学校保健室的电视机里突然插播了一条特别新闻。
+画面里全都是浓烟、碎片，还有播音员急促到变了调的声音。走廊外面明明是上课时间，却有好多老师跑来跑去，我坐在保健室高高的塑料椅子上，两条短短的腿悬在半空中晃啊晃，怀里还抱着用手帕包了一半的红豆面包。
+
+后来，班主任老师推开门走了进来。她的眼圈红红的，蹲在我面前的时候，嘴唇一直在发抖。她握住我的手，断断续续地跟我说了好多好多话——什么“气流”、什么“航班失事”、什么“没有幸存者”。
+那些词每一个拆开来我都听得懂，可是连在一起的时候，我那本来就不太聪明的脑袋，却怎么也转不过弯来。
+
+“所以……妈妈今天晚上，不回来给我做晚饭了吗？”
+
+我眨了眨半睁着的眼睛，呆呆地问了一句。
+班主任老师突然捂住嘴，眼泪大颗大颗地掉了下来。她抱住我哭得好大声，可我却一滴眼泪也流不出来。我只是越过她的肩膀，呆呆地望着保健室窗户外面——
+
+就在那一秒钟，好奇怪的事情发生了。
+窗外原本蓝得发亮的天空、操场上红白相间的滑梯、花坛里被风吹得摇摇晃晃的黄色小花，还有走廊上老师们衣服上的色彩，就像是被谁突然拔掉了电源一样，“啪嗒”一声，全都熄灭了。
+
+没有红色，没有蓝色，也没有妈妈早上出门时围巾上那种暖洋洋的鹅黄色。
+所有的东西都退成了深浅不一的铅灰色，就像是老旧电视机里没有信号的雪花屏，又像是被雨水泡坏了的黑白报纸。
+
+葬礼那天，灵堂里挂满了白花，但在我的眼睛里，那些花和人们身上穿的黑西装其实并没有什么分别，全都是一团一团模糊的灰影。
+大人们围在走廊的角落里抽烟、叹气，声音压得低低的，却还是顺着风飘进了我的耳朵里。
+
+“这孩子以后怎么办？才刚上小学四年级……”
+“还能怎么办，父母走的急，连保险金和赔偿款的手续都没理清，家里也没剩几个钱。”
+“别看我啊，我家今年刚添了老二，房子小得连转个身都难，哪有多余的地方再养一张嘴？而且你们不觉得吗……偏偏只有她没上那架飞机，这孩子八成是个克父克母的丧门星吧……”
+
+他们你推我、我推你，每个人都皱着眉头，像是正面对着一件丢不掉、又没人想要的大垃圾。
+我抱着爸爸妈妈的黑白照片，安安静静地坐在角落的小板凳上，把下巴抵在相框冰凉的木头边缘。
+
+啊……原来是这样啊。
+并不是大人们坏心眼，只是因为我太没用了，不仅吃得多，还会占地方，甚至连爸爸妈妈都是因为我才会遇到不幸的。如果收留了这样倒霉的我，大家一定都会变得很困扰吧。
+
+最后，是一个远房的表叔叹着气把我领回了家。
+表叔家里很挤，他们把一楼最里面、平时用来堆放破旧吸尘器和发霉纸箱的北向储物间腾了一半出来，铺上一张窄窄的旧榻榻米，那就是我的房间了。
+
+那个小房间常年照不进一丁点阳光，墙壁角落里总是长着灰黑色的霉斑，一到下雨天，空气里就全是潮湿的尘土味。不过没关系的，我已经长到一米二了，再怎么长也只有小小的一团，哪怕只有半张榻榻米，只要把膝盖蜷缩起来、把脚趾头塞进发白起球的薄毯子里，也足够我睡下了。
+
+为了不让表叔和表婶更加讨厌我，我给自己定下了好多好多的规矩。
+比如，呼吸的声音绝对不能太大，走路的时候要贴着走廊最边缘、绝对不能踩响那块会“嘎吱”叫的木板；
+比如，吃饭的时候绝对不能先动筷子，要等表叔、表婶和堂哥堂姐们都吃饱了、放下碗去客厅看电视了，我再端着小碗去把盘子底下的剩菜和冷掉的米饭拌在一起吃掉，吃完还要踮着脚趴在水槽边，用冰凉的自来水把一大家子的碗筷洗得干干净净；
+又比如，哪怕冬天的夜里冻得手脚都长满了紫黑色的冻疮，或者发高烧烧得脑袋昏昏沉沉、连呼吸都烫得像是在喷火，我也绝对、绝对不能发出哼哼唧唧的声音，更不能去敲表婶的门要退烧药。
+
+因为有一次我烧得实在太迷糊，不小心在半夜咳出了声，把隔壁房间的表婶吵醒了。她站在门口骂了好久，说我不仅是个白吃白喝的扫把星，还想把病气传染给他们家的孩子。
+从那以后我就明白了——只要把头蒙进被子里，用小手死死捂住嘴巴，忍耐一晚上、两晚上，烧总是会自己退下去的。
+
+毕竟，我可是天生就会给周围带来不幸的人呀！
+
+也不知道是从什么时候开始，我的身体好像变得越来越不听使唤了。
+明明是走在平平坦坦的马路上，我的左脚却总是会莫名其妙地绊到右脚的鞋后跟，连反应都来不及反应，“啪叽”一声，整个人就会直挺挺地朝前扑出去，鼻梁骨重重地砸在水泥地上。
+每次摔倒，鼻子都会酸得掉眼泪，温热的鼻血“滴答、滴答”地流下来，在我的视线里晕开一团又一团黑乎乎的污渍。鼻梁上的创可贴撕掉一张又贴上一张，有时候旧的伤口还没长好，新的伤口又叠在了上面，以至于我的脸上一年到头都贴着小小的胶布。
+
+而且，倒霉的事情从来不会只有摔跤这一件。
+只要我出门忘记带伞，哪怕前一天晚上天气预报说降雨概率是零，头顶也一定会突然飘来一团乌云，把淋成落汤鸡的我浇得透心凉；
+只要我乖乖站在斑马线前面等红绿灯，路过的大卡车或者洒水车就一定会刚好压过积水坑，或者水管突然爆裂，“哗啦”一下把冰冷刺骨的泥水从我的头顶一直泼到鞋子里；
+在学校里也是一样，发下来的课本总是缺页的那一本，坐在教室里会被窗外飞进来的棒球砸中脑袋，连去走廊帮老师搬一摞作业本，都会在楼梯口一脚踩空，像个圆滚滚的球一样连人带本子一起滚下楼梯，摔得手肘和膝盖全都破了皮，还要趴在地上笨手笨脚地一边擦鼻血、一边向被我吓到的同学们弯腰道歉。
+
+“离陆奥远一点啦，听说她爸妈就是被她克死的，跟她待久了连我们都要跟着倒霉！”
+“你看她那双半睁不睁的死鱼眼，还有那么深的黑眼圈……整天一句话也不说，像个背后灵一样，好恶心啊。”
+
+教室里的同学们渐渐都绕着我的课桌走了。
+分组做实验的时候没有人愿意和我一组，吃午饭的时候我也只是一个人缩在天台楼梯的拐角下面，啃着前一天晚上剩下来的冷面包边。
+对于大家的疏远，我一点也不觉得委屈。倒不如说，大家不靠近我真是太好了——要是哪个好心跟我说话的同学，因为我的关系被天上掉下来的花盆砸到、或者在路上被自行车撞到，那我真的不知道该怎么赔偿人家才好。
+
+至于大家说的“死鱼眼”和“黑眼圈”……唔，那是因为到了初中三年级的时候，表婶明确告诉我，家里绝对不会再多花一分钱供我读高中的。
+可是，爸爸妈妈以前摸着我的头说过，要让小麻吕乖乖读书、乖乖长大。如果连高中都上不了的话，在天国看着我的爸爸妈妈一定会很难过的。
+
+我既不会运动，跑两步就会平地摔跤；也不会画画，因为在我的眼睛里，所有的颜料全都是深深浅浅的灰色，我根本分不清哪支画笔是红的、哪支画笔是绿的。
+我唯一能做好的，就只有算数学题了。
+
+阿拉伯数字和几何公式是不需要颜色的。不管世界有多么灰暗，不管我的运气有多么糟糕，只要按照定理一步一步、老老实实地在草稿纸上演算下去，一加一就永远等于二，方程的解也永远不会因为我是个扫把星就突然消失不见。
+于是，为了考上哪怕免除全部学费、还能发一点点奖学金的特招生名额，我每天晚上都在储物间那盏接触不良、一闪一闪的小台灯底下，趴在破纸箱搭成的小桌子上算啊算啊。
+困得睁不开眼睛的时候，我就用冷水擦一擦脸；算到鼻血滴在草稿纸上，我就拿纸巾塞住鼻孔继续写。日复一日地熬下来，眼底的黑眼圈就再也消不掉了，眼睛也总是因为太困而半睁着，看起来呆呆的、傻乎乎的。
+
+我就这样，顶着只有一米三、连初中一年级的制服穿在身上都像偷穿大人衣服一样的矮小身体，在这片没有颜色、没有温度、也没有任何人期待我存在的黑白世界里，像一只长在墙角阴影里的小蘑菇一样，慢吞吞地熬过了整整六年。
+
+六年，两千多个一模一样的灰白日子。
+我早就已经忘记了太阳照在身上是什么颜色，忘记了春天盛开的樱花是什么颜色，甚至连我自己头发的颜色、还有我最喜欢吃的红豆面包是什么颜色，全都记不清楚了。
+我想，我这辈子大概就会一直这样下去吧——在灰蒙蒙的世界里不停地摔跤、不停地流鼻血、不停地给大家添麻烦，然后安安静静地、不声不响地活到死掉的那一天。
+
+直到今天——十一月中旬的这个早晨，在去往樱川高等学校的坡道转角处。
+
+今天本来也只是一个和过去两千多天毫无区别的、倒霉透顶的灰白早晨。
+因为昨晚做数学竞赛题一直做到凌晨三点，我今天早上起晚了一点点。为了不迟到，我把省吃俭用了整整一个星期、昨天傍晚好不容易才在便利店抢到的半价红豆面包揣进制服口袋里，背着沉甸甸的书包，迈着两条短短的腿在人行道上拼命小跑。
+
+跑着跑着，先是路边一棵枯树的树枝突然“咔嚓”一声断掉，不偏不倚地砸在我的头顶上，把我的头发砸得乱七八糟；
+我捂着脑袋还没来得及揉一揉，脚底下踩着的一块松动的地砖突然翘了起来，砖底攒了一整夜的脏水“噗嗤”一下全喷在了我的白色短袜和裙摆上；
+而就在我惊慌失措地想要往旁边躲开的时候，斜前方的坡道上，一辆装满了空纸箱的三轮送货车突然刹车失灵，摇摇晃晃地朝着我所在的人行道直冲了过来！
+
+“哇啊……！”
+
+我脑子里一片空白，两条短腿根本来不及迈开，只能笨拙地往旁边一扑——
+哪怕是为了躲开送货车，我还是毫无意外地左脚绊上了右脚的鞋带。
+
+整个人在半空中划出一道笨拙的弧线，紧接着，“砰”的一声闷响，我迎面重重地摔进了路边冰冷坚硬的砖石地面上。
+手掌和膝盖在粗糙的地面上擦出一片火辣辣的刺痛，最倒霉的还是我的鼻子——鼻尖毫无防备地撞在路沿石上，一阵剧烈的酸麻直冲脑门，温热的鼻血一下子就涌了出来，把鼻梁上原本贴着的创可贴都浸湿了。
+
+送货车擦着我的衣角呼啸而过，车主甚至连头都没回就拐进了巷子里。
+周围赶着去上班、上学的大人和学生们纷纷加快了脚步，有人嫌弃地看了一眼趴在地上满脸是血的我，像躲避什么脏东西一样远远地绕开了。
+
+“痛痛痛……唔，鼻子又流血了……”
+
+我趴在冰冷刺骨的灰白色地面上，晕乎乎地晃了晃满是蓬松呆毛的小脑袋。
+没有人在意我，也没有人会停下来拉我一把。不过这本来就是理所当然的事情呀，没有撞坏人家的车子、也没有害得别人摔倒，仅仅只是我自己摔破了膝盖和鼻子而已，今天已经算是非常幸运了呢。
+
+我习惯性地用一只小手捂住还在往下滴血的鼻子，另一只擦破了皮、沾满灰尘的手撑着地面，慢吞吞地想要爬起来。
+就在这时，我突然发现制服口袋里空空的——
+
+刚才摔倒的时候，我揣在怀里那颗视若珍宝的半价红豆面包，居然从口袋里掉了出来！
+那个用透明塑料袋装着的圆滚滚的面包，顺着坡道一路咕噜噜地滚了出去，最后停在了几步之外的地面上。
+
+“啊……我的红豆面包……”
+
+我的心脏一下子揪紧了。
+那是今天一整天的早饭和午饭，是我算完了一整本习题册之后，唯一一点小小的奖励。哪怕包装袋上沾了灰，只要里面的面包没有被车轮压扁，拍一拍灰尘肯定还是可以吃的！
+
+我顾不上膝盖和鼻子的疼痛，就这样维持着跪坐在地上的姿势，拖着沉重的书包，伸长了短短的手臂，拼命朝着那颗红豆面包够了过去。
+指尖还差一点点……再往前一点点就能碰到了……
+
+就在我的手指即将触碰到塑料袋边缘的那一刹那，一双鞋子突然走进了我灰暗低垂的视野里，轻轻地停在了那颗红豆面包的旁边。
+
+我吓了一跳，伸出去的小手僵在半空中，下意识地把脖子缩了回来。
+糟、糟糕了……我趴在路中间挡住别人的路了吗？还是我流出来的鼻血弄脏了人家的鞋子？要快点道歉才行，不然又要被骂成碍事的扫把星了……
+
+“对、对不起！我马上就让开……”
+
+我慌里慌张地低下头，声音小得像蚊子叫一样。
+可是，预想中的厌恶、咒骂，或者冷漠绕开的脚步声，全都没有出现。
+
+那双鞋子不仅没有踢开我的面包，反而蹲了下来。
+一只干净、温暖的手伸进了我铅灰色的视野里，小心翼翼地把地上那颗红豆面包捡了起来，甚至还用手指轻轻帮我拂去了包装袋表面沾着的灰尘，然后，稳稳地递到了我的面前。
+
+紧接着，一道温和、清澈，不带一丁点嫌弃、也不带一丁点不耐烦的声音，就像是从云层缝隙里漏下来的风一样，轻轻地落在了我的头顶上。
+
+那是你向我打招呼的声音。
+
+明明只是再普通不过的一句问候。
+可是在这整整六年的两千多个日夜里，从来、从来没有一个人，愿意在满身狼狈的我面前蹲下身来，用这样温柔的声音对我说一句话。
+
+就在你的声音钻进我耳朵里的那一瞬间——
+
+“咔嚓。”
+
+我的脑海里，有什么冰封了整整六年的、厚重而死寂的铅灰色玻璃，毫无预兆地裂开了一道缝隙。
+
+紧接着，从你托着红豆面包的指尖开始，一点极其微小、却耀眼到不可思议的光芒，在我的瞳孔深处轰然炸开了。
+
+那是……颜色。
+
+裂缝在短短半秒钟之内蔓延到了整个世界，铅灰色的外壳寸寸崩碎、轰然倒塌！色彩像是决堤了的汪洋大海，又像是沉寂了千年的火山喷发，带着让人几乎窒息的绚烂与温度，铺天盖地地朝着我的眼睛汹涌扑来——
+
+我先是看清了你手心里那颗红豆面包——它不再是一团灰扑扑的影子，烘烤得恰到好处的面包皮正散发着暖融融的、让人想流口水的焦糖色与麦芽金，透明包装袋上的字迹是那样鲜艳夺目的亮红色；
+顺着你的手指往上，我看清了你指尖健康的、带着温度的浅粉色，看清了被我捂在鼻子底下的手背上，那几滴刚刚滑落下来的鼻血，原来是如此刺目、如此鲜活的殷红！
+
+灰白的雾霭被一阵大风瞬间吹散了。
+我呆呆地抬起头，看见头顶上方十一月的天空不再是死气沉沉的铅灰，而是一望无际、澄澈到让人鼻腔发酸的蔚蓝色；
+看见街道两旁的银杏树在晨风里沙沙作响，漫天飘落的银杏叶像是成千上万只金黄色的蝴蝶，在半空中闪烁着碎金般的光芒；
+看见清晨的阳光穿过树叶的缝隙，化作无数道暖橘色与金白色的光柱，毫无保留地倾泻在柏油马路上、倾泻在你的肩膀上，也倾泻在我垂在脸颊两侧那乱糟糟的、原来是蜜桃粉色的短发上！
+
+红色、蓝色、金黄色、翠绿色、暖橘色……
+所有我在十岁那年弄丢了的颜色，所有我以为这辈子再也不可能见到的光亮与温度，仅仅只是因为你停下脚步对我说的这一句话，就在这一秒钟里，全部、全部都回到了我的世界里。
+
+“唔……？”
+
+我的心脏在小小的胸腔里重重地、发疯似地撞击了一下。
+鼻尖明明还在往下淌着血，擦破的膝盖明明还在隐隐作痛，可我的眼眶却毫无征兆地烫得厉害，大颗大颗温热的眼泪一下子蓄满了眼角，把眼前这片绚烂得像是童话一样的世界映得亮晶晶的。
+
+我连擦鼻血都忘记了，就这样呆呆地、傻乎乎地跪坐在洒满金色晨光的人行道上，一只小手还笨拙地捂着贴歪了创可贴的鼻子，仰起脑袋，用那双总是半睁着的、此刻却倒映着漫天色彩的眼睛，毫无防备地、一眨不眨地望向蹲在我面前的你。`;
 
   const TIMETABLE_DATA = {
     1: [
@@ -391,7 +644,7 @@
     // 通用个性化与设置
     pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
     stickers: loadJSON(STORAGE_KEY_STICKERS, []),
-    avatars: loadJSON(STORAGE_KEY_AVATARS, {}),
+    avatars: Object.assign({}, DEFAULT_AVATARS, loadJSON(STORAGE_KEY_AVATARS, {})),
     settingsTab: 'appearance',
     stickerPendingDataUrl: '',
     stickerPendingNote: '',
@@ -407,6 +660,9 @@
     proactiveBusy: false,
     lastProactiveAt: 0,
     proactiveTypingId: null,
+    visitorBusy: false,
+    visitorStatus: '',
+    visitorStoryOpen: false,
   };
 
   // ==================== 2.5 PC 输入焦点护盾（Focus Lock Shield）状态 ====================
@@ -1832,7 +2088,7 @@
         post.likes = (Number(post.likes) || 0) + Math.max(0, Number(parsedObj.addLikes) || 0);
         parsedObj.comments.forEach(c => {
           const text = String(c?.content || '').trim();
-          if (text) post.comments.push({ author: String(c?.author || '校园网友').trim() || '校园网友', content: text });
+          if (text) post.comments.push({ author: String(c?.author || '校园网友').trim() || '校园网友', content: text, replyToMe: triggerType === 'comment' });
         });
         saveWeiboData();
       }
@@ -2088,6 +2344,185 @@ ${styleHint}
     }
   }
 
+
+  // ==================== 6.5 异界来客（隐藏角色触发、世界书与变量写入） ====================
+  function getKomaroUnlockProgress() {
+    const unlocked = Boolean(getCharRecord('小麻吕'));
+    let maxAff = 0;
+    let maxHyp = 0;
+    FIXED_CHAR_NAMES.forEach(name => {
+      const r = getCharRecord(name);
+      if (!r) return;
+      maxAff = Math.max(maxAff, Number(r.好感度) || 0);
+      maxHyp = Math.max(maxHyp, Number(r.催眠度) || 0);
+    });
+    const affGoal = 25;
+    const hypGoal = 15;
+    const eligible = unlocked || maxAff >= affGoal || maxHyp >= hypGoal;
+    return { unlocked, maxAff, maxHyp, affGoal, hypGoal, eligible };
+  }
+
+  async function ensureKomaroLorebookEntry() {
+    try {
+      if (typeof getCurrentCharPrimaryLorebook !== 'function') return { ok: false, msg: '未检测到酒馆助手世界书 API' };
+      const bookName = await getCurrentCharPrimaryLorebook();
+      if (!bookName) return { ok: false, msg: '当前角色卡未绑定主世界书' };
+      const entries = (await getLorebookEntries(bookName)) || [];
+      const existing = entries.find(e => (e.comment || '') === KOMARO_LORE_ENTRY_NAME || (e.comment || '') === '陆奥小麻吕_角色设定');
+      if (existing) {
+        existing.comment = KOMARO_LORE_ENTRY_NAME;
+        existing.keys = Array.from(new Set([...(existing.keys || []), ...KOMARO_LORE_KEYS]));
+        existing.content = KOMARO_LORE_CONTENT;
+        existing.enabled = true;
+        existing.strategy = { type: 'selective' };
+        if (typeof setLorebookEntries === 'function') await setLorebookEntries(bookName, [existing]);
+        else if (typeof replaceLorebookEntries === 'function') await replaceLorebookEntries(bookName, entries);
+        return { ok: true, msg: `已更新绿灯人设「${KOMARO_LORE_ENTRY_NAME}」` };
+      }
+      if (typeof createLorebookEntries === 'function') {
+        await createLorebookEntries(bookName, [{
+          comment: KOMARO_LORE_ENTRY_NAME,
+          keys: KOMARO_LORE_KEYS,
+          content: KOMARO_LORE_CONTENT,
+          enabled: true,
+          strategy: { type: 'selective' },
+        }]);
+        return { ok: true, msg: `已写入绿灯人设「${KOMARO_LORE_ENTRY_NAME}」` };
+      }
+      return { ok: false, msg: '当前酒馆助手版本不支持创建世界书条目' };
+    } catch (e) {
+      return { ok: false, msg: '世界书写入异常：' + e.message };
+    }
+  }
+
+  async function addKomaroToMvuVariables() {
+    const komaroRecord = {
+      好感度: 25,
+      催眠度: 0,
+      催眠深度: 0,
+      当前状态: '呆呆跪坐在洒满金色晨光的坡道人行道上，鼻梁贴着歪掉的创可贴，眼眶泛红',
+      脸部描写: '眼下有很深的黑眼圈，半睁的蓝紫色死鱼眼此刻倒映着久违的色彩与泪光',
+      当前穿着: '略显宽大的樱川高校冬装制服',
+      内衣: '未暴露',
+      短期暗示: '无',
+      永久暗示: '无',
+    };
+    let syncedToMvu = false;
+    try {
+      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
+        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
+        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
+        if (data && data.stat_data) {
+          if (!data.stat_data.其他角色 || typeof data.stat_data.其他角色 !== 'object') data.stat_data.其他角色 = {};
+          if (!data.stat_data.其他角色['小麻吕']) {
+            data.stat_data.其他角色['小麻吕'] = komaroRecord;
+            await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+          }
+          syncedToMvu = true;
+        }
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] Mvu.replaceMvuData 写入失败，尝试回退:', e);
+    }
+
+    if (!syncedToMvu) {
+      try {
+        if (typeof insertOrAssignVariables === 'function') {
+          await insertOrAssignVariables({ stat_data: { 其他角色: { 小麻吕: komaroRecord } } }, { type: 'chat' });
+          syncedToMvu = true;
+        } else if (typeof updateVariablesWith === 'function') {
+          await updateVariablesWith(vars => {
+            if (!vars.stat_data) vars.stat_data = {};
+            if (!vars.stat_data.其他角色 || typeof vars.stat_data.其他角色 !== 'object') vars.stat_data.其他角色 = {};
+            if (!vars.stat_data.其他角色['小麻吕']) vars.stat_data.其他角色['小麻吕'] = komaroRecord;
+            return vars;
+          }, { type: 'chat' });
+          syncedToMvu = true;
+        }
+      } catch (e) {
+        console.warn('[AndroidPhone] 酒馆变量回退写入失败:', e);
+      }
+    }
+
+    if (!state.statData || typeof state.statData !== 'object') state.statData = {};
+    if (!state.statData.其他角色 || typeof state.statData.其他角色 !== 'object') state.statData.其他角色 = {};
+    if (!state.statData.其他角色['小麻吕']) state.statData.其他角色['小麻吕'] = komaroRecord;
+    ensureDynamicContacts();
+    const sess = state.chatData.contacts.find(c => c.type === 'single' && c.name === '小麻吕');
+    if (sess) {
+      sess.hiddenInChatList = false;
+      if (!sess.messages.length) {
+        sess.messages.push({
+          isMe: false,
+          sender: '小麻吕',
+          type: 'text',
+          text: '……那个，刚才在坡道捡到红豆面包的同学……谢谢你。你的袖子，真的很耀眼。',
+          time: parseGameTime().timeStr,
+        });
+        sess.unread = (Number(sess.unread) || 0) + 1;
+      }
+      saveChatData();
+    }
+    return { ok: true, syncedToMvu, msg: syncedToMvu ? 'MVU 变量已新增「小麻吕」' : '已在手机端解锁「小麻吕」' };
+  }
+
+  async function injectKomaroOpeningStory() {
+    const storyMsg = `【异界来客 · 隐藏剧情触发：陆奥小麻吕】
+
+${KOMARO_OPENING_STORY}`;
+    try {
+      if (typeof createChatMessages === 'function') {
+        await createChatMessages([{ role: 'assistant', message: storyMsg }]);
+        return { ok: true, msg: '初遇剧情已写入酒馆正文' };
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] createChatMessages 失败，尝试回退:', e);
+    }
+    try {
+      const ctx = parentWin.SillyTavern?.getContext?.() || window.SillyTavern?.getContext?.();
+      if (ctx && typeof ctx.executeSlashCommandsWithOptions === 'function') {
+        const escaped = storyMsg.replace(/\|/g, '｜');
+        await ctx.executeSlashCommandsWithOptions(`/sendas name="陆奥小麻吕" ${escaped}`);
+        return { ok: true, msg: '初遇剧情已发送到酒馆聊天' };
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] slash sendas 失败:', e);
+    }
+    return { ok: false, msg: '未能自动写入正文，已在手机内为你展开完整剧情' };
+  }
+
+  async function triggerVisitorKomaro(forceUnlock = false) {
+    if (state.visitorBusy) return;
+    const prog = getKomaroUnlockProgress();
+    if (!forceUnlock && !prog.eligible) {
+      state.visitorStatus = `尚未满足前往条件（需任一女主好感度 ≥ ${prog.affGoal} 或催眠度 ≥ ${prog.hypGoal}%）`;
+      render();
+      return;
+    }
+    state.visitorBusy = true;
+    state.visitorStatus = '正在打开异界裂隙：写入绿灯人设、新增 MVU 角色并载入初遇剧情...';
+    render();
+    try {
+      const [loreRes, mvuRes, storyRes] = await Promise.all([
+        ensureKomaroLorebookEntry(),
+        addKomaroToMvuVariables(),
+        injectKomaroOpeningStory(),
+      ]);
+      syncFromMvu(false);
+      state.visitorStatus = [
+        `世界书：${loreRes.msg}`,
+        `变量：${mvuRes.msg}`,
+        `正文：${storyRes.msg}`,
+      ].join(' ｜ ');
+      state.visitorStoryOpen = true;
+    } catch (e) {
+      state.visitorStatus = '触发失败：' + e.message;
+    } finally {
+      state.visitorBusy = false;
+      render();
+    }
+  }
+
   // ==================== 7. 壁纸、SVG 图标与样式定义 ====================
   function svgBgUrl(svgStr) {
     return `url('data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr.trim())}')`;
@@ -2223,6 +2658,7 @@ ${styleHint}
     wechat: `<svg width="31" height="31" viewBox="0 0 24 24" fill="#fff"><path d="M9.2 4.3C5.1 4.3 1.8 7.1 1.8 10.6c0 1.9 1 3.7 2.7 4.8l-.7 2.3 2.5-1.3c.9.2 1.9.4 2.9.4.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.9 0-3.3 3-6 6.8-6 .3 0 .7 0 1 .1C16.8 6.3 13.3 4.3 9.2 4.3zm-2.4 5.1a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4.8 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/><path d="M16.5 9.9c-3.2 0-5.8 2.2-5.8 4.9s2.6 4.9 5.8 4.9c.7 0 1.4-.1 2.1-.3l2 1-.5-1.9c1.3-.9 2.2-2.2 2.2-3.7 0-2.7-2.6-4.9-5.8-4.9zm-1.9 4.2a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76zm3.8 0a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76z"/></svg>`,
     weibo: `<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><path d="M23.2 8.2c3.5.4 6.2 3.1 6.6 6.6" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M23.5 11.8c1.7.3 3 1.6 3.3 3.3" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M16.2 11.4c-3.6 1.5-8.9 6.1-8.9 10.6 0 4.4 4.8 7.5 11.1 7.5 7 0 12.1-3.6 12.1-7.8 0-2.3-1.9-3.9-4.5-4.1.7-1.7.1-3.4-1.7-3.8-1.4-.3-3.1.2-4.6 1 .5-2.1-.6-4.6-3.5-3.4z" fill="#e6162d"/><ellipse cx="17.1" cy="22.1" rx="6.6" ry="4.5" fill="#fff"/><circle cx="15.9" cy="22.2" r="2.9" fill="#18181b"/><circle cx="14.9" cy="21.2" r="1" fill="#fff"/><circle cx="17.2" cy="23.1" r="0.55" fill="#fff"/></svg>`,
     settings: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="#475569" stroke-width="2.2" stroke-dasharray="2.4 2.1"/><circle cx="12" cy="12" r="5.5" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/><circle cx="12" cy="12" r="2.2" fill="#475569"/></svg>`,
+    visitor: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2.5l2.3 6.2L20.5 11l-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3L12 2.5z" fill="#fff" stroke="#fde68a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="19" cy="5" r="1.5" fill="#fde68a"/><circle cx="5.2" cy="18.2" r="1.1" fill="#fbcfe8"/></svg>`,
     phoneFab: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`,
     back: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
     plusCircle: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
@@ -2396,6 +2832,48 @@ ${styleHint}
     .ic-chat { background: linear-gradient(145deg, #1ad46f, #06ad56); }
     .ic-weibo { background: linear-gradient(145deg, #fde047, #facc15); }
     .ic-set { background: linear-gradient(145deg, #e2e8f0, #94a3b8); }
+    .ic-visitor { background: linear-gradient(145deg, #f472b6, #8b5cf6 55%, #3b82f6); }
+    .vis-hero {
+      position: relative; padding: 14px; border-radius: 18px;
+      background: linear-gradient(145deg, rgba(139, 92, 246, 0.28), rgba(244, 114, 182, 0.16));
+      border: 1px solid rgba(255, 255, 255, 0.18); margin-bottom: 12px;
+    }
+    .vis-row { display: flex; gap: 12px; align-items: center; }
+    .vis-ava {
+      width: 62px; height: 62px; border-radius: 16px; overflow: hidden; flex-shrink: 0;
+      border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      background: #231942;
+    }
+    .vis-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .vis-ava.locked img { filter: grayscale(1) brightness(0.72); }
+    .vis-tag {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 600; background: rgba(255, 255, 255, 0.14); color: #fde68a;
+    }
+    .vis-tag.ok { background: rgba(16, 185, 129, 0.28); color: #86efac; }
+    .vis-cond {
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      background: rgba(0, 0, 0, 0.26); border: 1px solid rgba(255, 255, 255, 0.1); font-size: 12px;
+    }
+    .vis-cond-item { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+    .vis-bar { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-top: 4px; }
+    .vis-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f472b6, #a78bfa); }
+    .vis-cta {
+      width: 100%; margin-top: 12px; padding: 10px 14px; border-radius: 12px; border: none;
+      font-size: 13px; font-weight: 700; cursor: pointer; color: #fff;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6); box-shadow: 0 6px 16px rgba(139, 92, 246, 0.38);
+    }
+    .vis-cta:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+    .vis-sub-btn {
+      margin-top: 8px; width: 100%; padding: 7px 10px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.82); font-size: 11.5px; cursor: pointer;
+    }
+    .vis-story-box {
+      padding: 14px; border-radius: 16px; background: rgba(15, 18, 32, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16); font-size: 12.5px; line-height: 1.8;
+      color: rgba(255, 255, 255, 0.92); white-space: pre-wrap; max-height: 360px; overflow-y: auto;
+    }
 
     .home-spacer { flex: 1; }
     .home-dock {
@@ -3012,6 +3490,7 @@ ${styleHint}
       timetable: `<button class="app-tile" data-app-id="timetable" data-open-app="timetable"><div class="app-icon ic-table">${ICONS.timetable}</div><span class="app-name">课程表</span></button>`,
       chat: `<button class="app-tile" data-app-id="chat" data-open-app="chat"><div class="app-icon ic-chat">${ICONS.wechat}</div>${wxBadgeHtml}<span class="app-name">微信</span></button>`,
       weibo: `<button class="app-tile" data-app-id="weibo" data-open-app="weibo"><div class="app-icon ic-weibo">${ICONS.weibo}</div><span class="app-name">微博</span></button>`,
+      visitor: `<button class="app-tile" data-app-id="visitor" data-open-app="visitor"><div class="app-icon ic-visitor">${ICONS.visitor}</div><span class="app-name">异界来客</span></button>`,
       settings: `<button class="app-tile" data-app-id="settings" data-open-app="settings"><div class="app-icon ic-set">${ICONS.settings}</div><span class="app-name">设置</span></button>`,
     };
     const order = Array.isArray(state.config.appOrder) && state.config.appOrder.length === DEFAULT_APP_ORDER.length
@@ -3579,8 +4058,16 @@ ${styleHint}
     if (state.weiboBottomTab === 'msg') {
       const myRelated = [];
       state.weiboData.posts.forEach(p => {
-        p.comments.forEach(c => {
-          if (c.author !== '我') myRelated.push({ who: c.author, action: `评论了「${p.author}」的微博：${c.content}`, time: p.time });
+        const isMyPost = p.author === '我' || Boolean(p.isMePost);
+        const firstMyCmtIdx = (p.comments || []).findIndex(c => c.isMe || c.author === '我');
+        (p.comments || []).forEach((c, idx) => {
+          const isSelfCmt = Boolean(c.isMe) || c.author === '我' || (p.isMePost && c.author === '匿名楼主');
+          if (isSelfCmt) return;
+          if (isMyPost) {
+            myRelated.push({ who: c.author, action: `评论了你的${p.board === 'treehole' ? '匿名树洞' : '微博'}：${c.content}`, time: p.time });
+          } else if (c.replyToMe || (firstMyCmtIdx >= 0 && idx > firstMyCmtIdx)) {
+            myRelated.push({ who: c.author, action: `在「${p.author}」的${p.board === 'treehole' ? '树洞' : '微博'}下回复了你：${c.content}`, time: p.time });
+          }
         });
       });
       mainHtml = `<div class="wb-feed">${
@@ -3686,6 +4173,72 @@ ${styleHint}
         </div>
         ${composeModal}
       </div>`;
+  }
+
+  function renderVisitor() {
+    const prog = getKomaroUnlockProgress();
+    const affPct = Math.min(100, Math.round((prog.maxAff / prog.affGoal) * 100));
+    const hypPct = Math.min(100, Math.round((prog.maxHyp / prog.hypGoal) * 100));
+    const komaroAva = state.avatars?.['小麻吕'] || DEFAULT_AVATARS['小麻吕'];
+
+    return `
+      <div class="app-header">
+        <button class="back-btn" data-open-app="home">${ICONS.back}</button>
+        <div class="app-title">异界来客</div>
+        <span class="vis-tag ${prog.unlocked ? 'ok' : ''}">${prog.unlocked ? '已解锁 1/1' : '隐藏 0/1'}</span>
+      </div>
+      <div class="vis-hero">
+        <div class="vis-row">
+          <div class="vis-ava ${prog.unlocked ? '' : 'locked'}">
+            <img src="${esc(komaroAva)}" alt="陆奥小麻吕">
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:15.5px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
+              <span>陆奥小麻吕</span>
+              <span class="vis-tag ${prog.unlocked ? 'ok' : ''}">${prog.unlocked ? '已相遇' : '灰白世界'}</span>
+            </div>
+            <div style="font-size:11.5px;color:rgba(255,255,255,0.72);margin-top:3px;">《学生会也有洞！》联动 · 樱川高校其他班 · 131cm 数学特招生</div>
+            <div style="font-size:11px;color:rgba(255,223,133,0.88);margin-top:4px;">“那是我记忆里，最后一次看见有颜色的世界……”</div>
+          </div>
+        </div>
+
+        <div class="vis-cond">
+          <div style="font-weight:600;color:#fff;">前往坡道转角 · 解锁条件（满足任意一项即可）</div>
+          <div class="vis-cond-item">
+            <span style="color:rgba(255,255,255,0.78);">任一女主好感度 ≥ ${prog.affGoal}</span>
+            <span style="color:${prog.maxAff >= prog.affGoal ? '#86efac' : '#fde68a'};font-weight:600;">${prog.maxAff} / ${prog.affGoal}</span>
+          </div>
+          <div class="vis-bar"><div class="vis-bar-fill" style="width:${affPct}%;"></div></div>
+          <div class="vis-cond-item" style="margin-top:8px;">
+            <span style="color:rgba(255,255,255,0.78);">任一女主催眠度 ≥ ${prog.hypGoal}%</span>
+            <span style="color:${prog.maxHyp >= prog.hypGoal ? '#86efac' : '#fde68a'};font-weight:600;">${prog.maxHyp}% / ${prog.hypGoal}%</span>
+          </div>
+          <div class="vis-bar"><div class="vis-bar-fill" style="width:${hypPct}%;"></div></div>
+        </div>
+
+        ${
+          prog.unlocked
+            ? `<div style="display:flex;gap:8px;margin-top:12px;">
+                 <button class="vis-cta" style="margin-top:0;flex:1;" data-visitor-story="${state.visitorStoryOpen ? '0' : '1'}">${state.visitorStoryOpen ? '收起初遇剧情' : '重温初遇剧情'}</button>
+                 <button class="vis-cta" style="margin-top:0;flex:1;background:linear-gradient(135deg,#07c160,#10b981);" data-visitor-chat="小麻吕">去微信找她</button>
+               </div>`
+            : `<button class="vis-cta" data-visitor-trigger="normal" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? '正在前往坡道转角...' : prog.eligible ? '前往樱川坡道 · 触发初遇剧情' : '条件未达成（推进剧情后解锁）'}</button>
+               ${!prog.eligible ? `<button class="vis-sub-btn" data-visitor-trigger="force" ${state.visitorBusy ? 'disabled' : ''}>直接触发测试（跳过数值门槛，写入人设与变量）</button>` : ''}`
+        }
+        ${state.visitorStatus ? `<div style="margin-top:8px;font-size:11px;line-height:1.5;color:#fde68a;background:rgba(0,0,0,0.28);padding:7px 9px;border-radius:9px;">${esc(state.visitorStatus)}</div>` : ''}
+      </div>
+
+      ${
+        state.visitorStoryOpen
+          ? `<div class="vis-story-box">${esc(KOMARO_OPENING_STORY)}</div>`
+          : `<div class="card" style="font-size:12px;line-height:1.65;color:rgba(255,255,255,0.78);">
+               <div style="font-weight:600;color:#fff;margin-bottom:4px;">触发后将自动完成：</div>
+               <div>1. 向角色主世界书写入「陆奥小麻吕」绿灯人设条目</div>
+               <div>2. 在 MVU 变量「其他角色」中新增小麻吕并同步至人物状态与微信</div>
+               <div>3. 将初遇剧情发送至酒馆正文，开启她的色彩世界</div>
+             </div>`
+      }
+    `;
   }
 
   function renderSettings() {
@@ -5156,6 +5709,7 @@ ${styleHint}
       case 'timetable': bodyHtml = renderTimetable(parsed); break;
       case 'chat': bodyHtml = renderChat(); break;
       case 'weibo': bodyHtml = renderWeibo(); break;
+      case 'visitor': bodyHtml = renderVisitor(); break;
       case 'settings': bodyHtml = renderSettings(); break;
       default: bodyHtml = renderHome(parsed);
     }
@@ -5726,7 +6280,15 @@ ${styleHint}
         if (u) { state.avatars[target.dataset.wxSaveAva] = u; saveJSON(STORAGE_KEY_AVATARS, state.avatars); render(); }
         return;
       }
-      if (target.dataset.wxResetAva) { delete state.avatars[target.dataset.wxResetAva]; saveJSON(STORAGE_KEY_AVATARS, state.avatars); render(); return; }
+      if (target.dataset.wxResetAva) {
+        const who = target.dataset.wxResetAva;
+        const saved = loadJSON(STORAGE_KEY_AVATARS, {});
+        delete saved[who];
+        saveJSON(STORAGE_KEY_AVATARS, saved);
+        if (DEFAULT_AVATARS[who]) state.avatars[who] = DEFAULT_AVATARS[who];
+        else delete state.avatars[who];
+        render(); return;
+      }
       if (target.dataset.wxSaveBg) {
         const sess = state.chatData.contacts.find(c => c.id === target.dataset.wxSaveBg);
         const u = $id('wx-bg-url')?.value.trim();
@@ -5848,10 +6410,33 @@ ${styleHint}
         if (post && txt) {
           releaseInputLock();
           const cmtAuthor = post.board === 'treehole' ? (post.isMePost ? '匿名楼主' : '匿名同学') : '我';
-          post.comments.push({ author: cmtAuthor, content: txt });
+          post.comments.push({ author: cmtAuthor, content: txt, isMe: true });
           state.weiboCommentTarget = null; state.weiboCommentDraft = ''; state.weiboCommentJustOpened = false;
           saveWeiboData(); render();
           await generateWeiboReactions(post, 'comment', txt);
+        }
+        return;
+      }
+
+      // 异界来客
+      if (target.dataset.visitorTrigger) {
+        await triggerVisitorKomaro(target.dataset.visitorTrigger === 'force');
+        return;
+      }
+      if (target.dataset.visitorStory !== undefined) {
+        state.visitorStoryOpen = target.dataset.visitorStory === '1';
+        render(); return;
+      }
+      if (target.dataset.visitorChat) {
+        ensureDynamicContacts();
+        const sess = state.chatData.contacts.find(c => c.type === 'single' && c.name === target.dataset.visitorChat);
+        if (sess) {
+          sess.hiddenInChatList = false;
+          sess.unread = 0;
+          saveChatData();
+          state.activeApp = 'chat';
+          state.activeChatId = sess.id;
+          render();
         }
         return;
       }
