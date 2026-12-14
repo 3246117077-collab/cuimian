@@ -3119,6 +3119,7 @@ ${styleHint}
       脸部描写: '眼下有很深的黑眼圈，半睁的蓝紫色死鱼眼此刻倒映着久违的色彩与泪光',
       当前穿着: '略显宽大的樱川高校冬装制服',
       内衣: '未暴露',
+      已加微信: false,
       短期暗示: {},
       永久暗示: {},
     };
@@ -3133,7 +3134,8 @@ ${styleHint}
           if (!curKmr) {
             data.stat_data.其他角色['小麻吕'] = komaroRecord;
             await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
-          } else if (typeof curKmr.短期暗示 !== 'object' || curKmr.短期暗示 === null || Array.isArray(curKmr.短期暗示) || typeof curKmr.永久暗示 !== 'object' || curKmr.永久暗示 === null || Array.isArray(curKmr.永久暗示)) {
+          } else if (typeof curKmr.已加微信 !== 'boolean' || typeof curKmr.短期暗示 !== 'object' || curKmr.短期暗示 === null || Array.isArray(curKmr.短期暗示) || typeof curKmr.永久暗示 !== 'object' || curKmr.永久暗示 === null || Array.isArray(curKmr.永久暗示)) {
+            if (typeof curKmr.已加微信 !== 'boolean') curKmr.已加微信 = false;
             if (typeof curKmr.短期暗示 !== 'object' || curKmr.短期暗示 === null || Array.isArray(curKmr.短期暗示)) curKmr.短期暗示 = {};
             if (typeof curKmr.永久暗示 !== 'object' || curKmr.永久暗示 === null || Array.isArray(curKmr.永久暗示)) curKmr.永久暗示 = {};
             await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
