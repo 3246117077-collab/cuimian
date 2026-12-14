@@ -772,8 +772,7 @@ _%>
     // 城市地图状态
     mapZoneId: null,
     mapSelectedPlaceId: null,
-    mapFilter: 'all',
-    mapZoomed: false,
+    mapZoomed: true,
     mapStatus: '',
   };
 
@@ -3147,31 +3146,23 @@ ${KOMARO_OPENING_STORY}
       font-size: 9px; line-height: 1; padding: 2px 4px; border-radius: 4px;
       background: #0ea5e9; color: #fff; font-weight: 700;
     }
-    .map-filter-row {
-      display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px;
+    .map-viewport {
+      position: relative; width: calc(100% + 12px); margin: 0 -6px 8px; border-radius: 14px;
+      overflow: auto; -webkit-overflow-scrolling: touch;
+      border: 1px solid rgba(255,255,255,0.18); background: #0f172a;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.42);
       scrollbar-width: none;
     }
-    .map-filter-row::-webkit-scrollbar { display: none; }
-    .map-filter-pill {
-      flex-shrink: 0; border: 1px solid rgba(255,255,255,0.14); background: rgba(15,23,42,0.62);
-      color: rgba(255,255,255,0.72); border-radius: 999px; padding: 4px 9px; font-size: 10.5px;
-      font-weight: 600; cursor: pointer;
-    }
-    .map-filter-pill.active {
-      background: rgba(56,189,248,0.24); border-color: rgba(56,189,248,0.7); color: #7dd3fc;
-    }
-    .map-viewport {
-      position: relative; width: 100%; border-radius: 14px; overflow: hidden;
-      border: 1px solid rgba(255,255,255,0.18); background: #0f172a;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.38); margin-bottom: 8px;
-    }
-    .map-viewport.zoomed { overflow: auto; max-height: 280px; -webkit-overflow-scrolling: touch; }
+    .map-viewport::-webkit-scrollbar { display: none; }
+    .map-viewport.zoomed { height: 345px; cursor: grab; }
+    .map-viewport.zoomed.panning { cursor: grabbing; }
     .map-canvas {
       position: relative; width: 100%; aspect-ratio: 16 / 9; user-select: none;
-      transition: width 0.2s ease;
     }
-    .map-viewport.zoomed .map-canvas { width: 170%; }
-    .map-bg-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .map-viewport.zoomed .map-canvas {
+      height: 345px; width: 613px; aspect-ratio: auto;
+    }
+    .map-bg-img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
     .map-pin {
       position: absolute; transform: translate(-50%, -100%); z-index: 10;
       border: none; background: transparent; padding: 0; cursor: pointer;
@@ -3180,15 +3171,15 @@ ${KOMARO_OPENING_STORY}
     .map-pin.selected, .map-pin:active { transform: translate(-50%, -106%) scale(1.08); z-index: 25; }
     .map-pin.is-player { z-index: 30; }
     .map-me-ava {
-      width: 24px; height: 24px; border-radius: 999px; margin-bottom: 2px;
-      background: linear-gradient(135deg, #38bdf8, #4f46e5); color: #fff; font-size: 11px;
+      width: 28px; height: 28px; border-radius: 999px; margin-bottom: 3px;
+      background: linear-gradient(135deg, #38bdf8, #4f46e5); color: #fff; font-size: 12px;
       font-weight: 800; display: flex; align-items: center; justify-content: center;
-      border: 2px solid #fff; box-shadow: 0 3px 10px rgba(14,165,233,0.7);
+      border: 2px solid #fff; box-shadow: 0 4px 12px rgba(14,165,233,0.75);
     }
     .map-pin-pill {
-      display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px;
-      font-size: 9.5px; font-weight: 700; white-space: nowrap; line-height: 1.15;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.45); border: 1.5px solid rgba(255,255,255,0.75);
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 700; white-space: nowrap; line-height: 1.15;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.48); border: 1.5px solid rgba(255,255,255,0.82);
     }
     .map-pin-pill.t-player { background: #0ea5e9; color: #082f49; border-color: #fff; }
     .map-pin-pill.t-home { background: #ec4899; color: #fff; }
@@ -3196,12 +3187,12 @@ ${KOMARO_OPENING_STORY}
     .map-pin-pill.t-bounty { background: #f43f5e; color: #fff; }
     .map-pin-pill.t-landmark { background: #fbbf24; color: #1c1917; }
     .map-pin-ava {
-      width: 15px; height: 15px; border-radius: 999px; object-fit: cover;
-      border: 1px solid rgba(255,255,255,0.9); flex-shrink: 0;
+      width: 18px; height: 18px; border-radius: 999px; object-fit: cover;
+      border: 1px solid rgba(255,255,255,0.92); flex-shrink: 0;
     }
     .map-pin-caret {
-      width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent;
-      border-top: 5px solid rgba(255,255,255,0.9); margin-top: -1px;
+      width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
+      border-top: 6px solid rgba(255,255,255,0.92); margin-top: -1px;
     }
     .map-bounty-dot {
       width: 6px; height: 6px; border-radius: 999px; background: #fde047;
@@ -3209,11 +3200,11 @@ ${KOMARO_OPENING_STORY}
     }
     .map-toolbar {
       display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px;
-      font-size: 11px; color: rgba(255,255,255,0.78);
+      font-size: 11px; color: rgba(255,255,255,0.72);
     }
     .map-detail-card {
-      background: rgba(15,23,42,0.78); border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 14px; padding: 11px 12px; margin-bottom: 9px;
+      background: rgba(15,23,42,0.82); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px; padding: 12px 13px;
     }
     .map-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .map-risk-tag {
@@ -3229,27 +3220,6 @@ ${KOMARO_OPENING_STORY}
     .map-res-ava {
       width: 34px; height: 34px; border-radius: 999px; object-fit: cover;
       border: 1.5px solid rgba(244,114,182,0.7); flex-shrink: 0;
-    }
-    .map-travel-btn {
-      width: 100%; margin-top: 9px; padding: 9px 12px; border: none; border-radius: 10px;
-      font-size: 12px; font-weight: 700; cursor: pointer; color: #fff;
-      background: linear-gradient(135deg, #0ea5e9, #6366f1);
-      box-shadow: 0 4px 12px rgba(14,165,233,0.32);
-    }
-    .map-travel-btn:disabled {
-      background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.5); box-shadow: none; cursor: default;
-    }
-    .map-place-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
-    }
-    .map-place-item {
-      border: 1px solid rgba(255,255,255,0.12); background: rgba(15,23,42,0.62);
-      color: rgba(255,255,255,0.85); border-radius: 10px; padding: 7px 9px;
-      font-size: 11.5px; text-align: left; cursor: pointer;
-      display: flex; align-items: center; justify-content: space-between; gap: 4px;
-    }
-    .map-place-item.selected {
-      background: rgba(56,189,248,0.22); border-color: rgba(56,189,248,0.7); color: #fff; font-weight: 700;
     }
     .vis-hero {
       position: relative; padding: 14px; border-radius: 18px;
@@ -3977,31 +3947,41 @@ ${KOMARO_OPENING_STORY}
     return { zoneId: 'school_villa', place: visible.find(p => p.id === 'school_main') || visible[0] };
   }
 
-  async function travelToMapPlace(placeId) {
-    const place = getVisibleCityPlaces().find(p => p.id === placeId);
-    if (!place) return;
-    if (!state.statData) state.statData = {};
-    if (!state.statData.世界 || typeof state.statData.世界 !== 'object') state.statData.世界 = {};
-    state.statData.世界.当前地点 = place.name;
-    let mvuSynced = false;
-    try {
-      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
-        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
-        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
-        if (data && data.stat_data) {
-          if (!data.stat_data.世界 || typeof data.stat_data.世界 !== 'object') data.stat_data.世界 = {};
-          data.stat_data.世界.当前地点 = place.name;
-          await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
-          mvuSynced = true;
-        }
-      }
-    } catch {}
-    state.mapZoneId = place.zoneId;
-    state.mapSelectedPlaceId = place.id;
-    state.mapStatus = mvuSynced
-      ? `✓ 已移动至「${place.name}」并同步至当前地点变量`
-      : `✓ 已切换至「${place.name}」`;
-    render();
+  function bindMapInteractions() {
+    const vp = $id('st-map-viewport');
+    if (!vp) return;
+    // 自动把视野居中到选中或当前所在坐标
+    if (state.mapZoomed) {
+      const targetX = Number(vp.dataset.focusX || 50);
+      const targetScroll = Math.max(0, (vp.scrollWidth * targetX) / 100 - vp.clientWidth / 2);
+      vp.scrollLeft = targetScroll;
+    }
+    // 支持鼠标按住拖动浏览地图（手机端原生触摸滑动）
+    let dragging = false, startX = 0, startLeft = 0, moved = false;
+    vp.onpointerdown = e => {
+      if (!state.mapZoomed || e.pointerType === 'touch') return;
+      if (e.target.closest('.map-pin')) return;
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startLeft = vp.scrollLeft;
+      vp.classList.add('panning');
+      try { vp.setPointerCapture(e.pointerId); } catch {}
+    };
+    vp.onpointermove = e => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      if (Math.abs(dx) > 3) moved = true;
+      vp.scrollLeft = startLeft - dx;
+    };
+    const endDrag = e => {
+      if (!dragging) return;
+      dragging = false;
+      vp.classList.remove('panning');
+      try { vp.releasePointerCapture(e.pointerId); } catch {}
+    };
+    vp.onpointerup = endDrag;
+    vp.onpointercancel = endDrag;
   }
 
   function renderMap() {
@@ -4012,9 +3992,6 @@ ${KOMARO_OPENING_STORY}
     const zone = CITY_MAP_ZONES.find(z => z.id === activeZoneId) || CITY_MAP_ZONES[0];
     const visibleAll = getVisibleCityPlaces();
     const zonePlaces = visibleAll.filter(p => p.zoneId === zone.id);
-    const filteredPlaces = state.mapFilter === 'all'
-      ? zonePlaces
-      : zonePlaces.filter(p => p.type === state.mapFilter || (playerResolved.place && p.id === playerResolved.place.id));
 
     let selPlace = zonePlaces.find(p => p.id === state.mapSelectedPlaceId);
     if (!selPlace) {
@@ -4033,18 +4010,7 @@ ${KOMARO_OPENING_STORY}
       </button>`;
     }).join('');
 
-    const filters = [
-      { id: 'all', label: '全部' },
-      { id: 'home', label: '角色家' },
-      { id: 'work', label: '打工/商超' },
-      { id: 'bounty', label: '任务接头' },
-      { id: 'landmark', label: '校园/景点' },
-    ];
-    const filterHtml = filters.map(f =>
-      `<button class="map-filter-pill ${state.mapFilter === f.id ? 'active' : ''}" data-map-filter="${f.id}">${f.label}</button>`
-    ).join('');
-
-    const pinsHtml = filteredPlaces.map(p => {
+    const pinsHtml = zonePlaces.map(p => {
       const isPlayer = playerResolved.place && playerResolved.place.id === p.id;
       const isSel = selPlace && selPlace.id === p.id;
       const pillCls = isPlayer ? 't-player' : `t-${p.type}`;
@@ -4084,23 +4050,13 @@ ${KOMARO_OPENING_STORY}
               <div style="font-size:13px;font-weight:700;color:#fbcfe8;">${esc(selPlace.resident)}</div>
             </div>
           </div>` : ''}
-        <div style="margin-top:8px;font-size:12px;line-height:1.55;color:rgba(255,255,255,0.82);">${esc(selPlace.desc)}</div>
-        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;">
+        <div style="margin-top:8px;font-size:12.5px;line-height:1.6;color:rgba(255,255,255,0.86);">${esc(selPlace.desc)}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">
           ${(selPlace.tags || []).map(t => `<span style="font-size:10.5px;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.78);">${esc(t)}</span>`).join('')}
         </div>
-        <button class="map-travel-btn" data-map-travel="${selPlace.id}" ${isSelHere ? 'disabled' : ''}>
-          ${isSelHere ? '你当前已在此处' : `前往「${esc(selPlace.short)}」（更新当前地点）`}
-        </button>
       </div>` : '';
 
-    const listHtml = zonePlaces.map(p => {
-      const isSel = selPlace && selPlace.id === p.id;
-      const isHere = playerResolved.place && playerResolved.place.id === p.id;
-      return `<button class="map-place-item ${isSel ? 'selected' : ''}" data-map-pin="${p.id}">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.short)}</span>
-        ${isHere ? '<span style="color:#38bdf8;font-size:10px;font-weight:800;">我</span>' : (p.hasBounty ? '<span style="color:#fb7185;font-size:10px;">⚡</span>' : '')}
-      </button>`;
-    }).join('');
+    const focusX = selPlace ? selPlace.x : 50;
 
     return `
       <div class="app-header">
@@ -4112,15 +4068,14 @@ ${KOMARO_OPENING_STORY}
           </div>
         </div>
         <div style="display:flex;gap:5px;">
-          <button class="btn-sm" data-map-zoom="1" title="切换放大拖动">${state.mapZoomed ? '还原' : '放大'}</button>
+          <button class="btn-sm" data-map-zoom="1" title="切换大图拖动或全景缩放">${state.mapZoomed ? '全景' : '大图'}</button>
           <button class="btn-sm" data-map-locate="1" title="回到当前所在区域">定位</button>
         </div>
       </div>
 
       <div class="map-zone-tabs">${tabsHtml}</div>
-      <div class="map-filter-row">${filterHtml}</div>
 
-      <div class="map-viewport ${state.mapZoomed ? 'zoomed' : ''}">
+      <div id="st-map-viewport" class="map-viewport ${state.mapZoomed ? 'zoomed' : ''}" data-focus-x="${focusX}">
         <div class="map-canvas">
           <img class="map-bg-img" src="${zone.image}" alt="${esc(zone.name)}" />
           ${pinsHtml}
@@ -4129,20 +4084,12 @@ ${KOMARO_OPENING_STORY}
 
       <div class="map-toolbar">
         <span>${esc(zone.subtitle)}</span>
-        <span>${state.mapZoomed ? '可左右拖动地图' : '点坐标查看详情'}</span>
+        <span>${state.mapZoomed ? '左右滑动浏览大图' : '点坐标查看介绍'}</span>
       </div>
 
       ${state.mapStatus ? `<div style="margin-bottom:8px;padding:7px 10px;border-radius:10px;background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.45);font-size:11.5px;color:#bae6fd;">${esc(state.mapStatus)}</div>` : ''}
 
       ${detailHtml}
-
-      <div class="card" style="padding:10px 11px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-          <span style="font-size:11.5px;font-weight:600;color:rgba(255,255,255,0.75);">本区坐标速览</span>
-          <span style="font-size:10.5px;color:rgba(255,255,255,0.5);">${zonePlaces.length} 个地点</span>
-        </div>
-        <div class="map-place-grid">${listHtml}</div>
-      </div>
     `;
   }
 
@@ -6438,6 +6385,7 @@ ${KOMARO_OPENING_STORY}
 
     bindDynamicInputs(curChatSess, prevChatId, prevMsgCount, curMsgCount, prevScroll);
     bindGarmentMiniGame();
+    bindMapInteractions();
 
     // 重绘后若原输入框仍存在于当前页面，自动无损恢复焦点与光标位置
     if (restoreId) {
@@ -6786,7 +6734,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-map-zone],[data-map-filter],[data-map-pin],[data-map-locate],[data-map-zoom],[data-map-travel],[data-char-filter],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-save],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-save],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -6855,11 +6803,6 @@ ${KOMARO_OPENING_STORY}
         render();
         return;
       }
-      if (target.dataset.mapFilter) {
-        state.mapFilter = target.dataset.mapFilter;
-        render();
-        return;
-      }
       if (target.dataset.mapPin) {
         state.mapSelectedPlaceId = target.dataset.mapPin;
         state.mapStatus = '';
@@ -6880,10 +6823,7 @@ ${KOMARO_OPENING_STORY}
         render();
         return;
       }
-      if (target.dataset.mapTravel) {
-        await travelToMapPlace(target.dataset.mapTravel);
-        return;
-      }
+
 
       // 日历
       if (target.dataset.calNav !== undefined) {
