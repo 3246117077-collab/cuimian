@@ -831,6 +831,7 @@ _%>
     modelFetchStatus: '',
     config: Object.assign({}, defaultConfig, loadJSON(STORAGE_KEY_CFG, {})),
     apiTestStatus: '',
+    mvuMigrateStatus: '',
     proactiveInitialized: false,
     lastProactiveWorldKey: '',
     proactiveTurnGap: 0,
@@ -5264,10 +5265,11 @@ ${KOMARO_OPENING_STORY}
                 <div style="font-size:11px;color:${isComplete ? '#86efac' : '#fde68a'};line-height:1.45;margin-bottom:8px;">
                   ${isComplete ? '✓ 当前存档的新版变量（主角、公众怀疑度、爱丽莎、夏美）已完整。' : `检测到缺失字段：${esc(missing.join('、'))}`}
                 </div>
-                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                <div style="display:flex;gap:6px;margin-bottom:6px;">
                   <button class="btn-sm" style="flex:1;padding:7px;background:rgba(99,102,241,0.28);border-color:rgba(129,140,248,0.55);" data-migrate-mvu="plain">无损补足缺失变量</button>
                   <button class="btn-sm" style="flex:1;padding:7px;background:rgba(16,185,129,0.25);border-color:rgba(52,211,153,0.55);" data-migrate-mvu="comp">补足并领老档补偿</button>
-                </div>`;
+                </div>
+                ${state.mvuMigrateStatus ? `<div style="font-size:11.5px;color:#86efac;line-height:1.45;padding:6px 8px;border-radius:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.35);margin-bottom:6px;">${esc(state.mvuMigrateStatus)}</div>` : ''}`;
             })()}
           </div>
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
@@ -7036,7 +7038,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-save],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -7497,14 +7499,17 @@ ${KOMARO_OPENING_STORY}
       }
       if (target.dataset.migrateMvu) {
         const withComp = target.dataset.migrateMvu === 'comp';
+        state.mvuMigrateStatus = '正在检测并无损补足变量...';
+        render();
         const res = await runPhoneOldSaveMigration({ withCompensation: withComp });
-        if (res.changed) {
-          state.apiTestStatus = `旧档变量无损补足完成：${res.changes.join('、')}`;
-        } else {
-          state.apiTestStatus = withComp
-            ? '当前存档变量已完整，且无可领取的老档补偿（或已领取过）'
-            : '当前存档的新版变量已完整，无需补足';
-        }
+        const msg = res.changed
+          ? `✓ 旧档变量无损补足完成：${res.changes.join('、')}`
+          : (withComp
+              ? '当前存档变量已完整，且无可领取的老档补偿（或已领取过）'
+              : '✓ 当前存档的新版变量已完整，无需补足');
+        state.mvuMigrateStatus = msg;
+        state.apiTestStatus = msg;
+        try { if (typeof toastr !== 'undefined' && toastr.info) toastr.info(msg, '旧档变量补足'); } catch {}
         render(); return;
       }
       if (target.dataset.migrateSave) {
