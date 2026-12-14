@@ -25,6 +25,7 @@
   const STORAGE_KEY_POS = 'st_android_phone_pos_v2';
   const STORAGE_KEY_STICKERS = 'st_android_phone_stickers_v1';
   const STORAGE_KEY_AVATARS = 'st_android_phone_avatars_v1';
+  const STORAGE_KEY_PINNED_CHARS = 'st_android_phone_pinned_chars_v1';
   const IDB_MEDIA_DB = 'st_android_phone_media_db_v1';
   const IDB_MEDIA_STORE = 'kv';
 
@@ -90,14 +91,83 @@
 
   // ==================== 1. 角色、课表与节日配置（严格对齐 MVU Zod Schema） ====================
   const FIXED_CHARS = [
-    { name: '日高舞夜', group: 'heroine', role: '三大女主', color: '#8e54e9', avatar: '舞' },
-    { name: '鹦川流衣', group: 'heroine', role: '三大女主', color: '#4776e6', avatar: '流' },
-    { name: '静内萤火', group: 'heroine', role: '三大女主', color: '#f857a6', avatar: '萤' },
-    { name: '丰乡沙流', group: 'sidekick', role: '小跟班', color: '#11998e', avatar: '沙' },
-    { name: '富川紫云', group: 'sidekick', role: '小跟班', color: '#9d50bb', avatar: '紫' },
-    { name: '田浦汐见', group: 'sidekick', role: '小跟班', color: '#f2994a', avatar: '汐' },
+    { name: '日高舞夜', group: 'main', color: '#8e54e9', avatar: '舞' },
+    { name: '鹦川流衣', group: 'main', color: '#4776e6', avatar: '流' },
+    { name: '静内萤火', group: 'main', color: '#f857a6', avatar: '萤' },
+    { name: '丰乡沙流', group: 'main', color: '#11998e', avatar: '沙' },
+    { name: '富川紫云', group: 'main', color: '#9d50bb', avatar: '紫' },
+    { name: '田浦汐见', group: 'main', color: '#f2994a', avatar: '汐' },
+    { name: '西园寺爱丽莎', group: 'main', color: '#e85d9e', avatar: '爱' },
+    { name: '犬冢夏美', group: 'main', color: '#f2994a', avatar: '夏' },
   ];
+  const CROSSOVER_CHAR_NAMES = ['小麻吕', '陆奥小麻吕'];
+  const isCrossoverChar = name => CROSSOVER_CHAR_NAMES.includes(String(name || '').trim());
   const FIXED_CHAR_NAMES = FIXED_CHARS.map(c => c.name);
+  const CHAR_WEIBO_HANDLES = {
+    '日高舞夜': '墨页微凉',
+    '鹦川流衣': '青笺煮茶',
+    '静内萤火': '萤火今天也满电',
+    '丰乡沙流': '夏洛特在吃瓜',
+    '富川紫云': '今天也很烦',
+    '田浦汐见': '干饭小团子',
+    '西园寺爱丽莎': 'Alisa_Ribbon',
+    '犬冢夏美': '操场一阵风',
+    '小麻吕': '红豆面包真好吃',
+    '陆奥小麻吕': '红豆面包真好吃',
+  };
+  const WEIBO_HANDLE_TO_CHAR = {
+    '墨页微凉': '日高舞夜',
+    '青笺煮茶': '鹦川流衣',
+    '萤火今天也满电': '静内萤火',
+    '夏洛特在吃瓜': '丰乡沙流',
+    '今天也很烦': '富川紫云',
+    '干饭小团子': '田浦汐见',
+    'Alisa_Ribbon': '西园寺爱丽莎',
+    '操场一阵风': '犬冢夏美',
+    '红豆面包真好吃': '小麻吕',
+  };
+  function getWeiboHandle(name) {
+    const key = String(name || '').trim();
+    return CHAR_WEIBO_HANDLES[key] || key;
+  }
+  function resolveWeiboCharName(author) {
+    const raw = String(author || '').trim();
+    if (!raw) return '';
+    if (WEIBO_HANDLE_TO_CHAR[raw]) return WEIBO_HANDLE_TO_CHAR[raw];
+    if (FIXED_CHAR_NAMES.includes(raw) || CROSSOVER_CHAR_NAMES.includes(raw)) return raw;
+    if (typeof state !== 'undefined' && state?.statData?.其他角色 && Object.prototype.hasOwnProperty.call(state.statData.其他角色, raw)) {
+      return raw;
+    }
+    return '';
+  }
+  function normalizeWeiboAuthor(author) {
+    const raw = String(author || '').trim();
+    if (!raw) return '校园网友';
+    return CHAR_WEIBO_HANDLES[raw] || raw;
+  }
+  function isWeiboFollowed(author) {
+    const raw = String(author || '').trim();
+    if (!raw) return false;
+    const realName = resolveWeiboCharName(raw);
+    const handle = realName ? getWeiboHandle(realName) : raw;
+    return state.weiboFollowed.includes(raw) || state.weiboFollowed.includes(handle) || (!!realName && state.weiboFollowed.includes(realName));
+  }
+  function buildWeiboHandleGuide(charNames = []) {
+    const seen = new Set();
+    const lines = [];
+    charNames.forEach(name => {
+      const real = String(name || '').trim();
+      if (!real || seen.has(real)) return;
+      seen.add(real);
+      const handle = CHAR_WEIBO_HANDLES[real];
+      if (handle) {
+        lines.push(`- ${real} → 微博网名「${handle}」`);
+      } else {
+        lines.push(`- ${real} → 请按其性格拟定一个自然网名（勿直接用本名作微博账号）`);
+      }
+    });
+    return lines.join('\n');
+  }
   const DEFAULT_APP_ORDER = ['calendar', 'characters', 'timetable', 'map', 'chat', 'weibo', 'visitor', 'settings'];
 
   const GH_AVATAR_BASE = 'https://cdn.jsdelivr.net/gh/3246117077-collab/cuimian@main/';
@@ -603,7 +673,7 @@ _%>
     posts: [
       {
         id: 'wb_init_v3_1',
-        author: '静内萤火',
+        author: '萤火今天也满电',
         tag: '校园日常',
         time: '18:05',
         content: '刚结束活动路过校门口便利店，抢到最后一个焦糖布丁！今天气温突然回升，穿着冬装西服外套差点热晕过去 #放学后日常#',
@@ -612,7 +682,7 @@ _%>
         liked: false,
         comments: [
           { author: '糖分补给站', content: '竟然抢到了限量布丁，羡慕哭了！' },
-          { author: '富川紫云', content: '萤火你走路看着点路，别边走边吃又撞到人。' },
+          { author: '今天也很烦', content: '萤火你走路看着点路，别边走边吃又撞到人。' },
         ],
       },
       {
@@ -642,7 +712,7 @@ _%>
         liked: false,
         comments: [
           { author: '不想补考的鱼', content: '全靠及格线吊着一口气，已经准备周末去图书馆抱佛脚了。' },
-          { author: '丰乡沙流', content: '舞夜大人那不是常规操作嘛，有什么好惊讶的。' },
+          { author: '夏洛特在吃瓜', content: '舞夜大人那不是常规操作嘛，有什么好惊讶的。' },
         ],
       },
       {
@@ -655,7 +725,7 @@ _%>
         reposts: 1,
         liked: false,
         comments: [
-          { author: '静内萤火', content: '三楼夕阳超绝！下次带相机去拍一张～' },
+          { author: '萤火今天也满电', content: '三楼夕阳超绝！下次带相机去拍一张～' },
           { author: '咖啡续命中', content: '鹦川老师今天也辛苦了，下课后还一直在批改作业。' },
         ],
       },
@@ -700,17 +770,18 @@ _%>
     statData: null,
 
     // 人物状态子状态
-    charFilter: 'all', // all | heroine | sidekick | other
+    charFilter: 'main', // main | crossover
+    pinnedChars: loadJSON(STORAGE_KEY_PINNED_CHARS, []),
     selectedChar: null,
     charDetailTab: 'face', // face | clothes | privacy | hints
     privacyRevealed: false,
     privacyStripped: false,
 
     // 日历 & 课程表子状态
-    calYear: 2013,
+    calYear: 2016,
     calMonth: 11,
     calSelectedDay: 14,
-    timetableDay: 4,
+    timetableDay: 1,
 
     // 微信子状态
     chatData: loadJSON(STORAGE_KEY_CHAT_PREFIX + initialSaveKey, cloneDefaultChats()),
@@ -744,7 +815,7 @@ _%>
     weiboCommentTarget: null,
     weiboCommentDraft: '',
     weiboCommentJustOpened: false,
-    weiboFollowed: [...FIXED_CHAR_NAMES],
+    weiboFollowed: FIXED_CHAR_NAMES.map(getWeiboHandle),
 
     // 通用个性化与设置
     pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
@@ -927,9 +998,164 @@ _%>
     return Object.keys(others).filter(k => k && !k.startsWith('$') && !FIXED_CHAR_NAMES.includes(k));
   }
 
+  const OLD_SAVE_COMP_PREFIX = 'st_cuimian_old_save_comp_v1_';
+  const OLD_SAVE_CHAR_DEFAULTS = {
+    日高舞夜: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '保持警惕', 脸部描写: '眼神清澈平静，神态沉静，带着冷静观察与审视', 当前穿着: '深紫褐色西服外套，内搭白色挺括翻领衬衫与橙黄白相间菱格纹领带，下身白色百褶短裙，双腿穿着带金色滚边的深紫褐色过膝大腿袜，深色制服皮鞋', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+    鹦川流衣: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '端庄防备', 脸部描写: '神情知性端庄，目光沉着，带着成年女性与教师特有的从容', 当前穿着: '深灰蓝双排扣修身西装外套，内搭白色丝质衬衫，黑色及膝包臀裙，黑色薄丝连裤袜，黑色高跟鞋', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+    静内萤火: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '元气自然', 脸部描写: '紫罗兰色大眼睛生动明亮，神情开朗大方，带着毫不怯场的热情与活力', 当前穿着: '深紫褐色金边修身马甲背心，内搭长袖白衬衫与黄白格子大蝴蝶结领结，白色百褶短裙，深色制服皮鞋', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+    丰乡沙流: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '随性看戏', 脸部描写: '翠绿色大眼睛带着一丝狡黠与漫不经心，嘴角挂着促狭轻佻的笑意', 当前穿着: '深紫褐色金边制服外套半脱挂在手肘处，短袖白衬衣领口敞开露出深邃乳沟，腰间系着亮绿色金扣腰带，白色百褶短裙', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+    富川紫云: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '冷淡嫌烦', 脸部描写: '暗酒红色眼瞳常年半眯成厌世死鱼眼，眼神冷漠且写满不耐烦', 当前穿着: '端正扣好的深紫褐色金边制服西装外套，内搭白色黑边衬衣与黄白格纹大蝴蝶结领花，白色百褶短裙', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+    田浦汐见: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '呆萌悠哉', 脸部描写: '琥珀色圆润大眼睛温和呆萌，脸颊微带红晕，神情慢吞吞的十分放松', 当前穿着: '规整的深紫褐色金边制服外套，内搭白衬衣与黄白格纹领带，白色百褶短裙', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+    西园寺爱丽莎: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '优雅从容', 脸部描写: '湖水蓝色眼眸清亮含笑，神态大方得体，带着大小姐特有的从容与礼貌疏离', 当前穿着: '精致修身的樱川高校深紫褐色金边西装制服，内搭白色丝质衬衫与精致丝带领结，白色百褶短裙，黑色过膝袜，锃亮小皮鞋', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+    犬冢夏美: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '元气直爽', 脸部描写: '琥珀色双眸亮晶晶的充满干劲，眉眼爽朗，嘴角挂着毫不设防的阳光笑意', 当前穿着: '敞开穿着的樱川高校制服外套，内搭白色短袖衬衫与略显松散的领带，白色百褶短裙配黑色运动打底短裤，白色运动短袜与跑鞋', 内衣: '未暴露', 短期暗示: {}, 永久暗示: {} },
+  };
+
+  function inspectOldSaveMissingFields() {
+    const sd = state.statData;
+    if (!sd || typeof sd !== 'object') return ['未读取到 MVU 变量'];
+    const missing = [];
+    if (!sd.世界 || typeof sd.世界 !== 'object') missing.push('世界');
+    else if (sd.世界.公众怀疑度 === undefined || sd.世界.公众怀疑度 === null) missing.push('世界.公众怀疑度');
+    if (!sd.主角 || typeof sd.主角 !== 'object') {
+      missing.push('主角');
+    } else {
+      ['金钱', '系统代币', '催眠术等级', '催眠术经验', '已学技能', '背包', '进行中任务'].forEach(k => {
+        if (sd.主角[k] === undefined || sd.主角[k] === null) missing.push(`主角.${k}`);
+      });
+    }
+    FIXED_CHAR_NAMES.forEach(name => {
+      if (!sd[name] || typeof sd[name] !== 'object') missing.push(name);
+    });
+    return missing;
+  }
+
+  function patchOldSaveStatData(sd, { withCompensation = false } = {}) {
+    const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    const changes = [];
+    const saveId = getCurrentSaveKey();
+    const hadProtagonist = isObj(sd.主角);
+
+    if (!isObj(sd.世界)) {
+      sd.世界 = { 游戏模式: '自由模式', 当前章节: '第1章', 当前时间: '2016年11月14日 星期一 18:29', 当前地点: '图书馆', 公众怀疑度: 0 };
+      changes.push('世界');
+    } else {
+      const worldDefaults = { 游戏模式: '自由模式', 当前章节: '第1章', 当前时间: '2016年11月14日 星期一 18:29', 当前地点: '图书馆', 公众怀疑度: 0 };
+      Object.keys(worldDefaults).forEach(k => {
+        if (sd.世界[k] === undefined || sd.世界[k] === null || sd.世界[k] === '') {
+          sd.世界[k] = worldDefaults[k];
+          changes.push(`世界.${k}`);
+        }
+      });
+    }
+
+    if (!isObj(sd.主角)) {
+      sd.主角 = { 金钱: 5000, 系统代币: 0, 催眠术等级: 1, 催眠术经验: 0, 已学技能: [], 背包: {}, 进行中任务: {} };
+      changes.push('主角');
+    } else {
+      const pNum = { 金钱: 5000, 系统代币: 0, 催眠术等级: 1, 催眠术经验: 0 };
+      Object.keys(pNum).forEach(k => {
+        if (sd.主角[k] === undefined || sd.主角[k] === null || Number.isNaN(Number(sd.主角[k]))) {
+          sd.主角[k] = pNum[k];
+          changes.push(`主角.${k}`);
+        }
+      });
+      if (!Array.isArray(sd.主角.已学技能)) { sd.主角.已学技能 = []; changes.push('主角.已学技能'); }
+      if (!isObj(sd.主角.背包)) { sd.主角.背包 = {}; changes.push('主角.背包'); }
+      if (!isObj(sd.主角.进行中任务)) { sd.主角.进行中任务 = {}; changes.push('主角.进行中任务'); }
+    }
+
+    Object.keys(OLD_SAVE_CHAR_DEFAULTS).forEach(name => {
+      if (!isObj(sd[name])) {
+        sd[name] = JSON.parse(JSON.stringify(OLD_SAVE_CHAR_DEFAULTS[name]));
+        changes.push(name);
+      } else {
+        if (!isObj(sd[name].短期暗示)) { sd[name].短期暗示 = {}; changes.push(`${name}.短期暗示`); }
+        if (!isObj(sd[name].永久暗示)) { sd[name].永久暗示 = {}; changes.push(`${name}.永久暗示`); }
+      }
+    });
+
+    if (!isObj(sd.其他角色)) {
+      sd.其他角色 = {};
+      changes.push('其他角色');
+    }
+
+    let compensation = null;
+    let claimed = false;
+    try { claimed = localStorage.getItem(OLD_SAVE_COMP_PREFIX + saveId) === '1'; } catch {}
+    if (withCompensation && !claimed) {
+      let totalHypno = 0;
+      let maxHypno = 0;
+      let totalAffection = 0;
+      ['日高舞夜', '鹦川流衣', '静内萤火', '丰乡沙流', '富川紫云', '田浦汐见'].forEach(name => {
+        const rec = sd[name];
+        if (!isObj(rec)) return;
+        const h = Math.max(0, Number(rec.催眠度) || 0);
+        const a = Math.max(0, Number(rec.好感度) || 0);
+        totalHypno += h;
+        if (h > maxHypno) maxHypno = h;
+        totalAffection += a;
+      });
+      if (totalHypno >= 15 || totalAffection >= 25 || !hadProtagonist) {
+        const bonusExp = Math.min(240, Math.round(totalHypno * 0.8 + maxHypno * 0.6));
+        const bonusMoney = Math.min(10000, Math.round(totalAffection * 25));
+        const bonusTokens = Math.min(300, Math.round(totalHypno * 1.5));
+        const targetLevel = maxHypno >= 50 && Number(sd.主角.催眠术等级) < 2 ? 2 : (Number(sd.主角.催眠术等级) || 1);
+        if (bonusExp > 0 || bonusMoney > 0 || bonusTokens > 0 || targetLevel > (Number(sd.主角.催眠术等级) || 1)) {
+          sd.主角.催眠术经验 = (Number(sd.主角.催眠术经验) || 0) + bonusExp;
+          sd.主角.金钱 = (Number(sd.主角.金钱) || 0) + bonusMoney;
+          sd.主角.系统代币 = (Number(sd.主角.系统代币) || 0) + bonusTokens;
+          sd.主角.催眠术等级 = targetLevel;
+          try { localStorage.setItem(OLD_SAVE_COMP_PREFIX + saveId, '1'); } catch {}
+          compensation = { bonusExp, bonusMoney, bonusTokens, targetLevel };
+          changes.push(`老档补偿(+¥${bonusMoney}, +${bonusTokens}代币, +${bonusExp}经验)`);
+        }
+      }
+    }
+    return { changed: changes.length > 0, changes, compensation };
+  }
+
+  async function runPhoneOldSaveMigration({ withCompensation = false } = {}) {
+    if (typeof window.migrateCuimianOldSave === 'function') {
+      const res = await window.migrateCuimianOldSave({ withCompensation, forceCompensation: withCompensation, silent: true });
+      state.statData = getStatData() || state.statData;
+      ensureDynamicContacts();
+      return res;
+    }
+    let result = null;
+    try {
+      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
+        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
+        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
+        if (data && data.stat_data && typeof data.stat_data === 'object') {
+          result = patchOldSaveStatData(data.stat_data, { withCompensation });
+          if (result.changed) {
+            await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] MVU 旧档补足失败:', e);
+    }
+    try {
+      if (typeof updateVariablesWith === 'function') {
+        await updateVariablesWith(vars => {
+          if (!vars?.stat_data || typeof vars.stat_data !== 'object') return vars;
+          const r = patchOldSaveStatData(vars.stat_data, { withCompensation: !result && withCompensation });
+          if (!result) result = r;
+          return vars;
+        }, { type: 'chat' });
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] chat 变量旧档补足失败:', e);
+    }
+    state.statData = getStatData() || state.statData;
+    ensureDynamicContacts();
+    return result || { changed: false, changes: [], compensation: null };
+  }
+
   function parseGameTime() {
-    const raw = String(state.statData?.世界?.当前时间 || '2013年11月14日 星期四 18:29');
-    const year = Number((raw.match(/(\d{4})年/) || [])[1]) || 2013;
+    const raw = String(state.statData?.世界?.当前时间 || '2016年11月14日 星期一 18:29');
+    const year = Number((raw.match(/(\d{4})年/) || [])[1]) || 2016;
     const month = Number((raw.match(/(\d{1,2})月/) || [])[1]) || 11;
     const day = Number((raw.match(/(\d{1,2})日/) || [])[1]) || 14;
     const wMatch = raw.match(/星期([一二三四五六日天])/);
@@ -2108,38 +2334,45 @@ _%>
     try {
       const storyCtx = await getRecentStoryContext(state.config.contextFloors);
       const allCharNames = Array.from(new Set([...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
-      const wbQuery = [topicHint, '校园 学园 微博 论坛 世界观 设定 近期事件 八卦', storyCtx.slice(-500)].filter(Boolean).join(' ');
+      const wbQuery = [topicHint, '樱川高校 樱川市 校园 微博 论坛 角色人设 近期事件 记忆', storyCtx.slice(-500)].filter(Boolean).join(' ');
       const [brainMem, acu] = await Promise.all([
-        retrieveBrainMemories({ members: allCharNames, queryText: wbQuery, maxPersona: 8, maxMemories: 5 }),
+        retrieveBrainMemories({ members: allCharNames, queryText: wbQuery, maxPersona: 10, maxMemories: 6 }),
         retrieveAcuSummaries({ members: allCharNames, queryText: wbQuery, storySnippet: storyCtx.slice(-600) }),
       ]);
       const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
       const parsed = parseGameTime();
-      const charStates = FIXED_CHAR_NAMES
+      const suspicion = Number(state.statData?.世界?.公众怀疑度) || 0;
+      const handleGuide = buildWeiboHandleGuide(allCharNames);
+      const charStates = allCharNames
         .map(name => {
           const rec = getCharRecord(name);
           if (!rec) return null;
-          return `- ${name}：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
+          return `- ${name}（网名：${getWeiboHandle(name)}）：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
         })
         .filter(Boolean)
         .join('\n');
 
-      const systemPrompt = `你是校园微博/论坛内容生成器。请根据当前世界时间、角色人设、MVU数值状态与最新正文剧情，生成 3 条贴合校园日常与剧情氛围的微博动态。
-【重要要求】
-1. 每次生成的 3 条帖子中，至少 1~2 条由世界书里登场的角色本人发帖（例如日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见或其他具名角色），评论区也应有角色互动，口吻严格符合人设及当前好感度/催眠状态。
-2. 普通校友必须使用自然真实的网名（如「早八必睡星人」「天台吹风的猫」等），严禁使用「路人甲」「学生乙」「匿名同学」等生硬代称。
+      const systemPrompt = `你是樱川高校与樱川市本地微博内容生成器。请综合阅读【世界书人设与背景】【历史纪要索引（数据库记忆）】【最近正文剧情】以及【角色当前数值状态】，生成 3 条自然鲜活、有生活气息的微博动态。
+【核心规则】
+1. 角色必须使用性格专属网名：世界书角色发帖或评论时，author 字段必须填写【角色网名对照表】中对应的网名（严禁直接用角色真名作为微博账号名）；正文或评论里提到他人时可自然使用昵称或名字。
+2. 角色与普通网友至少一半一半：
+   - 3 条帖子中，安排 1~2 条由世界书角色（用其网名）发帖，另外 1~2 条必须由普通樱川高校学生或樱川市普通市民网友发帖，严禁 3 条全都是世界书角色。
+   - 每条帖子配 2~4 条评论，评论区同样保持约一半世界书角色（用网名）+ 一半普通网友的自然比例，不要清一色都是世界书角色。
+   - 普通网友必须起真实自然的日常网名（如「早八必睡星人」「樱川站赶电车的猫」「今天也不想写作业」等），严禁使用「路人甲」「学生乙」「匿名同学」等生硬代称。
+3. 深度联动人设、正文与数据库记忆：发帖和评论的口吻必须严格符合世界书中的角色性格、当前好感度/催眠状态，并自然呼应最近正文剧情与历史纪要索引里的经历；普通网友也可聊聊校园生活、樱川市本地趣事或近期风声（若公众怀疑度较高，可带出些许议论或疑惑，但不得直接点破超自然真相）。
 严格输出合法 JSON 数组（不要加 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
 
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
-        `【当前地点】${state.statData?.世界?.当前地点 || '学园'}`,
+        `【当前地点】${state.statData?.世界?.当前地点 || '学园'}（公众怀疑度：${suspicion}/100）`,
+        handleGuide ? `【世界书角色网名对照表（发帖/评论 author 务必用网名）】\n${handleGuide}` : '',
         charStates ? `【角色当前数值状态】\n${charStates}` : '',
-        acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
-        loreCtx ? `【世界书设定与背景】\n${loreCtx.slice(0, 4500)}` : '',
+        acu.text ? `【历史纪要索引 / 数据库记忆（${acu.codes.join('、')}）】\n${acu.text}` : '',
+        loreCtx ? `【世界书人设与背景】\n${loreCtx.slice(0, 6000)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
         topicHint
-          ? `请围绕热搜话题「${topicHint}」生成 3 条新的校园微博动态，正文带 #${topicHint}# 标签。`
-          : `请生成 3 条新的校园微博动态，可自然带有 #话题# 标签。`,
+          ? `请围绕热搜话题「${topicHint}」生成 3 条新的微博动态（1~2 条世界书角色用网名发帖 + 1~2 条普通网友发帖，评论区同样一半一半），正文带 #${topicHint}# 标签。`
+          : `请生成 3 条新的微博动态（1~2 条世界书角色用网名发帖 + 1~2 条普通网友发帖，评论区同样一半一半），可自然带有 #话题# 标签。`,
       ].filter(Boolean).join('\n\n');
 
       const weiboToolSpec = {
@@ -2190,7 +2423,7 @@ _%>
       if (items.length) {
         const mapped = items.map((p, idx) => ({
           id: `wb_${Date.now()}_${idx}`,
-          author: String(p.author || '校园网友'),
+          author: normalizeWeiboAuthor(p.author || '校园网友'),
           tag: String(p.tag || '校园热议'),
           time: String(p.time || parsed.timeStr),
           content: String(p.content || ''),
@@ -2198,7 +2431,7 @@ _%>
           reposts: Number(p.reposts) || Math.floor(Math.random() * 6),
           liked: false,
           comments: Array.isArray(p.comments)
-            ? p.comments.map(c => ({ author: String(c.author || '校友'), content: String(c.content || '') }))
+            ? p.comments.map(c => ({ author: normalizeWeiboAuthor(c.author || '樱川路人甲'), content: String(c.content || '') }))
             : [],
         }));
         state.weiboData.posts = [...mapped, ...state.weiboData.posts].slice(0, 30);
@@ -2218,43 +2451,56 @@ _%>
     render();
     try {
       const storyCtx = await getRecentStoryContext(state.config.contextFloors);
-      const relevantMembers = Array.from(new Set([...(post.author && post.author !== '我' ? [post.author] : []), ...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
-      const reactQuery = `${post.content || ''} ${userComment || ''} 校园 微博 论坛 ${storyCtx.slice(-400)}`;
+      const postAuthorReal = resolveWeiboCharName(post.author);
+      const relevantMembers = Array.from(new Set([...(postAuthorReal ? [postAuthorReal] : []), ...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
+      const reactQuery = `${postAuthorReal || post.author || ''} ${post.content || ''} ${userComment || ''} 樱川 校园 微博 角色人设 记忆 ${storyCtx.slice(-400)}`;
       const [brainMem, acu] = await Promise.all([
-        retrieveBrainMemories({ members: relevantMembers, queryText: reactQuery, maxPersona: 8, maxMemories: 4 }),
+        retrieveBrainMemories({ members: relevantMembers, queryText: reactQuery, maxPersona: 10, maxMemories: 5 }),
         retrieveAcuSummaries({ members: relevantMembers, queryText: `${post.content || ''} ${userComment || ''}`, storySnippet: storyCtx.slice(-600) }),
       ]);
       const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
       const parsed = parseGameTime();
+      const suspicion = Number(state.statData?.世界?.公众怀疑度) || 0;
+      const handleGuide = buildWeiboHandleGuide(relevantMembers);
       const charStates = relevantMembers
         .map(name => {
           const rec = getCharRecord(name);
           if (!rec) return null;
-          return `- ${name}：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
+          return `- ${name}（网名：${getWeiboHandle(name)}）：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
         })
         .filter(Boolean)
         .join('\n');
       const existingCmts = (post.comments || []).slice(-8).map(c => `${c.author}：${c.content}`).join('\n');
 
       const isTreeholePost = post.board === 'treehole';
+      const authorLabel = postAuthorReal ? `${post.author}（对应世界书角色：${postAuthorReal}）` : post.author;
       const systemPrompt = isTreeholePost
         ? (triggerType === 'post'
-            ? `你是「校园匿名树洞」吃瓜评论生成器。有人刚在校园匿名墙发了一条新树洞，请结合近期剧情与世界书背景，生成 2~4 条普通同学的匿名吃瓜回复（作者名用「匿名同学 #xxxx」或匿名马甲）。严格输出合法 JSON 对象：{"addLikes": 6, "comments": [{"author": "...", "content": "..."}]}`
-            : `你是「校园匿名树洞」评论区续写生成器。有匿名用户在树洞下留言了，请生成 1~3 条其他匿名同学（或原匿名楼主）的自然吃瓜接力回复。严格输出合法 JSON 对象：{"addLikes": 2, "comments": [{"author": "...", "content": "..."}]}`)
+            ? `你是「校园匿名树洞」吃瓜评论生成器。有人刚在校园匿名墙发了一条新树洞，请结合近期正文剧情、历史纪要索引与世界书背景，生成 2~4 条普通同学的匿名吃瓜回复（作者名用「匿名同学 #xxxx」或匿名马甲）。严格输出合法 JSON 对象：{"addLikes": 6, "comments": [{"author": "...", "content": "..."}]}`
+            : `你是「校园匿名树洞」评论区续写生成器。有匿名用户在树洞下留言了，请结合近期正文剧情与世界书背景，生成 1~3 条其他匿名同学（或原匿名楼主）的自然吃瓜接力回复。严格输出合法 JSON 对象：{"addLikes": 2, "comments": [{"author": "...", "content": "..."}]}`)
         : (triggerType === 'post'
-            ? `你是校园微博互动生成器。主角（我）刚发了一条微博，请结合剧情、角色好感度/催眠状态与世界书人设生成 2~4 条自然真实的评论（优先由世界书角色评论，校友用自然网名）。严格输出合法 JSON 对象：{"addLikes": 5, "comments": [{"author": "...", "content": "..."}]}`
-            : `你是校园微博评论回复生成器。主角（我）刚在「${post.author}」的微博下评论，请生成 1~3 条自然真实的后续回复（优先由原博作者及相关世界书角色回复）。严格输出合法 JSON 对象：{"addLikes": 1, "comments": [{"author": "...", "content": "..."}]}`);
+            ? `你是樱川微博互动生成器。主角（我）刚发了一条微博，请结合【世界书人设】【历史纪要索引（数据库记忆）】【最近正文剧情】与角色好感度/催眠状态，生成 2~4 条自然真实的评论。
+【要求】
+1. 评论区保持约一半世界书角色 + 一半普通校友/市民网友的自然比例，不要全部由世界书角色评论。
+2. 世界书角色评论时 author 必须使用【角色网名对照表】中的专属网名（严禁直接写角色本名）；普通网友起自然真实的网名（勿用「路人甲」「学生乙」）。
+严格输出合法 JSON 对象：{"addLikes": 5, "comments": [{"author": "...", "content": "..."}]}`
+            : `你是樱川微博评论回复生成器。主角（我）刚在「${authorLabel}」的微博下评论，请结合【世界书人设】【历史纪要索引（数据库记忆）】【最近正文剧情】生成 1~3 条自然真实的后续回复。
+【要求】
+1. 若原博作者是世界书角色，可由原博作者（用其网名）回复，其余回复保持世界书角色（用网名）与普通网友约一半一半的自然混搭，不要清一色都是世界书角色。
+2. 世界书角色 author 必须使用【角色网名对照表】中的专属网名（严禁直接写角色本名）；普通网友使用自然日常网名。
+严格输出合法 JSON 对象：{"addLikes": 1, "comments": [{"author": "...", "content": "..."}]}`);
 
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
-        `【当前地点】${state.statData?.世界?.当前地点 || '学园'}`,
+        `【当前地点】${state.statData?.世界?.当前地点 || '学园'}（公众怀疑度：${suspicion}/100）`,
+        !isTreeholePost && handleGuide ? `【世界书角色网名对照表（评论 author 务必用网名）】\n${handleGuide}` : '',
         charStates ? `【角色当前数值状态】\n${charStates}` : '',
-        acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
-        loreCtx ? `【世界书设定与背景】\n${loreCtx.slice(0, 4500)}` : '',
+        acu.text ? `【历史纪要索引 / 数据库记忆（${acu.codes.join('、')}）】\n${acu.text}` : '',
+        loreCtx ? `【世界书人设与背景】\n${loreCtx.slice(0, 6000)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
-        `【目标微博】\n作者：${post.author}\n内容：${post.content}`,
+        `【目标微博】\n作者：${authorLabel}\n内容：${post.content}`,
         existingCmts ? `【已有评论】\n${existingCmts}` : '',
-        triggerType === 'post' ? '请为这条新微博生成 2~4 条评论。' : `主角（我）刚刚评论了：「${userComment}」。请生成 1~3 条回复。`,
+        triggerType === 'post' ? '请为这条新微博生成 2~4 条评论（角色用网名，且角色与普通网友约一半一半）。' : `主角（我）刚刚评论了：「${userComment}」。请生成 1~3 条回复（角色用网名，且角色与普通网友自然混搭）。`,
       ].filter(Boolean).join('\n\n');
 
       const reactToolSpec = {
@@ -2291,7 +2537,10 @@ _%>
         post.likes = (Number(post.likes) || 0) + Math.max(0, Number(parsedObj.addLikes) || 0);
         parsedObj.comments.forEach(c => {
           const text = String(c?.content || '').trim();
-          if (text) post.comments.push({ author: String(c?.author || '校园网友').trim() || '校园网友', content: text, replyToMe: triggerType === 'comment' });
+          if (text) {
+            const rawAuthor = String(c?.author || (isTreeholePost ? '匿名同学' : '校园网友')).trim() || (isTreeholePost ? '匿名同学' : '校园网友');
+            post.comments.push({ author: isTreeholePost ? rawAuthor : normalizeWeiboAuthor(rawAuthor), content: text, replyToMe: triggerType === 'comment' });
+          }
         });
         saveWeiboData();
       }
@@ -2453,11 +2702,12 @@ ${styleHint}
       const curLoc = state.statData?.世界?.当前地点 || '学园';
       const thQuery = `${curLoc} 校园 匿名 树洞 八卦 目击 异常 ${storyCtx.slice(-500)}`;
       const [brainMem, acu] = await Promise.all([
-        retrieveBrainMemories({ members: allCharNames, queryText: thQuery, maxPersona: 8, maxMemories: 5 }),
+        retrieveBrainMemories({ members: allCharNames, queryText: thQuery, maxPersona: 10, maxMemories: 6 }),
         retrieveAcuSummaries({ members: allCharNames, queryText: thQuery, storySnippet: storyCtx.slice(-600) }),
       ]);
       const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
       const parsed = parseGameTime();
+      const suspicion = Number(state.statData?.世界?.公众怀疑度) || 0;
       const charStates = allCharNames
         .map(name => {
           const rec = getCharRecord(name);
@@ -2467,18 +2717,18 @@ ${styleHint}
         .filter(Boolean)
         .join('\n');
 
-      const systemPrompt = `你是「校园匿名树洞」吃瓜舆论生成器。请根据最近几楼的正文剧情、世界书背景以及各女主当前的催眠度/状态，模拟普通同学在校园匿名墙发的 3 条匿名八卦贴与评论区讨论。
+      const systemPrompt = `你是「校园匿名树洞」吃瓜舆论生成器。请综合阅读【世界书人设与背景】【历史纪要索引（数据库记忆）】【最近正文剧情】以及各角色当前的催眠度/状态，模拟普通同学在校园匿名墙发的 3 条匿名八卦贴与评论区讨论。
 【核心要求】
-1. 发帖人必须用匿名马甲（例如「匿名同学 #4821」「图书馆后排目击者」「刚路过走廊的吃瓜群众」等），绝不能直接暴露主角或女主隐私真相，而是以旁观普通学生的视角吐槽/八卦在「${curLoc}」或近期剧情里撞见的怪事（比如风纪委员眼神呆滞发红、平时高冷的学姐突然行为反常、和某男生举止微妙等）。
-2. 每条帖子附带 2~4 条匿名同学评论（模拟 1L/2L 吃瓜接力、补充目击细节或怀疑是不是发烧/谈恋爱了）。
+1. 发帖人必须用匿名马甲（例如「匿名同学 #4821」「图书馆后排目击者」「刚路过走廊的吃瓜群众」等），绝不能直接暴露主角或角色隐私真相，而是以旁观普通学生的视角吐槽/八卦在「${curLoc}」或近期剧情里撞见的怪事（比如平时高冷的学姐突然行为反常、眼神失神、和某男生举止微妙等），公众怀疑度越高，讨论越热烈警觉。
+2. 每条帖子附带 2~4 条匿名同学评论（模拟 1L/2L 吃瓜接力、补充目击细节或猜测原因）。
 3. 严格输出合法 JSON 数组（不要 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
 
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
-        `【当前地点】${curLoc}`,
+        `【当前地点】${curLoc}（公众怀疑度：${suspicion}/100）`,
         charStates ? `【角色当前状态】\n${charStates}` : '',
-        acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
-        loreCtx ? `【世界书设定与背景】\n${loreCtx.slice(0, 4500)}` : '',
+        acu.text ? `【历史纪要索引 / 数据库记忆（${acu.codes.join('、')}）】\n${acu.text}` : '',
+        loreCtx ? `【世界书人设与背景】\n${loreCtx.slice(0, 6000)}` : '',
         `【最近正文剧情】\n${storyCtx}`,
         `请生成 3 条最新的校园匿名树洞吃瓜贴。`,
       ].filter(Boolean).join('\n\n');
@@ -3807,12 +4057,14 @@ ${KOMARO_OPENING_STORY}
 
   function renderWeiboPostCard(p) {
     const isTreehole = p.board === 'treehole';
-    const isFollowed = state.weiboFollowed.includes(p.author);
-    const isChar = !isTreehole && FIXED_CHAR_NAMES.includes(p.author);
-    const avaBg = isTreehole ? 'linear-gradient(135deg,#6366f1,#8b5cf6)' : (state.avatars?.[p.author] ? 'transparent' : getCharColor(p.author));
+    const charName = isTreehole ? '' : resolveWeiboCharName(p.author);
+    const isFollowed = isWeiboFollowed(p.author);
+    const isChar = !isTreehole && !!charName;
+    const avatarUrl = isTreehole ? '' : (state.avatars?.[p.author] || (charName ? state.avatars?.[charName] : ''));
+    const avaBg = isTreehole ? 'linear-gradient(135deg,#6366f1,#8b5cf6)' : (avatarUrl ? 'transparent' : getCharColor(charName || p.author));
     const avaInner = isTreehole
       ? '匿'
-      : (state.avatars?.[p.author] ? `<img class="wx-avatar-img" style="border-radius:50%;" src="${esc(state.avatars[p.author])}" alt="${esc(p.author)}">` : esc(p.author[0] || '微'));
+      : (avatarUrl ? `<img class="wx-avatar-img" style="border-radius:50%;" src="${esc(avatarUrl)}" alt="${esc(p.author)}">` : esc(p.author[0] || '微'));
     return `
       <div class="wb-card">
         <div class="wb-card-head">
@@ -3857,7 +4109,7 @@ ${KOMARO_OPENING_STORY}
     if (state.weiboTab === 'treehole') {
       posts = posts.filter(p => p.board === 'treehole');
     } else if (state.weiboTab === 'follow') {
-      posts = posts.filter(p => p.board !== 'treehole' && (state.weiboFollowed.includes(p.author) || p.author === '我'));
+      posts = posts.filter(p => p.board !== 'treehole' && (isWeiboFollowed(p.author) || p.author === '我'));
     } else {
       posts = posts.filter(p => p.board !== 'treehole');
     }
@@ -4165,10 +4417,25 @@ ${KOMARO_OPENING_STORY}
   function renderCharacters() {
     if (state.selectedChar) return renderCharacterDetail(state.selectedChar);
     const dynamicMembers = getOtherCharNames().map(name => ({
-      name, group: 'other', role: '其他角色', color: getCharColor(name), avatar: name[0] || '角',
+      name,
+      group: isCrossoverChar(name) ? 'crossover' : 'main',
+      color: getCharColor(name),
+      avatar: name[0] || '角',
     }));
     const allMembers = [...FIXED_CHARS, ...dynamicMembers];
-    const filtered = state.charFilter === 'all' ? allMembers : allMembers.filter(m => m.group === state.charFilter);
+    const activeFilter = state.charFilter === 'crossover' ? 'crossover' : 'main';
+    const pinnedList = Array.isArray(state.pinnedChars) ? state.pinnedChars : [];
+    const filtered = allMembers
+      .filter(m => m.group === activeFilter)
+      .sort((a, b) => {
+        const pa = pinnedList.indexOf(a.name);
+        const pb = pinnedList.indexOf(b.name);
+        if (pa !== -1 && pb !== -1) return pa - pb;
+        if (pa !== -1) return -1;
+        if (pb !== -1) return 1;
+        return 0;
+      });
+    const crossoverCount = allMembers.filter(m => m.group === 'crossover').length;
 
     const listHtml = filtered.length
       ? filtered
@@ -4180,8 +4447,9 @@ ${KOMARO_OPENING_STORY}
             const stage = getDepthStage(depth);
             const hintTotal = normalizeShortHints(rec.短期暗示).length + normalizePermHints(rec.永久暗示).length;
             const customAva = state.avatars?.[m.name];
+            const isPinned = pinnedList.includes(m.name);
             return `
-              <div class="char-card" data-select-char="${esc(m.name)}">
+              <div class="char-card" data-select-char="${esc(m.name)}" style="${isPinned ? 'border-color:rgba(255,214,102,0.52);background:linear-gradient(135deg,rgba(255,214,102,0.11),rgba(255,255,255,0.06));' : ''}">
                 ${
                   customAva
                     ? `<div class="avatar" style="overflow:hidden;background:transparent;"><img class="wx-avatar-img" src="${esc(customAva)}" alt="${esc(m.name)}"></div>`
@@ -4189,10 +4457,14 @@ ${KOMARO_OPENING_STORY}
                 }
                 <div class="char-meta">
                   <div class="char-name-row">
-                    <span>${esc(m.name)}</span>
                     <span style="display:flex;align-items:center;gap:5px;">
+                      <span>${esc(m.name)}</span>
+                      ${isPinned ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(255,214,102,0.22);color:#ffd666;font-weight:700;">置顶</span>` : ''}
+                    </span>
+                    <span style="display:flex;align-items:center;gap:6px;">
                       ${hintTotal ? `<span class="hint-badge">暗示 ${hintTotal}</span>` : ''}
                       <span style="font-size:11px;color:${stage.color};">${esc(stage.label)}</span>
+                      <button type="button" data-pin-char="${esc(m.name)}" title="${isPinned ? '取消置顶' : '关注并置顶'}" style="border:none;background:${isPinned ? 'rgba(255,214,102,0.2)' : 'rgba(255,255,255,0.08)'};color:${isPinned ? '#ffd666' : 'rgba(255,255,255,0.52)'};border-radius:8px;padding:2px 7px;font-size:12px;line-height:1.2;cursor:pointer;">${isPinned ? '★' : '☆'}</button>
                     </span>
                   </div>
                   <div class="char-sub">状态：${esc(rec.当前状态 || '正常')}</div>
@@ -4205,7 +4477,7 @@ ${KOMARO_OPENING_STORY}
               </div>`;
           })
           .join('')
-      : `<div class="card" style="text-align:center;color:rgba(255,255,255,0.6);font-size:12.5px;">该分组下暂无人物记录</div>`;
+      : `<div class="card" style="text-align:center;color:rgba(255,255,255,0.6);font-size:12.5px;">${activeFilter === 'crossover' ? '暂未解锁动漫联动角色，可在「联动访客」中开启' : '暂无人物记录'}</div>`;
 
     return `
       <div class="app-header">
@@ -4215,11 +4487,9 @@ ${KOMARO_OPENING_STORY}
         </div>
         <button class="btn-sm" data-refresh-mvu="1">刷新</button>
       </div>
-      <div class="seg-bar" style="grid-template-columns:repeat(4,1fr);">
-        <button class="seg-btn ${state.charFilter === 'all' ? 'active' : ''}" data-char-filter="all">全部</button>
-        <button class="seg-btn ${state.charFilter === 'heroine' ? 'active' : ''}" data-char-filter="heroine">女主</button>
-        <button class="seg-btn ${state.charFilter === 'sidekick' ? 'active' : ''}" data-char-filter="sidekick">跟班</button>
-        <button class="seg-btn ${state.charFilter === 'other' ? 'active' : ''}" data-char-filter="other">其他</button>
+      <div class="seg-bar" style="grid-template-columns:repeat(2,1fr);">
+        <button class="seg-btn ${activeFilter === 'main' ? 'active' : ''}" data-char-filter="main">樱川人物</button>
+        <button class="seg-btn ${activeFilter === 'crossover' ? 'active' : ''}" data-char-filter="crossover">动漫联动${crossoverCount ? ` (${crossoverCount})` : ''}</button>
       </div>
       ${listHtml}
     `;
@@ -4984,6 +5254,21 @@ ${KOMARO_OPENING_STORY}
           <div style="display:flex;gap:8px;margin-top:14px;">
             <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-save="1">保存配置</button>
             <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-test="1">测试副API</button>
+          </div>
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+            ${(() => {
+              const missing = inspectOldSaveMissingFields();
+              const isComplete = missing.length === 0;
+              return `
+                <div style="font-size:12.5px;font-weight:600;color:#e0e7ff;margin-bottom:4px;">旧档 MVU 变量无损补足</div>
+                <div style="font-size:11px;color:${isComplete ? '#86efac' : '#fde68a'};line-height:1.45;margin-bottom:8px;">
+                  ${isComplete ? '✓ 当前存档的新版变量（主角、公众怀疑度、爱丽莎、夏美）已完整。' : `检测到缺失字段：${esc(missing.join('、'))}`}
+                </div>
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <button class="btn-sm" style="flex:1;padding:7px;background:rgba(99,102,241,0.28);border-color:rgba(129,140,248,0.55);" data-migrate-mvu="plain">无损补足缺失变量</button>
+                  <button class="btn-sm" style="flex:1;padding:7px;background:rgba(16,185,129,0.25);border-color:rgba(52,211,153,0.55);" data-migrate-mvu="comp">补足并领老档补偿</button>
+                </div>`;
+            })()}
           </div>
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
             ${(() => {
@@ -6868,6 +7153,15 @@ ${KOMARO_OPENING_STORY}
 
       // 人物状态
       if (target.dataset.charFilter) { state.charFilter = target.dataset.charFilter; render(); return; }
+      if (target.dataset.pinChar) {
+        const pinName = target.dataset.pinChar;
+        if (!Array.isArray(state.pinnedChars)) state.pinnedChars = [];
+        const idx = state.pinnedChars.indexOf(pinName);
+        if (idx >= 0) state.pinnedChars.splice(idx, 1);
+        else state.pinnedChars.unshift(pinName);
+        saveJSON(STORAGE_KEY_PINNED_CHARS, state.pinnedChars);
+        render(); return;
+      }
       if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
       if (target.dataset.backCharlist) { state.selectedChar = null; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
       if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
@@ -7065,9 +7359,13 @@ ${KOMARO_OPENING_STORY}
       }
       if (target.dataset.wbFollow) {
         const author = target.dataset.wbFollow;
-        state.weiboFollowed = state.weiboFollowed.includes(author)
-          ? state.weiboFollowed.filter(x => x !== author)
-          : [...state.weiboFollowed, author];
+        const realName = resolveWeiboCharName(author);
+        const handle = realName ? getWeiboHandle(realName) : author;
+        if (isWeiboFollowed(author)) {
+          state.weiboFollowed = state.weiboFollowed.filter(x => x !== author && x !== handle && x !== realName);
+        } else {
+          state.weiboFollowed = [...state.weiboFollowed, handle];
+        }
         render(); return;
       }
       if (target.dataset.wbRepost) {
@@ -7195,6 +7493,18 @@ ${KOMARO_OPENING_STORY}
       if (target.dataset.delSticker) {
         state.stickers = state.stickers.filter(s => s.id !== target.dataset.delSticker);
         await saveStickersToStorage();
+        render(); return;
+      }
+      if (target.dataset.migrateMvu) {
+        const withComp = target.dataset.migrateMvu === 'comp';
+        const res = await runPhoneOldSaveMigration({ withCompensation: withComp });
+        if (res.changed) {
+          state.apiTestStatus = `旧档变量无损补足完成：${res.changes.join('、')}`;
+        } else {
+          state.apiTestStatus = withComp
+            ? '当前存档变量已完整，且无可领取的老档补偿（或已领取过）'
+            : '当前存档的新版变量已完整，无需补足';
+        }
         render(); return;
       }
       if (target.dataset.migrateSave) {
