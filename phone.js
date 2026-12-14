@@ -774,6 +774,8 @@ _%>
     mapSelectedPlaceId: null,
     mapZoomed: true,
     mapStatus: '',
+    mapScrollLeft: null,
+    mapNeedCenter: true,
   };
 
   // ==================== 2.5 PC 输入焦点护盾（Focus Lock Shield）状态 ====================
@@ -3154,7 +3156,7 @@ ${KOMARO_OPENING_STORY}
       scrollbar-width: none;
     }
     .map-viewport::-webkit-scrollbar { display: none; }
-    .map-viewport.zoomed { height: 345px; cursor: grab; }
+    .map-viewport.zoomed { height: 345px; cursor: grab; touch-action: pan-x pan-y; }
     .map-viewport.zoomed.panning { cursor: grabbing; }
     .map-canvas {
       position: relative; width: 100%; aspect-ratio: 16 / 9; user-select: none;
@@ -3950,19 +3952,29 @@ ${KOMARO_OPENING_STORY}
   function bindMapInteractions() {
     const vp = $id('st-map-viewport');
     if (!vp) return;
-    // 自动把视野居中到选中或当前所在坐标
     if (state.mapZoomed) {
-      const targetX = Number(vp.dataset.focusX || 50);
-      const targetScroll = Math.max(0, (vp.scrollWidth * targetX) / 100 - vp.clientWidth / 2);
-      vp.scrollLeft = targetScroll;
+      if (state.mapNeedCenter || state.mapScrollLeft === null) {
+        const targetX = Number(vp.dataset.focusX || 50);
+        const targetScroll = Math.max(0, (vp.scrollWidth * targetX) / 100 - vp.clientWidth / 2);
+        vp.scrollLeft = targetScroll;
+        state.mapScrollLeft = vp.scrollLeft;
+        state.mapNeedCenter = false;
+      } else {
+        vp.scrollLeft = state.mapScrollLeft;
+      }
     }
-    // 支持鼠标按住拖动浏览地图（手机端原生触摸滑动）
-    let dragging = false, startX = 0, startLeft = 0, moved = false;
+    vp.onscroll = () => {
+      if (state.mapZoomed) {
+        state.mapScrollLeft = vp.scrollLeft;
+        state.mapNeedCenter = false;
+      }
+    };
+    let dragging = false, startX = 0, startLeft = 0;
     vp.onpointerdown = e => {
       if (!state.mapZoomed || e.pointerType === 'touch') return;
       if (e.target.closest('.map-pin')) return;
+      e.stopPropagation();
       dragging = true;
-      moved = false;
       startX = e.clientX;
       startLeft = vp.scrollLeft;
       vp.classList.add('panning');
@@ -3970,13 +3982,18 @@ ${KOMARO_OPENING_STORY}
     };
     vp.onpointermove = e => {
       if (!dragging) return;
+      e.stopPropagation();
       const dx = e.clientX - startX;
-      if (Math.abs(dx) > 3) moved = true;
       vp.scrollLeft = startLeft - dx;
+      state.mapScrollLeft = vp.scrollLeft;
+      state.mapNeedCenter = false;
     };
     const endDrag = e => {
       if (!dragging) return;
+      e.stopPropagation();
       dragging = false;
+      state.mapScrollLeft = vp.scrollLeft;
+      state.mapNeedCenter = false;
       vp.classList.remove('panning');
       try { vp.releasePointerCapture(e.pointerId); } catch {}
     };
@@ -6769,6 +6786,8 @@ ${KOMARO_OPENING_STORY}
           state.mapZoneId = resolved.zoneId;
           state.mapSelectedPlaceId = resolved.place ? resolved.place.id : null;
           state.mapStatus = '';
+          state.mapNeedCenter = true;
+          state.mapScrollLeft = null;
         }
         render();
         return;
@@ -6800,6 +6819,8 @@ ${KOMARO_OPENING_STORY}
         const firstP = getVisibleCityPlaces().find(p => p.zoneId === state.mapZoneId);
         state.mapSelectedPlaceId = firstP ? firstP.id : null;
         state.mapStatus = '';
+        state.mapNeedCenter = true;
+        state.mapScrollLeft = null;
         render();
         return;
       }
@@ -6815,11 +6836,15 @@ ${KOMARO_OPENING_STORY}
         state.mapZoneId = resolved.zoneId;
         state.mapSelectedPlaceId = resolved.place ? resolved.place.id : null;
         state.mapStatus = `已定位至当前所在：${curLoc}`;
+        state.mapNeedCenter = true;
+        state.mapScrollLeft = null;
         render();
         return;
       }
       if (target.dataset.mapZoom) {
         state.mapZoomed = !state.mapZoomed;
+        state.mapNeedCenter = true;
+        state.mapScrollLeft = null;
         render();
         return;
       }
