@@ -26,6 +26,11 @@
   const STORAGE_KEY_STICKERS = 'st_android_phone_stickers_v1';
   const STORAGE_KEY_AVATARS = 'st_android_phone_avatars_v1';
   const STORAGE_KEY_PINNED_CHARS = 'st_android_phone_pinned_chars_v1';
+  const STORAGE_KEY_PROFILE_PREFIX = 'st_android_phone_profile_v1::';
+  const STORAGE_KEY_JOBS_PREFIX = 'st_android_phone_jobs_v1::';
+  const STORAGE_KEY_DARKNET_PREFIX = 'st_android_phone_darknet_v1::';
+  const STORAGE_KEY_WISH_PREFIX = 'st_android_phone_wish_v1::';
+  const STORAGE_KEY_QUESTS_PREFIX = 'st_android_phone_quests_v1::';
   const IDB_MEDIA_DB = 'st_android_phone_media_db_v1';
   const IDB_MEDIA_STORE = 'kv';
 
@@ -169,7 +174,7 @@
     return lines.join('\n');
   }
 
-  const DEFAULT_APP_ORDER = ['calendar', 'characters', 'timetable', 'map', 'chat', 'weibo', 'visitor', 'settings'];
+  const DEFAULT_APP_ORDER = ['calendar', 'profile', 'quests', 'wish', 'jobs', 'darknet', 'characters', 'timetable', 'map', 'chat', 'weibo', 'visitor', 'settings'];
 
   const GH_AVATAR_BASE = 'https://cdn.jsdelivr.net/gh/3246117077-collab/cuimian@main/';
   const DEFAULT_AVATARS = {
@@ -528,84 +533,283 @@ _%>
 
 我连擦鼻血都忘记了，就这样呆呆地、傻乎乎地跪坐在洒满金色晨光的人行道上，一只小手还笨拙地捂着贴歪了创可贴的鼻子，仰起脑袋，用那双总是半睁着的、此刻却倒映着漫天色彩的眼睛，毫无防备地、一眨不眨地望向蹲在我面前的你。`;
 
+  const SUBJ_STYLE = {
+    lang: { color: '#c084fc', bg: 'rgba(192,132,252,0.18)', label: '国语' },
+    math: { color: '#60a5fa', bg: 'rgba(96,165,250,0.18)', label: '数学' },
+    eng:  { color: '#34d399', bg: 'rgba(52,211,153,0.18)', label: '英语' },
+    sci:  { color: '#fbbf24', bg: 'rgba(251,191,36,0.18)', label: '理科' },
+    soc:  { color: '#fb923c', bg: 'rgba(251,146,60,0.18)', label: '社科' },
+    pe:   { color: '#f472b6', bg: 'rgba(244,114,182,0.18)', label: '体艺' },
+  };
+
   const TIMETABLE_DATA = {
     1: [
-      { period: '1限', time: '08:45-09:35', name: '国语(现代文)' },
-      { period: '2限', time: '09:45-10:35', name: '世界史' },
-      { period: '3限', time: '10:45-11:35', name: '英语(读写)' },
-      { period: '4限', time: '11:45-12:35', name: '体育(室外)' },
-      { period: '5限', time: '13:20-14:10', name: '数学Ⅱ' },
-      { period: '6限', time: '14:20-15:10', name: '化学' },
+      { period: '1限', time: '08:45-09:35', name: '国语(现代文)', short: '现代文', cat: 'lang', room: '高二B班', teacher: '鹦川流衣' },
+      { period: '2限', time: '09:45-10:35', name: '世界史', short: '世界史', cat: 'soc', room: '高二B班', teacher: '社会科教员' },
+      { period: '3限', time: '10:45-11:35', name: '英语(读写)', short: '英语', cat: 'eng', room: '高二B班', teacher: '英语科教员' },
+      { period: '4限', time: '11:45-12:35', name: '体育(室外)', short: '体育', cat: 'pe', room: '操场 / 泳池', teacher: '体育科教员' },
+      { period: '5限', time: '13:20-14:10', name: '数学Ⅱ', short: '数学Ⅱ', cat: 'math', room: '高二B班', teacher: '数学科教员' },
+      { period: '6限', time: '14:20-15:10', name: '化学', short: '化学', cat: 'sci', room: '化学教室', teacher: '理科教员' },
     ],
     2: [
-      { period: '1限', time: '08:45-09:35', name: '物理' },
-      { period: '2限', time: '09:45-10:35', name: '古典文学' },
-      { period: '3限', time: '10:45-11:35', name: '数学Ⅱ' },
-      { period: '4限', time: '11:45-12:35', name: '地理' },
-      { period: '5限', time: '13:20-14:10', name: '家庭科' },
-      { period: '6限', time: '14:20-15:10', name: '保健体育' },
+      { period: '1限', time: '08:45-09:35', name: '物理', short: '物理', cat: 'sci', room: '高二B班', teacher: '理科教员' },
+      { period: '2限', time: '09:45-10:35', name: '古典文学', short: '古典', cat: 'lang', room: '高二B班', teacher: '鹦川流衣' },
+      { period: '3限', time: '10:45-11:35', name: '数学Ⅱ', short: '数学Ⅱ', cat: 'math', room: '高二B班', teacher: '数学科教员' },
+      { period: '4限', time: '11:45-12:35', name: '地理', short: '地理', cat: 'soc', room: '高二B班', teacher: '社会科教员' },
+      { period: '5限', time: '13:20-14:10', name: '家庭科', short: '家庭科', cat: 'pe', room: '家政教室', teacher: '家政科教员' },
+      { period: '6限', time: '14:20-15:10', name: '保健体育', short: '保健', cat: 'pe', room: '体育馆', teacher: '体育科教员' },
     ],
     3: [
-      { period: '1限', time: '08:45-09:35', name: '英语会话' },
-      { period: '2限', time: '09:45-10:35', name: '日本史' },
-      { period: '3限', time: '10:45-11:35', name: '生物' },
-      { period: '4限', time: '11:45-12:35', name: '数学演习' },
-      { period: '5限', time: '13:20-14:10', name: '艺术(音乐/美术)' },
-      { period: '6限', time: '14:20-15:10', name: '综合探究' },
+      { period: '1限', time: '08:45-09:35', name: '英语会话', short: '英会话', cat: 'eng', room: '语音教室', teacher: '英语科教员' },
+      { period: '2限', time: '09:45-10:35', name: '日本史', short: '日本史', cat: 'soc', room: '高二B班', teacher: '社会科教员' },
+      { period: '3限', time: '10:45-11:35', name: '生物', short: '生物', cat: 'sci', room: '生物教室', teacher: '理科教员' },
+      { period: '4限', time: '11:45-12:35', name: '数学演习', short: '数演习', cat: 'math', room: '高二B班', teacher: '数学科教员' },
+      { period: '5限', time: '13:20-14:10', name: '艺术(音乐/美术)', short: '艺术', cat: 'pe', room: '美术/音乐室', teacher: '艺术科教员' },
+      { period: '6限', time: '14:20-15:10', name: '综合探究', short: '综探', cat: 'soc', room: '图书馆/教室', teacher: '鹦川流衣' },
     ],
     4: [
-      { period: '1限', time: '08:45-09:35', name: '数学' },
-      { period: '2限', time: '09:45-10:35', name: '英语会话(外教)' },
-      { period: '3限', time: '10:45-11:35', name: '现代社会' },
-      { period: '4限', time: '11:45-12:35', name: '国语(汉文)' },
-      { period: '5限', time: '13:20-14:10', name: '物理实验' },
-      { period: '6限', time: '14:20-15:10', name: '信息技术' },
+      { period: '1限', time: '08:45-09:35', name: '数学', short: '数学', cat: 'math', room: '高二B班', teacher: '数学科教员' },
+      { period: '2限', time: '09:45-10:35', name: '英语会话(外教)', short: '外教课', cat: 'eng', room: '语音教室', teacher: '外籍教师' },
+      { period: '3限', time: '10:45-11:35', name: '现代社会', short: '现社', cat: 'soc', room: '高二B班', teacher: '社会科教员' },
+      { period: '4限', time: '11:45-12:35', name: '国语(汉文)', short: '汉文', cat: 'lang', room: '高二B班', teacher: '鹦川流衣' },
+      { period: '5限', time: '13:20-14:10', name: '物理实验', short: '物实验', cat: 'sci', room: '物理实验室', teacher: '理科教员' },
+      { period: '6限', time: '14:20-15:10', name: '信息技术', short: '信息', cat: 'math', room: '微机室', teacher: '信息科教员' },
     ],
     5: [
-      { period: '1限', time: '08:45-09:35', name: '英语表现' },
-      { period: '2限', time: '09:45-10:35', name: '数学Ⅱ' },
-      { period: '3限', time: '10:45-11:35', name: '地学' },
-      { period: '4限', time: '11:45-12:35', name: '国语演习' },
-      { period: '5限', time: '13:20-14:10', name: '伦理政治' },
-      { period: '6限', time: '14:20-15:10', name: '班级自主活动' },
+      { period: '1限', time: '08:45-09:35', name: '英语表现', short: '英表现', cat: 'eng', room: '高二B班', teacher: '英语科教员' },
+      { period: '2限', time: '09:45-10:35', name: '数学Ⅱ', short: '数学Ⅱ', cat: 'math', room: '高二B班', teacher: '数学科教员' },
+      { period: '3限', time: '10:45-11:35', name: '地学', short: '地学', cat: 'sci', room: '高二B班', teacher: '理科教员' },
+      { period: '4限', time: '11:45-12:35', name: '国语演习', short: '国演习', cat: 'lang', room: '高二B班', teacher: '鹦川流衣' },
+      { period: '5限', time: '13:20-14:10', name: '伦理政治', short: '伦政', cat: 'soc', room: '高二B班', teacher: '社会科教员' },
+      { period: '6限', time: '14:20-15:10', name: '班级自主活动', short: '班会', cat: 'pe', room: '高二B班', teacher: '鹦川流衣' },
     ],
   };
 
-  const SPECIFIC_EVENTS = {
-    '1-1': '元旦・新年参拜',
-    '1-7': '人日节・七草粥',
-    '1-14': '成人之日',
-    '2-3': '节分・撒豆驱邪',
-    '2-11': '建国纪念之日',
-    '2-14': '情人节・赠送巧克力',
-    '3-3': '雏祭・女儿节',
-    '3-14': '白色情人节',
-    '3-20': '春分之日・学期结业典礼',
-    '4-8': '新学期开学典礼・入学仪式',
-    '4-29': '昭和之日',
-    '5-3': '宪法纪念日',
-    '5-4': '绿之日',
-    '5-5': '端午・儿童节',
-    '6-15': '第一学期期中考试周',
-    '7-7': '七夕祭・竹枝许愿',
-    '7-20': '第一学期结业・暑假开始',
-    '8-11': '山之日',
-    '8-15': '盂兰盆节・夏日祭花火大会',
-    '9-1': '第二学期开学典礼',
-    '9-15': '敬老之日',
-    '9-23': '秋分之日',
-    '10-10': '学园秋季体育祭',
-    '10-31': '万圣节・南瓜灯与糖果',
-    '11-3': '文化之日・学园文化祭',
-    '11-11': 'Pocky节・分享零食',
-    '11-14': '图书周特别阅读日',
-    '11-15': '七五三节',
-    '11-23': '勤劳感谢之日',
-    '12-23': '天皇诞生日',
-    '12-24': '平安夜',
-    '12-25': '圣诞节',
-    '12-31': '除夕・除夜钟声',
+  const SEASON_THEME = {
+    spring: { name: '春樱季', bg: 'linear-gradient(135deg, rgba(236,72,153,0.42), rgba(168,85,247,0.34))' },
+    summer: { name: '盛夏季', bg: 'linear-gradient(135deg, rgba(14,165,233,0.45), rgba(37,99,235,0.36))' },
+    autumn: { name: '红叶秋', bg: 'linear-gradient(135deg, rgba(234,88,12,0.46), rgba(217,119,6,0.34))' },
+    winter: { name: '初冬雪', bg: 'linear-gradient(135deg, rgba(79,70,229,0.45), rgba(56,189,248,0.28))' },
   };
+  function getSeasonTheme(m) {
+    if (m >= 3 && m <= 5) return SEASON_THEME.spring;
+    if (m >= 6 && m <= 8) return SEASON_THEME.summer;
+    if (m >= 9 && m <= 11) return SEASON_THEME.autumn;
+    return SEASON_THEME.winter;
+  }
+
+  const MONTH_INFO = {
+    1: { season: '寒冬时节，早晚气温很低，教室暖气常开，窗玻璃容易起雾。', rhythm: '元旦新年假期、寒假返校开学与冬日社团晨练。' },
+    2: { season: '冬末微寒，偶尔飘小雪，空气干冷清冽。', rhythm: '情人节（2/14）告白潮与学年末期末大考冲刺。' },
+    3: { season: '初春回暖，早樱陆续含苞待放，风里带上暖意。', rhythm: '高三毕业季、白色情人节回礼、球技大会与春假。' },
+    4: { season: '春风和煦，樱川坡道樱花盛开，随风飘起樱花雨。', rhythm: '新学期开学、分班换座、社团招新周与春季体测。' },
+    5: { season: '初夏晴朗微暖，树荫渐浓，午后教室容易犯困。', rhythm: '五一黄金周连休、第一学期期中考试与春季远足。' },
+    6: { season: '梅雨季到来，阴雨连绵，放学常遇突如其来的阵雨与共伞。', rhythm: '换穿夏季短袖制服、露天泳池开放与游泳课开启。' },
+    7: { season: '盛夏晴空，蝉鸣阵阵，午休时冰棒与冷饮最抢手。', rhythm: '七夕许愿、期末考试、暑假开始与校园夏夜试胆大会。' },
+    8: { season: '盛夏酷暑，海风与夜晚微风格外舒服。', rhythm: '海滨合宿、中元鬼节怪谈夜游与盛夏烟花大会。' },
+    9: { season: '初秋微凉，天高气爽，傍晚晚霞格外好看。', rhythm: '第二学期开学、秋季大运动会（体育祭）与学园祭筹备。' },
+    10: { season: '秋意渐浓，落叶铺满校园小路，早晚需要加外套。', rhythm: '换穿秋季西装制服、樱川学园祭与万圣节扮鬼狂欢夜。' },
+    11: { season: '深秋转冷，银杏与红叶正盛，放学天黑得越来越早。', rhythm: 'Pocky日、校园图书阅读周、秋季期中考试与长跑大会。' },
+    12: { season: '初冬寒冷，樱川商业街早早亮起圣诞彩灯。', rhythm: '期末考试周、班级圣诞派对、平安夜、圣诞节与跨年夜。' },
+  };
+
+  // 与校园节日 EJS 100% 同步的 38 项活动与节日库
+  const CAMPUS_EVENTS = [
+    { name: '元旦新年假期', short: '元旦', cat: '节日', color: '#f43f5e', sm: 1, sd: 1, em: 1, ed: 3, preview: false, festWp: 'newyear', desc: '新年小长假，大家互相发祝福，约去樱川商业街逛街、看电影或去神社抽新年运势签。' },
+    { name: '寒假返校开学日', short: '开学', cat: '校园', color: '#38bdf8', sm: 1, sd: 8, em: 1, ed: 9, preview: false, desc: '寒假结束重返校园，同学们分享假期见闻，课程与社团恢复日常节奏。' },
+    { name: '情人节', short: '情人节', cat: '节日', color: '#ec4899', sm: 2, sd: 14, em: 2, ed: 14, preview: true, festWp: 'valentine', desc: '校园最甜的恋爱节日！课桌、鞋柜和放学后的教室角落藏着本命巧克力与告白心意。' },
+    { name: '学年末期末考试周', short: '期末考', cat: '考试', color: '#f59e0b', sm: 2, sd: 20, em: 2, ed: 23, preview: true, festWp: 'exam', desc: '决定学年成绩的期末大考！图书馆自习室和家庭餐厅全是互相押题复习的同学。' },
+    { name: '高三毕业典礼', short: '毕业', cat: '校园', color: '#a78bfa', sm: 3, sd: 1, em: 3, ed: 1, preview: false, desc: '礼堂响起毕业歌，流传着向喜欢的人索要“制服第二颗纽扣”的浪漫传统。' },
+    { name: '白色情人节', short: '白情', cat: '节日', color: '#60a5fa', sm: 3, sd: 14, em: 3, ed: 14, preview: true, festWp: 'valentine', desc: '男生向情人节送过巧克力的女生准备糖果、马卡龙或小礼物回礼。' },
+    { name: '学年末班级球技大会', short: '球技赛', cat: '活动', color: '#10b981', sm: 3, sd: 23, em: 3, ed: 24, preview: true, desc: '全校停课两天举办班级篮球、排球和羽毛球对抗赛，操场与体育馆欢呼不断。' },
+    { name: '愚人节', short: '愚人节', cat: '节日', color: '#fb7185', sm: 4, sd: 1, em: 4, ed: 1, preview: false, desc: '校园弥漫着善意恶作剧和真假难辨的玩笑话，平时严肃的人也可能开个意外小玩笑。' },
+    { name: '新学期开学与换座', short: '开学', cat: '校园', color: '#f472b6', sm: 4, sd: 8, em: 4, ed: 9, preview: false, festWp: 'sakura', desc: '樱花满开的坡道迎新，公告栏前挤满看分班表的人，教室里抽签换座位、选班委。' },
+    { name: '社团招新周', short: '招新', cat: '活动', color: '#a855f7', sm: 4, sd: 10, em: 4, ed: 15, preview: true, festWp: 'sakura', desc: '教学楼前和社团楼摆满摊位，各社团发传单、现场表演、拉人试训体验，热闹非凡。' },
+    { name: '春季体检与体能测试', short: '体测', cat: '校园', color: '#22d3ee', sm: 4, sd: 20, em: 4, ed: 21, preview: false, desc: '全校换运动服测身高体重、50米跑和握力，保健室门口与操场排起长队。' },
+    { name: '五一黄金周连休', short: '黄金周', cat: '假期', color: '#34d399', sm: 5, sd: 1, em: 5, ed: 5, preview: true, desc: '春季小长假，适合约去樱川商圈逛街、游乐园、电影院或郊外短途出游。' },
+    { name: '第一学期期中考试周', short: '期中考', cat: '考试', color: '#f59e0b', sm: 5, sd: 15, em: 5, ed: 17, preview: true, festWp: 'exam', desc: '新学年第一次期中大考！考前图书馆爆满，放学后常有结伴复习讲题的身影。' },
+    { name: '春季校外远足日', short: '远足', cat: '活动', color: '#4ade80', sm: 5, sd: 25, em: 5, ed: 25, preview: true, desc: '全班乘大巴去郊外公园或海滨景区野餐、烧烤与分组自由活动。' },
+    { name: '夏季换装日', short: '夏装', cat: '校园', color: '#38bdf8', sm: 6, sd: 1, em: 6, ed: 1, preview: false, desc: '全校正式换上轻便清爽的夏季短袖制服，校园里一下子有了夏天的气息。' },
+    { name: '校园泳池开放与游泳课', short: '游泳课', cat: '活动', color: '#0ea5e9', sm: 6, sd: 15, em: 6, ed: 17, preview: true, desc: '露天泳池清洗注水完毕，本学期游泳课正式开启，阳光与水花成为夏日标配。' },
+    { name: '七夕许愿日', short: '七夕', cat: '节日', color: '#c084fc', sm: 7, sd: 7, em: 7, ed: 7, preview: false, festWp: 'fireworks', desc: '校园中庭和商业街摆出挂满彩色纸签的许愿竹，同学们悄悄写下学业或恋爱心愿。' },
+    { name: '第一学期期末考试周', short: '期末考', cat: '考试', color: '#f59e0b', sm: 7, sd: 10, em: 7, ed: 13, preview: true, festWp: 'exam', desc: '暑假前的最后一道关卡！考砸了可能会被叫去暑假留校补习。' },
+    { name: '结业式暨暑假开始', short: '放暑假', cat: '假期', color: '#34d399', sm: 7, sd: 20, em: 7, ed: 20, preview: false, desc: '领完期末成绩单彻底解放！社团合宿、海边出游和兼职打工正式启动。' },
+    { name: '校园夏夜试胆大会', short: '试胆', cat: '鬼节', color: '#a855f7', sm: 7, sd: 28, em: 7, ed: 29, preview: true, festWp: 'ghost_test', desc: '夏夜留校熄灯讲百物语鬼故事，两人一组打手电筒走过漆黑教学楼，还有人负责扮鬼埋伏吓人！' },
+    { name: '海滨夏日合宿', short: '海边', cat: '活动', color: '#06b6d4', sm: 8, sd: 9, em: 8, ed: 11, preview: true, desc: '阳光沙滩、沙滩排球、劈西瓜与冰镇汽水，晚上吹海风放手持烟花。' },
+    { name: '中元鬼节暨盛夏烟花祭', short: '烟花祭', cat: '鬼节', color: '#ec4899', sm: 8, sd: 14, em: 8, ed: 16, preview: true, festWp: 'fireworks', desc: '既是传统中元鬼节（夏夜怪谈、神社试胆或扮鬼恶作剧），也是穿浴衣逛夜市看大型烟花的浪漫之夜。' },
+    { name: '暑假作业生死冲刺', short: '赶作业', cat: '校园', color: '#fb923c', sm: 8, sd: 28, em: 8, ed: 31, preview: false, desc: '暑假最后几天，大家聚在家庭餐厅或彼此家里疯狂赶作业、借笔记抄。' },
+    { name: '第二学期开学日', short: '开学', cat: '校园', color: '#38bdf8', sm: 9, sd: 1, em: 9, ed: 1, preview: false, desc: '新学期开始，同学们重返教室，互相吐槽暑假作业有没有赶完。' },
+    { name: '樱川秋季大运动会', short: '运动会', cat: '活动', color: '#f97316', sm: 9, sd: 15, em: 9, ed: 16, preview: true, festWp: 'festival', desc: '全校最热血的体育祭！男女接力赛、趣味借物赛跑、二人三脚与拉拉队应援，操场加油声震天。' },
+    { name: '中秋赏月夜', short: '中秋', cat: '节日', color: '#fbbf24', sm: 9, sd: 24, em: 9, ed: 24, preview: false, desc: '秋夜月色清亮，适合放学后在天台、河岸或庭院一起吃赏月团子聊天。' },
+    { name: '秋季换装日', short: '秋装', cat: '校园', color: '#f59e0b', sm: 10, sd: 1, em: 10, ed: 1, preview: false, desc: '全校换回剪裁利落的深色西装制服，各班开始热火朝天筹备学园祭。' },
+    { name: '樱川学园祭（文化祭）', short: '学园祭', cat: '活动', color: '#ec4899', sm: 10, sd: 14, em: 10, ed: 16, preview: true, festWp: 'festival', desc: '14日留校赶工布置，15~16日对外开放：班级主题咖啡厅、黑暗教学楼鬼屋（专人扮鬼）、礼堂乐队舞台与篝火后夜祭！' },
+    { name: '万圣节扮鬼狂欢夜', short: '万圣鬼节', cat: '鬼节', color: '#9333ea', sm: 10, sd: 30, em: 10, ed: 31, preview: true, festWp: 'halloween', desc: '校园与商业街全员变装！吸血鬼、僵尸、小恶魔、女巫与幽灵满街跑，画鬼妆互相扮鬼吓人、拍合照讨糖果！' },
+    { name: 'Pocky日（双十一）', short: 'Pocky', cat: '节日', color: '#fb7185', sm: 11, sd: 11, em: 11, ed: 11, preview: false, desc: '高中生流行互送各种口味的Pocky巧克力棒，关系亲近的人还会借机玩Pocky小游戏。' },
+    { name: '校园图书阅读周', short: '图书周', cat: '校园', color: '#8b5cf6', sm: 11, sd: 11, em: 11, ed: 15, preview: false, desc: '图书馆举办秋季推荐书展与静默阅读活动，午休和放学后图书馆格外有氛围。' },
+    { name: '秋季期中考试周', short: '期中考', cat: '考试', color: '#f59e0b', sm: 11, sd: 18, em: 11, ed: 20, preview: true, festWp: 'exam', desc: '深秋转冷后的期中大考！考前自习室一座难求，成绩榜贴在公告栏前总引来围观。' },
+    { name: '秋季校园长跑大会', short: '长跑', cat: '活动', color: '#10b981', sm: 11, sd: 26, em: 11, ed: 26, preview: true, desc: '绕着樱川河岸与学园外环进行的马拉松，跑完后大家聚在终点喝热饮补充体力。' },
+    { name: '第二学期期末考试周', short: '期末考', cat: '考试', color: '#f59e0b', sm: 12, sd: 9, em: 12, ed: 12, preview: true, festWp: 'exam', desc: '年底最后一次大考！所有人咬牙冲刺，考完就能彻底放松迎圣诞。' },
+    { name: '班级年末圣诞派对', short: '派对', cat: '活动', color: '#f43f5e', sm: 12, sd: 22, em: 12, ed: 22, preview: true, festWp: 'christmas', desc: '期末考尘埃落定！教室挂满彩灯气球，大家吃零食蛋糕、抽签交换礼物与才艺表演。' },
+    { name: '平安夜', short: '平安夜', cat: '节日', color: '#ef4444', sm: 12, sd: 24, em: 12, ed: 24, preview: true, festWp: 'christmas', desc: '樱川商业街圣诞树与彩灯全亮，空气里满是草莓蛋糕香气，最适合冬夜散步约会。' },
+    { name: '圣诞节', short: '圣诞节', cat: '节日', color: '#22c55e', sm: 12, sd: 25, em: 12, ed: 25, preview: false, festWp: 'christmas', desc: '拆开圣诞礼物、参加好友圣诞小聚会或冬日约会，沉浸在温暖的节日欢愉中。' },
+    { name: '跨年夜', short: '跨年', cat: '节日', color: '#eab308', sm: 12, sd: 31, em: 12, ed: 31, preview: true, festWp: 'newyear', desc: '一年的最后一天！和在意的人逛夜景、吃热腾腾的跨年面，零点倒数迎新年。' },
+  ];
+
+  // 9 套纯 CSS 特殊节日限定动态壁纸
+  const FESTIVAL_WP_THEMES = {
+    halloween: {
+      icon: '🎃',
+      sub: '校园与商业街全员变装 · 扮鬼讨糖果',
+      bg: 'linear-gradient(165deg, #24103a 0%, #140924 48%, #2e1222 100%)',
+      glows: [
+        { top: '6%', left: '-10%', size: 220, color: 'rgba(168, 85, 247, 0.55)' },
+        { bottom: '20%', right: '-12%', size: 230, color: 'rgba(249, 115, 22, 0.45)' },
+      ],
+      particles: { chars: ['🎃', '👻', '🦇', '✦'], mode: 'rise', count: 12, color: '#fdba74' },
+    },
+    sakura: {
+      icon: '🌸',
+      sub: '樱花坡道盛开 · 新学期与社团招新',
+      bg: 'linear-gradient(165deg, #4b1d3f 0%, #2a183b 48%, #1e1b38 100%)',
+      glows: [
+        { top: '4%', right: '-14%', size: 230, color: 'rgba(244, 114, 182, 0.55)' },
+        { bottom: '22%', left: '-12%', size: 210, color: 'rgba(192, 132, 252, 0.42)' },
+      ],
+      particles: { chars: ['🌸', '✿', '❀'], mode: 'fall', count: 16, color: '#fbcfe8' },
+    },
+    christmas: {
+      icon: '🎄',
+      sub: '冬日彩灯 · 草莓蛋糕与交换礼物',
+      bg: 'linear-gradient(165deg, #0d2b24 0%, #101c2e 50%, #31121e 100%)',
+      glows: [
+        { top: '8%', left: '-8%', size: 210, color: 'rgba(34, 197, 94, 0.42)' },
+        { bottom: '18%', right: '-10%', size: 230, color: 'rgba(239, 68, 68, 0.45)' },
+      ],
+      particles: { chars: ['❄️', '❅', '✦', '✨'], mode: 'fall', count: 18, color: '#fef08a' },
+    },
+    valentine: {
+      icon: '💝',
+      sub: '鞋柜与课桌暗藏心意 · 甜蜜告白日',
+      bg: 'linear-gradient(165deg, #4a1530 0%, #2a1026 52%, #1d1229 100%)',
+      glows: [
+        { top: '10%', right: '-10%', size: 230, color: 'rgba(236, 72, 153, 0.55)' },
+        { bottom: '20%', left: '-12%', size: 200, color: 'rgba(251, 113, 133, 0.42)' },
+      ],
+      particles: { chars: ['💗', '✨', '♡', '🎀'], mode: 'rise', count: 14, color: '#f9a8d4' },
+    },
+    fireworks: {
+      icon: '🎆',
+      sub: '穿浴衣逛夜市 · 海滨烟花与夏夜许愿',
+      bg: 'linear-gradient(165deg, #0b1b3d 0%, #0f172a 52%, #241338 100%)',
+      glows: [
+        { top: '6%', left: '15%', size: 210, color: 'rgba(56, 189, 248, 0.45)' },
+        { top: '26%', right: '-10%', size: 190, color: 'rgba(244, 114, 182, 0.48)' },
+      ],
+      particles: { chars: ['✦', '✺', '🎆', '✨'], mode: 'twinkle', count: 18, color: '#fde047' },
+    },
+    ghost_test: {
+      icon: '👻',
+      sub: '熄灯教学楼 · 百物语与扮鬼埋伏',
+      bg: 'linear-gradient(165deg, #071923 0%, #0a1020 55%, #120d26 100%)',
+      glows: [
+        { top: '12%', left: '-8%', size: 220, color: 'rgba(20, 184, 166, 0.42)' },
+        { bottom: '24%', right: '-10%', size: 210, color: 'rgba(99, 102, 241, 0.42)' },
+      ],
+      particles: { chars: ['👻', '💧', '✦'], mode: 'rise', count: 12, color: '#5eead4' },
+    },
+    festival: {
+      icon: '🎉',
+      sub: '全校年度盛典 · 热血与青春狂欢',
+      bg: 'linear-gradient(165deg, #431c10 0%, #27152a 52%, #17162e 100%)',
+      glows: [
+        { top: '6%', right: '-10%', size: 230, color: 'rgba(251, 146, 60, 0.55)' },
+        { bottom: '22%', left: '-12%', size: 210, color: 'rgba(236, 72, 153, 0.45)' },
+      ],
+      particles: { chars: ['🎊', '✨', '⭐', '🎈'], mode: 'fall', count: 14, color: '#fde68a' },
+    },
+    exam: {
+      icon: '📚',
+      sub: '图书馆自习爆满 · 考前复习冲刺',
+      bg: 'linear-gradient(165deg, #13203d 0%, #0f172a 55%, #1e1b3a 100%)',
+      glows: [
+        { top: '10%', left: '-10%', size: 220, color: 'rgba(59, 130, 246, 0.42)' },
+        { bottom: '20%', right: '-10%', size: 200, color: 'rgba(250, 204, 21, 0.25)' },
+      ],
+      particles: { chars: ['✦', '·', '✧'], mode: 'twinkle', count: 16, color: '#93c5fd' },
+    },
+    newyear: {
+      icon: '✨',
+      sub: '新年星火 · 钟声与美好祈愿',
+      bg: 'linear-gradient(165deg, #1b1838 0%, #0d1226 50%, #2b1d12 100%)',
+      glows: [
+        { top: '8%', right: '5%', size: 210, color: 'rgba(250, 204, 21, 0.48)' },
+        { bottom: '20%', left: '-10%', size: 210, color: 'rgba(129, 140, 248, 0.42)' },
+      ],
+      particles: { chars: ['✨', '✦', '⭐'], mode: 'twinkle', count: 20, color: '#fef08a' },
+    },
+  };
+
+  function toUtcMs(y, m, d) {
+    return Date.UTC(y, m - 1, d);
+  }
+
+  function getEventsForDate(y, m, d) {
+    const ms = toUtcMs(y, m, d);
+    return CAMPUS_EVENTS.filter(ev => ms >= toUtcMs(y, ev.sm, ev.sd) && ms <= toUtcMs(y, ev.em, ev.ed));
+  }
+
+  function getUpcomingForDate(y, m, d) {
+    const ms = toUtcMs(y, m, d);
+    const out = [];
+    for (const ev of CAMPUS_EVENTS) {
+      if (!ev.preview) continue;
+      const startMs = toUtcMs(y, ev.sm, ev.sd);
+      const diff = Math.round((startMs - ms) / 86400000);
+      if (diff >= 1 && diff <= 5) out.push(Object.assign({}, ev, { diff }));
+    }
+    return out.sort((a, b) => a.diff - b.diff);
+  }
+
+  function getEventsForMonth(m) {
+    return CAMPUS_EVENTS.filter(ev => ev.sm === m || ev.em === m);
+  }
+
+  function getPrimaryEventNameForDate(y, m, d) {
+    const evs = getEventsForDate(y, m, d);
+    return evs.length ? evs[0].name : '';
+  }
+
+  function getFestivalThemeForDate(y, m, d) {
+    const evs = getEventsForDate(y, m, d);
+    for (const ev of evs) {
+      if (ev.festWp && FESTIVAL_WP_THEMES[ev.festWp]) {
+        return { event: ev, theme: FESTIVAL_WP_THEMES[ev.festWp] };
+      }
+    }
+    return null;
+  }
+
+  function buildFestivalBgHtml(festObj) {
+    if (!festObj || !festObj.theme) return '';
+    const t = festObj.theme;
+    const glowsHtml = (t.glows || []).map(g => `
+      <div class="fest-wp-glow" style="width:${g.size}px;height:${g.size}px;background:${g.color};${g.top ? 'top:' + g.top + ';' : ''}${g.bottom ? 'bottom:' + g.bottom + ';' : ''}${g.left ? 'left:' + g.left + ';' : ''}${g.right ? 'right:' + g.right + ';' : ''}"></div>
+    `).join('');
+    let pHtml = '';
+    if (t.particles) {
+      const { chars, mode, count, color } = t.particles;
+      for (let i = 0; i < count; i++) {
+        const ch = chars[i % chars.length];
+        const left = (i * 19 + 7) % 94;
+        const size = 11 + (i % 4) * 3;
+        const dur = mode === 'twinkle' ? (2.2 + (i % 5) * 0.7) : (6.5 + (i % 5) * 1.6);
+        const delay = -((i * 1.1) % dur);
+        const topStyle = mode === 'twinkle' ? `top:${8 + ((i * 23) % 72)}%;` : '';
+        pHtml += `<span class="fest-p-item ${mode === 'rise' ? 'rise' : mode === 'twinkle' ? 'twinkle' : ''}" style="left:${left}%;${topStyle}font-size:${size}px;color:${color};animation-duration:${dur}s;animation-delay:${delay}s;">${ch}</span>`;
+      }
+    }
+    return `<div class="fest-wp-layer">${glowsHtml}</div><div class="fest-wp-particles">${pHtml}</div>`;
+  }
 
   const WEEKDAY_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
@@ -648,6 +852,7 @@ _%>
     acuUseSubApiIndex: true,
     wallpaperPreset: 'alpine_dawn',
     customWallpaper: '',
+    festivalWallpaper: true,
     useToolCalling: false,
     customSystemPrompt: '',
     useTavernPreset: false,
@@ -774,6 +979,55 @@ _%>
     calMonth: 11,
     calSelectedDay: 14,
     timetableDay: 1,
+    ttView: 'day',
+    ttWeekSel: null,
+
+    // 个人档案（小麻吕赛璐璐风 RPG 成长/技能/行囊）子状态
+    profileTab: 'growth', // growth | skills | bag
+    profileBagFilter: 'all', // all | book | outfit | food | item
+    profileSelectedBagKey: null,
+    profileToast: '',
+    profileToastTimer: null,
+    profileSkillUsage: loadJSON(STORAGE_KEY_PROFILE_PREFIX + initialSaveKey, {}),
+
+    // 打工日结（现代轻爽求职 App）子状态
+    jobsTab: 'find', // find | active
+    jobsCat: 'all', // all | street | campus | night
+    jobsQuery: '',
+    jobsToast: '',
+    jobsToastTimer: null,
+    jobsData: loadJSON(STORAGE_KEY_JOBS_PREFIX + initialSaveKey, null),
+
+    // 暗网（加密暗黑双栏 App：暗网论坛 + 暗网悬赏）子状态
+    dnTab: 'forum', // forum | bounty
+    dnForumCat: 'all',
+    dnBountyView: 'pool', // pool | active
+    dnBountyCat: 'all',
+    dnExpandedPostId: null,
+    dnComposeOpen: false,
+    dnComposeCat: 'adult',
+    dnComposeTitle: '',
+    dnComposeBody: '',
+    dnReplyDrafts: {},
+    dnLoading: false,
+    dnToast: '',
+    dnToastTimer: null,
+    darknetData: loadJSON(STORAGE_KEY_DARKNET_PREFIX + initialSaveKey, null),
+    wishData: loadJSON(STORAGE_KEY_WISH_PREFIX + initialSaveKey, null),
+    wishSheet: '',
+    wishInspectName: '',
+    wishOverlay: '',
+    wishPendingResults: [],
+    wishMaxRarity: 3,
+    wishAiLoading: false,
+    wishToast: '',
+    wishToastTimer: null,
+    questsData: loadJSON(STORAGE_KEY_QUESTS_PREFIX + initialSaveKey, null),
+    questsTab: 'daily',
+    questsLoading: false,
+    questsPromptOpen: false,
+    questsToast: '',
+    questsToastTimer: null,
 
     // 微信子状态
     chatData: loadJSON(STORAGE_KEY_CHAT_PREFIX + initialSaveKey, cloneDefaultChats()),
@@ -1676,6 +1930,14 @@ _%>
     const isBrandNewChat = isUnseenSave && msgCount >= 0 && msgCount <= 2;
 
     state.currentSaveKey = saveKey;
+    state.profileSkillUsage = loadJSON(STORAGE_KEY_PROFILE_PREFIX + saveKey, {});
+    state.jobsData = loadJSON(STORAGE_KEY_JOBS_PREFIX + saveKey, null);
+    state.darknetData = loadJSON(STORAGE_KEY_DARKNET_PREFIX + saveKey, null);
+    state.wishData = loadJSON(STORAGE_KEY_WISH_PREFIX + saveKey, null);
+    syncWishAiBooksToCatalog();
+    state.questsData = loadJSON(STORAGE_KEY_QUESTS_PREFIX + saveKey, null);
+    state.dnComposeOpen = false;
+    state.dnExpandedPostId = null;
     state.proactiveInitialized = false;
     state.proactiveTurnGap = 0;
     const metaBackup = !forceResetCurrent && isUnseenSave ? loadPhoneFromChatMetadata() : null;
@@ -1939,8 +2201,9 @@ _%>
     return text || null;
   }
 
-  async function callSubApi(systemPrompt, userPrompt, toolSpec = null, usePreset = false) {
-    const { apiBaseUrl, apiKey, model, temperature, useToolCalling, customSystemPrompt } = state.config;
+  async function callSubApi(systemPrompt, userPrompt, toolSpec = null, usePreset = false, scene = 'chat') {
+    const { apiBaseUrl, apiKey, model: chatModel, genModel, temperature, useToolCalling, customSystemPrompt } = state.config;
+    const model = (scene === 'gen' && genModel && String(genModel).trim()) ? String(genModel).trim() : chatModel;
     const finalSystem = customSystemPrompt && customSystemPrompt.trim()
       ? `${systemPrompt}\n\n${customSystemPrompt.trim()}`
       : systemPrompt;
@@ -2477,7 +2740,7 @@ _%>
         },
       };
 
-      const res = await callSubApi(systemPrompt, userPrompt, weiboToolSpec, true);
+      const res = await callSubApi(systemPrompt, userPrompt, weiboToolSpec, true, 'gen');
       let items = [];
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.posts)) {
         items = res.__toolArgs.posts;
@@ -2592,7 +2855,7 @@ _%>
         },
       };
 
-      const res = await callSubApi(systemPrompt, userPrompt, reactToolSpec, true);
+      const res = await callSubApi(systemPrompt, userPrompt, reactToolSpec, true, 'gen');
       let parsedObj = null;
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.comments)) parsedObj = res.__toolArgs;
       else {
@@ -2932,7 +3195,7 @@ ${styleHint}
         },
       };
 
-      const res = await callSubApi(systemPrompt, userPrompt, treeholeToolSpec, true);
+      const res = await callSubApi(systemPrompt, userPrompt, treeholeToolSpec, true, 'gen');
       let items = [];
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.posts)) {
         items = res.__toolArgs.posts;
@@ -3347,8 +3610,15 @@ ${KOMARO_OPENING_STORY}
     },
   ];
 
-  function applyHomeWallpaper(screenEl) {
+  function applyHomeWallpaper(screenEl, parsed) {
     if (!screenEl) return;
+    const festObj = parsed ? getFestivalThemeForDate(parsed.year, parsed.month, parsed.day) : null;
+    if (festObj && state.config.festivalWallpaper !== false) {
+      screenEl.style.backgroundImage = festObj.theme.bg;
+      screenEl.style.backgroundSize = 'cover';
+      screenEl.style.backgroundPosition = 'center';
+      return;
+    }
     if (state.config.customWallpaper) {
       screenEl.style.backgroundImage = `linear-gradient(180deg, rgba(10,12,24,0.22), rgba(10,12,24,0.42)), url('${state.config.customWallpaper.replace(/'/g, "\\'")}')`;
       screenEl.style.backgroundSize = 'cover';
@@ -3370,6 +3640,9 @@ ${KOMARO_OPENING_STORY}
     wechat: `<svg width="31" height="31" viewBox="0 0 24 24" fill="#fff"><path d="M9.2 4.3C5.1 4.3 1.8 7.1 1.8 10.6c0 1.9 1 3.7 2.7 4.8l-.7 2.3 2.5-1.3c.9.2 1.9.4 2.9.4.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.9 0-3.3 3-6 6.8-6 .3 0 .7 0 1 .1C16.8 6.3 13.3 4.3 9.2 4.3zm-2.4 5.1a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4.8 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/><path d="M16.5 9.9c-3.2 0-5.8 2.2-5.8 4.9s2.6 4.9 5.8 4.9c.7 0 1.4-.1 2.1-.3l2 1-.5-1.9c1.3-.9 2.2-2.2 2.2-3.7 0-2.7-2.6-4.9-5.8-4.9zm-1.9 4.2a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76zm3.8 0a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76z"/></svg>`,
     weibo: `<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><path d="M23.2 8.2c3.5.4 6.2 3.1 6.6 6.6" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M23.5 11.8c1.7.3 3 1.6 3.3 3.3" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M16.2 11.4c-3.6 1.5-8.9 6.1-8.9 10.6 0 4.4 4.8 7.5 11.1 7.5 7 0 12.1-3.6 12.1-7.8 0-2.3-1.9-3.9-4.5-4.1.7-1.7.1-3.4-1.7-3.8-1.4-.3-3.1.2-4.6 1 .5-2.1-.6-4.6-3.5-3.4z" fill="#e6162d"/><ellipse cx="17.1" cy="22.1" rx="6.6" ry="4.5" fill="#fff"/><circle cx="15.9" cy="22.2" r="2.9" fill="#18181b"/><circle cx="14.9" cy="21.2" r="1" fill="#fff"/><circle cx="17.2" cy="23.1" r="0.55" fill="#fff"/></svg>`,
     settings: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="#475569" stroke-width="2.2" stroke-dasharray="2.4 2.1"/><circle cx="12" cy="12" r="5.5" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/><circle cx="12" cy="12" r="2.2" fill="#475569"/></svg>`,
+    jobs: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="13" rx="3" fill="#fff" fill-opacity="0.96"/><path d="M8.5 7V5.4A1.9 1.9 0 0 1 10.4 3.5h3.2a1.9 1.9 0 0 1 1.9 1.9V7" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><path d="M3 12.2h18" stroke="#2563eb" stroke-width="1.6"/><rect x="9.6" y="10.8" width="4.8" height="3" rx="1" fill="#f97316"/></svg>`,
+    darknet: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#10b981" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="5.2" fill="rgba(16,185,129,0.16)" stroke="#34d399" stroke-width="1.5"/><path d="M12 7.2v9.6M7.2 12h9.6" stroke="#10b981" stroke-width="1.2" stroke-opacity="0.75"/><circle cx="12" cy="12" r="2" fill="#f43f5e"/></svg>`,
+    profile: `<svg width="32" height="32" viewBox="0 0 56 54" fill="none"><path d="M18 14 C10 10 7 6 9 4 C14 7 19 9 23 11" fill="#ef9d82" stroke="#322b29" stroke-width="2.4" stroke-linejoin="round"/><path d="M38 14 C46 10 49 6 47 4 C42 7 37 9 33 11" fill="#ef9d82" stroke="#322b29" stroke-width="2.4" stroke-linejoin="round"/><circle cx="28" cy="30" r="17" fill="#f3d48c" stroke="#322b29" stroke-width="2.6"/><circle cx="28" cy="30" r="12.5" fill="#faf8f3" stroke="#322b29" stroke-width="2"/><path d="M28 20 V22 M28 38 V40 M18 30 H20 M36 30 H38" stroke="#465750" stroke-width="2" stroke-linecap="round"/><path d="M28 30 V23 M28 30 L33 32.5" stroke="#322b29" stroke-width="2.4" stroke-linecap="round"/><circle cx="28" cy="30" r="2.2" fill="#ef9d82" stroke="#322b29" stroke-width="1.5"/></svg>`,
     visitor: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2.5l2.3 6.2L20.5 11l-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3L12 2.5z" fill="#fff" stroke="#fde68a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="19" cy="5" r="1.5" fill="#fde68a"/><circle cx="5.2" cy="18.2" r="1.1" fill="#fbcfe8"/></svg>`,
     map: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M3 6.5l5.5-2.2 7 2.4L21 4.5v13l-5.5 2.2-7-2.4L3 19.5v-13z" fill="rgba(255,255,255,0.22)" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 4.3v13M15.5 6.7v13" stroke="#fff" stroke-width="1.5" stroke-opacity="0.8"/><path d="M12 7.2a2.5 2.5 0 0 0-2.5 2.5c0 2 2.5 4.6 2.5 4.6s2.5-2.6 2.5-4.6A2.5 2.5 0 0 0 12 7.2z" fill="#fde047" stroke="#0f172a" stroke-width="1.1"/><circle cx="12" cy="9.7" r="0.9" fill="#0f172a"/></svg>`,
     phoneFab: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`,
@@ -3386,6 +3659,8 @@ ${KOMARO_OPENING_STORY}
     wbMe: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
     wbRepost: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`,
     wbComment: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+    quests: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" stroke="#38bdf8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="#fbbf24"/></svg>`,
+    wish: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff9e6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" fill="rgba(255,217,120,0.35)"/><circle cx="18.5" cy="5.5" r="1.2" fill="#ffd978" stroke="none"/><circle cx="5.5" cy="18.5" r="1" fill="#9ad4ff" stroke="none"/></svg>`,
     wbLike: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`,
   };
 
@@ -3497,11 +3772,12 @@ ${KOMARO_OPENING_STORY}
     .screen-body {
       flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px 14px;
       scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+      position: relative; z-index: 2;
     }
     .screen-body.home-mode { display: flex; flex-direction: column; padding: 10px 16px 10px; overflow: hidden; }
     .screen-body.full-app-mode { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-    .gesture-bar { height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .gesture-bar { height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; z-index: 2; }
     .android-screen.light-mode .gesture-bar { background: #F7F7F7; }
     .android-screen.weibo-light .gesture-bar { background: #FFFFFF; }
     .gesture-pill { width: 114px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); transition: width 0.15s; }
@@ -3546,6 +3822,11 @@ ${KOMARO_OPENING_STORY}
     .ic-weibo { background: linear-gradient(145deg, #fde047, #facc15); }
     .ic-set { background: linear-gradient(145deg, #e2e8f0, #94a3b8); }
     .ic-visitor { background: linear-gradient(145deg, #f472b6, #8b5cf6 55%, #3b82f6); }
+    .ic-profile { background: linear-gradient(145deg, #fbe5dc, #ef9d82 58%, #465750); border: 1.5px solid rgba(50,43,41,0.35); }
+    .ic-jobs { background: linear-gradient(145deg, #3b82f6, #1d4ed8); }
+    .ic-darknet { background: linear-gradient(145deg, #161b22, #090d14); border: 1.4px solid rgba(16,185,129,0.45); }
+    .ic-wish { background: linear-gradient(145deg, #2b235a, #111836); border: 1.4px solid rgba(255, 217, 120, 0.72); box-shadow: 0 4px 12px rgba(246, 185, 59, 0.28); }
+    .ic-quests { background: linear-gradient(145deg, #0f294a, #09152b); border: 1.4px solid rgba(56, 189, 248, 0.62); box-shadow: 0 4px 12px rgba(56, 189, 248, 0.26); }
     .ic-map { background: linear-gradient(145deg, #0ea5e9, #10b981 95%); }
 
     /* ===== 樱川市四分区地图 App（手机端深度适配） ===== */
@@ -3881,20 +4162,219 @@ ${KOMARO_OPENING_STORY}
     }
     .hint-item-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px; font-size: 12px; }
 
-    /* 日历与课程表 */
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    /* 特殊节日动态壁纸与桌面提醒胶囊 */
+    .fest-wp-layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .fest-wp-glow {
+      position: absolute; border-radius: 50%; filter: blur(42px); opacity: 0.62;
+      pointer-events: none; animation: stFestGlow 9s ease-in-out infinite alternate;
+    }
+    .fest-wp-particles { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+    .fest-p-item {
+      position: absolute; top: -10%; user-select: none; opacity: 0;
+      animation-name: stFestFall; animation-timing-function: linear; animation-iteration-count: infinite;
+    }
+    .fest-p-item.rise { top: auto; bottom: -10%; animation-name: stFestRise; }
+    .fest-p-item.twinkle { animation-name: stFestTwinkle; animation-timing-function: ease-in-out; }
+    @keyframes stFestGlow {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(14px, -16px) scale(1.1); }
+    }
+    @keyframes stFestFall {
+      0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+      12% { opacity: 0.85; }
+      85% { opacity: 0.72; }
+      100% { transform: translate(34px, 760px) rotate(240deg); opacity: 0; }
+    }
+    @keyframes stFestRise {
+      0% { transform: translate(0, 0) scale(0.82); opacity: 0; }
+      20% { opacity: 0.82; }
+      80% { opacity: 0.58; }
+      100% { transform: translate(-20px, -740px) scale(1.12); opacity: 0; }
+    }
+    @keyframes stFestTwinkle {
+      0%, 100% { opacity: 0.15; transform: scale(0.75); }
+      50% { opacity: 0.92; transform: scale(1.2); }
+    }
+    .fest-home-pill {
+      margin: -6px 0 12px; padding: 8px 12px; border-radius: 16px;
+      background: rgba(15, 19, 34, 0.52); border: 1px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+      display: flex; align-items: center; gap: 9px; cursor: pointer;
+      color: #fff; text-align: left; width: 100%; transition: transform 0.14s ease, background 0.15s;
+    }
+    .fest-home-pill:hover { background: rgba(15, 19, 34, 0.64); }
+    .fest-home-pill:active { transform: scale(0.98); }
+    .fest-home-icon { font-size: 18px; line-height: 1; flex-shrink: 0; }
+    .fest-home-txt { flex: 1; min-width: 0; }
+    .fest-home-title { font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fest-home-sub { font-size: 10.5px; color: rgba(255, 255, 255, 0.8); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fest-home-arrow { font-size: 13px; color: rgba(255, 255, 255, 0.7); flex-shrink: 0; }
+
+    /* 新版樱川日历 */
+    .cal-hero {
+      position: relative; overflow: hidden; border-radius: 16px; padding: 13px 14px;
+      margin-bottom: 10px; border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .cal-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .cal-hero-date { font-size: 19px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.15; color: #fff; }
+    .cal-hero-sub { margin-top: 4px; font-size: 11.5px; color: rgba(255, 255, 255, 0.84); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .cal-season-pill {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff;
+    }
+    .cal-hero-weather {
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 11.5px; line-height: 1.48; color: rgba(255, 255, 255, 0.9);
+    }
+    .cal-nav-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+    .cal-nav-title { font-size: 14px; font-weight: 700; color: #ffdf85; }
+    .cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
+      font-size: 10.5px; font-weight: 600; color: rgba(255, 255, 255, 0.5); margin-bottom: 5px;
+    }
+    .cal-weekdays span:nth-child(6), .cal-weekdays span:nth-child(7) { color: rgba(244, 114, 182, 0.85); }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px 2px; text-align: center; }
     .cal-cell {
-      padding: 6px 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.05);
-      font-size: 12px; cursor: pointer; min-height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 43px; border-radius: 10px; border: 1px solid transparent; background: transparent;
+      color: #f3f5fb; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 2px 1px; cursor: pointer; transition: background 0.14s, border-color 0.14s;
     }
-    .cal-cell.today { background: #2563eb; color: #fff; font-weight: 700; }
-    .cal-cell.selected { outline: 1.5px solid #ffdf85; }
-    .cal-dot { width: 4px; height: 4px; border-radius: 50%; background: #ffdf85; margin-top: 2px; }
-    .tt-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); margin-bottom: 7px; font-size: 12.5px;
+    .cal-cell.empty { cursor: default; pointer-events: none; }
+    .cal-cell.weekend .cal-num { color: #f9a8d4; }
+    .cal-cell.in-range { background: rgba(255, 255, 255, 0.06); }
+    .cal-cell.today { border-color: rgba(251, 191, 36, 0.72); background: rgba(251, 191, 36, 0.14); }
+    .cal-cell.selected {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.48), rgba(236, 72, 153, 0.4)) !important;
+      border-color: rgba(216, 180, 254, 0.85) !important;
+      box-shadow: 0 3px 10px rgba(139, 92, 246, 0.3);
     }
-    .tt-row.current { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+    .cal-num { font-size: 12.5px; font-weight: 700; line-height: 1.1; }
+    .cal-tag {
+      margin-top: 2px; font-size: 8.5px; line-height: 1.1; max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 1px 3px; border-radius: 4px; font-weight: 600;
+    }
+    .cal-sec-label {
+      font-size: 11.5px; font-weight: 700; color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .cal-ev-card {
+      padding: 9px 11px; border-radius: 12px; background: rgba(255, 255, 255, 0.055);
+      border-left: 3px solid var(--ev-color, #a78bfa); margin-bottom: 7px;
+    }
+    .cal-ev-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+    .cal-ev-title { font-size: 13px; font-weight: 700; color: #fff; }
+    .cal-cat-pill { font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; flex-shrink: 0; }
+    .cal-ev-desc { font-size: 11.5px; line-height: 1.5; color: rgba(226, 232, 248, 0.76); }
+    .cal-countdown {
+      padding: 8px 10px; border-radius: 11px; margin-top: 6px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(236, 72, 153, 0.12));
+      border: 1px solid rgba(251, 191, 36, 0.36); font-size: 11.5px; line-height: 1.48; color: #fde68a;
+    }
+    .cal-month-row {
+      display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 11px;
+      background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer; text-align: left; color: inherit; width: 100%; margin-bottom: 6px;
+    }
+    .cal-month-row:hover { background: rgba(255, 255, 255, 0.09); }
+    .cal-month-date {
+      min-width: 48px; font-size: 10.5px; font-weight: 700; padding: 3px 5px;
+      border-radius: 7px; text-align: center; background: rgba(255, 255, 255, 0.08); color: #e2e8f0;
+    }
+    .cal-month-info { flex: 1; min-width: 0; }
+    .cal-month-name { font-size: 12px; font-weight: 700; color: #fff; }
+    .cal-month-mini { font-size: 10.5px; color: rgba(255, 255, 255, 0.54); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+
+    /* 新版高二B班课程表 */
+    .tt-banner {
+      border-radius: 16px; padding: 12px 13px; margin-bottom: 10px;
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.36), rgba(14, 165, 233, 0.22));
+      border: 1px solid rgba(129, 140, 248, 0.38);
+    }
+    .tt-banner-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tt-school { font-size: 13.5px; font-weight: 800; color: #fff; }
+    .tt-teacher { font-size: 11px; color: rgba(224, 231, 255, 0.85); margin-top: 2px; }
+    .tt-view-toggle {
+      display: flex; background: rgba(0, 0, 0, 0.28); padding: 2px; border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14); flex-shrink: 0;
+    }
+    .tt-view-btn {
+      border: none; background: transparent; color: rgba(255, 255, 255, 0.68);
+      font-size: 10.5px; font-weight: 700; padding: 4px 8px; border-radius: 7px; cursor: pointer;
+    }
+    .tt-view-btn.active { background: rgba(255, 255, 255, 0.2); color: #fff; }
+    .tt-now-strip {
+      margin-top: 9px; padding: 6px 9px; border-radius: 9px; background: rgba(0, 0, 0, 0.26);
+      font-size: 11px; color: #bae6fd; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .tt-day-pills { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+    .tt-day-pill {
+      border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.72); border-radius: 10px; padding: 6px 2px;
+      font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .tt-day-pill.is-wknd { color: rgba(244, 114, 182, 0.82); }
+    .tt-day-pill.active {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6); border-color: rgba(196, 181, 253, 0.85);
+      color: #fff; box-shadow: 0 3px 10px rgba(99, 102, 241, 0.35);
+    }
+    .tt-slot {
+      display: flex; align-items: stretch; gap: 9px; padding: 10px 11px; border-radius: 13px;
+      background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.09);
+      border-left: 3.5px solid var(--subj-color, #818cf8); margin-bottom: 7px;
+    }
+    .tt-slot.current {
+      background: rgba(16, 185, 129, 0.18); border-color: rgba(52, 211, 153, 0.55);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.2);
+    }
+    .tt-time-col { width: 64px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; }
+    .tt-period { font-size: 11px; font-weight: 800; color: var(--subj-color, #a5b4fc); }
+    .tt-clock { font-size: 10px; color: rgba(255, 255, 255, 0.5); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .tt-main-col { flex: 1; min-width: 0; }
+    .tt-subj-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tt-subj-name { font-size: 13.5px; font-weight: 700; color: #fff; }
+    .tt-room-tag { font-size: 9.5px; padding: 2px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.78); flex-shrink: 0; }
+    .tt-meta-line { margin-top: 3px; font-size: 11px; color: rgba(255, 255, 255, 0.68); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tt-teacher-rui { color: #93c5fd; font-weight: 600; }
+    .tt-break-bar {
+      display: flex; align-items: center; justify-content: space-between; padding: 7px 11px;
+      border-radius: 11px; background: rgba(251, 191, 36, 0.11); border: 1px dashed rgba(251, 191, 36, 0.35);
+      font-size: 11px; color: #fde68a; margin-bottom: 7px;
+    }
+    .tt-after-bar {
+      display: flex; align-items: center; justify-content: space-between; padding: 9px 11px;
+      border-radius: 11px; background: linear-gradient(135deg, rgba(249, 115, 22, 0.15), rgba(236, 72, 153, 0.14));
+      border: 1px solid rgba(251, 146, 60, 0.32); font-size: 11.5px; color: #fed7aa;
+    }
+    .tt-week-grid { display: grid; grid-template-columns: 30px repeat(5, 1fr); gap: 3px; }
+    .tt-wg-head {
+      text-align: center; font-size: 10.5px; font-weight: 700; color: rgba(255, 255, 255, 0.7);
+      padding: 4px 2px; border-radius: 7px; background: rgba(255, 255, 255, 0.06);
+    }
+    .tt-wg-head.is-today-col { background: rgba(99, 102, 241, 0.42); color: #fff; }
+    .tt-wg-p {
+      display: flex; align-items: center; justify-content: center; font-size: 9.5px;
+      font-weight: 700; color: rgba(255, 255, 255, 0.48); background: rgba(255, 255, 255, 0.035); border-radius: 7px;
+    }
+    .tt-wg-cell {
+      border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 8px; padding: 5px 2px;
+      min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; cursor: pointer; font-size: 10px; font-weight: 700; line-height: 1.2; color: #fff;
+    }
+    .tt-wg-sub { font-size: 8.5px; font-weight: 500; opacity: 0.78; margin-top: 2px; }
+    .tt-wg-pop {
+      margin-top: 9px; padding: 9px 11px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11.5px; line-height: 1.5;
+    }
+    .tt-wknd-card {
+      text-align: center; padding: 28px 16px; border-radius: 15px;
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.14), rgba(139, 92, 246, 0.14));
+      border: 1px solid rgba(244, 114, 182, 0.3);
+    }
+    .tt-wknd-card h3 { font-size: 15px; margin-bottom: 7px; color: #fff; }
+    .tt-wknd-card p { font-size: 12px; color: rgba(255, 255, 255, 0.74); line-height: 1.58; }
 
     /* 设置页 */
     .input-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
@@ -4050,6 +4530,1380 @@ ${KOMARO_OPENING_STORY}
     .wb-nav-item.active { color: #FF8200; font-weight: 600; }
     .wb-compose-overlay { position: absolute; inset: 0; background: #FFFFFF; z-index: 20; display: flex; flex-direction: column; }
     .wb-compose-area { flex: 1; width: 100%; border: none; outline: none; padding: 14px; font-size: 15px; line-height: 1.6; color: #222; resize: none; font-family: inherit; }
+    /* ==================== 个人档案（小麻吕低饱和赛璐璐风） ==================== */
+    .android-screen.profile-cel-mode {
+      background: #f3f1ea !important;
+      color: #322b29;
+    }
+    .android-screen.profile-cel-mode .sys-bar {
+      background: #d8dce0;
+      color: #322b29;
+    }
+    .android-screen.profile-cel-mode .close-phone-btn {
+      background: rgba(50, 43, 41, 0.12);
+      color: #322b29;
+    }
+    .android-screen.profile-cel-mode .gesture-bar {
+      background: #f3f1ea;
+    }
+    .android-screen.profile-cel-mode .gesture-pill {
+      background: rgba(50, 43, 41, 0.35);
+    }
+    .pf-wrap {
+      --pf-paper: #f3f1ea;
+      --pf-paper-2: #eae6dc;
+      --pf-card: #faf8f3;
+      --pf-ink: #322b29;
+      --pf-ink-sub: #665d58;
+      --pf-ink-muted: #938982;
+      --pf-peach: #ef9d82;
+      --pf-peach-soft: #fbe5dc;
+      --pf-sailor: #465750;
+      --pf-sailor-soft: #dde5e1;
+      --pf-bandaid: #e4c59e;
+      --pf-bandaid-soft: #f6ead8;
+      --pf-shadow: 3px 3px 0px #322b29;
+      --pf-shadow-sm: 2px 2px 0px #322b29;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      background: var(--pf-paper);
+      color: var(--pf-ink);
+      overflow: hidden;
+    }
+    .pf-hero {
+      position: relative;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #d8dce0 0%, #ecebe6 62%, var(--pf-paper) 100%);
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--pf-ink);
+    }
+    .pf-sailor-stripe {
+      height: 10px;
+      background: repeating-linear-gradient(180deg, var(--pf-sailor) 0px, var(--pf-sailor) 2.5px, #faf8f3 2.5px, #faf8f3 4.5px);
+      border-bottom: 1.5px solid var(--pf-ink);
+    }
+    .pf-top-nav {
+      padding: 6px 12px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pf-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid var(--pf-ink);
+      background: var(--pf-card);
+      color: var(--pf-ink);
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: var(--pf-shadow-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .pf-icon-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pf-ink); }
+    .pf-ep-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: var(--pf-sailor);
+      color: #faf8f3;
+      border: 1.8px solid var(--pf-ink);
+      box-shadow: var(--pf-shadow-sm);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+    .pf-id-card {
+      margin: 0 12px;
+      padding: 10px 11px;
+      border-radius: 13px;
+      background: var(--pf-card);
+      border: 2px solid var(--pf-ink);
+      box-shadow: var(--pf-shadow);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+    }
+    .pf-bandaid {
+      position: absolute;
+      right: -5px;
+      top: -9px;
+      transform: rotate(12deg);
+      pointer-events: none;
+    }
+    .pf-polaroid {
+      width: 58px;
+      height: 64px;
+      border-radius: 10px;
+      background: var(--pf-peach-soft);
+      border: 2px solid var(--pf-ink);
+      box-shadow: var(--pf-shadow-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 4px 3px;
+      flex-shrink: 0;
+    }
+    .pf-polaroid-img {
+      width: 48px;
+      height: 44px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1.5px solid var(--pf-ink);
+      background: var(--pf-card);
+      display: block;
+    }
+    .pf-polaroid-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pf-polaroid-lv {
+      width: 100%;
+      text-align: center;
+      background: var(--pf-ink);
+      color: #faf8f3;
+      font-size: 9px;
+      font-weight: 900;
+      border-radius: 4px;
+      padding: 1px 0;
+    }
+    .pf-id-main { flex: 1; min-width: 0; }
+    .pf-id-row { display: flex; align-items: center; gap: 6px; }
+    .pf-id-name { font-size: 14.5px; font-weight: 900; color: var(--pf-ink); }
+    .pf-id-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--pf-peach);
+      color: var(--pf-ink);
+      border: 1.5px solid var(--pf-ink);
+    }
+    .pf-id-title { font-size: 10.8px; font-weight: 700; color: var(--pf-ink-sub); margin-top: 2px; }
+    .pf-exp-meta {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.8px;
+      font-weight: 800;
+      color: var(--pf-sailor);
+    }
+    .pf-exp-meta.cap { color: #c24136; }
+    .pf-exp-bar {
+      margin-top: 3px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--pf-paper-2);
+      border: 1.6px solid var(--pf-ink);
+      overflow: hidden;
+    }
+    .pf-exp-fill {
+      height: 100%;
+      background: repeating-linear-gradient(-45deg, var(--pf-peach) 0px, var(--pf-peach) 6px, #f6b6a0 6px, #f6b6a0 12px);
+      border-right: 1.5px solid var(--pf-ink);
+      transition: width 0.3s ease;
+    }
+    .pf-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 74px;
+      scrollbar-width: none;
+      background-image: radial-gradient(rgba(50, 43, 41, 0.08) 1px, transparent 1px);
+      background-size: 15px 15px;
+    }
+    .pf-scroll::-webkit-scrollbar { display: none; }
+    .pf-wallet-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 9px;
+    }
+    .pf-wallet-box {
+      background: var(--pf-card);
+      border: 2px solid var(--pf-ink);
+      border-radius: 12px;
+      box-shadow: var(--pf-shadow-sm);
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .pf-w-lbl { font-size: 9px; font-weight: 800; color: var(--pf-ink-muted); }
+    .pf-w-val { font-size: 14px; font-weight: 900; color: var(--pf-ink); font-variant-numeric: tabular-nums; margin-top: 1px; }
+    .pf-cap-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .pf-cap-cell {
+      background: var(--pf-card);
+      border: 1.8px solid var(--pf-ink);
+      border-radius: 10px;
+      box-shadow: 2px 2px 0 var(--pf-ink);
+      padding: 6px 2px;
+      text-align: center;
+    }
+    .pf-cap-v { font-size: 12.5px; font-weight: 900; color: var(--pf-ink); font-variant-numeric: tabular-nums; }
+    .pf-cap-k { font-size: 8.8px; font-weight: 800; color: var(--pf-ink-sub); margin-top: 2px; }
+    .pf-card {
+      background: var(--pf-card);
+      border: 2px solid var(--pf-ink);
+      border-radius: 14px;
+      box-shadow: var(--pf-shadow);
+      padding: 11px 12px;
+      margin-bottom: 10px;
+    }
+    .pf-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 1.5px dashed rgba(50, 43, 41, 0.28);
+    }
+    .pf-card-title { font-size: 12.8px; font-weight: 900; color: var(--pf-ink); }
+    .pf-card-sub {
+      font-size: 9.8px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--pf-paper-2);
+      color: var(--pf-ink-sub);
+      border: 1.2px solid rgba(50, 43, 41, 0.3);
+    }
+    .pf-rule-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 11.4px;
+      line-height: 1.5;
+      color: var(--pf-ink-sub);
+      margin-bottom: 5px;
+    }
+    .pf-rule-num {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      background: var(--pf-sailor);
+      color: #faf8f3;
+      font-size: 9.5px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .pf-ticket {
+      display: flex;
+      align-items: stretch;
+      border-radius: 11px;
+      overflow: hidden;
+      background: var(--pf-paper);
+      border: 1.8px solid var(--pf-ink);
+      margin-bottom: 8px;
+    }
+    .pf-ticket.ready { background: var(--pf-peach-soft); }
+    .pf-ticket.done { background: var(--pf-sailor-soft); opacity: 0.78; }
+    .pf-t-stub {
+      width: 48px;
+      flex-shrink: 0;
+      background: var(--pf-sailor);
+      color: #faf8f3;
+      border-right: 1.8px dashed var(--pf-ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 2px;
+    }
+    .pf-ticket.ready .pf-t-stub { background: var(--pf-peach); color: var(--pf-ink); }
+    .pf-t-lv { font-size: 12.5px; font-weight: 900; }
+    .pf-t-sub { font-size: 8.8px; font-weight: 700; opacity: 0.9; margin-top: 1px; }
+    .pf-t-body { flex: 1; min-width: 0; padding: 7px 9px; }
+    .pf-t-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .pf-t-name { font-size: 12.4px; font-weight: 900; color: var(--pf-ink); }
+    .pf-t-price { font-size: 11.6px; font-weight: 900; color: #b45309; font-variant-numeric: tabular-nums; }
+    .pf-t-desc { font-size: 10.6px; color: var(--pf-ink-sub); line-height: 1.42; margin-top: 3px; }
+    .pf-t-foot { margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .pf-t-req { font-size: 9.4px; font-weight: 700; color: var(--pf-ink-muted); }
+    .pf-btn {
+      border: 1.6px solid var(--pf-ink);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 10.2px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .pf-btn.buy { background: var(--pf-peach); color: var(--pf-ink); box-shadow: 2px 2px 0 var(--pf-ink); }
+    .pf-btn.buy:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pf-ink); }
+    .pf-btn.disabled { background: var(--pf-paper-2); color: var(--pf-ink-muted); cursor: not-allowed; }
+    .pf-btn.owned { background: var(--pf-sailor); color: #faf8f3; cursor: default; }
+    .pf-sk-card {
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: var(--pf-paper);
+      border: 1.8px solid var(--pf-ink);
+      border-left: 5px solid var(--pf-tier-c, var(--pf-sailor));
+      margin-bottom: 8px;
+    }
+    .pf-sk-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .pf-sk-name { font-size: 12.8px; font-weight: 900; color: var(--pf-ink); }
+    .pf-sk-badge {
+      font-size: 9.2px;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1.4px solid var(--pf-ink);
+    }
+    .pf-sk-desc { font-size: 11px; color: var(--pf-ink-sub); line-height: 1.46; margin-top: 4px; }
+    .pf-sk-dur {
+      margin-top: 6px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      background: var(--pf-card);
+      border: 1.3px solid rgba(50, 43, 41, 0.24);
+      font-size: 10.2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .pf-dur-ok { color: #2d6a4f; font-weight: 900; }
+    .pf-dur-warn { color: #b45309; font-weight: 900; }
+    .pf-dur-short { color: #be3a34; font-weight: 900; }
+    .pf-sk-act {
+      margin-top: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pf-sk-quota {
+      font-size: 9.8px;
+      font-weight: 800;
+      color: var(--pf-ink-sub);
+    }
+    .pf-sk-quota.over-ready { color: #b45309; }
+    .pf-sk-quota.over-used { color: #be3a34; }
+    .pf-cast-btn {
+      border: 1.6px solid var(--pf-ink);
+      border-radius: 8px;
+      padding: 4px 11px;
+      font-size: 10.5px;
+      font-weight: 900;
+      background: var(--pf-peach);
+      color: var(--pf-ink);
+      box-shadow: 2px 2px 0 var(--pf-ink);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pf-cast-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pf-ink); }
+    .pf-cast-btn.over { background: #f3d48c; color: var(--pf-ink); }
+    .pf-cast-btn.used {
+      background: var(--pf-paper-2);
+      color: var(--pf-ink-muted);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    .pf-bag-tabs {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 9px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .pf-bag-tabs::-webkit-scrollbar { display: none; }
+    .pf-bag-tab {
+      border: 1.6px solid var(--pf-ink);
+      background: var(--pf-paper);
+      color: var(--pf-ink-sub);
+      font-size: 10.2px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pf-bag-tab.active {
+      background: var(--pf-sailor);
+      color: #faf8f3;
+      box-shadow: 2px 2px 0 var(--pf-ink);
+    }
+    .pf-inv-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .pf-inv-cell {
+      aspect-ratio: 1 / 1.06;
+      border-radius: 11px;
+      background: var(--pf-paper);
+      border: 1.8px solid var(--pf-ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      padding: 4px 2px 3px;
+    }
+    .pf-inv-cell.empty {
+      border-style: dashed;
+      border-color: rgba(50, 43, 41, 0.24);
+      background: rgba(50, 43, 41, 0.03);
+      cursor: default;
+    }
+    .pf-inv-cell.selected {
+      background: var(--pf-peach-soft) !important;
+      box-shadow: 2.5px 2.5px 0 var(--pf-ink);
+      transform: translate(-1px, -1px);
+    }
+    .pf-inv-qty {
+      position: absolute;
+      right: 3px;
+      top: 3px;
+      font-size: 8.8px;
+      font-weight: 900;
+      padding: 0 4px;
+      border-radius: 5px;
+      background: var(--pf-ink);
+      color: #faf8f3;
+      line-height: 1.35;
+    }
+    .pf-inv-svg {
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pf-inv-svg svg { width: 36px; height: 36px; }
+    .pf-inv-lbl {
+      font-size: 8.8px;
+      font-weight: 800;
+      color: var(--pf-ink);
+      margin-top: 2px;
+      max-width: 94%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pf-inv-detail {
+      padding: 10px 11px;
+      border-radius: 12px;
+      background: var(--pf-bandaid-soft);
+      border: 2px solid var(--pf-ink);
+      box-shadow: var(--pf-shadow-sm);
+    }
+    .pf-inv-d-row { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+    .pf-inv-d-stage {
+      width: 58px;
+      height: 58px;
+      border-radius: 11px;
+      background: var(--pf-card);
+      border: 1.8px solid var(--pf-ink);
+      box-shadow: 2px 2px 0 var(--pf-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pf-inv-d-stage svg { width: 48px; height: 48px; }
+    .pf-inv-d-name { font-size: 13px; font-weight: 900; color: var(--pf-ink); }
+    .pf-inv-d-meta { display: flex; align-items: center; gap: 5px; margin-top: 3px; flex-wrap: wrap; }
+    .pf-inv-d-pill {
+      font-size: 9.2px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1.2px solid var(--pf-ink);
+      background: var(--pf-card);
+    }
+    .pf-inv-d-desc { font-size: 11px; color: var(--pf-ink-sub); line-height: 1.48; margin-bottom: 8px; }
+    .pf-inv-d-btn {
+      width: 100%;
+      border: 2px solid var(--pf-ink);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 11.6px;
+      font-weight: 900;
+      background: var(--pf-peach);
+      color: var(--pf-ink);
+      box-shadow: var(--pf-shadow-sm);
+      cursor: pointer;
+    }
+    .pf-inv-d-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pf-ink); }
+    .pf-dock {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      z-index: 10;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--pf-card);
+      border: 2px solid var(--pf-ink);
+      box-shadow: var(--pf-shadow);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .pf-dock-btn {
+      border: 1.5px solid transparent;
+      background: transparent;
+      color: var(--pf-ink-sub);
+      padding: 5px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .pf-dock-btn.active {
+      background: var(--pf-peach-soft);
+      color: var(--pf-ink);
+      border-color: var(--pf-ink);
+      box-shadow: 1.5px 1.5px 0 var(--pf-ink);
+    }
+    .pf-toast {
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+      background: #322b29;
+      color: #faf8f3;
+      border: 1.5px solid #ef9d82;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 999px;
+      white-space: nowrap;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 25;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+    }
+
+    /* ===== 打工日结 App（现代轻爽移动端界面） ===== */
+    .android-screen.jobs-modern-mode {
+      background: #f4f6f9;
+      color: #0f172a;
+    }
+    .android-screen.jobs-modern-mode .sys-bar {
+      background: #ffffff;
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .android-screen.jobs-modern-mode .close-phone-btn {
+      background: rgba(15, 23, 42, 0.08);
+      color: #0f172a;
+    }
+    .android-screen.jobs-modern-mode .gesture-bar {
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+    }
+    .android-screen.jobs-modern-mode .gesture-pill {
+      background: rgba(15, 23, 42, 0.25);
+    }
+    .jb-app {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: #f4f6f9;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .jb-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    .jb-back {
+      width: 30px; height: 30px; border-radius: 10px;
+      border: 1px solid #e2e8f0; background: #f8fafc; color: #334155;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .jb-title-wrap { flex: 1; padding: 0 10px; }
+    .jb-title { font-size: 14.5px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+    .jb-sub { font-size: 10.5px; color: #64748b; margin-top: 1px; }
+    .jb-city-pill {
+      font-size: 10.5px; font-weight: 700; color: #2563eb;
+      background: #eff6ff; border: 1px solid #bfdbfe;
+      padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .jb-scroll {
+      flex: 1; overflow-y: auto; padding: 10px 12px 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .jb-summary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff; border-radius: 14px; padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+    }
+    .jb-sum-lbl { font-size: 10.5px; opacity: 0.85; }
+    .jb-sum-val { font-size: 19px; font-weight: 900; letter-spacing: 0.3px; margin-top: 2px; }
+    .jb-sum-right { text-align: right; }
+    .jb-sum-badge {
+      display: inline-block; font-size: 10.5px; font-weight: 700;
+      background: rgba(255, 255, 255, 0.18); padding: 3px 8px; border-radius: 999px;
+    }
+    .jb-sum-safe { font-size: 10px; opacity: 0.86; margin-top: 4px; }
+    .jb-search-box {
+      display: flex; align-items: center; gap: 7px;
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 11px;
+      padding: 7px 10px; margin-bottom: 9px;
+    }
+    .jb-search-box input {
+      border: none; outline: none; background: transparent; flex: 1;
+      font-size: 12px; color: #0f172a;
+    }
+    .jb-chips {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .jb-chips::-webkit-scrollbar { display: none; }
+    .jb-chip {
+      flex-shrink: 0; border: 1px solid #e2e8f0; background: #ffffff; color: #475569;
+      font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .jb-chip.active {
+      background: #2563eb; border-color: #2563eb; color: #ffffff;
+    }
+    .jb-card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px;
+      padding: 12px; margin-bottom: 9px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .jb-card-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    }
+    .jb-card-title { font-size: 13.5px; font-weight: 800; color: #0f172a; line-height: 1.3; }
+    .jb-card-pay {
+      font-size: 14px; font-weight: 900; color: #f97316; white-space: nowrap;
+    }
+    .jb-card-meta {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 10.5px; color: #64748b;
+    }
+    .jb-tag {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: #f1f5f9; color: #475569;
+    }
+    .jb-tag.green { background: #ecfdf5; color: #059669; }
+    .jb-tag.blue { background: #eff6ff; color: #2563eb; }
+    .jb-card-desc {
+      font-size: 11.5px; color: #475569; line-height: 1.5; margin-top: 7px;
+    }
+    .jb-card-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 10px; padding-top: 9px; border-top: 1px dashed #e2e8f0;
+    }
+    .jb-exp-pill {
+      font-size: 10.5px; font-weight: 700; color: #059669;
+      background: #ecfdf5; padding: 3px 8px; border-radius: 7px;
+    }
+    .jb-btn-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .jb-btn {
+      border: none; border-radius: 9px; padding: 6px 11px;
+      font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .jb-btn.primary { background: #2563eb; color: #ffffff; }
+    .jb-btn.success { background: #059669; color: #ffffff; }
+    .jb-btn.ghost { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+    .jb-btn.danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .jb-empty {
+      text-align: center; padding: 34px 16px; color: #64748b; font-size: 12px;
+      background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 14px;
+    }
+    .jb-bottom-nav {
+      display: grid; grid-template-columns: 1fr 1fr; background: #ffffff;
+      border-top: 1px solid #e2e8f0; padding: 6px 10px; gap: 8px; flex-shrink: 0;
+    }
+    .jb-nav-btn {
+      border: none; background: transparent; color: #64748b; font-size: 11.5px; font-weight: 700;
+      padding: 6px 8px; border-radius: 10px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .jb-nav-btn.active { background: #eff6ff; color: #2563eb; }
+    .jb-toast {
+      position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); color: #ffffff; font-size: 11.5px; font-weight: 700;
+      padding: 7px 14px; border-radius: 999px; white-space: nowrap; max-width: 90%;
+      overflow: hidden; text-overflow: ellipsis; z-index: 30; pointer-events: none;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+    }
+
+    /* ===== 暗网 App（现代加密暗黑双栏：暗网论坛 + 暗网悬赏） ===== */
+    .android-screen.darknet-modern-mode {
+      background: #0d1117;
+      color: #e6edf3;
+    }
+    .android-screen.darknet-modern-mode .sys-bar {
+      background: #0d1117;
+      color: #e6edf3;
+      border-bottom: 1px solid #21262d;
+    }
+    .android-screen.darknet-modern-mode .close-phone-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e6edf3;
+    }
+    .android-screen.darknet-modern-mode .gesture-bar {
+      background: #0d1117;
+      border-top: 1px solid #21262d;
+    }
+    .android-screen.darknet-modern-mode .gesture-pill {
+      background: rgba(230, 237, 243, 0.3);
+    }
+    .dn-app {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .dn-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: #161b22; border-bottom: 1px solid #262c36;
+      flex-shrink: 0;
+    }
+    .dn-back {
+      width: 30px; height: 30px; border-radius: 9px;
+      border: 1px solid #30363d; background: #0d1117; color: #c9d1d9;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .dn-title-wrap { flex: 1; padding: 0 10px; }
+    .dn-title {
+      font-size: 14px; font-weight: 800; color: #f0f6fc;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .dn-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #10b981;
+      box-shadow: 0 0 8px #10b981; display: inline-block;
+    }
+    .dn-sub {
+      font-size: 10px; color: #8b949e; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-top: 1px;
+    }
+    .dn-icon-btn {
+      border: 1px solid #30363d; background: #21262d; color: #e6edf3;
+      border-radius: 9px; padding: 5px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .dn-icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .dn-scroll {
+      flex: 1; overflow-y: auto; padding: 10px 12px 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .dn-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .dn-wallet-pill {
+      font-size: 11px; font-weight: 800; color: #f59e0b;
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 4px 9px; border-radius: 999px;
+    }
+    .dn-compose-btn {
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.16); color: #34d399;
+      font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .dn-chips {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 9px;
+      scrollbar-width: none;
+    }
+    .dn-chips::-webkit-scrollbar { display: none; }
+    .dn-chip {
+      flex-shrink: 0; border: 1px solid #30363d; background: #161b22; color: #8b949e;
+      font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+    }
+    .dn-chip.active {
+      background: #10b981; border-color: #10b981; color: #052e16;
+    }
+    .dn-chip.bounty.active {
+      background: #f43f5e; border-color: #f43f5e; color: #ffffff;
+    }
+    .dn-card {
+      background: #161b22; border: 1px solid #262c36; border-radius: 13px;
+      padding: 11px 12px; margin-bottom: 9px;
+    }
+    .dn-card.mine { border-color: rgba(245, 158, 11, 0.45); }
+    .dn-card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-bottom: 6px;
+    }
+    .dn-cat-pill {
+      font-size: 9.8px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .dn-cat-pill.cat-adult { background: rgba(244, 63, 94, 0.14); color: #fda4af; border-color: rgba(244, 63, 94, 0.32); }
+    .dn-cat-pill.cat-gossip { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border-color: rgba(245, 158, 11, 0.32); }
+    .dn-cat-pill.cat-pr { background: rgba(168, 85, 247, 0.15); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.32); }
+    .dn-cat-pill.cat-odd { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.32); }
+    .dn-cat-pill.cat-trace { background: rgba(59, 130, 246, 0.15); color: #93c5fd; border-color: rgba(59, 130, 246, 0.32); }
+    .dn-meta-line {
+      font-size: 10px; color: #8b949e; display: flex; align-items: center; gap: 6px;
+    }
+    .dn-heat {
+      font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px;
+      background: #21262d; color: #c9d1d9;
+    }
+    .dn-heat.hot { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+    .dn-heat.warm { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .dn-post-title { font-size: 13px; font-weight: 800; color: #f0f6fc; line-height: 1.35; }
+    .dn-post-body { font-size: 11.5px; color: #c9d1d9; line-height: 1.55; margin-top: 5px; white-space: pre-wrap; }
+    .dn-earn-bar {
+      margin-top: 8px; padding: 7px 9px; border-radius: 9px;
+      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; color: #fcd34d;
+    }
+    .dn-post-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 8px; padding-top: 7px; border-top: 1px solid #21262d;
+      font-size: 10.5px; color: #8b949e;
+    }
+    .dn-act-btn {
+      border: 1px solid #30363d; background: #21262d; color: #c9d1d9;
+      border-radius: 7px; padding: 3px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    .dn-act-btn.liked { border-color: rgba(244, 63, 94, 0.5); color: #fda4af; background: rgba(244, 63, 94, 0.15); }
+    .dn-replies {
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed #30363d;
+    }
+    .dn-reply-item {
+      font-size: 11px; color: #c9d1d9; line-height: 1.45;
+      padding: 5px 8px; border-radius: 8px; background: #0d1117; margin-bottom: 5px;
+    }
+    .dn-reply-author { color: #34d399; font-weight: 700; margin-right: 5px; font-size: 10.5px; }
+    .dn-reply-form {
+      display: flex; gap: 6px; margin-top: 6px;
+    }
+    .dn-reply-form input {
+      flex: 1; background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+      padding: 6px 8px; color: #e6edf3; font-size: 11.5px; outline: none;
+    }
+    .dn-susp-card {
+      background: #161b22; border: 1px solid #262c36; border-radius: 12px;
+      padding: 9px 11px; margin-bottom: 9px;
+    }
+    .dn-susp-top {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 700; color: #e6edf3;
+    }
+    .dn-susp-bar {
+      height: 6px; background: #21262d; border-radius: 999px; overflow: hidden; margin: 6px 0 4px;
+    }
+    .dn-susp-fill {
+      height: 100%; background: linear-gradient(90deg, #10b981, #f59e0b 65%, #f43f5e);
+      border-radius: 999px; transition: width 0.25s ease;
+    }
+    .dn-susp-hint { font-size: 10px; color: #8b949e; }
+    .dn-subtabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;
+    }
+    .dn-subtab {
+      border: 1px solid #30363d; background: #161b22; color: #8b949e;
+      font-size: 11.5px; font-weight: 700; padding: 6px 8px; border-radius: 9px; cursor: pointer;
+    }
+    .dn-subtab.active {
+      background: rgba(244, 63, 94, 0.16); border-color: #f43f5e; color: #fda4af;
+    }
+    .dn-bounty-pay {
+      font-size: 15px; font-weight: 900; color: #f59e0b; white-space: nowrap;
+    }
+    .dn-alley-tag {
+      display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
+      font-size: 10px; font-weight: 800; color: #fda4af;
+      background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.35);
+      padding: 2px 7px; border-radius: 6px;
+    }
+    .dn-btn {
+      border: none; border-radius: 8px; padding: 6px 10px;
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .dn-btn.crimson { background: #f43f5e; color: #ffffff; }
+    .dn-btn.emerald { background: #10b981; color: #052e16; }
+    .dn-btn.amber { background: #f59e0b; color: #1c1917; }
+    .dn-btn.ghost { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    .dn-bottom-nav {
+      display: grid; grid-template-columns: 1fr 1fr; background: #161b22;
+      border-top: 1px solid #262c36; padding: 6px 10px; gap: 8px; flex-shrink: 0;
+    }
+    .dn-nav-btn {
+      border: 1px solid transparent; background: transparent; color: #8b949e;
+      font-size: 11.5px; font-weight: 800; padding: 6px 8px; border-radius: 9px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .dn-nav-btn.active {
+      background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.4); color: #34d399;
+    }
+    .dn-nav-btn.bounty.active {
+      background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.45); color: #fda4af;
+    }
+    .dn-modal-mask {
+      position: absolute; inset: 0; background: rgba(1, 4, 9, 0.78);
+      display: flex; align-items: flex-end; justify-content: center; z-index: 40;
+      padding: 10px;
+    }
+    .dn-modal {
+      width: 100%; background: #161b22; border: 1px solid #30363d; border-radius: 14px;
+      padding: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    .dn-modal-head {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+      font-size: 13px; font-weight: 800; color: #f0f6fc;
+    }
+    .dn-modal input, .dn-modal textarea {
+      width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 9px;
+      padding: 8px 10px; color: #e6edf3; font-size: 12px; outline: none; margin-bottom: 8px;
+      font-family: inherit;
+    }
+    .dn-modal textarea { min-height: 76px; resize: none; }
+    .dn-toast {
+      position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);
+      background: rgba(16, 185, 129, 0.94); color: #052e16; font-size: 11.5px; font-weight: 800;
+      padding: 7px 14px; border-radius: 999px; white-space: nowrap; max-width: 90%;
+      overflow: hidden; text-overflow: ellipsis; z-index: 4
+    /* === 星穹祈愿 App (原神风) === */
+    .android-screen.wish-modern-mode {
+      background: radial-gradient(circle at 22% 10%, #202d5c 0%, #0d142c 58%, #070b1a 100%);
+      color: #f4efe4;
+    }
+    .android-screen.wish-modern-mode .sys-bar {
+      background: rgba(11, 16, 36, 0.85); color: #f6efe2;
+    }
+    .android-screen.wish-modern-mode .close-phone-btn {
+      background: rgba(255, 245, 224, 0.12); color: #ffd978;
+    }
+    .android-screen.wish-modern-mode .gesture-bar { background: rgba(9, 13, 30, 0.96); }
+    .android-screen.wish-modern-mode .gesture-pill { background: rgba(230, 201, 137, 0.42); }
+
+    .wish-wrap {
+      position: relative; width: 100%; height: 100%;
+      display: flex; flex-direction: column; overflow: hidden;
+      background: radial-gradient(circle at 80% 15%, rgba(246,185,59,0.14), transparent 44%),
+                  radial-gradient(circle at 15% 82%, rgba(180,122,255,0.15), transparent 48%),
+                  linear-gradient(170deg, #131b38 0%, #0b1126 65%, #141c3a 100%);
+      color: #f4efe4;
+    }
+    .wish-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px 8px; gap: 6px; flex-shrink: 0;
+    }
+    .wish-top-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .wish-circle-btn {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid rgba(230, 201, 137, 0.45);
+      background: rgba(18, 26, 54, 0.82); color: #e6c989;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; font-size: 13px;
+    }
+    .wish-title { font-size: 14px; font-weight: 800; color: #fbf5e6; letter-spacing: 0.05em; line-height: 1.1; }
+    .wish-sub { font-size: 9.5px; color: rgba(230, 201, 137, 0.82); }
+    .wish-token-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px;
+      background: rgba(11, 16, 36, 0.88);
+      border: 1px solid rgba(230, 201, 137, 0.58);
+      font-size: 11.5px; font-weight: 800; color: #fff6de;
+    }
+    .wish-token-star { color: #7ee8ff; text-shadow: 0 0 6px rgba(126,232,255,0.7); }
+
+    .wish-scroll {
+      flex: 1; overflow-y: auto; padding: 2px 11px 10px; scrollbar-width: none;
+    }
+    .wish-scroll::-webkit-scrollbar { display: none; }
+
+    .wish-card {
+      border-radius: 17px;
+      background: linear-gradient(180deg, #f7f2e7 0%, #ede4d1 100%);
+      color: #2c2824; border: 1.5px solid rgba(230, 201, 137, 0.88);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+    }
+    .wish-art {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #101730; overflow: hidden;
+    }
+    .wish-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .wish-art-grad {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(11,16,36,0.12) 0%, rgba(11,16,36,0.06) 48%, rgba(16,22,46,0.88) 100%);
+      pointer-events: none;
+    }
+    .wish-ribbon {
+      position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px;
+      font-size: 9.5px; font-weight: 800; background: rgba(184, 125, 28, 0.92); color: #fffaf0;
+      border: 1px solid rgba(255,255,255,0.28);
+    }
+    .wish-ai-pill {
+      position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 999px;
+      font-size: 9.5px; font-weight: 800; cursor: pointer;
+      border: 1px solid rgba(255, 224, 130, 0.7);
+      background: linear-gradient(135deg, rgba(88, 46, 158, 0.94), rgba(168, 85, 247, 0.88));
+      color: #fffaf0;
+    }
+    .wish-art-title {
+      position: absolute; left: 10px; right: 10px; bottom: 7px; color: #fffaf0;
+    }
+    .wish-art-title h3 { margin: 0; font-size: 15px; font-weight: 800; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+    .wish-art-title p { margin: 1px 0 0; font-size: 9.5px; color: rgba(255, 244, 214, 0.92); }
+
+    .wish-card-body { padding: 9px 10px 10px; }
+    .wish-sec-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 10px; font-weight: 800; color: #6b5944; margin-bottom: 6px;
+    }
+    .wish-rate-pill {
+      font-size: 9.5px; padding: 1px 6px; border-radius: 999px;
+      background: rgba(184, 137, 51, 0.18); color: #8f6217; font-weight: 800;
+    }
+    .wish-up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .wish-chip {
+      display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 10px;
+      background: #fffdf7; border: 1px solid rgba(184,137,51,0.3); cursor: pointer; text-align: left;
+    }
+    .wish-chip.r5 { border-color: rgba(226,161,37,0.68); background: linear-gradient(135deg, #fffdf7, #fdf4dc); }
+    .wish-chip.r4 { border-color: rgba(154,98,224,0.48); background: linear-gradient(135deg, #fdfbff, #f3ebfc); }
+    .wish-chip-ic {
+      width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; color: #fff;
+    }
+    .wish-chip-ic svg { width: 13px; height: 13px; }
+    .wish-chip.r5 .wish-chip-ic { background: linear-gradient(135deg, #f6b93b, #c98216); }
+    .wish-chip.r4 .wish-chip-ic { background: linear-gradient(135deg, #a76af5, #6c3fb0); }
+    .wish-chip-nm { display: block; font-size: 10.5px; font-weight: 800; color: #2c2824; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wish-chip-st { display: block; font-size: 8.5px; }
+    .wish-chip.r5 .wish-chip-st { color: #d18612; }
+    .wish-chip.r4 .wish-chip-st { color: #7e49c9; }
+
+    .wish-pity-box {
+      border-radius: 11px; background: rgba(44,40,36,0.06);
+      border: 1px solid rgba(128,108,82,0.18); padding: 7px 9px; margin-bottom: 8px;
+    }
+    .wish-pity-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: #4f463c; margin-bottom: 4px;
+    }
+    .wish-pity-bar { height: 5px; border-radius: 999px; background: rgba(44,40,36,0.12); overflow: hidden; margin-bottom: 5px; }
+    .wish-pity-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #d79e34, #f6c453); }
+    .wish-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+    .wish-badge {
+      font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+      background: rgba(44,40,36,0.08); color: #5b5044;
+    }
+    .wish-badge.soft { background: rgba(220,38,38,0.14); color: #a61c1c; }
+    .wish-badge.ai { background: rgba(126,73,201,0.15); color: #6732a8; }
+
+    .wish-salvage-box {
+      border-radius: 11px; background: rgba(255,253,247,0.85);
+      border: 1px solid rgba(184,137,51,0.28); padding: 7px 9px;
+    }
+    .wish-salvage-head {
+      display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: #4f463c; margin-bottom: 5px;
+    }
+    .wish-salvage-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 5px; }
+    .wish-salvage-opt {
+      border: 1px solid rgba(128,108,82,0.25); border-radius: 8px;
+      background: rgba(44,40,36,0.04); color: #5b5044;
+      font-size: 10px; font-weight: 800; padding: 4px 3px; cursor: pointer;
+    }
+    .wish-salvage-opt.active {
+      background: linear-gradient(135deg, #2b355c, #182142); color: #ffd978; border-color: #d7b269;
+    }
+    .wish-keep-row {
+      display: flex; align-items: center; justify-content: space-between; font-size: 9.8px; color: #5b5044;
+    }
+    .wish-keep-btn {
+      border: none; background: transparent; color: #5b5044; font-size: 9.8px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0;
+    }
+
+    .wish-dock {
+      padding: 8px 11px 10px; flex-shrink: 0;
+      background: linear-gradient(180deg, rgba(13,20,43,0.25) 0%, rgba(11,16,36,0.97) 30%);
+      border-top: 1px solid rgba(230,201,137,0.22);
+    }
+    .wish-util-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 7px; }
+    .wish-util-btn {
+      height: 27px; border-radius: 999px; border: 1px solid rgba(230,201,137,0.34);
+      background: rgba(245,240,228,0.1); color: #f4efe4; font-size: 10px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .wish-util-btn.ai { border-color: rgba(196,148,255,0.55); background: rgba(139,92,246,0.24); color: #ede0ff; }
+    .wish-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .wish-pull-btn {
+      border: 1.5px solid #d5b470; border-radius: 999px; padding: 6px 8px;
+      background: linear-gradient(180deg, #faf6ec 0%, #e9dec6 100%);
+      color: #362e24; cursor: pointer; display: flex; flex-direction: column; align-items: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+    }
+    .wish-pull-btn.ten { background: linear-gradient(180deg, #fff8e2 0%, #f1d48d 100%); border-color: #ffe399; }
+    .wish-pull-t { font-size: 12px; font-weight: 800; }
+    .wish-pull-c { font-size: 10px; font-weight: 800; color: #7c5c26; }
+    .wish-pull-c.low { color: #c0392b; }
+
+    .wish-overlay {
+      position: absolute; inset: 0; z-index: 35;
+      background: rgba(8, 12, 28, 0.97); display: flex; flex-direction: column;
+    }
+    .wish-skip-btn {
+      position: absolute; top: 14px; right: 12px; z-index: 5;
+      padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,245,224,0.45);
+      background: rgba(11,16,36,0.65); color: #fffaf0; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .wish-single-res {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 18px 16px; text-align: center; overflow-y: auto;
+    }
+    .wish-emblem {
+      width: 84px; height: 84px; border-radius: 22px; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px; border: 2px solid rgba(255,255,255,0.45); color: #fff;
+    }
+    .wish-emblem svg { width: 42px; height: 42px; }
+    .wish-emblem.r5 { background: linear-gradient(145deg, #ffe28a, #d48917); box-shadow: 0 0 30px rgba(255,206,86,0.75); }
+    .wish-emblem.r4 { background: linear-gradient(145deg, #cfa6ff, #6b38b5); box-shadow: 0 0 26px rgba(180,122,255,0.68); }
+    .wish-emblem.r3 { background: linear-gradient(145deg, #8fd0ff, #2768b8); box-shadow: 0 0 22px rgba(91,180,255,0.58); }
+
+    .wish-ten-wrap { flex: 1; display: flex; flex-direction: column; padding: 14px 10px 12px; overflow-y: auto; }
+    .wish-pillar-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: auto 0; padding: 6px 0; }
+    .wish-pillar {
+      position: relative; height: 148px; border-radius: 9px; padding: 6px 3px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      cursor: pointer; border: 1.4px solid rgba(255,255,255,0.22); overflow: hidden;
+    }
+    .wish-pillar.r5 { background: linear-gradient(180deg, rgba(246,185,59,0.4), rgba(161,98,7,0.82), #1c1610); border-color: #ffd978; }
+    .wish-pillar.r4 { background: linear-gradient(180deg, rgba(180,122,255,0.34), rgba(107,56,181,0.78), #161226); border-color: #d4b3ff; }
+    .wish-pillar.r3 { background: linear-gradient(180deg, rgba(91,180,255,0.26), rgba(37,99,175,0.68), #10182e); border-color: rgba(143,208,255,0.65); }
+    .wish-pillar-tag {
+      position: absolute; top: 3px; left: 2px; right: 2px; font-size: 7.5px; font-weight: 800;
+      padding: 1px 2px; border-radius: 4px; text-align: center;
+    }
+    .wish-pillar-tag.new { left: auto; right: 3px; background: #ef4444; color: #fff; padding: 1px 4px; }
+    .wish-pillar-tag.sal { background: rgba(245,158,11,0.94); color: #1f1402; }
+    .wish-pillar-ic {
+      margin-top: 16px; width: 28px; height: 28px; border-radius: 8px;
+      background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center; color: #fff;
+    }
+    .wish-pillar-ic svg { width: 16px; height: 16px; }
+    .wish-pillar-nm { font-size: 9px; font-weight: 700; color: #fffaf0; text-align: center; line-height: 1.2; overflow: hidden; }
+    .wish-pillar-st { font-size: 8px; }
+    .wish-pillar.r5 .wish-pillar-st { color: #ffe07d; }
+    .wish-pillar.r4 .wish-pillar-st { color: #dfbeff; }
+    .wish-pillar.r3 .wish-pillar-st { color: #9ad4ff; }
+
+    .wish-res-acts { display: flex; gap: 8px; margin-top: 10px; justify-content: center; width: 100%; }
+    .wish-res-btn {
+      flex: 1; max-width: 150px; height: 34px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; border: 1.4px solid #d5b470;
+    }
+    .wish-res-btn.pri { background: linear-gradient(180deg, #fff8e2, #efd085); color: #2f261b; }
+    .wish-res-btn.sec { background: rgba(255,255,255,0.08); color: #f4efe4; border-color: rgba(230,201,137,0.45); }
+
+    .wish-sheet-mask {
+      position: absolute; inset: 0; z-index: 42; background: rgba(7,11,24,0.74);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .wish-sheet {
+      width: 100%; max-height: 84%; border-radius: 18px 18px 0 0;
+      background: linear-gradient(180deg, #f8f3e8 0%, #ece3cf 100%); color: #2c2824;
+      border-top: 2px solid #e6c989; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .wish-sheet-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 13px 8px; border-bottom: 1px solid rgba(128,108,82,0.2);
+      font-size: 13.5px; font-weight: 800;
+    }
+    .wish-sheet-close {
+      width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(128,108,82,0.3);
+      background: #fffdf7; color: #2c2824; cursor: pointer; font-size: 14px;
+    }
+    .wish-sheet-body { padding: 10px 12px 14px; overflow-y: auto; font-size: 11px; line-height: 1.5; }
+    .wish-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 7px;
+      padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,0.76);
+      border: 1px solid rgba(128,108,82,0.16); margin-bottom: 5px;
+    }
+    .wish-rpill { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; flex-shrink: 0; }
+    .wish-rpill.r5 { background: #f6b93b; color: #2b1a02; }
+    .wish-rpill.r4 { background: #9b64e8; color: #fff; }
+    .wish-rpill.r3 { background: #4a9be8; color: #fff; }
+    .wish-prompt-ta {
+      width: 100%; min-height: 120px; border-radius: 9px; border: 1px solid rgba(128,108,82,0.35);
+      background: #fffdf8; color: #2c2824; font-size: 10.5px; line-height: 1.45; padding: 7px 8px;
+      font-family: ui-monospace, monospace; resize: vertical;
+    }
+    .wish-act-btn {
+      border: none; border-radius: 9px; padding: 7px 11px; font-size: 11px; font-weight: 800; cursor: pointer; color: #fff;
+    }
+    .wish-act-btn.purple { background: linear-gradient(135deg, #7c3aed, #a855f7); }
+    .wish-act-btn.gold { background: linear-gradient(135deg, #d99b26, #b57c16); }
+
+    /* === 系统任务中心 App === */
+    .android-screen.quests-modern-mode {
+      background: linear-gradient(170deg, #0e172c 0%, #091021 65%, #0d162a 100%);
+      color: #f1f5f9;
+    }
+    .android-screen.quests-modern-mode .sys-bar { background: rgba(9, 16, 33, 0.9); color: #e2e8f0; }
+    .android-screen.quests-modern-mode .close-phone-btn { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+    .android-screen.quests-modern-mode .gesture-bar { background: rgba(7, 13, 26, 0.96); }
+    .android-screen.quests-modern-mode .gesture-pill { background: rgba(56, 189, 248, 0.4); }
+
+    .sq-wrap {
+      position: relative; width: 100%; height: 100%;
+      display: flex; flex-direction: column; overflow: hidden;
+      background:
+        linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px),
+        linear-gradient(170deg, #0e172c 0%, #091021 65%, #0d162a 100%);
+      background-size: 22px 22px, 22px 22px, 100% 100%;
+      color: #f1f5f9;
+    }
+    .sq-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; border-bottom: 1px solid rgba(56, 189, 248, 0.16); flex-shrink: 0;
+    }
+    .sq-circle-btn {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(15, 23, 42, 0.88);
+      color: #38bdf8; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 13px;
+    }
+    .sq-token-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(251, 191, 36, 0.5);
+      font-size: 11.5px; font-weight: 800; color: #fef3c7;
+    }
+    .sq-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      padding: 8px 11px 6px; flex-shrink: 0;
+    }
+    .sq-tab {
+      border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 10px;
+      background: rgba(20, 31, 56, 0.68); color: #94a3b8;
+      font-size: 11px; font-weight: 800; padding: 6px 4px; cursor: pointer;
+    }
+    .sq-tab.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(14, 165, 233, 0.12));
+      border-color: #38bdf8; color: #e0f2fe;
+    }
+    .sq-scroll { flex: 1; overflow-y: auto; padding: 2px 11px 12px; scrollbar-width: none; }
+    .sq-scroll::-webkit-scrollbar { display: none; }
+
+    .sq-scanner {
+      border-radius: 14px; padding: 10px 11px; margin-bottom: 9px;
+      background: linear-gradient(155deg, rgba(20, 34, 64, 0.94), rgba(13, 21, 42, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.36);
+    }
+    .sq-scan-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 10.5px; }
+    .sq-quota {
+      font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+    .sq-quota.used { background: rgba(148, 163, 184, 0.16); color: #94a3b8; border-color: rgba(148, 163, 184, 0.3); }
+    .sq-ctx-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .sq-ctx-chip {
+      font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.22); color: #cbd5e1;
+    }
+    .sq-target-box {
+      display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 11px;
+      background: rgba(7, 13, 26, 0.72); border: 1px solid rgba(56, 189, 248, 0.24); margin-bottom: 8px;
+    }
+    .sq-ava {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #fff;
+    }
+    .sq-refresh-btn {
+      width: 100%; border: none; border-radius: 10px; padding: 9px 10px;
+      font-size: 11.5px; font-weight: 800; cursor: pointer; color: #061326;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+    }
+    .sq-refresh-btn:disabled { background: rgba(51, 65, 85, 0.72); color: #94a3b8; cursor: not-allowed; }
+
+    .sq-card {
+      border-radius: 14px; padding: 10px 11px; margin-bottom: 9px;
+      border: 1.3px solid rgba(148, 163, 184, 0.24); background: rgba(18, 28, 52, 0.9);
+    }
+    .sq-card.easy { border-color: rgba(56, 189, 248, 0.45); background: linear-gradient(165deg, rgba(16, 36, 62, 0.94), rgba(13, 23, 44, 0.96)); }
+    .sq-card.hard { border-color: rgba(244, 63, 94, 0.5); background: linear-gradient(165deg, rgba(52, 18, 36, 0.9), rgba(18, 20, 40, 0.96)); }
+    .sq-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+    .sq-pill { font-size: 9.8px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .sq-pill.easy { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .sq-pill.hard { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); }
+    .sq-qtitle { font-size: 13px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; }
+    .sq-qdesc { font-size: 11px; line-height: 1.55; color: #cbd5e1; margin-bottom: 8px; }
+    .sq-rew-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .sq-rew {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 7px;
+      background: rgba(251, 191, 36, 0.16); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.34);
+    }
+    .sq-rew.exp { background: rgba(167, 139, 250, 0.16); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.34); }
+    .sq-rew.loc { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.25); }
+    .sq-btn {
+      width: 100%; border: none; border-radius: 9px; padding: 7px 9px;
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .sq-btn.easy { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #f0f9ff; }
+    .sq-btn.hard { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff1f2; }
+    .sq-btn.emerald { background: linear-gradient(135deg, #10b981, #059669); color: #ecfdf5; }
+    .sq-btn.cyan { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .sq-btn.ghost { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
+    .sq-btn:disabled { background: rgba(51, 65, 85, 0.65); color: #94a3b8; cursor: not-allowed; }
+    .sq-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .sq-empty {
+      text-align: center; padding: 28px 14px; font-size: 11.5px; line-height: 1.6; color: #94a3b8;
+      border-radius: 13px; border: 1px dashed rgba(148, 163, 184, 0.26); background: rgba(15, 23, 42, 0.45);
+    }
+    .sq-toast {
+      position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid #38bdf8; color: #f0f9ff;
+      font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); white-space: nowrap; max-width: 92%;
+      overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+    }
+
+    .wish-toast {
+      position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60;
+      background: rgba(15,23,48,0.95); border: 1px solid #ffd978; color: #fffaf0;
+      font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45); white-space: nowrap; max-width: 92%;
+      overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+    }
+5; pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+
   `;
 
   // 标准 srcdoc 同源 iframe（避免 about:blank + document.write 导致的 Chromium 焦点异常）
@@ -4302,11 +6156,19 @@ ${KOMARO_OPENING_STORY}
   function renderHome(parsed) {
     const world = state.statData?.世界 || {};
     const period = getCurrentPeriod(parsed);
-    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`];
+    const todayEvents = getEventsForDate(parsed.year, parsed.month, parsed.day);
+    const eventToday = todayEvents.length ? todayEvents[0].name : '';
+    const festObj = getFestivalThemeForDate(parsed.year, parsed.month, parsed.day);
+    const upcoming = !todayEvents.length ? getUpcomingForDate(parsed.year, parsed.month, parsed.day) : [];
     const totalUnread = getTotalUnreadCount();
     const wxBadgeHtml = totalUnread > 0 ? `<span class="app-unread-badge">${totalUnread > 99 ? '99+' : totalUnread}</span>` : '';
     const catalog = {
       calendar: `<button class="app-tile" data-app-id="calendar" data-open-app="calendar"><div class="app-icon ic-cal-dyn"><span class="ic-cal-wk">${esc(parsed.weekday)}</span><span class="ic-cal-day">${parsed.day}</span></div><span class="app-name">日历</span></button>`,
+      profile: `<button class="app-tile" data-app-id="profile" data-open-app="profile"><div class="app-icon ic-profile">${ICONS.profile}</div><span class="app-name">个人档案</span></button>`,
+      quests: `<button class="app-tile" data-app-id="quests" data-open-app="quests"><div class="app-icon ic-quests">${ICONS.quests}</div><span class="app-name">系统任务</span></button>`,
+      wish: `<button class="app-tile" data-app-id="wish" data-open-app="wish"><div class="app-icon ic-wish">${ICONS.wish}</div><span class="app-name">星穹祈愿</span></button>`,
+      jobs: `<button class="app-tile" data-app-id="jobs" data-open-app="jobs"><div class="app-icon ic-jobs">${ICONS.jobs}</div><span class="app-name">打工日结</span></button>`,
+      darknet: `<button class="app-tile" data-app-id="darknet" data-open-app="darknet"><div class="app-icon ic-darknet">${ICONS.darknet}</div><span class="app-name">暗网</span></button>`,
       characters: `<button class="app-tile" data-app-id="characters" data-open-app="characters"><div class="app-icon ic-char">${ICONS.characters}</div><span class="app-name">人物状态</span></button>`,
       timetable: `<button class="app-tile" data-app-id="timetable" data-open-app="timetable"><div class="app-icon ic-table">${ICONS.timetable}</div><span class="app-name">课程表</span></button>`,
       map: `<button class="app-tile" data-app-id="map" data-open-app="map"><div class="app-icon ic-map">${ICONS.map}</div><span class="app-name">地图</span></button>`,
@@ -4320,11 +6182,46 @@ ${KOMARO_OPENING_STORY}
       ? [...savedOrder, ...DEFAULT_APP_ORDER.filter(id => !savedOrder.includes(id))]
       : DEFAULT_APP_ORDER;
 
+    let festPillHtml = '';
+    if (festObj) {
+      festPillHtml = `
+        <button class="fest-home-pill" data-open-fest-cal="1" title="点击跳转日历查看今日活动">
+          <span class="fest-home-icon">${festObj.theme.icon}</span>
+          <div class="fest-home-txt">
+            <div class="fest-home-title">今日：${esc(festObj.event.name)}</div>
+            <div class="fest-home-sub">${esc(festObj.theme.sub)}</div>
+          </div>
+          <span class="fest-home-arrow">›</span>
+        </button>`;
+    } else if (todayEvents.length) {
+      festPillHtml = `
+        <button class="fest-home-pill" data-open-fest-cal="1" title="点击跳转日历查看今日活动">
+          <span class="fest-home-icon">📅</span>
+          <div class="fest-home-txt">
+            <div class="fest-home-title">今日：${esc(todayEvents[0].name)}</div>
+            <div class="fest-home-sub">${esc(todayEvents[0].desc)}</div>
+          </div>
+          <span class="fest-home-arrow">›</span>
+        </button>`;
+    } else if (upcoming.length) {
+      const nextEv = upcoming[0];
+      festPillHtml = `
+        <button class="fest-home-pill" data-open-fest-cal="1" title="点击查看即将到来的校园活动">
+          <span class="fest-home-icon">⏳</span>
+          <div class="fest-home-txt">
+            <div class="fest-home-title">距离「${esc(nextEv.name)}」还有 ${nextEv.diff} 天</div>
+            <div class="fest-home-sub">点击打开樱川日历查看活动详情</div>
+          </div>
+          <span class="fest-home-arrow">›</span>
+        </button>`;
+    }
+
     return `
       <div class="android-hero">
         <div class="android-clock">${esc(parsed.timeStr)}</div>
         <div class="android-date">${parsed.year}年${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)} · ${esc(period)}</div>
       </div>
+      ${festPillHtml}
       <div class="android-meta-bar" data-open-app="calendar" title="点击查看学园日历">
         <div class="android-meta-left">
           ${ICONS.pin}
@@ -4536,54 +6433,2893 @@ ${KOMARO_OPENING_STORY}
     `;
   }
 
+
+  /* ==================== 个人档案 App（小麻吕赛璐璐风 · 成长/技能/行囊） ==================== */
+  const PF_SVGS = {
+    bandaid: `<svg width="32" height="15" viewBox="0 0 38 18" fill="none"><rect x="1.5" y="2" width="35" height="14" rx="7" fill="#e6c7a0" stroke="#322b29" stroke-width="2"/><rect x="12" y="2.5" width="14" height="13" fill="#f5e7d0" stroke="#322b29" stroke-width="1.4"/><circle cx="7" cy="7" r="1" fill="#9c7e5b"/><circle cx="7" cy="11" r="1" fill="#9c7e5b"/><circle cx="31" cy="7" r="1" fill="#9c7e5b"/><circle cx="31" cy="11" r="1" fill="#9c7e5b"/></svg>`,
+    avatarCrest: `<svg width="42" height="40" viewBox="0 0 56 54" fill="none"><path d="M18 14 C10 10 7 6 9 4 C14 7 19 9 23 11" fill="#ef9d82" stroke="#322b29" stroke-width="2" stroke-linejoin="round"/><path d="M38 14 C46 10 49 6 47 4 C42 7 37 9 33 11" fill="#ef9d82" stroke="#322b29" stroke-width="2" stroke-linejoin="round"/><circle cx="28" cy="30" r="17" fill="#e8c88b" stroke="#322b29" stroke-width="2.2"/><circle cx="28" cy="30" r="13" fill="#faf8f3" stroke="#322b29" stroke-width="1.8"/><path d="M28 19 V21 M28 39 V41 M17 30 H19 M37 30 H39" stroke="#465750" stroke-width="1.8" stroke-linecap="round"/><path d="M28 30 V22.5 M28 30 L33.5 32.5" stroke="#322b29" stroke-width="2.1" stroke-linecap="round"/><circle cx="28" cy="30" r="2.2" fill="#ef9d82" stroke="#322b29" stroke-width="1.4"/><rect x="24.5" y="9" width="7" height="4" rx="1.5" fill="#e8c88b" stroke="#322b29" stroke-width="1.8"/></svg>`,
+    yen: `<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="11.5" fill="#f3d48c" stroke="#322b29" stroke-width="2"/><circle cx="14" cy="14" r="8.5" fill="#f8e3ae" stroke="#322b29" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M10 9 L14 14 L18 9 M14 14 V20 M10.5 15.5 H17.5 M10.5 18 H17.5" stroke="#322b29" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    token: `<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="M14 2.5 L24 14 L14 25.5 L4 14 Z" fill="#c7d5e8" stroke="#322b29" stroke-width="2" stroke-linejoin="round"/><path d="M14 7 L19 14 L14 21 L9 14 Z" fill="#faf8f3" stroke="#322b29" stroke-width="1.4" stroke-linejoin="round"/><circle cx="14" cy="14" r="2.2" fill="#ef9d82"/></svg>`,
+    navGrowth: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg>`,
+    navSkill: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 6.8L21.5 9.6l-5.2 4.6 1.6 6.8L12 17.4 6.1 21l1.6-6.8-5.2-4.6 6.9-.8L12 2z"/></svg>`,
+    navBag: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6"/></svg>`,
+    book: `<svg viewBox="0 0 64 64" fill="none"><path d="M14 14 L48 10 L52 50 L18 54 Z" fill="#faf8f3" stroke="#322b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 11 L45 7 L49 47 L16 51 Z" fill="#465750" stroke="#322b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M18 10.5 L22 50" stroke="#322b29" stroke-width="2"/><path d="M12 11 L18 10.5 L22 50 L16 51 Z" fill="#36443e"/><rect x="25" y="16" width="16" height="22" rx="2" transform="rotate(-7 25 16)" fill="#586d64" stroke="#e8c88b" stroke-width="1.6"/><path d="M34 20 L36 25 L41 26.5 L36 28.5 L35 33.5 L32.5 29 L27.5 28 L32 25.5 Z" fill="#f3d48c" stroke="#322b29" stroke-width="1.3" stroke-linejoin="round"/><path d="M36 51 L38 60 L41 57 L44 60 L42 50" fill="#ef9d82" stroke="#322b29" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+    stockings: `<svg viewBox="0 0 64 64" fill="none"><path d="M34 12 C34 22 36 33 38 42 C39 46 43 49 48 51 C51 52 51 56 46 56 C40 56 35 53 33 48 C30 40 28 24 27 13 Z" fill="#3a363c" stroke="#322b29" stroke-width="2.1" stroke-linejoin="round"/><path d="M18 10 C18 22 20 34 22 44 C23 48 28 51 34 53 C37 54 37 58 31 58 C24 58 19 54 17 48 C14 39 12 22 11 11 Z" fill="#4e4852" stroke="#322b29" stroke-width="2.1" stroke-linejoin="round"/><path d="M14.8 18 C15.2 28 17 38 19.2 46" stroke="#8f8694" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/><path d="M30.5 19 C31.2 28 32.8 36 34.5 43" stroke="#7a7280" stroke-width="2" stroke-linecap="round" opacity="0.6"/><path d="M10.5 11.5 Q14.5 8.5 18.5 10.5 Q14.5 14 10.5 11.5 Z" fill="#2c272e" stroke="#322b29" stroke-width="1.6"/><path d="M26.5 13 Q30.5 10.5 34.5 12.5 Q30.5 15.5 26.5 13 Z" fill="#2c272e" stroke="#322b29" stroke-width="1.6"/><path d="M19 14 L15 12 L15.5 16 Z M19 14 L23 12.5 L22 16.5 Z" fill="#ef9d82" stroke="#322b29" stroke-width="1.4" stroke-linejoin="round"/><circle cx="19" cy="14" r="1.6" fill="#faf8f3" stroke="#322b29" stroke-width="1.2"/></svg>`,
+    whiteStockings: `<svg viewBox="0 0 64 64" fill="none"><path d="M34 12 C34 22 36 33 38 42 C39 46 43 49 48 51 C51 52 51 56 46 56 C40 56 35 53 33 48 C30 40 28 24 27 13 Z" fill="#e6e9ee" stroke="#322b29" stroke-width="2.1" stroke-linejoin="round"/><path d="M18 10 C18 22 20 34 22 44 C23 48 28 51 34 53 C37 54 37 58 31 58 C24 58 19 54 17 48 C14 39 12 22 11 11 Z" fill="#faf8f3" stroke="#322b29" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.8 18 C16.3 28 18 38 20.4 46" stroke="#d4dbe4" stroke-width="2.5" stroke-linecap="round"/><path d="M13.2 19 C13.6 27 14.8 35 16.5 43" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><path d="M10.2 11.5 Q12.3 8.5 14.5 10.8 Q16.6 8.5 18.8 11 Q16.5 14.2 14.5 13 Q12.2 14.4 10.2 11.5 Z" fill="#ffffff" stroke="#322b29" stroke-width="1.6" stroke-linejoin="round"/><path d="M26.2 13 Q28.3 10.2 30.5 12.2 Q32.6 10.2 34.8 12.6 Q32.5 15.5 30.5 14.4 Q28.2 15.6 26.2 13 Z" fill="#f3f5f8" stroke="#322b29" stroke-width="1.6" stroke-linejoin="round"/><path d="M19.2 14.2 L15 12.2 L15.6 16.5 Z M19.2 14.2 L23.4 12.6 L22.2 16.8 Z" fill="#ef9d82" stroke="#322b29" stroke-width="1.4" stroke-linejoin="round"/><path d="M19.2 15.2 L17.6 19.6 M19.2 15.2 L21 19.4" stroke="#ef9d82" stroke-width="1.6" stroke-linecap="round"/><circle cx="19.2" cy="14.2" r="1.7" fill="#faf8f3" stroke="#322b29" stroke-width="1.2"/></svg>`,
+    panties: `<svg viewBox="0 0 64 64" fill="none"><path d="M10 21 C19 24 45 24 54 21 L56 30 C48 33 41 42 37 50 C34 52 30 52 27 50 C23 42 16 33 8 30 Z" fill="#faf8f3" stroke="#322b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 27.5 C21 29.8 43 29.8 53 27.5" stroke="#9db5d1" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 33.8 C25 35.4 39 35.4 46.5 33.8" stroke="#9db5d1" stroke-width="2.2" stroke-linecap="round"/><path d="M23.5 40.2 C28 41.2 36 41.2 40.5 40.2" stroke="#9db5d1" stroke-width="2.2" stroke-linecap="round"/><path d="M27.2 46.2 C30 46.8 34 46.8 36.8 46.2" stroke="#9db5d1" stroke-width="2" stroke-linecap="round"/><path d="M10 21 Q14 18 18 21.5 Q22 18.5 26 22 Q30 19 34 22 Q38 19 42 22 Q46 18.5 50 21.5 Q52.5 19.5 54 21" stroke="#322b29" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M8.5 30 C16 33 23 42 27 50" stroke="#ef9d82" stroke-width="1.8" stroke-linecap="round"/><path d="M55.5 30 C48 33 41 42 37 50" stroke="#ef9d82" stroke-width="1.8" stroke-linecap="round"/><path d="M32 24.5 L26.5 21.5 L27.5 27.2 Z M32 24.5 L37.5 21.5 L36.5 27.2 Z" fill="#ef9d82" stroke="#322b29" stroke-width="1.5" stroke-linejoin="round"/><circle cx="32" cy="24.5" r="2" fill="#faf8f3" stroke="#322b29" stroke-width="1.3"/></svg>`,
+    outfit: `<svg viewBox="0 0 64 64" fill="none"><path d="M18 14 L8 25 L14 33 L19 27 L18 52 H46 L45 27 L50 33 L56 25 L46 14 L38 12 H26 L18 14 Z" fill="#f7f5ef" stroke="#322b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M9.5 23.5 L15.5 31 L12 34.5 L6 27 Z" fill="#465750" stroke="#322b29" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 25.5 L13.8 31.8" stroke="#faf8f3" stroke-width="1.5"/><path d="M54.5 23.5 L48.5 31 L52 34.5 L58 27 Z" fill="#465750" stroke="#322b29" stroke-width="1.8" stroke-linejoin="round"/><path d="M55.5 25.5 L50.2 31.8" stroke="#faf8f3" stroke-width="1.5"/><path d="M21 13 L32 31 L43 13 L37 12 L32 21 L27 12 Z" fill="#465750" stroke="#322b29" stroke-width="2" stroke-linejoin="round"/><path d="M23.5 14.5 L32 27.5 L40.5 14.5" stroke="#faf8f3" stroke-width="1.5" fill="none"/><path d="M32 27 L25 32 L27 36 L32 32 L37 36 L39 32 Z" fill="#ef9d82" stroke="#322b29" stroke-width="1.8" stroke-linejoin="round"/><circle cx="32" cy="29" r="2.6" fill="#e58668" stroke="#322b29" stroke-width="1.6"/><path d="M23 40 Q25 46 24 51 M41 40 Q39 46 40 51" stroke="#c8c2b6" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    food: `<svg viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="49" rx="24" ry="7.5" fill="#faf8f3" stroke="#322b29" stroke-width="2.2"/><ellipse cx="32" cy="48.5" rx="16" ry="4" fill="#e6e1d6"/><path d="M16 46 L21 24 C22 20 26 18 32 18 C38 18 42 20 43 24 L48 46 C44 49 20 49 16 46 Z" fill="#f6d88b" stroke="#322b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M21 24 C22 20 26 18 32 18 C38 18 42 20 43 24 C42 27 40 28 38 26.5 C36 25 35 30 32 29.5 C29 29 28 25 25.5 27 C23.5 28.5 21.5 26.5 21 24 Z" fill="#9c5433" stroke="#322b29" stroke-width="2" stroke-linejoin="round"/><path d="M27 18 C27 14 31 13 32 15 C33 13 37 14 37 18 Z" fill="#faf8f3" stroke="#322b29" stroke-width="1.7" stroke-linejoin="round"/><circle cx="32" cy="12" r="4" fill="#e06666" stroke="#322b29" stroke-width="1.8"/><path d="M33 8 C35 5 38 5 39 6" stroke="#465750" stroke-width="1.7" stroke-linecap="round"/><ellipse cx="24" cy="34" rx="2" ry="4.5" transform="rotate(8 24 34)" fill="#fffdf7" opacity="0.85"/></svg>`,
+    accessory: `<svg viewBox="0 0 64 64" fill="none"><path d="M32 13 C42 8 52 14 50 26 C49 32 45 36 48 42" stroke="#322b29" stroke-width="2.2" stroke-dasharray="3 3" stroke-linecap="round"/><rect x="27" y="10" width="10" height="5" rx="2" fill="#e8c88b" stroke="#322b29" stroke-width="2"/><circle cx="32" cy="8" r="3.5" stroke="#322b29" stroke-width="2"/><circle cx="30" cy="36" r="19" fill="#e8c88b" stroke="#322b29" stroke-width="2.3"/><circle cx="30" cy="36" r="14.5" fill="#faf8f3" stroke="#322b29" stroke-width="1.8"/><path d="M30 24 V27 M30 45 V48 M18 36 H21 M39 36 H42" stroke="#465750" stroke-width="2" stroke-linecap="round"/><path d="M30 36 V27 M30 36 L36.5 39" stroke="#322b29" stroke-width="2.2" stroke-linecap="round"/><circle cx="30" cy="36" r="2.4" fill="#ef9d82" stroke="#322b29" stroke-width="1.5"/><path d="M21 29 L26 24" stroke="#d8dce0" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+    note: `<svg viewBox="0 0 64 64" fill="none"><rect x="15" y="10" width="36" height="44" rx="4" fill="#f6ead8" stroke="#322b29" stroke-width="2.2"/><path d="M12 18 H18 M12 26 H18 M12 34 H18 M12 42 H18" stroke="#322b29" stroke-width="2.4" stroke-linecap="round"/><rect x="22" y="16" width="22" height="6" rx="2" fill="#ef9d82" stroke="#322b29" stroke-width="1.6"/><path d="M22 28 H44 M22 34 H42 M22 40 H36" stroke="#665d58" stroke-width="2" stroke-linecap="round"/><path d="M40 48 L54 34 L58 38 L44 52 L38 54 Z" fill="#465750" stroke="#322b29" stroke-width="1.8" stroke-linejoin="round"/><path d="M40 48 L44 52 L38 54 Z" fill="#f3d48c" stroke="#322b29" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+    potion: `<svg viewBox="0 0 64 64" fill="none"><rect x="27" y="10" width="10" height="7" rx="2" fill="#c99b6b" stroke="#322b29" stroke-width="2"/><path d="M25 17 H39 L40 24 C47 28 49 36 47 45 C45 51 40 54 32 54 C24 54 19 51 17 45 C15 36 17 28 24 24 Z" fill="#faf8f3" stroke="#322b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 38 C24 36 31 40 45 37 C46 44 43 51 32 51 C22 51 19 46 19 38 Z" fill="#f5b8c6"/><path d="M24 23 H40" stroke="#465750" stroke-width="2.4"/><path d="M32 23 L26 27 M32 23 L38 27" stroke="#465750" stroke-width="2" stroke-linecap="round"/><rect x="25" y="33" width="14" height="10" rx="2" fill="#faf8f3" stroke="#322b29" stroke-width="1.5"/><circle cx="32" cy="38" r="2.2" fill="#ef9d82"/><path d="M22 31 C21 34 21 37 22 40" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    misc: `<svg viewBox="0 0 64 64" fill="none"><rect x="13" y="27" width="38" height="26" rx="4" fill="#fbe5dc" stroke="#322b29" stroke-width="2.2"/><rect x="10" y="20" width="44" height="9" rx="3" fill="#ef9d82" stroke="#322b29" stroke-width="2.2"/><rect x="28" y="20" width="8" height="33" fill="#465750" stroke="#322b29" stroke-width="1.8"/><path d="M32 20 C24 10 15 12 18 18 C20 21 27 20 32 20 Z" fill="#f3d48c" stroke="#322b29" stroke-width="2" stroke-linejoin="round"/><path d="M32 20 C40 10 49 12 46 18 C44 21 37 20 32 20 Z" fill="#f3d48c" stroke="#322b29" stroke-width="2" stroke-linejoin="round"/><circle cx="32" cy="20" r="3" fill="#faf8f3" stroke="#322b29" stroke-width="1.8"/><path d="M51 11 L52.5 14 L55.5 15.5 L52.5 17 L51 20 L49.5 17 L46.5 15.5 L49.5 14 Z" fill="#f3d48c" stroke="#322b29" stroke-width="1.1"/></svg>`,
+  };
+
+  function resolveProfileItemVisual(name, explicitCat) {
+    const t = String(name || '');
+    if (explicitCat === 'book' || /技能书|秘典|秘籍|教材|课本|书|手册|指南|卷轴|术/.test(t)) {
+      return { cat: 'book', svgKey: 'book', catLabel: '技能书' };
+    }
+    if (/白丝|白色.*袜|白过膝|蕾丝白袜|奶油袜/.test(t)) {
+      return { cat: 'outfit', svgKey: 'whiteStockings', catLabel: '服饰白丝' };
+    }
+    if (/丝袜|黑丝|渔网|裤袜|过膝袜|长筒袜|短袜|袜|腿环|吊带袜/.test(t)) {
+      return { cat: 'outfit', svgKey: 'stockings', catLabel: '服饰丝袜' };
+    }
+    if (/胖次|内裤|底裤|安全裤|内衣|文胸|胸罩|蕾丝裤/.test(t)) {
+      return { cat: 'outfit', svgKey: 'panties', catLabel: '贴身胖次' };
+    }
+    if (explicitCat === 'outfit' || /水手服|制服|校服|裙|衣|外套|衬衫|女仆|泳装|比基尼|睡衣|旗袍|和服|浴衣|鞋|发箍|猫耳/.test(t)) {
+      return { cat: 'outfit', svgKey: 'outfit', catLabel: '服饰穿搭' };
+    }
+    if (explicitCat === 'food' || /布丁|蛋糕|三明治|面包|奶茶|咖啡|拿铁|抹茶|糖|巧克力|Pocky|便当|零食|甜品|点心|汽水|饮料|草莓|大福|拉面|饭|水|茶/.test(t)) {
+      return { cat: 'food', svgKey: 'food', catLabel: '食物甜品' };
+    }
+    if (/怀表|项链|吊坠|戒指|手链|耳环|发卡|眼镜|手表|挂饰|饰品|项圈/.test(t)) {
+      return { cat: 'item', svgKey: 'accessory', catLabel: '道具饰品' };
+    }
+    if (/笔记|手账|日记|信|卡片|券|门票|通行证|照片|钥匙|学生证/.test(t)) {
+      return { cat: 'item', svgKey: 'note', catLabel: '道具凭证' };
+    }
+    if (/香薰|香水|精油|药|喷雾|润唇|护手|护肤|口红|化妆品|试剂/.test(t)) {
+      return { cat: 'item', svgKey: 'potion', catLabel: '道具日用' };
+    }
+    return { cat: 'item', svgKey: 'misc', catLabel: '其他物品' };
+  }
+
+  const PF_LEVEL_META = {
+    1: {
+      cn: '一级', title: '心理初窥 · 基础写实引导',
+      maxHyp: 30, maxDepth: 35, mult: '×0.8', shortCap: '1条', permCap: '0条',
+      nextExp: 100, needCourse: '',
+      rules: [
+        '需借助安静独处环境、怀表/硬币等媒介与平稳语调引导配合的目标。',
+        '仅可生效即时情绪安抚、缓解疲惫、转移注意力等浅层短期暗示，不可写入永久暗示。',
+        '经验满 100 可自然升至 Lv.2，亦可购买「小手机基础课」直接加速。',
+      ],
+    },
+    2: {
+      cn: '二级', title: '熟练暗示 · 高阶写实技巧',
+      maxHyp: 55, maxDepth: 65, mult: '×1.0', shortCap: '2条', permCap: '1条',
+      nextExp: 250, needCourse: '小手机进阶课',
+      rules: [
+        '脱离显眼道具，仅凭呼吸同步、语速与眼神引导让目标进入半恍惚顺从状态。',
+        '可埋下 1 条温和的永久触发词（特定词句或动作触发放松与顺从）。',
+        '经验满 250 进入瓶颈，需购买「小手机进阶课（¥100,000）」突破至 Lv.3。',
+      ],
+    },
+    3: {
+      cn: '三级', title: '潜意识干涉 · 临界过渡',
+      maxHyp: 75, maxDepth: 100, mult: '×1.25', shortCap: '3条', permCap: '2条',
+      nextExp: 500, needCourse: '小手机大师课',
+      rules: [
+        '在走廊、图书馆等半公开场合，数秒对视、轻拍肩膀或响指即可瞬间诱导。',
+        '可生效短暂感官错位、数分钟记忆断片与轻度认知合理化。',
+        '经验满 500 进入瓶颈，需购买「小手机大师课（¥300,000）」突破至 Lv.4。',
+      ],
+    },
+    4: {
+      cn: '四级', title: '认知改写 · 正式超现实',
+      maxHyp: 90, maxDepth: 130, mult: '×1.5', shortCap: '4条', permCap: '3条',
+      nextExp: 900, needCourse: '小手机禁忌课',
+      rules: [
+        '可改写局部常识认知、替换或抹除特定记忆片段，支持手机语音/关键词远程唤醒。',
+        '可同时维持对 2 名目标的暗示，面对高防备目标具备心理防线穿透力。',
+        '经验满 900 进入瓶颈，需购买「小手机禁忌课（¥1,000,000）」突破至 Lv.5。',
+      ],
+    },
+    5: {
+      cn: '五级', title: '绝对支配 · 超现实巅峰',
+      maxHyp: 100, maxDepth: 150, mult: '×1.8', shortCap: '不限', permCap: '5条',
+      nextExp: null, needCourse: '',
+      rules: [
+        '全面解除数值封顶！仅凭一句话或视线扫过即可瞬发暗示，支持群体氛围认知干涉。',
+        '可无缝覆盖长段记忆并重塑深层情感依恋，释放任意阶层技能书均无越级衰减。',
+      ],
+    },
+  };
+
+  const PF_COURSES = [
+    { id: 'c_basic', name: '小手机基础课', fromLv: 1, toLv: 2, minExp: 0, price: 15000, desc: 'Lv.1 可选加速课程：掌握呼吸同步与眼神引导，直接晋升至 Lv.2。' },
+    { id: 'c_adv', name: '小手机进阶课', fromLv: 2, toLv: 3, minExp: 250, price: 100000, desc: '突破 Lv.2 瓶颈：解锁半公开瞬发诱导、短暂感官错位与轻度合理化。' },
+    { id: 'c_master', name: '小手机大师课', fromLv: 3, toLv: 4, minExp: 500, price: 300000, desc: '突破 Lv.3 瓶颈：踏入正式超现实领域，掌握常识改写与远程唤醒。' },
+    { id: 'c_taboo', name: '小手机禁忌课', fromLv: 4, toLv: 5, minExp: 900, price: 1000000, desc: '突破 Lv.4 瓶颈：登顶 Lv.5 绝对支配，解除全部数值封顶与越级衰减。' },
+  ];
+
+  const PF_TIER_STYLE = {
+    1: { color: '#665d58', bg: '#eae6dc', label: '1阶 · 常见' },
+    2: { color: '#465750', bg: '#dde5e1', label: '2阶 · 精良' },
+    3: { color: '#5c6e8c', bg: '#e4e9f1', label: '3阶 · 稀有' },
+    4: { color: '#8d5b7c', bg: '#efe5f0', label: '4阶 · 史诗' },
+    5: { color: '#b45309', bg: '#f6ead8', label: '5阶 · 传说' },
+  };
+
+  const PF_SKILL_CATALOG = {
+    '轻度安抚引导': { tier: 1, desc: '通过平稳语调迅速抚平目标焦虑与戒备，适合日常谈话切入。' },
+    '呼吸同步诱导': { tier: 1, desc: '借由节奏一致的呼吸与低声数拍，让目标在数分钟内进入放松配合状态。' },
+    '声纹触发词': { tier: 2, desc: '埋下专属声音锚点，再次呼唤关键词时令目标瞬间进入放松顺从状态。' },
+    '视线锚定': { tier: 2, desc: '无需怀表媒介，仅凭专注对视即可稳定维持目标的半恍惚状态。' },
+    '认知盲区·隐身术': { tier: 3, desc: '降低自身在人群中的存在感，使周围路人下意识忽略你的微小异常举动。' },
+    '认知盲区': { tier: 3, desc: '降低自身在人群中的存在感，使周围路人下意识忽略你的微小异常举动。' },
+    '感官错位暗示': { tier: 3, desc: '短暂改写目标的冷热、味觉或触觉感知，并让其自然合理化。' },
+    '宠物化暗示': { tier: 4, desc: '专属玩法技能书：赋予目标乖巧粘人的宠物认知模式，在安全范围内顺从指令。' },
+    '常识微调': { tier: 4, desc: '改写局部校园日常常识认知，使目标将异常指令视为再普通不过的规矩。' },
+    '时间静止错觉': { tier: 5, desc: '传说级群体认知干涉：令范围内目标的主观时间感短暂凝固并忽略过程记忆。' },
+    '绝对支配领域': { tier: 5, desc: '传说级高阶支配：一键覆写深层记忆与情感依恋，无视常规心理防线。' },
+  };
+
+  function pfFmt(n) { return Number(n || 0).toLocaleString('zh-CN'); }
+
+  function getProfileSkillDurationInfo(playerLv, skillTier) {
+    const diff = skillTier - playerLv;
+    if (diff <= 0) return { diff, text: '无等级差 · 可持续至永久', cls: 'pf-dur-ok' };
+    if (diff === 1) return { diff, text: '越1阶 · 持续数小时（当日失效）', cls: 'pf-dur-warn' };
+    if (diff === 2) return { diff, text: '越2阶 · 数十分钟至1小时', cls: 'pf-dur-warn' };
+    if (diff === 3) return { diff, text: '越3阶 · 数分钟至十余分钟', cls: 'pf-dur-short' };
+    return { diff, text: '越4阶 · 极短瞬态效果', cls: 'pf-dur-short' };
+  }
+
+  function showProfileToast(msg) {
+    state.profileToast = String(msg || '');
+    if (state.profileToastTimer) clearTimeout(state.profileToastTimer);
+    render();
+    state.profileToastTimer = setTimeout(() => {
+      state.profileToast = '';
+      if (state.activeApp === 'profile') render();
+    }, 2600);
+  }
+
+  function saveProfileSkillUsage() {
+    saveJSON(STORAGE_KEY_PROFILE_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), state.profileSkillUsage || {});
+  }
+
+  function getGameDateKey(parsed) {
+    const p = parsed || parseWorldDate(state.statData?.世界?.日期);
+    return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+  }
+
+  function appendToTavernInput(text) {
+    try {
+      const ta = parentDoc.getElementById('send_textarea') || document.getElementById('send_textarea');
+      if (!ta) return false;
+      const cur = ta.value || '';
+      ta.value = cur.trim() ? `${cur.trimEnd()}\n${text}` : text;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function parseSkillEntry(entry, idx) {
+    if (entry && typeof entry === 'object') {
+      const rawName = String(entry.名称 || entry.name || `未命名技能${idx + 1}`).trim();
+      const catMeta = PF_SKILL_CATALOG[rawName];
+      const tier = Math.max(1, Math.min(5, Number(entry.阶位 || entry.tier || catMeta?.tier || 2)));
+      const desc = String(entry.描述 || entry.desc || catMeta?.desc || '已掌握的催眠技能，点击右侧按钮可在当前剧情中释放。');
+      return { idx, name: rawName, tier, desc };
+    }
+    const str = String(entry || '').trim();
+    let tier = null;
+    let cleanName = str;
+    const m = str.match(/^(?:[\[【(（]?\s*([1-5])\s*阶[\]】)）]?\s*[·:：\-\s]*)(.+)$/);
+    if (m) {
+      tier = Number(m[1]);
+      cleanName = m[2].trim();
+    }
+    const catMeta = PF_SKILL_CATALOG[cleanName] || PF_SKILL_CATALOG[str];
+    const finalTier = Math.max(1, Math.min(5, tier || catMeta?.tier || 2));
+    const desc = catMeta?.desc || '已习得的专属催眠技能，点击下方按钮可在当前剧情中释放。';
+    return { idx, name: cleanName || str, tier: finalTier, desc };
+  }
+
+  function getProfileDataFromMvu() {
+    const p = (state.statData && state.statData.主角 && typeof state.statData.主角 === 'object') ? state.statData.主角 : {};
+    const level = Math.max(1, Math.min(5, Number(p.催眠术等级) || 1));
+    const exp = Math.max(0, Number(p.催眠术经验) || 0);
+    const yen = Math.max(0, Number(p.金钱) || 0);
+    const tokens = Math.max(0, Number(p.系统代币) || 0);
+    const rawSkills = Array.isArray(p.已学技能) ? p.已学技能 : [];
+    const skills = rawSkills.filter(Boolean).map((s, i) => parseSkillEntry(s, i));
+
+    const bagItems = [];
+    const rawBag = p.背包;
+    if (Array.isArray(rawBag)) {
+      rawBag.forEach((entry, i) => {
+        if (!entry) return;
+        if (typeof entry === 'string') {
+          bagItems.push({ key: entry, name: entry, qty: 1, rarity: 2, desc: '' });
+        } else if (typeof entry === 'object') {
+          const nm = String(entry.名称 || entry.name || `物品${i + 1}`);
+          bagItems.push({
+            key: nm,
+            name: nm,
+            qty: Math.max(1, Number(entry.数量 ?? entry.qty ?? 1)),
+            rarity: Math.max(1, Math.min(5, Number(entry.稀有度 ?? entry.rarity ?? 2))),
+            desc: String(entry.描述 || entry.desc || ''),
+            exp: Number(entry.经验 || entry.exp || 0) || 0,
+            skillName: String(entry.技能 || entry.skill || ''),
+          });
+        }
+      });
+    } else if (rawBag && typeof rawBag === 'object') {
+      Object.entries(rawBag).forEach(([k, v]) => {
+        if (k === '$meta' || !k) return;
+        if (typeof v === 'number') {
+          if (v > 0) bagItems.push({ key: k, name: k, qty: v, rarity: /技能书|秘典/.test(k) ? 3 : 2, desc: '' });
+        } else if (v && typeof v === 'object') {
+          const qty = Number(v.数量 ?? v.qty ?? 1);
+          if (qty <= 0) return;
+          bagItems.push({
+            key: k,
+            name: String(v.名称 || v.name || k),
+            qty,
+            rarity: Math.max(1, Math.min(5, Number(v.稀有度 ?? v.rarity ?? (/技能书|秘典/.test(k) ? 3 : 2)))),
+            desc: String(v.描述 || v.desc || ''),
+            exp: Number(v.经验 || v.exp || 0) || 0,
+            skillName: String(v.技能 || v.skill || ''),
+          });
+        } else if (typeof v === 'string') {
+          bagItems.push({ key: k, name: k, qty: 1, rarity: 2, desc: v });
+        }
+      });
+    }
+    return { level, exp, yen, tokens, skills, bagItems };
+  }
+
+  async function mutateMvuPlayer(mutatorFn) {
+    let synced = false;
+    try {
+      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
+        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
+        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
+        if (data && data.stat_data) {
+          if (!data.stat_data.主角 || typeof data.stat_data.主角 !== 'object') {
+            data.stat_data.主角 = { 金钱: 0, 系统代币: 0, 催眠术等级: 1, 催眠术经验: 0, 已学技能: [], 背包: {}, 进行中任务: {} };
+          }
+          mutatorFn(data.stat_data.主角);
+          await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+          synced = true;
+        }
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] mutateMvuPlayer Mvu.replaceMvuData 失败，尝试回退:', e);
+    }
+    if (!synced) {
+      try {
+        if (typeof updateVariablesWith === 'function') {
+          await updateVariablesWith(vars => {
+            if (!vars.stat_data) vars.stat_data = {};
+            if (!vars.stat_data.主角 || typeof vars.stat_data.主角 !== 'object') {
+              vars.stat_data.主角 = { 金钱: 0, 系统代币: 0, 催眠术等级: 1, 催眠术经验: 0, 已学技能: [], 背包: {}, 进行中任务: {} };
+            }
+            mutatorFn(vars.stat_data.主角);
+            return vars;
+          }, { type: 'chat' });
+          synced = true;
+        }
+      } catch (e) {
+        console.warn('[AndroidPhone] mutateMvuPlayer updateVariablesWith 失败:', e);
+      }
+    }
+    if (!state.statData || typeof state.statData !== 'object') state.statData = {};
+    if (!state.statData.主角 || typeof state.statData.主角 !== 'object') {
+      state.statData.主角 = { 金钱: 0, 系统代币: 0, 催眠术等级: 1, 催眠术经验: 0, 已学技能: [], 背包: {}, 进行中任务: {} };
+    }
+    mutatorFn(state.statData.主角, state.statData);
+    return synced;
+  }
+
+  async function buyProfileCourse(courseId) {
+    const c = PF_COURSES.find(x => x.id === courseId);
+    if (!c) return;
+    const prof = getProfileDataFromMvu();
+    const userId = getTavernUserIdentity();
+    if (prof.level >= c.toLv) return showProfileToast('已修完该课程');
+    if (prof.level !== c.fromLv) return showProfileToast(`需先达到 Lv.${c.fromLv}`);
+    if (prof.exp < c.minExp) return showProfileToast(`经验不足，需达到 ${c.minExp} EXP`);
+    if (prof.yen < c.price) return showProfileToast(`日元不足，还差 ¥${pfFmt(c.price - prof.yen)}`);
+
+    await mutateMvuPlayer(p => {
+      p.金钱 = Math.max(0, (Number(p.金钱) || 0) - c.price);
+      p.催眠术等级 = c.toLv;
+      if (c.id === 'c_basic' && (Number(p.催眠术经验) || 0) < 100) p.催眠术经验 = 100;
+    });
+    showProfileToast(`已报名「${c.name}」，成功突破至 Lv.${c.toLv}！`);
+  }
+
+  function castProfileSkill(skillIdx, parsed) {
+    const prof = getProfileDataFromMvu();
+    const sk = prof.skills.find(s => s.idx === Number(skillIdx));
+    if (!sk) return;
+    const isOver = sk.tier > prof.level;
+    const dateKey = getGameDateKey(parsed);
+    const dayMap = (state.profileSkillUsage && state.profileSkillUsage[dateKey]) || {};
+
+    if (isOver && dayMap[sk.name]) {
+      showProfileToast(`「${sk.name}」高于当前等级，每天只能越阶释放 1 次`);
+      return;
+    }
+
+    if (isOver) {
+      if (!state.profileSkillUsage || typeof state.profileSkillUsage !== 'object') state.profileSkillUsage = {};
+      if (!state.profileSkillUsage[dateKey]) state.profileSkillUsage[dateKey] = {};
+      state.profileSkillUsage[dateKey][sk.name] = true;
+      saveProfileSkillUsage();
+    }
+
+    const dur = getProfileSkillDurationInfo(prof.level, sk.tier);
+    const effectText = (sk.desc || '').replace(/[。；;]+$/, '');
+    const promptTag = isOver
+      ? `对目标越阶使用技能「${sk.name}」（作用：${effectText}；${sk.tier}阶技能，当前 Lv.${prof.level}，${dur.text}，今日越阶次数 1/1 已消耗）`
+      : `对目标使用技能「${sk.name}」（作用：${effectText}；${sk.tier}阶技能，当前 Lv.${prof.level}，无越阶衰减）`;
+    const filled = appendToTavernInput(promptTag);
+    if (isOver) {
+      showProfileToast(filled ? `越阶释放「${sk.name}」（今日 1/1 已用），已填入输入框` : `越阶释放「${sk.name}」（今日 1/1 已用）`);
+    } else {
+      showProfileToast(filled ? `已释放「${sk.name}」，施法标记已填入输入框` : `已释放技能「${sk.name}」`);
+    }
+  }
+
+  async function useProfileBagItem(itemKey) {
+    const prof = getProfileDataFromMvu();
+    const item = prof.bagItems.find(x => x.key === itemKey);
+    if (!item) return;
+    const vis = resolveProfileItemVisual(item.name);
+
+    // 技能书学习
+    if (vis.cat === 'book' && (/技能书|秘典|秘籍/.test(item.name) || item.skillName)) {
+      const learnedName = item.skillName || item.name.replace(/^技能书[：:\s·\-]*/, '').trim();
+      if (prof.skills.some(s => s.name === learnedName)) {
+        return showProfileToast(`已经学过「${learnedName}」了`);
+      }
+      await mutateMvuPlayer(p => {
+        if (!Array.isArray(p.已学技能)) p.已学技能 = [];
+        if (!p.已学技能.includes(learnedName)) p.已学技能.push(learnedName);
+        if (p.背包 && typeof p.背包 === 'object' && !Array.isArray(p.背包)) {
+          const cur = p.背包[itemKey];
+          if (typeof cur === 'number') {
+            if (cur <= 1) delete p.背包[itemKey];
+            else p.背包[itemKey] = cur - 1;
+          } else if (cur && typeof cur === 'object') {
+            const q = Number(cur.数量 ?? cur.qty ?? 1);
+            if (q <= 1) delete p.背包[itemKey];
+            else cur.数量 = q - 1;
+          }
+        }
+      });
+      showProfileToast(`已习得技能「${learnedName}」，可前往技能页释放`);
+      return;
+    }
+
+    // 经验笔记类道具
+    if (item.exp > 0) {
+      let upgraded = false;
+      await mutateMvuPlayer(p => {
+        p.催眠术经验 = (Number(p.催眠术经验) || 0) + item.exp;
+        if ((Number(p.催眠术等级) || 1) === 1 && p.催眠术经验 >= 100) {
+          p.催眠术等级 = 2;
+          upgraded = true;
+        }
+        if (p.背包 && typeof p.背包 === 'object' && !Array.isArray(p.背包)) {
+          const cur = p.背包[itemKey];
+          if (typeof cur === 'number') {
+            if (cur <= 1) delete p.背包[itemKey];
+            else p.背包[itemKey] = cur - 1;
+          } else if (cur && typeof cur === 'object') {
+            const q = Number(cur.数量 ?? cur.qty ?? 1);
+            if (q <= 1) delete p.背包[itemKey];
+            else cur.数量 = q - 1;
+          }
+        }
+      });
+      showProfileToast(upgraded ? `经验 +${item.exp}，已自然晋升 Lv.2！` : `使用「${item.name}」，经验 +${item.exp}`);
+      return;
+    }
+
+    // 普通服饰/礼物/食物/道具：填入输入框供剧情使用
+    const filled = appendToTavernInput(`[拿出/使用背包物品：${item.name}]`);
+    showProfileToast(filled ? `已将「${item.name}」使用标记填入输入框` : `「${item.name}」可在剧情中拿出或赠送`);
+  }
+
+  function getTavernUserIdentity() {
+    let name = '';
+    let avatarUrl = '';
+    try {
+      const ctx =
+        (parentWin.SillyTavern && typeof parentWin.SillyTavern.getContext === 'function' && parentWin.SillyTavern.getContext()) ||
+        (window.SillyTavern && typeof window.SillyTavern.getContext === 'function' && window.SillyTavern.getContext()) ||
+        null;
+      name =
+        (ctx && (ctx.name1 || ctx.userName)) ||
+        parentWin.name1 ||
+        window.name1 ||
+        '';
+      if (!name) {
+        const nameInp = parentDoc.getElementById('your_name');
+        if (nameInp && nameInp.value) name = String(nameInp.value).trim();
+      }
+      if (!name) {
+        const selName = parentDoc.querySelector('#user_avatar_block .avatar-container.selected .ch_name');
+        if (selName && selName.textContent) name = selName.textContent.trim();
+      }
+
+      // 优先从酒馆 DOM 索引当前选中的用户头像或最近一条用户消息头像
+      const domImg =
+        parentDoc.querySelector('#user_avatar_block .avatar-container.selected img') ||
+        parentDoc.querySelector('#persona_controls .avatar img') ||
+        parentDoc.querySelector('.mes[is_user="true"] .avatar img');
+      if (domImg && domImg.getAttribute('src')) {
+        avatarUrl = domImg.src || domImg.getAttribute('src') || '';
+      }
+      // 回退：从 SillyTavern 上下文拼接 /User Avatars/ 路径
+      if (!avatarUrl) {
+        const rawAva =
+          (ctx && (ctx.user_avatar || (ctx.powerUserSettings && ctx.powerUserSettings.persona_selected))) ||
+          parentWin.user_avatar ||
+          window.user_avatar ||
+          '';
+        if (rawAva && typeof rawAva === 'string') {
+          const s = rawAva.trim();
+          if (/^(https?:|data:|blob:|\/)/i.test(s)) {
+            avatarUrl = s;
+          } else {
+            const origin = (parentWin.location && parentWin.location.origin && parentWin.location.origin !== 'null')
+              ? parentWin.location.origin
+              : '';
+            avatarUrl = `${origin}/User%20Avatars/${encodeURIComponent(s)}`;
+          }
+        }
+      }
+    } catch {}
+    return {
+      name: String(name || '主角').trim() || '主角',
+      avatarUrl: String(avatarUrl || '').trim(),
+    };
+  }
+
+  function renderProfile(parsed) {
+    const prof = getProfileDataFromMvu();
+    const meta = PF_LEVEL_META[prof.level] || PF_LEVEL_META[1];
+    const dateKey = getGameDateKey(parsed);
+    const dayUsage = (state.profileSkillUsage && state.profileSkillUsage[dateKey]) || {};
+
+    const expPct = meta.nextExp ? Math.min(100, Math.round((prof.exp / meta.nextExp) * 100)) : 100;
+    const isCap = !!(meta.nextExp && prof.exp >= meta.nextExp && meta.needCourse);
+    const expHint = !meta.nextExp
+      ? 'MAX · 巅峰'
+      : isCap
+        ? `瓶颈 · 需${meta.needCourse}`
+        : `${pfFmt(prof.exp)} / ${pfFmt(meta.nextExp)} EXP`;
+
+    // 1. 成长课程 Tab
+    let tabHtml = '';
+    if (state.profileTab === 'growth') {
+      const coursesHtml = PF_COURSES.map(c => {
+        const owned = prof.level >= c.toLv;
+        const isNext = prof.level === c.fromLv;
+        const expOk = prof.exp >= c.minExp;
+        const yenOk = prof.yen >= c.price;
+        const canBuy = !owned && isNext && expOk && yenOk;
+        let btnText = '未解锁', btnCls = 'disabled';
+        if (owned) { btnText = '已修完'; btnCls = 'owned'; }
+        else if (canBuy) { btnText = '报名突破'; btnCls = 'buy'; }
+        else if (isNext && !expOk) { btnText = `需 ${c.minExp} EXP`; }
+        else if (isNext && !yenOk) { btnText = '日元不足'; }
+
+        return `
+          <div class="pf-ticket ${canBuy ? 'ready' : ''} ${owned ? 'done' : ''}">
+            <div class="pf-t-stub">
+              <span class="pf-t-lv">Lv.${c.toLv}</span>
+              <span class="pf-t-sub">突破券</span>
+            </div>
+            <div class="pf-t-body">
+              <div class="pf-t-top">
+                <span class="pf-t-name">${esc(c.name)}</span>
+                <span class="pf-t-price">¥${pfFmt(c.price)}</span>
+              </div>
+              <div class="pf-t-desc">${esc(c.desc)}</div>
+              <div class="pf-t-foot">
+                <span class="pf-t-req">${c.minExp > 0 ? `需 Lv.${c.fromLv} 且 ≥${c.minExp} EXP` : 'Lv.1 可选加速'}</span>
+                <button class="pf-btn ${btnCls}" data-pf-buy-course="${c.id}" ${owned ? 'disabled' : ''}>${btnText}</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      tabHtml = `
+        <div class="pf-card">
+          <div class="pf-card-head">
+            <span class="pf-card-title">Lv.${prof.level} ${esc(meta.cn)} · 能力边界</span>
+            <span class="pf-card-sub">短期${esc(meta.shortCap)} / 永久${esc(meta.permCap)}</span>
+          </div>
+          ${meta.rules.map((r, i) => `
+            <div class="pf-rule-row">
+              <span class="pf-rule-num">${i + 1}</span>
+              <span>${esc(r)}</span>
+            </div>`).join('')}
+        </div>
+        <div class="pf-card">
+          <div class="pf-card-head">
+            <span class="pf-card-title">小手机突破课程</span>
+            <span class="pf-card-sub">仅消耗日元</span>
+          </div>
+          ${coursesHtml}
+        </div>`;
+    } else if (state.profileTab === 'skills') {
+      // 2. 技能 Tab（含释放按钮与越阶每日限 1 次机制）
+      const skCards = prof.skills.length
+        ? prof.skills.map(sk => {
+            const ts = PF_TIER_STYLE[sk.tier] || PF_TIER_STYLE[2];
+            const dur = getProfileSkillDurationInfo(prof.level, sk.tier);
+            const isOver = sk.tier > prof.level;
+            const usedToday = !!(isOver && dayUsage[sk.name]);
+            let quotaHtml = '';
+            let btnCls = '';
+            let btnText = '释放技能';
+            if (!isOver) {
+              quotaHtml = `<span class="pf-sk-quota">同阶常驻 · 今日不限次数</span>`;
+            } else if (usedToday) {
+              quotaHtml = `<span class="pf-sk-quota over-used">越阶冷却 · 今日 0/1 次（明日刷新）</span>`;
+              btnCls = 'used';
+              btnText = '今日已释放';
+            } else {
+              quotaHtml = `<span class="pf-sk-quota over-ready">越阶限制 · 今日剩余 1/1 次</span>`;
+              btnCls = 'over';
+              btnText = '越阶释放 (1/1)';
+            }
+
+            return `
+              <div class="pf-sk-card" style="--pf-tier-c:${ts.color};">
+                <div class="pf-sk-head">
+                  <span class="pf-sk-name">${esc(sk.name)}</span>
+                  <span class="pf-sk-badge" style="background:${ts.bg};color:${ts.color};">${ts.label}</span>
+                </div>
+                <div class="pf-sk-desc">${esc(sk.desc)}</div>
+                <div class="pf-sk-dur">
+                  <span style="color:var(--pf-ink-muted);font-weight:700;">当前 Lv.${prof.level} 生效</span>
+                  <span class="${dur.cls}">${dur.text}</span>
+                </div>
+                <div class="pf-sk-act">
+                  ${quotaHtml}
+                  <button class="pf-cast-btn ${btnCls}" data-pf-cast-skill="${sk.idx}" ${usedToday ? 'disabled' : ''}>${btnText}</button>
+                </div>
+              </div>`;
+          }).join('')
+        : `<div style="text-align:center;padding:24px 10px;color:var(--pf-ink-muted);font-size:11.5px;line-height:1.6;">暂未习得任何催眠技能<br>可通过祈愿抽卡或行囊里的技能书学习</div>`;
+
+      tabHtml = `
+        <div class="pf-card">
+          <div class="pf-card-head">
+            <span class="pf-card-title">已习得技能</span>
+            <span class="pf-card-sub">共 ${prof.skills.length} 项 · 越阶每日限1次</span>
+          </div>
+          ${skCards}
+        </div>`;
+    } else {
+      // 3. 行囊 Tab（8类通用赛璐璐矢量图自动匹配）
+      const filters = [
+        { k: 'all', lbl: '全部' },
+        { k: 'book', lbl: '技能书' },
+        { k: 'outfit', lbl: '服饰丝袜' },
+        { k: 'food', lbl: '食物甜品' },
+        { k: 'item', lbl: '道具杂项' },
+      ];
+      const enriched = prof.bagItems.map(it => ({ ...it, vis: resolveProfileItemVisual(it.name) }));
+      const list = state.profileBagFilter === 'all'
+        ? enriched
+        : enriched.filter(x => x.vis.cat === state.profileBagFilter);
+
+      let sel = list.find(x => x.key === state.profileSelectedBagKey) || list[0] || null;
+      if (sel) state.profileSelectedBagKey = sel.key;
+
+      const slots = Math.max(8, Math.ceil(list.length / 4) * 4);
+      let gridHtml = '';
+      for (let i = 0; i < slots; i++) {
+        const it = list[i];
+        if (it) {
+          const isSel = sel && sel.key === it.key;
+          gridHtml += `
+            <div class="pf-inv-cell ${isSel ? 'selected' : ''}" data-pf-bag-sel="${esc(it.key)}">
+              <span class="pf-inv-qty">×${it.qty}</span>
+              <div class="pf-inv-svg">${PF_SVGS[it.vis.svgKey] || PF_SVGS.misc}</div>
+              <div class="pf-inv-lbl">${esc(it.name)}</div>
+            </div>`;
+        } else {
+          gridHtml += `<div class="pf-inv-cell empty"></div>`;
+        }
+      }
+
+      let detailHtml = '';
+      if (sel) {
+        const ts = PF_TIER_STYLE[sel.rarity] || PF_TIER_STYLE[2];
+        const isBook = sel.vis.cat === 'book' && (/技能书|秘典|秘籍/.test(sel.name) || sel.skillName);
+        const btnLabel = isBook ? '翻阅学习技能书' : sel.exp > 0 ? `使用（+${sel.exp} EXP）` : '在剧情中拿出 / 使用';
+        const descTxt = sel.desc || `系统已自动归类为【${sel.vis.catLabel}】，点击下方按钮可在正文中拿出、赠送或使用。`;
+        detailHtml = `
+          <div class="pf-inv-detail">
+            <div class="pf-inv-d-row">
+              <div class="pf-inv-d-stage">${PF_SVGS[sel.vis.svgKey] || PF_SVGS.misc}</div>
+              <div style="flex:1;min-width:0;">
+                <div class="pf-inv-d-name">${esc(sel.name)}</div>
+                <div class="pf-inv-d-meta">
+                  <span class="pf-inv-d-pill" style="background:${ts.bg};color:${ts.color};">${sel.rarity}★ 稀有度</span>
+                  <span class="pf-inv-d-pill">${sel.vis.catLabel}</span>
+                  <span class="pf-inv-d-pill">持有 ×${sel.qty}</span>
+                </div>
+              </div>
+            </div>
+            <div class="pf-inv-d-desc">${esc(descTxt)}</div>
+            <button class="pf-inv-d-btn" data-pf-use-item="${esc(sel.key)}">${btnLabel}</button>
+          </div>`;
+      } else {
+        detailHtml = `<div style="text-align:center;padding:12px;font-size:11px;color:var(--pf-ink-muted);">该分类下暂时空空如也</div>`;
+      }
+
+      tabHtml = `
+        <div class="pf-card">
+          <div class="pf-card-head">
+            <span class="pf-card-title">个人行囊</span>
+            <span class="pf-card-sub">通用矢量图 · ${prof.bagItems.length} 种</span>
+          </div>
+          <div class="pf-bag-tabs">
+            ${filters.map(f => `<button class="pf-bag-tab ${state.profileBagFilter === f.k ? 'active' : ''}" data-pf-bag-filter="${f.k}">${f.lbl}</button>`).join('')}
+          </div>
+          <div class="pf-inv-grid">${gridHtml}</div>
+          ${detailHtml}
+        </div>`;
+    }
+
+    const totalBagCount = prof.bagItems.reduce((acc, x) => acc + x.qty, 0);
+
+    return `
+      <div class="pf-wrap">
+        ${state.profileToast ? `<div class="pf-toast">${esc(state.profileToast)}</div>` : ''}
+        <div class="pf-hero">
+          <div class="pf-sailor-stripe"></div>
+          <div class="pf-top-nav">
+            <button class="pf-icon-btn" data-open-app="home" title="返回桌面">‹</button>
+            <span class="pf-ep-badge">桜川高校 · 高二B班</span>
+            <button class="pf-icon-btn" data-refresh-mvu="1" title="同步最新变量" style="font-size:13px;">↻</button>
+          </div>
+          <div class="pf-id-card">
+            <div class="pf-bandaid">${PF_SVGS.bandaid}</div>
+            <div class="pf-polaroid">
+              ${userId.avatarUrl
+                ? `<img class="pf-polaroid-img" src="${esc(userId.avatarUrl)}" alt="${esc(userId.name)}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" /><div class="pf-polaroid-fallback" style="display:none;">${PF_SVGS.avatarCrest}</div>`
+                : PF_SVGS.avatarCrest}
+              <div class="pf-polaroid-lv">LV.${prof.level}</div>
+            </div>
+            <div class="pf-id-main">
+              <div class="pf-id-row">
+                <span class="pf-id-name">${esc(userId.name)}</span>
+                <span class="pf-id-tag">${esc(meta.cn)}</span>
+              </div>
+              <div class="pf-id-title">${esc(meta.title)}</div>
+              <div class="pf-exp-meta ${isCap ? 'cap' : ''}">
+                <span>EXP 成长进度</span>
+                <span>${esc(expHint)}</span>
+              </div>
+              <div class="pf-exp-bar"><div class="pf-exp-fill" style="width:${expPct}%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pf-scroll">
+          <div class="pf-wallet-grid">
+            <div class="pf-wallet-box">
+              ${PF_SVGS.yen}
+              <div>
+                <div class="pf-w-lbl">持有日元</div>
+                <div class="pf-w-val">¥${pfFmt(prof.yen)}</div>
+              </div>
+            </div>
+            <div class="pf-wallet-box">
+              ${PF_SVGS.token}
+              <div>
+                <div class="pf-w-lbl">系统代币（抽卡）</div>
+                <div class="pf-w-val">${pfFmt(prof.tokens)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pf-cap-strip">
+            <div class="pf-cap-cell"><div class="pf-cap-v">${meta.maxHyp}%</div><div class="pf-cap-k">催眠上限</div></div>
+            <div class="pf-cap-cell"><div class="pf-cap-v">${meta.maxDepth}</div><div class="pf-cap-k">深度上限</div></div>
+            <div class="pf-cap-cell"><div class="pf-cap-v">${meta.mult}</div><div class="pf-cap-k">诱导倍率</div></div>
+            <div class="pf-cap-cell"><div class="pf-cap-v">${meta.shortCap}/${meta.permCap}</div><div class="pf-cap-k">短/永槽位</div></div>
+          </div>
+
+          ${tabHtml}
+        </div>
+
+        <div class="pf-dock">
+          <button class="pf-dock-btn ${state.profileTab === 'growth' ? 'active' : ''}" data-pf-tab="growth">
+            ${PF_SVGS.navGrowth}<span>成长课程</span>
+          </button>
+          <button class="pf-dock-btn ${state.profileTab === 'skills' ? 'active' : ''}" data-pf-tab="skills">
+            ${PF_SVGS.navSkill}<span>技能 (${prof.skills.length})</span>
+          </button>
+          <button class="pf-dock-btn ${state.profileTab === 'bag' ? 'active' : ''}" data-pf-tab="bag">
+            ${PF_SVGS.navBag}<span>行囊 (${totalBagCount})</span>
+          </button>
+        </div>
+      </div>`;
+  }
+
+
+  // =========================================================================
+  // 模块：打工日结（现代轻爽移动端 App）
+  // =========================================================================
+  const DAILY_JOBS_LIST = [
+    {
+      id: 'jb_konbini',
+      title: '站前 24h 便利店早班理货',
+      cat: 'street',
+      catLabel: '商业街',
+      loc: '樱川站前商业街 · 便利店',
+      shift: '07:00 - 11:00',
+      pay: 4200,
+      exp: 6,
+      tags: ['日结现领', '零风险', '新手友好'],
+      desc: '负责货架补货、便当上架与收银协助，店长人很随和，下班即可现结工资。',
+    },
+    {
+      id: 'jb_bakery',
+      title: '樱花洋果子店前台协助',
+      cat: 'street',
+      catLabel: '商业街',
+      loc: '樱川商业街 · 樱花洋果子店',
+      shift: '15:30 - 19:30',
+      pay: 5800,
+      exp: 8,
+      tags: ['日结现领', '包甜点', '零风险'],
+      desc: '负责打包西点礼盒与迎宾结账，客流稳定，还能免费带走当日余下的泡芙。',
+    },
+    {
+      id: 'jb_library',
+      title: '樱川高校图书馆闭馆整理',
+      cat: 'campus',
+      catLabel: '校内/周边',
+      loc: '樱川高等学校 · 图书馆',
+      shift: '16:30 - 19:00',
+      pay: 3500,
+      exp: 10,
+      tags: ['校内安全', '安静轻松', '高经验'],
+      desc: '协助图书归架与借阅登记，环境安静，顺便能观察各色来往人流锻炼专注力。',
+    },
+    {
+      id: 'jb_catcafe',
+      title: '肉球猫咖周末/放学兼职',
+      cat: 'street',
+      catLabel: '商业街',
+      loc: '樱川商业街 · 肉球猫咖',
+      shift: '14:00 - 19:00',
+      pay: 6800,
+      exp: 10,
+      tags: ['日结现领', '人气店', '零风险'],
+      desc: '照顾店里的猫咪、端送饮品并维持包厢整洁，小费和日结薪水都很可观。',
+    },
+    {
+      id: 'jb_florist',
+      title: '站前花店花束包装与配送',
+      cat: 'campus',
+      catLabel: '校内/周边',
+      loc: '樱川站南口 · 晴空花店',
+      shift: '13:00 - 17:00',
+      pay: 5000,
+      exp: 8,
+      tags: ['日结现领', '短途配送', '零风险'],
+      desc: '帮忙修剪花枝、包装预订花束并送到附近街区，节奏轻松，适合课余赚外快。',
+    },
+    {
+      id: 'jb_bookstore',
+      title: '椿木古书店晚班盘点',
+      cat: 'night',
+      catLabel: '晚间高薪',
+      loc: '旧城区边缘 · 椿木古书店',
+      shift: '19:30 - 23:00',
+      pay: 11500,
+      exp: 15,
+      tags: ['晚间高薪', '高经验', '日结现领'],
+      desc: '清点古旧藏书与录入目录，老板出手阔绰，适合想一次攒够生活费的学生。',
+    },
+  ];
+
+  function cloneDefaultJobsData() {
+    return {
+      activeIds: [],
+      todayDone: 0,
+      totalEarned: 0,
+    };
+  }
+
+  function ensureJobsData() {
+    if (!state.jobsData || typeof state.jobsData !== 'object') {
+      state.jobsData = cloneDefaultJobsData();
+    }
+    if (!Array.isArray(state.jobsData.activeIds)) state.jobsData.activeIds = [];
+    if (typeof state.jobsData.todayDone !== 'number') state.jobsData.todayDone = 0;
+    if (typeof state.jobsData.totalEarned !== 'number') state.jobsData.totalEarned = 0;
+    return state.jobsData;
+  }
+
+  function saveJobsData() {
+    saveJSON(STORAGE_KEY_JOBS_PREFIX + state.currentSaveKey, ensureJobsData());
+  }
+
+  function showJobsToast(msg) {
+    state.jobsToast = msg;
+    if (state.jobsToastTimer) clearTimeout(state.jobsToastTimer);
+    render();
+    state.jobsToastTimer = setTimeout(() => {
+      state.jobsToast = '';
+      state.jobsToastTimer = null;
+      if (state.activeApp === 'jobs') render();
+    }, 2400);
+  }
+
+  async function applyDailyJob(jobId) {
+    const job = DAILY_JOBS_LIST.find(j => j.id === jobId);
+    if (!job) return;
+    const jd = ensureJobsData();
+    if (jd.activeIds.includes(jobId)) {
+      showJobsToast('你已经报名过这个岗位啦');
+      return;
+    }
+    jd.activeIds.push(jobId);
+    saveJobsData();
+    await mutateMvuPlayer(p => {
+      if (!p.进行中任务 || typeof p.进行中任务 !== 'object' || Array.isArray(p.进行中任务)) p.进行中任务 = {};
+      p.进行中任务[job.title] = {
+        类型: '打工',
+        地点: job.loc,
+        报酬: `¥${job.pay.toLocaleString()}`,
+        进度: '进行中',
+      };
+    });
+    showJobsToast(`已报名「${job.title}」，同步至进行中任务`);
+  }
+
+  async function cancelDailyJob(jobId) {
+    const job = DAILY_JOBS_LIST.find(j => j.id === jobId);
+    if (!job) return;
+    const jd = ensureJobsData();
+    jd.activeIds = jd.activeIds.filter(id => id !== jobId);
+    saveJobsData();
+    await mutateMvuPlayer(p => {
+      if (p.进行中任务 && typeof p.进行中任务 === 'object') {
+        delete p.进行中任务[job.title];
+      }
+    });
+    showJobsToast(`已取消「${job.title}」排班`);
+  }
+
+  function writeDailyJobToStory(jobId) {
+    const job = DAILY_JOBS_LIST.find(j => j.id === jobId);
+    if (!job) return;
+    const text = `前往「${job.loc}」参加日结打工「${job.title}」（班次 ${job.shift}，日结 ¥${job.pay.toLocaleString()}）。`;
+    const ok = appendToTavernInput(text);
+    showJobsToast(ok ? '已写入酒馆输入框，直接发送即可推进剧情' : '未找到酒馆输入框，请切回聊天页');
+  }
+
+  async function settleDailyJob(jobId) {
+    const job = DAILY_JOBS_LIST.find(j => j.id === jobId);
+    if (!job) return;
+    const jd = ensureJobsData();
+    jd.activeIds = jd.activeIds.filter(id => id !== jobId);
+    jd.todayDone += 1;
+    jd.totalEarned += job.pay;
+    saveJobsData();
+    let leveledUp = false;
+    await mutateMvuPlayer(p => {
+      p.金钱 = (Number(p.金钱) || 0) + job.pay;
+      p.催眠术经验 = (Number(p.催眠术经验) || 0) + job.exp;
+      const lv = Number(p.催眠术等级) || 1;
+      if (lv === 1 && p.催眠术经验 >= 100) {
+        p.催眠术等级 = 2;
+        p.催眠术经验 -= 100;
+        leveledUp = true;
+      }
+      if (p.进行中任务 && typeof p.进行中任务 === 'object') {
+        delete p.进行中任务[job.title];
+      }
+    });
+    showJobsToast(
+      leveledUp
+        ? `领薪成功！+¥${job.pay.toLocaleString()}，催眠术升至 Lv.2！`
+        : `领薪成功！+¥${job.pay.toLocaleString()}，+${job.exp} EXP`
+    );
+  }
+
+  function renderJobs() {
+    const jd = ensureJobsData();
+    const pf = getProfileDataFromMvu();
+    const activeSet = new Set(jd.activeIds);
+    const q = String(state.jobsQuery || '').trim().toLowerCase();
+
+    const filtered = DAILY_JOBS_LIST.filter(j => {
+      if (state.jobsTab === 'active' && !activeSet.has(j.id)) return false;
+      if (state.jobsTab === 'find' && state.jobsCat !== 'all' && j.cat !== state.jobsCat) return false;
+      if (q && !(j.title.toLowerCase().includes(q) || j.loc.toLowerCase().includes(q) || j.desc.toLowerCase().includes(q))) {
+        return false;
+      }
+      return true;
+    });
+
+    const cats = [
+      { id: 'all', label: '全部岗位' },
+      { id: 'street', label: '商业街' },
+      { id: 'campus', label: '校内/周边' },
+      { id: 'night', label: '晚间高薪' },
+    ];
+
+    const listHtml = filtered.length
+      ? filtered.map(j => {
+          const isAct = activeSet.has(j.id);
+          return `
+            <div class="jb-card">
+              <div class="jb-card-top">
+                <div class="jb-card-title">${esc(j.title)}</div>
+                <div class="jb-card-pay">¥${j.pay.toLocaleString()}</div>
+              </div>
+              <div class="jb-card-meta">
+                <span>📍 ${esc(j.loc)}</span>
+                <span>🕒 ${esc(j.shift)}</span>
+              </div>
+              <div class="jb-card-meta">
+                <span class="jb-tag blue">${esc(j.catLabel)}</span>
+                ${j.tags.map(t => `<span class="jb-tag ${t.includes('零风险') || t.includes('安全') ? 'green' : ''}">${esc(t)}</span>`).join('')}
+              </div>
+              <div class="jb-card-desc">${esc(j.desc)}</div>
+              <div class="jb-card-foot">
+                <span class="jb-exp-pill">+${j.exp} EXP · 零怀疑度</span>
+                <div class="jb-btn-row">
+                  ${isAct
+                    ? `<button class="jb-btn ghost" data-jb-write="${j.id}">写入剧情</button>
+                       <button class="jb-btn success" data-jb-settle="${j.id}">结算领薪</button>
+                       <button class="jb-btn danger" data-jb-cancel="${j.id}">取消</button>`
+                    : `<button class="jb-btn primary" data-jb-apply="${j.id}">立即报名</button>`}
+                </div>
+              </div>
+            </div>`;
+        }).join('')
+      : `<div class="jb-empty">${state.jobsTab === 'active' ? '当前还没有已报名的兼职排班，去「找兼职」挑一个吧～' : '没有匹配该条件的日结岗位'}</div>`;
+
+    return `
+      <div class="jb-app">
+        <div class="jb-topbar">
+          <button class="jb-back" data-open-app="home" title="返回桌面">${ICONS.back}</button>
+          <div class="jb-title-wrap">
+            <div class="jb-title">打工日结</div>
+            <div class="jb-sub">樱川本地直招 · 下班现结</div>
+          </div>
+          <span class="jb-city-pill">樱川市</span>
+        </div>
+        <div class="jb-scroll">
+          <div class="jb-summary">
+            <div>
+              <div class="jb-sum-lbl">当前持有现金</div>
+              <div class="jb-sum-val">¥${pf.money.toLocaleString()}</div>
+            </div>
+            <div class="jb-sum-right">
+              <div class="jb-sum-badge">今日已结算 ${jd.todayDone} 单</div>
+              <div class="jb-sum-safe">正规打工 · 0 公众怀疑度</div>
+            </div>
+          </div>
+
+          ${state.jobsTab === 'find' ? `
+            <div class="jb-search-box">
+              ${ICONS.search}
+              <input id="st-jb-search" type="text" placeholder="搜索岗位、地点或关键词..." value="${esc(state.jobsQuery || '')}" />
+            </div>
+            <div class="jb-chips">
+              ${cats.map(c => `<button class="jb-chip ${state.jobsCat === c.id ? 'active' : ''}" data-jb-cat="${c.id}">${c.label}</button>`).join('')}
+            </div>
+          ` : ''}
+
+          ${listHtml}
+        </div>
+        <div class="jb-bottom-nav">
+          <button class="jb-nav-btn ${state.jobsTab === 'find' ? 'active' : ''}" data-jb-tab="find">🔍 找兼职</button>
+          <button class="jb-nav-btn ${state.jobsTab === 'active' ? 'active' : ''}" data-jb-tab="active">📋 我的排班 (${jd.activeIds.length})</button>
+        </div>
+        ${state.jobsToast ? `<div class="jb-toast">${esc(state.jobsToast)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // 模块：暗网（加密暗黑双栏 App：暗网论坛 + 暗网悬赏）
+  // =========================================================================
+  const DN_CATEGORIES = [
+    { id: 'adult', label: '桃色绯闻' },
+    { id: 'gossip', label: '豪门吃瓜' },
+    { id: 'pr', label: '黑料公关' },
+    { id: 'odd', label: '灰色奇闻' },
+    { id: 'trace', label: '隐私调查' },
+  ];
+
+  const DN_CAT_MAP = Object.fromEntries(DN_CATEGORIES.map(c => [c.id, c.label]));
+
+  function cloneDefaultDarknetData() {
+    return {
+      posts: [
+        {
+          id: 'dn_p_1',
+          cat: 'adult',
+          author: 'Onion_742',
+          time: '12分钟前',
+          title: '【实锤吃瓜】港区某上市贸易公司副总，每周三都在樱川东站精品酒店包房',
+          body: '上周替人送红酒时撞见了，副总对外天天在财经访谈里立爱妻人设，结果带进去的是自家公关部刚转正的新人女秘书。前台小哥说他们连房卡都是半年包月。',
+          views: 4820,
+          likes: 163,
+          liked: false,
+          heat: '劲爆',
+          isMine: false,
+          payout: 0,
+          claimed: false,
+          replies: [
+            { author: 'Ghost_09', text: '这瓜保真，上个月我在楼下咖啡厅见过他俩，还以为是谈业务呢。' },
+            { author: 'NullPtr_X', text: '求细节！他老婆家里不是地产董事吗，这要是爆出去股价得跳水。' },
+          ],
+        },
+        {
+          id: 'dn_p_2',
+          cat: 'gossip',
+          author: 'SakuraLeak',
+          time: '38分钟前',
+          title: '樱川百货二公子为了追夜店头牌，把老爹藏酒窖里的陈年威士忌偷卖了',
+          body: '听说拍卖行那边昨天刚把酒退回来，因为瓶底有老爷子私人编号。现在家里鸡飞狗跳，二公子连信用卡都被停了，昨晚还跑去当铺抵押限量手表。',
+          views: 3190,
+          likes: 94,
+          liked: false,
+          heat: '小火',
+          isMine: false,
+          payout: 0,
+          claimed: false,
+          replies: [
+            { author: 'Kuro_88', text: '经典败家剧本，当铺老板怕不是笑裂开了。' },
+          ],
+        },
+        {
+          id: 'dn_p_3',
+          cat: 'pr',
+          author: 'CleanSweep',
+          time: '1小时前',
+          title: '某网红医美连锁昨晚连夜删帖，后台公关费开到六位数',
+          body: '几个大V突然集体把吐槽帖改成了“误会澄清”，据说是因为有位客户在VIP室拍到了他们用贴牌水货的实拍图。现在正到处找渠道买断原图。',
+          views: 6410,
+          likes: 228,
+          liked: false,
+          heat: '爆帖 🔥',
+          isMine: false,
+          payout: 0,
+          claimed: false,
+          replies: [
+            { author: 'TorRunner', text: '难怪昨晚热搜一瞬间全没了，公关动作真快。' },
+          ],
+        },
+        {
+          id: 'dn_p_4',
+          cat: 'odd',
+          author: 'AlleyCat_404',
+          time: '2小时前',
+          title: '旧城区暗巷后半夜总有豪车停十分钟就走，到底在交接什么？',
+          body: '连续三天凌晨一点在暗巷口抽烟，看见同一辆黑色迈巴赫熄灯停在拐角，下来个戴鸭舌帽的男人拎着银色手提箱换了份牛皮纸袋就走。感觉像是私下交易什么见不得光的账本。',
+          views: 2540,
+          likes: 71,
+          liked: false,
+          heat: '小火',
+          isMine: false,
+          payout: 0,
+          claimed: false,
+          replies: [
+            { author: 'NightOwl', text: '少凑热闹，旧城区暗巷那边本来就是灰产碰头的老地方。' },
+          ],
+        },
+        {
+          id: 'dn_p_5',
+          cat: 'trace',
+          author: 'Lens_Zero',
+          time: '3小时前',
+          title: '帮客户查出轨，结果发现目标对象的“出轨对象”也是个职业骗子',
+          body: '本来只是接了个普通跟拍单，拍了三天发现那位自称海归投资人的小伙，每天换三套西装在不同咖啡馆约不同富婆，手机里备忘录全是话术模板。',
+          views: 5290,
+          likes: 189,
+          liked: false,
+          heat: '劲爆',
+          isMine: false,
+          payout: 0,
+          claimed: false,
+          replies: [
+            { author: 'Hex_31', text: '哈哈哈黑吃黑了属于是，这单可以收双份咨询费。' },
+          ],
+        },
+      ],
+      bounties: [
+        {
+          id: 'dn_b_1',
+          cat: 'adult',
+          code: 'BNT-841',
+          title: '带回私会高管的加密 U 盘并把人引到暗巷面谈',
+          client: '匿名委托人 #V29',
+          loc: '樱川站前精品酒店 → 旧城区暗巷',
+          dropoffAlley: true,
+          reward: 95000,
+          desc: '某地产公司总监每周五晚在站前酒店私会情人，身上带着一份私密账目 U 盘。需要让目标乖乖配合交出 U 盘，并把人带到「旧城区暗巷」与接头人碰面确认。',
+        },
+        {
+          id: 'dn_b_2',
+          cat: 'gossip',
+          code: 'BNT-712',
+          title: '套取豪门遗产公证会的内幕底价',
+          client: '匿名委托人 #K04',
+          loc: '樱川商业街 · 私人会所',
+          dropoffAlley: false,
+          reward: 68000,
+          desc: '高桥家旁系亲属今晚在商业街私人会所聚餐，需要想办法从醉酒的律师助理口中套出股权分割底价并带回准确数字。',
+        },
+        {
+          id: 'dn_b_3',
+          cat: 'pr',
+          code: 'BNT-609',
+          title: '拿回被勒索的私人酒会录像原件',
+          client: '匿名委托人 #M18',
+          loc: '旧城区边缘酒吧 → 旧城区暗巷',
+          dropoffAlley: true,
+          reward: 120000,
+          desc: '一名八卦狗仔手里握着委托人在私人酒会失态的原始储存卡，狮子大开口。需要让狗仔主动把存储卡交出，并把人带到「旧城区暗巷」签署保密协议。',
+        },
+        {
+          id: 'dn_b_4',
+          cat: 'odd',
+          code: 'BNT-533',
+          title: '回收遗失在旧城区典当行的匿名账本',
+          client: '匿名委托人 #R77',
+          loc: '旧城区典当行',
+          dropoffAlley: false,
+          reward: 48000,
+          desc: '一本夹着旧发票的黑色皮面笔记本被误当进了旧城区典当行，老板咬死不肯卖。需要用非暴力手段让老板同意以原价转让并取回。',
+        },
+        {
+          id: 'dn_b_5',
+          cat: 'trace',
+          code: 'BNT-905',
+          title: '核实竞争对手采购主管的私下回扣渠道',
+          client: '匿名委托人 #S11',
+          loc: '樱川商业区写字楼周边',
+          dropoffAlley: false,
+          reward: 82000,
+          desc: '目标每晚七点后会在写字楼后街居酒屋独饮，需要接近并获取其收受供应商回扣的转账截图或口头实证。',
+        },
+      ],
+      activeBountyIds: [],
+    };
+  }
+
+  function ensureDarknetData() {
+    if (!state.darknetData || typeof state.darknetData !== 'object') {
+      state.darknetData = cloneDefaultDarknetData();
+    }
+    if (!Array.isArray(state.darknetData.posts)) state.darknetData.posts = cloneDefaultDarknetData().posts;
+    if (!Array.isArray(state.darknetData.bounties)) state.darknetData.bounties = cloneDefaultDarknetData().bounties;
+    if (!Array.isArray(state.darknetData.activeBountyIds)) state.darknetData.activeBountyIds = [];
+    return state.darknetData;
+  }
+
+  function saveDarknetData() {
+    saveJSON(STORAGE_KEY_DARKNET_PREFIX + state.currentSaveKey, ensureDarknetData());
+  }
+
+  function showDarknetToast(msg) {
+    state.dnToast = msg;
+    if (state.dnToastTimer) clearTimeout(state.dnToastTimer);
+    render();
+    state.dnToastTimer = setTimeout(() => {
+      state.dnToast = '';
+      state.dnToastTimer = null;
+      if (state.activeApp === 'darknet') render();
+    }, 2600);
+  }
+
+  function evaluatePostMonetizationLocal(cat, title, body) {
+    const text = `${title} ${body}`;
+    let score = Math.min(40, Math.floor(text.length * 0.45));
+    const hotWords = ['高管', '出轨', '酒店', '实锤', '录像', '偷拍', '内幕', '百万', '总裁', '秘书', '富婆', '暗巷', '丑闻', '私会', '包养', '艳照', '黑料', '潜规则'];
+    hotWords.forEach(w => { if (text.includes(w)) score += 11; });
+    if (cat === 'adult' || cat === 'gossip') score += 10;
+    score += Math.floor(Math.random() * 24);
+    let heat = '普通';
+    let views = 900 + Math.floor(Math.random() * 1400);
+    let payout = 2500 + Math.floor(Math.random() * 3500);
+    if (score >= 78) {
+      heat = '爆帖 🔥';
+      views = 8500 + Math.floor(Math.random() * 9000);
+      payout = 22000 + Math.floor(Math.random() * 14000);
+    } else if (score >= 54) {
+      heat = '劲爆';
+      views = 4200 + Math.floor(Math.random() * 4200);
+      payout = 11000 + Math.floor(Math.random() * 9500);
+    } else if (score >= 34) {
+      heat = '小火';
+      views = 2100 + Math.floor(Math.random() * 2200);
+      payout = 5500 + Math.floor(Math.random() * 4500);
+    }
+    payout = Math.round(payout / 100) * 100;
+    const sampleReplies = [
+      { author: 'Anon_' + Math.floor(100 + Math.random() * 899), text: '卧槽这瓜有点东西，蹲一个后续实锤！' },
+      { author: 'Tor_' + Math.floor(10 + Math.random() * 89), text: '已经截图保存了，等公关下场删帖前先转一圈。' },
+      { author: 'Night_' + Math.floor(100 + Math.random() * 899), text: '楼主胆子真大，不过这种内幕流量确实炸。' },
+    ];
+    return { views, heat, payout, replies: sampleReplies.slice(0, score >= 54 ? 3 : 2) };
+  }
+
+  async function refreshDarknetForum() {
+    if (state.dnLoading) return;
+    state.dnLoading = true;
+    render();
+    try {
+      const systemPrompt = [
+        '你是樱川市地下匿名暗网论坛「樱川暗网 · 匿迹区」的内容生成器。请严格输出合法 JSON（不要输出解释文字）。',
+        '【世界观隔离铁律】暗网网友全部是普通都市匿名网民/灰产人士，他们没有“小手机”，也不知道“催眠术”“催眠技能书”“系统代币”“祈愿抽卡”“催眠等级”等任何超自然或系统概念，严禁在帖子或评论中提及。',
+        '【严禁定向世界书角色】严禁出现或影射以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。所有人物必须为虚构的成年都市路人、企业高管、豪门成员、网红、中介等。',
+        '【非 18G 底线】严禁出现杀人、谋杀、绑架、虐待、血腥暴力等恶性犯罪内容。',
+        '【五大版块均分】本次必须生成 5 条新帖子，以下 5 个分类各占 1 条（各 20%）：adult（桃色绯闻）、gossip（豪门吃瓜）、pr（黑料公关）、odd（灰色奇闻）、trace（隐私调查）。',
+        '输出 JSON 格式：{"posts":[{"cat":"adult|gossip|pr|odd|trace","author":"匿名英文/数字代号","time":"几分钟前","title":"吸睛标题","body":"80-160字都市吃瓜正文","views":1200到15000的整数,"likes":20到400的整数,"heat":"普通|小火|劲爆|爆帖 🔥","replies":[{"author":"匿名代号","text":"接地气短评"}]}]}',
+      ].join('\n');
+      const userPrompt = '请为樱川市地下匿名论坛刷新 5 条全新的都市暗网吃瓜帖（adult/gossip/pr/odd/trace 各 1 条），每条附带 2 条匿名网友评论。';
+
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const parsedJson = tryParseJsonSafe(res);
+      const rawPosts = Array.isArray(parsedJson) ? parsedJson : (Array.isArray(parsedJson?.posts) ? parsedJson.posts : []);
+      if (!rawPosts.length) throw new Error('未返回有效帖子数组');
+
+      const dn = ensureDarknetData();
+      const mapped = rawPosts.slice(0, 6).map((p, idx) => ({
+        id: `dn_p_${Date.now()}_${idx}`,
+        cat: DN_CAT_MAP[p.cat] ? p.cat : DN_CATEGORIES[idx % 5].id,
+        author: String(p.author || `Onion_${Math.floor(100 + Math.random() * 899)}`),
+        time: String(p.time || '刚刚'),
+        title: String(p.title || '匿名吃瓜贴'),
+        body: String(p.body || ''),
+        views: Math.max(300, Number(p.views) || Math.floor(1500 + Math.random() * 6000)),
+        likes: Math.max(5, Number(p.likes) || Math.floor(30 + Math.random() * 200)),
+        liked: false,
+        heat: String(p.heat || '小火'),
+        isMine: false,
+        payout: 0,
+        claimed: false,
+        replies: Array.isArray(p.replies)
+          ? p.replies.map(r => ({ author: String(r.author || 'Anon'), text: String(r.text || '') })).filter(r => r.text)
+          : [],
+      }));
+      dn.posts = [...mapped, ...dn.posts].slice(0, 25);
+      saveDarknetData();
+      showDarknetToast(`已刷新 ${mapped.length} 条暗网新帖`);
+    } catch (err) {
+      console.warn('[AndroidPhone] 暗网论坛刷新失败，使用本地随机刷新:', err);
+      const dn = ensureDarknetData();
+      const ts = Date.now();
+      const fallback = [
+        {
+          id: `dn_p_${ts}_1`, cat: 'adult', author: `Veil_${Math.floor(100 + Math.random() * 899)}`, time: '刚刚',
+          title: '樱川金融街某券商总监，拿公费出差报销带女主播泡温泉',
+          body: '财务部刚离职的小哥甩出来的报销单，一晚八万的私汤套房居然写着“重点客户调研”。据说女主播昨晚直播背景里的木纹屏风和那家温泉旅馆一模一样。',
+          views: 6120, likes: 214, liked: false, heat: '劲爆', isMine: false, payout: 0, claimed: false,
+          replies: [{ author: 'Proxy_21', text: '这波财务离职前放的大招太狠了哈哈哈' }],
+        },
+        {
+          id: `dn_p_${ts}_2`, cat: 'gossip', author: `Gilt_${Math.floor(100 + Math.random() * 899)}`, time: '3分钟前',
+          title: '老牌珠宝商长女悔婚真相：未婚夫在婚前协议里藏了债务兜底条款',
+          body: '本来以为是大小姐脾气大，结果律所圈传出来，男方家早就资不抵债，想靠联姻套现救急。现在两边家族在酒店大堂吵得不可开交。',
+          views: 3890, likes: 127, liked: false, heat: '小火', isMine: false, payout: 0, claimed: false,
+          replies: [{ author: 'Cipher_8', text: '豪门婚姻果然全是生意。' }],
+        },
+      ];
+      dn.posts = [...fallback, ...dn.posts].slice(0, 25);
+      saveDarknetData();
+      showDarknetToast('副AI未联通，已加载本地暗网新瓜');
+    } finally {
+      state.dnLoading = false;
+      render();
+    }
+  }
+
+  async function submitDarknetUserPost() {
+    const title = String(state.dnComposeTitle || '').trim();
+    const body = String(state.dnComposeBody || '').trim();
+    const cat = DN_CAT_MAP[state.dnComposeCat] ? state.dnComposeCat : 'adult';
+    if (!title || !body) {
+      showDarknetToast('标题和正文都要填写才能发帖哦');
+      return;
+    }
+    if (state.dnLoading) return;
+    state.dnLoading = true;
+    render();
+
+    let evalRes = null;
+    try {
+      const systemPrompt = [
+        '你是樱川市地下匿名暗网论坛的流量结算与网友评论模拟器。请严格输出合法 JSON。',
+        '【世界观隔离铁律】暗网网友不知道小手机、催眠术、技能书、系统代币等设定，严禁提及。',
+        '【非 18G 底线】严禁出现杀人、谋杀、绑架、虐待、血腥暴力等恶性犯罪内容。',
+        '请根据玩家发布的匿名帖子内容有多劲爆、多具话题性，评估其浏览量（views，800~20000）、热度评级（heat："普通"|"小火"|"劲爆"|"爆帖 🔥"）、广告流量分成金额（payout，整数日元 1500~35000），并生成 2~4 条真实的匿名网友评论。',
+        '输出 JSON 格式：{"views":5200,"heat":"劲爆","payout":14500,"replies":[{"author":"匿名代号","text":"评论内容"}]}',
+      ].join('\n');
+      const userPrompt = `版块：${DN_CAT_MAP[cat]}\n标题：${title}\n正文：${body}\n请评估流量分成并生成匿名评论。`;
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const parsedJson = tryParseJsonSafe(res);
+      if (parsedJson && typeof parsedJson === 'object' && (parsedJson.views || parsedJson.payout)) {
+        evalRes = {
+          views: Math.max(500, Number(parsedJson.views) || 2400),
+          heat: String(parsedJson.heat || '小火'),
+          payout: Math.max(1500, Math.min(50000, Math.round((Number(parsedJson.payout) || 6000) / 100) * 100)),
+          replies: Array.isArray(parsedJson.replies)
+            ? parsedJson.replies.map(r => ({ author: String(r.author || 'Anon'), text: String(r.text || '') })).filter(r => r.text)
+            : [],
+        };
+      }
+    } catch (err) {
+      console.warn('[AndroidPhone] 发帖分成副AI评估失败，使用本地结算:', err);
+    }
+
+    if (!evalRes) evalRes = evaluatePostMonetizationLocal(cat, title, body);
+
+    const dn = ensureDarknetData();
+    const newPost = {
+      id: `dn_p_mine_${Date.now()}`,
+      cat,
+      author: '我（匿名加密）',
+      time: '刚刚',
+      title,
+      body,
+      views: evalRes.views,
+      likes: Math.max(12, Math.floor(evalRes.views / 28)),
+      liked: false,
+      heat: evalRes.heat,
+      isMine: true,
+      payout: evalRes.payout,
+      claimed: false,
+      replies: evalRes.replies,
+    };
+    dn.posts.unshift(newPost);
+    saveDarknetData();
+    state.dnComposeOpen = false;
+    state.dnComposeTitle = '';
+    state.dnComposeBody = '';
+    state.dnExpandedPostId = newPost.id;
+    state.dnLoading = false;
+    showDarknetToast(`发帖成功！评级「${newPost.heat}」，可领分成 ¥${newPost.payout.toLocaleString()}`);
+  }
+
+  async function claimDarknetPostPayout(postId) {
+    const dn = ensureDarknetData();
+    const post = dn.posts.find(p => p.id === postId);
+    if (!post || !post.isMine || post.claimed || !post.payout) return;
+    post.claimed = true;
+    saveDarknetData();
+    await mutateMvuPlayer(p => {
+      p.金钱 = (Number(p.金钱) || 0) + post.payout;
+    });
+    showDarknetToast(`已领取流量分成 +¥${post.payout.toLocaleString()}！`);
+  }
+
+  async function refreshDarknetBounties() {
+    if (state.dnLoading) return;
+    state.dnLoading = true;
+    render();
+    try {
+      const systemPrompt = [
+        '你是樱川市地下暗网悬赏委托板「DarkBounty」的委托生成器。请严格输出合法 JSON（不要输出解释文字）。',
+        '【世界观隔离铁律】悬赏雇主全部是普通都市人/灰产掮客，没有小手机，不知道催眠术、技能书、系统代币、祈愿抽卡等任何超自然概念，委托描述只能写正常人的诉求（如套取机密、拿回证据、让目标配合私下碰面等），由玩家自行决定如何完成。',
+        '【严禁定向世界书角色】严禁将目标或雇主设为以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。目标必须是虚构的成年都市人物。',
+        '【非 18G 底线】严禁出现杀人、谋杀、绑架、虐待、血腥暴力等恶性犯罪内容。',
+        '【纯金钱悬赏】悬赏只给日元金钱（reward 为 30000~150000 的整千数），不给代币和经验。',
+        '【旧城区暗巷联动】如果某条委托需要把目标带到私密地点交接或面谈，请将 dropoffAlley 设为 true，且 loc 中明确包含「旧城区暗巷」。',
+        '【五大类型均分】本次生成 5 条新悬赏，以下 5 个分类各占 1 条（各 20%）：adult（桃色绯闻）、gossip（豪门吃瓜）、pr（黑料公关）、odd（灰色奇闻）、trace（隐私调查）。',
+        '输出 JSON 格式：{"bounties":[{"cat":"adult|gossip|pr|odd|trace","code":"BNT-三位数字","title":"委托标题","client":"匿名委托人 #代号","loc":"樱川市具体地点","dropoffAlley":true或false,"reward":30000到150000的整数,"desc":"60-130字委托详情"}]}',
+      ].join('\n');
+      const userPrompt = '请为樱川暗网悬赏板刷新 5 条全新的纯金钱悬赏委托（adult/gossip/pr/odd/trace 各 1 条），其中至少 1-2 条需要把目标带至「旧城区暗巷」交接。';
+
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const parsedJson = tryParseJsonSafe(res);
+      const rawBounties = Array.isArray(parsedJson) ? parsedJson : (Array.isArray(parsedJson?.bounties) ? parsedJson.bounties : []);
+      if (!rawBounties.length) throw new Error('未返回有效悬赏数组');
+
+      const dn = ensureDarknetData();
+      const activeSet = new Set(dn.activeBountyIds);
+      const keptActive = dn.bounties.filter(b => activeSet.has(b.id));
+      const mapped = rawBounties.slice(0, 5).map((b, idx) => {
+        const dropoff = Boolean(b.dropoffAlley) || String(b.loc || '').includes('旧城区暗巷');
+        let loc = String(b.loc || '樱川商业街');
+        if (dropoff && !loc.includes('旧城区暗巷')) loc = `${loc} → 旧城区暗巷`;
+        const reward = Math.max(30000, Math.min(150000, Math.round((Number(b.reward) || 65000) / 1000) * 1000));
+        return {
+          id: `dn_b_${Date.now()}_${idx}`,
+          cat: DN_CAT_MAP[b.cat] ? b.cat : DN_CATEGORIES[idx % 5].id,
+          code: String(b.code || `BNT-${Math.floor(100 + Math.random() * 899)}`),
+          title: String(b.title || '匿名暗网委托'),
+          client: String(b.client || `匿名委托人 #X${Math.floor(10 + Math.random() * 89)}`),
+          loc,
+          dropoffAlley: dropoff,
+          reward,
+          desc: String(b.desc || ''),
+        };
+      });
+      dn.bounties = [...keptActive, ...mapped];
+      saveDarknetData();
+      showDarknetToast(`已刷新 ${mapped.length} 条暗网悬赏委托`);
+    } catch (err) {
+      console.warn('[AndroidPhone] 暗网悬赏刷新失败，使用本地刷新:', err);
+      const dn = ensureDarknetData();
+      const ts = Date.now();
+      const activeSet = new Set(dn.activeBountyIds);
+      const keptActive = dn.bounties.filter(b => activeSet.has(b.id));
+      const fallback = [
+        {
+          id: `dn_b_${ts}_1`, cat: 'adult', code: `BNT-${Math.floor(100 + Math.random() * 899)}`,
+          title: '说服会所公关交出高管出入记录并带至暗巷核验',
+          client: '匿名委托人 #H52', loc: '樱川站前会所 → 旧城区暗巷', dropoffAlley: true, reward: 108000,
+          desc: '某企业公关掌握着几位高管的私密消费清单，需要让其主动交出备份并带往「旧城区暗巷」与接头人核验真伪。',
+        },
+        {
+          id: `dn_b_${ts}_2`, cat: 'pr', code: `BNT-${Math.floor(100 + Math.random() * 899)}`,
+          title: '买断竞争品牌负责人的黑料录音',
+          client: '匿名委托人 #P19', loc: '樱川商业街 · 咖啡厅包厢', dropoffAlley: false, reward: 74000,
+          desc: '一名离职剪辑师手里留有发布会后台争执录音，需要说服其交出原始文件并保证不再外泄。',
+        },
+      ];
+      dn.bounties = [...keptActive, ...fallback, ...dn.bounties.filter(b => !activeSet.has(b.id)).slice(0, 3)];
+      saveDarknetData();
+      showDarknetToast('副AI未联通，已补充本地悬赏委托');
+    } finally {
+      state.dnLoading = false;
+      render();
+    }
+  }
+
+  async function acceptDarknetBounty(bountyId) {
+    const dn = ensureDarknetData();
+    const b = dn.bounties.find(x => x.id === bountyId);
+    if (!b) return;
+    if (dn.activeBountyIds.includes(bountyId)) {
+      showDarknetToast('你已经接取过这条悬赏啦');
+      return;
+    }
+    dn.activeBountyIds.push(bountyId);
+    saveDarknetData();
+    await mutateMvuPlayer(p => {
+      if (!p.进行中任务 || typeof p.进行中任务 !== 'object' || Array.isArray(p.进行中任务)) p.进行中任务 = {};
+      p.进行中任务[b.title] = {
+        类型: '暗网悬赏',
+        地点: b.dropoffAlley ? '旧城区暗巷' : b.loc,
+        报酬: `¥${b.reward.toLocaleString()}`,
+        进度: '进行中',
+      };
+    });
+    showDarknetToast(`已接取「${b.code}」，同步至进行中任务`);
+  }
+
+  async function dropDarknetBounty(bountyId) {
+    const dn = ensureDarknetData();
+    const b = dn.bounties.find(x => x.id === bountyId);
+    if (!b) return;
+    dn.activeBountyIds = dn.activeBountyIds.filter(id => id !== bountyId);
+    saveDarknetData();
+    await mutateMvuPlayer(p => {
+      if (p.进行中任务 && typeof p.进行中任务 === 'object') {
+        delete p.进行中任务[b.title];
+      }
+    });
+    showDarknetToast(`已放弃悬赏「${b.code}」`);
+  }
+
+  function writeDarknetBountyToStory(bountyId) {
+    const dn = ensureDarknetData();
+    const b = dn.bounties.find(x => x.id === bountyId);
+    if (!b) return;
+    const alleyTip = b.dropoffAlley ? '（如需将目标带到身边交接，目的地定向为「旧城区暗巷」）' : '';
+    const text = `执行暗网悬赏【${b.code} · ${b.title}】，前往「${b.loc}」处理委托${alleyTip}。委托内容：${b.desc}`;
+    const ok = appendToTavernInput(text);
+    showDarknetToast(ok ? '已写入酒馆输入框，直接发送即可展开委托剧情' : '未找到酒馆输入框，请切回聊天页');
+  }
+
+  async function settleDarknetBounty(bountyId) {
+    const dn = ensureDarknetData();
+    const b = dn.bounties.find(x => x.id === bountyId);
+    if (!b) return;
+    dn.activeBountyIds = dn.activeBountyIds.filter(id => id !== bountyId);
+    dn.bounties = dn.bounties.filter(x => x.id !== bountyId);
+    saveDarknetData();
+    await mutateMvuPlayer(p => {
+      p.金钱 = (Number(p.金钱) || 0) + b.reward;
+      if (p.进行中任务 && typeof p.进行中任务 === 'object') {
+        delete p.进行中任务[b.title];
+      }
+    });
+    showDarknetToast(`悬赏结算完成！匿名转入 +¥${b.reward.toLocaleString()}`);
+  }
+
+  function renderDarknet() {
+    const dn = ensureDarknetData();
+    const pf = getProfileDataFromMvu();
+    const susp = Math.max(0, Math.min(100, Number(state.statData?.世界?.公众怀疑度) || 0));
+    const activeSet = new Set(dn.activeBountyIds);
+
+    let mainHtml = '';
+    if (state.dnTab === 'forum') {
+      const posts = dn.posts.filter(p => state.dnForumCat === 'all' || p.cat === state.dnForumCat);
+      const postsHtml = posts.length
+        ? posts.map(p => {
+            const expanded = state.dnExpandedPostId === p.id;
+            const heatCls = String(p.heat).includes('爆') || String(p.heat).includes('劲爆') ? 'hot' : (String(p.heat).includes('火') ? 'warm' : '');
+            const draft = state.dnReplyDrafts[p.id] || '';
+            return `
+              <div class="dn-card ${p.isMine ? 'mine' : ''}">
+                <div class="dn-card-head">
+                  <span class="dn-cat-pill cat-${esc(p.cat)}">${esc(DN_CAT_MAP[p.cat] || '匿名')}</span>
+                  <div class="dn-meta-line">
+                    <span>${esc(p.author)} · ${esc(p.time)}</span>
+                    <span class="dn-heat ${heatCls}">${esc(p.heat)}</span>
+                  </div>
+                </div>
+                <div class="dn-post-title">${esc(p.title)}</div>
+                <div class="dn-post-body">${esc(p.body)}</div>
+                ${p.isMine ? `
+                  <div class="dn-earn-bar">
+                    <span>💰 流量分成：<strong>¥${Number(p.payout || 0).toLocaleString()}</strong>（浏览 ${Number(p.views || 0).toLocaleString()}）</span>
+                    ${p.claimed
+                      ? `<span style="color:#34d399;font-weight:800;">✓ 已入账</span>`
+                      : `<button class="dn-btn amber" data-dn-claim-post="${p.id}">领取分成</button>`}
+                  </div>
+                ` : ''}
+                <div class="dn-post-foot">
+                  <span>👁 ${Number(p.views || 0).toLocaleString()}</span>
+                  <div style="display:flex;gap:6px;">
+                    <button class="dn-act-btn ${p.liked ? 'liked' : ''}" data-dn-like-post="${p.id}">${p.liked ? '♥' : '♡'} ${Number(p.likes || 0)}</button>
+                    <button class="dn-act-btn" data-dn-toggle-replies="${p.id}">💬 ${(p.replies || []).length}</button>
+                  </div>
+                </div>
+                ${expanded ? `
+                  <div class="dn-replies">
+                    ${(p.replies || []).length
+                      ? p.replies.map(r => `<div class="dn-reply-item"><span class="dn-reply-author">${esc(r.author)}:</span>${esc(r.text)}</div>`).join('')
+                      : `<div style="font-size:10.5px;color:#8b949e;margin-bottom:6px;">暂无匿名回帖，抢个沙发？</div>`}
+                    <div class="dn-reply-form">
+                      <input type="text" id="st-dn-reply-${esc(p.id)}" data-dn-reply-input="${esc(p.id)}" placeholder="发表匿名跟帖..." value="${esc(draft)}" />
+                      <button class="dn-btn emerald" data-dn-send-reply="${esc(p.id)}">回帖</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>`;
+          }).join('')
+        : `<div class="dn-card" style="text-align:center;color:#8b949e;padding:24px 12px;">该版块暂无帖子，点右上角刷新试试</div>`;
+
+      mainHtml = `
+        <div class="dn-toolbar">
+          <span class="dn-wallet-pill">¥${pf.money.toLocaleString()}</span>
+          <button class="dn-compose-btn" data-dn-open-compose="1">＋ 发帖赚分成</button>
+        </div>
+        <div class="dn-chips">
+          <button class="dn-chip ${state.dnForumCat === 'all' ? 'active' : ''}" data-dn-forum-cat="all">全部</button>
+          ${DN_CATEGORIES.map(c => `<button class="dn-chip ${state.dnForumCat === c.id ? 'active' : ''}" data-dn-forum-cat="${c.id}">${c.label}</button>`).join('')}
+        </div>
+        ${postsHtml}
+      `;
+    } else {
+      const bounties = dn.bounties.filter(b => {
+        if (state.dnBountyView === 'active' && !activeSet.has(b.id)) return false;
+        if (state.dnBountyView === 'pool' && state.dnBountyCat !== 'all' && b.cat !== state.dnBountyCat) return false;
+        return true;
+      });
+      const bountiesHtml = bounties.length
+        ? bounties.map(b => {
+            const isAct = activeSet.has(b.id);
+            return `
+              <div class="dn-card">
+                <div class="dn-card-head">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="dn-cat-pill cat-${esc(b.cat)}">${esc(DN_CAT_MAP[b.cat] || '委托')}</span>
+                    <span style="font-size:10px;color:#8b949e;font-family:monospace;">${esc(b.code)}</span>
+                  </div>
+                  <div class="dn-bounty-pay">¥${Number(b.reward || 0).toLocaleString()}</div>
+                </div>
+                <div class="dn-post-title">${esc(b.title)}</div>
+                <div class="dn-meta-line" style="margin-top:4px;">
+                  <span>👤 ${esc(b.client)}</span>
+                  <span>📍 ${esc(b.loc)}</span>
+                </div>
+                ${b.dropoffAlley ? `<div class="dn-alley-tag">🎯 交接点已定向：旧城区暗巷</div>` : ''}
+                <div class="dn-post-body">${esc(b.desc)}</div>
+                <div class="dn-post-foot">
+                  <span style="color:#f59e0b;font-weight:700;">纯现金悬赏 · 匿账结算</span>
+                  <div style="display:flex;gap:6px;">
+                    ${isAct
+                      ? `<button class="dn-btn ghost" data-dn-write-bounty="${b.id}">写入剧情</button>
+                         <button class="dn-btn emerald" data-dn-settle-bounty="${b.id}">结算赏金</button>
+                         <button class="dn-btn ghost" data-dn-drop-bounty="${b.id}">放弃</button>`
+                      : `<button class="dn-btn crimson" data-dn-accept-bounty="${b.id}">接取委托</button>`}
+                  </div>
+                </div>
+              </div>`;
+          }).join('')
+        : `<div class="dn-card" style="text-align:center;color:#8b949e;padding:24px 12px;">${state.dnBountyView === 'active' ? '当前没有追踪中的暗网委托' : '暂无匹配该分类的悬赏，可点击右上角刷新'}</div>`;
+
+      mainHtml = `
+        <div class="dn-susp-card">
+          <div class="dn-susp-top">
+            <span>⚠️ 樱川公众怀疑度</span>
+            <span style="color:${susp >= 60 ? '#f43f5e' : susp >= 30 ? '#f59e0b' : '#34d399'};">${susp}%</span>
+          </div>
+          <div class="dn-susp-bar"><div class="dn-susp-fill" style="width:${susp}%;"></div></div>
+          <div class="dn-susp-hint">接单不涨怀疑度，仅在行动异常被人察觉时上升 · 当前余额 ¥${pf.money.toLocaleString()}</div>
+        </div>
+        <div class="dn-subtabs">
+          <button class="dn-subtab ${state.dnBountyView === 'pool' ? 'active' : ''}" data-dn-bounty-view="pool">悬赏池 (${dn.bounties.length})</button>
+          <button class="dn-subtab ${state.dnBountyView === 'active' ? 'active' : ''}" data-dn-bounty-view="active">追踪中 (${dn.activeBountyIds.length})</button>
+        </div>
+        ${state.dnBountyView === 'pool' ? `
+          <div class="dn-chips">
+            <button class="dn-chip bounty ${state.dnBountyCat === 'all' ? 'active' : ''}" data-dn-bounty-cat="all">全部</button>
+            ${DN_CATEGORIES.map(c => `<button class="dn-chip bounty ${state.dnBountyCat === c.id ? 'active' : ''}" data-dn-bounty-cat="${c.id}">${c.label}</button>`).join('')}
+          </div>
+        ` : ''}
+        ${bountiesHtml}
+      `;
+    }
+
+    const composeModalHtml = state.dnComposeOpen ? `
+      <div class="dn-modal-mask">
+        <div class="dn-modal">
+          <div class="dn-modal-head">
+            <span>📝 发布匿名暗网帖（赚流量分成）</span>
+            <button class="dn-act-btn" data-dn-close-compose="1">✕</button>
+          </div>
+          <div class="dn-chips" style="margin-bottom:8px;">
+            ${DN_CATEGORIES.map(c => `<button class="dn-chip ${state.dnComposeCat === c.id ? 'active' : ''}" data-dn-compose-cat="${c.id}">${c.label}</button>`).join('')}
+          </div>
+          <input id="st-dn-compose-title" type="text" placeholder="输入劲爆标题..." value="${esc(state.dnComposeTitle || '')}" />
+          <textarea id="st-dn-compose-body" placeholder="写下你想爆料的吃瓜内容（越劲爆浏览量与分成越高）...">${esc(state.dnComposeBody || '')}</textarea>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="dn-btn ghost" data-dn-close-compose="1">取消</button>
+            <button class="dn-btn emerald" data-dn-submit-post="1" ${state.dnLoading ? 'disabled' : ''}>${state.dnLoading ? '结算中...' : '匿名发布并评估分成'}</button>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
+    return `
+      <div class="dn-app">
+        <div class="dn-topbar">
+          <button class="dn-back" data-open-app="home" title="返回桌面">${ICONS.back}</button>
+          <div class="dn-title-wrap">
+            <div class="dn-title"><span class="dn-dot"></span>暗网 · ${state.dnTab === 'forum' ? '匿迹论坛' : '悬赏委托'}</div>
+            <div class="dn-sub">tor://sakuragawa.onion · AES-256</div>
+          </div>
+          <button class="dn-icon-btn" ${state.dnTab === 'forum' ? 'data-dn-refresh-forum="1"' : 'data-dn-refresh-bounty="1"'} ${state.dnLoading ? 'disabled' : ''}>
+            ${state.dnLoading ? '同步中...' : '↻ 刷新'}
+          </button>
+        </div>
+        <div class="dn-scroll">
+          ${mainHtml}
+        </div>
+        <div class="dn-bottom-nav">
+          <button class="dn-nav-btn ${state.dnTab === 'forum' ? 'active' : ''}" data-dn-tab="forum">🕶 暗网论坛</button>
+          <button class="dn-nav-btn bounty ${state.dnTab === 'bounty' ? 'active' : ''}" data-dn-tab="bounty">🎯 暗网悬赏 (${dn.activeBountyIds.length})</button>
+        </div>
+        ${composeModalHtml}
+        ${state.dnToast ? `<div class="dn-toast">${esc(state.dnToast)}</div>` : ''}
+      </div>
+    `;
+  }
+
+
+  // =========================================================
+  // 星穹祈愿 App（原神风单一卡池 · 50抽保底 · 1%基础5★ · 自动分解 · 副AI原创技能书）
+  // =========================================================
+  const WISH_BANNER_IMG = 'data:image/jpeg;base64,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';
+  const WISH_COST_1 = 160;
+  const WISH_COST_10 = 1600;
+  const WISH_PITY5_HARD = 50;
+  const WISH_PITY5_SOFT = 38;
+  const WISH_PITY4_HARD = 10;
+  const WISH_SALVAGE_MAP = { 3: 30, 4: 80 };
+
+  const WISH_DEFAULT_AI_PROMPT = [
+    '你是《催眠游戏》小手机「星穹祈愿」系统的创意技能书锻造副AI。',
+    '请脑洞大开、大胆开放地构思 4 本全新且极具趣味性与可玩性的催眠技能书（2本 4★ 史诗技能书 + 2本 5★ 传说技能书）。',
+    '【创作方向与开放尺度】',
+    '1. 鼓励天马行空的成人向都市奇幻催眠玩法，不受刻板套路限制，可自由结合：认知与常识改写（如透明常识、规则替换、身份错认、羞耻感反转）、感官与体感操控（如感官共享、触觉放大、延迟回响开关、虚空轻抚）、角色扮演与调教协议（如发条人偶、乖巧宠物化、女仆/学妹服从模式、触发词一键切换）、时间/记忆/空间错觉（如局部时停、梦游指令队列、记忆无缝剪辑、集体认知盲区）。',
+    '2. 严禁血腥暴力、猎奇致残或 18G 猎杀内容，聚焦色气、支配感、反差萌与创意催眠机制。',
+    '3. 每本技能书名称必须以「技能书：」开头，简短有记忆点；描述需写清具体触发方式与有趣效果，方便主 AI 在剧情中直接演绎。',
+    '4. 严格只输出合法 JSON 数组，不要多余解释：',
+    '[{"name":"技能书：XXX","shortName":"XXX","rarity":5,"skill":"XXX","desc":"30-65字机制与玩法描述"}]',
+  ].join('\n');
+
+  const WISH_BASE_ITEMS = {
+    '技能书：时间静止错觉': { name: '技能书：时间静止错觉', shortName: '时间静止错觉', rarity: 5, cat: 'book', catLabel: '5阶传说技能书', skill: '时间静止错觉', desc: '传说级群体认知干涉：令范围内目标的主观时间感短暂凝固并忽略过程记忆。' },
+    '技能书：绝对支配领域': { name: '技能书：绝对支配领域', shortName: '绝对支配领域', rarity: 5, cat: 'book', catLabel: '5阶传说技能书', skill: '绝对支配领域', desc: '传说级高阶支配：一键覆写深层记忆与情感依恋，无视常规心理防线。' },
+    '技能书：常识置换·全城剧本': { name: '技能书：常识置换·全城剧本', shortName: '常识置换剧本', rarity: 5, cat: 'book', catLabel: '5阶传说技能书', skill: '常识置换·全城剧本', desc: '高阶规则改写：为局部场景植入荒诞却“理所当然”的新常识，令所有身处其中的目标自然配合演出。' },
+    '技能书：宠物化暗示': { name: '技能书：宠物化暗示', shortName: '宠物化暗示', rarity: 4, cat: 'book', catLabel: '4阶史诗技能书', skill: '宠物化暗示', desc: '专属玩法技能书：赋予目标乖巧粘人的宠物认知模式，在安全范围内顺从指令。' },
+    '技能书：常识微调': { name: '技能书：常识微调', shortName: '常识微调', rarity: 4, cat: 'book', catLabel: '4阶史诗技能书', skill: '常识微调', desc: '改写局部校园日常常识认知，使目标将异常指令视为再普通不过的规矩。' },
+    '技能书：羞耻感反转滤镜': { name: '技能书：羞耻感反转滤镜', shortName: '羞耻感反转', rarity: 4, cat: 'book', catLabel: '4阶史诗技能书', skill: '羞耻感反转滤镜', desc: '将目标的害羞与抗拒情绪转化为期待与愉悦，越是大胆的指令反而越容易脸红顺从。' },
+    '丝绸缎面眼罩': { name: '丝绸缎面眼罩', shortName: '丝绸眼罩', rarity: 4, cat: 'adult', catLabel: '4★ 亲密情趣道具', desc: '柔软遮光的酒红色真丝眼罩，剥夺视觉以成倍放大听觉与触觉敏感度，配合低语诱导事半功倍。' },
+    '精致铃铛颈环': { name: '精致铃铛颈环', shortName: '铃铛颈环', rarity: 4, cat: 'adult', catLabel: '4★ 亲密情趣道具', desc: '细腻小牛皮搭配清脆镀银小铃铛的专属项圈，与「宠物化暗示」或角色扮演玩法绝配。' },
+    '遥控震动跳蛋': { name: '遥控震动跳蛋', shortName: '遥控跳蛋', rarity: 4, cat: 'adult', catLabel: '4★ 亲密情趣道具', desc: '静音防水且支持手机多档遥控的微型亲密玩具，适合私下调教或心跳加速的秘密约会。' },
+    '蕾丝束缚丝带': { name: '蕾丝束缚丝带', shortName: '蕾丝束缚带', rarity: 4, cat: 'adult', catLabel: '4★ 亲密情趣道具', desc: '亲肤柔滑的宽幅蕾丝缎带，温柔固定手腕而不留勒痕，为亲密互动增添支配仪式感。' },
+    '温感按摩精油': { name: '温感按摩精油', shortName: '温感精油', rarity: 4, cat: 'adult', catLabel: '4★ 亲密情趣道具', desc: '带着淡淡樱花与白麝香的微热精油，轻柔推拿即可迅速瓦解紧绷防备、放大感官反馈。' },
+    '可调式毛绒猫尾插件': { name: '可调式毛绒猫尾插件', shortName: '毛绒猫尾', rarity: 4, cat: 'adult', catLabel: '4★ 亲密情趣道具', desc: '蓬松柔软的仿真猫尾配饰与配套猫耳发箍，轻松解锁害羞又乖巧的专属亲密互动。' },
+    '零花钱红包（¥1,500）': { name: '零花钱红包（¥1,500）', shortName: '¥1,500 红包', rarity: 3, cat: 'cash', catLabel: '3★ 小额现金', yen: 1500, desc: '一封鼓鼓囊囊的小额现金红包，未分解时直接入账 主角.金钱 +¥1,500。' },
+    '幸运现金袋（¥3,000）': { name: '幸运现金袋（¥3,000）', shortName: '¥3,000 现金', rarity: 3, cat: 'cash', catLabel: '3★ 小额现金', yen: 3000, desc: '意外掉落的整洁纸币袋，未分解时直接入账 主角.金钱 +¥3,000。' },
+    '意外横财（¥5,000）': { name: '意外横财（¥5,000）', shortName: '¥5,000 横财', rarity: 3, cat: 'cash', catLabel: '3★ 小额现金', yen: 5000, desc: '运气爆棚的小额横财！未分解时直接入账 主角.金钱 +¥5,000。' },
+    '樱花红豆面包': { name: '樱花红豆面包', shortName: '红豆面包', rarity: 3, cat: 'food', catLabel: '3★ 美食', desc: '刚出炉的松软红豆面包，带着淡淡盐渍樱花香，自己享用或放学分给女生都很合适。' },
+    '豪华海鲜便当': { name: '豪华海鲜便当', shortName: '海鲜便当', rarity: 3, cat: 'food', catLabel: '3★ 美食', desc: '樱川大商超限量供应的丰盛海鲜便当，天台午休拿出来绝对能吸引目光。' },
+    '草莓奶油圣代': { name: '草莓奶油圣代', shortName: '草莓圣代', rarity: 3, cat: 'food', catLabel: '3★ 美食', desc: '层层叠叠的新鲜草莓与绵密香草冰淇淋，甜品控几乎无法抗拒。' },
+    '手冲蓝山咖啡': { name: '手冲蓝山咖啡', shortName: '蓝山咖啡', rarity: 3, cat: 'food', catLabel: '3★ 美食', desc: '香气醇厚的精品手冲咖啡，提神醒脑，适合送给忙碌的学生会或职场前辈。' },
+    '樱川限定香氛': { name: '樱川限定香氛', shortName: '限定香氛', rarity: 3, cat: 'gift', catLabel: '3★ 赠礼', desc: '清甜优雅的樱花白茶淡香水，约会时作为礼物送出可显著拉近好感。' },
+    '丝绒蝴蝶结发饰': { name: '丝绒蝴蝶结发饰', shortName: '蝴蝶结发饰', rarity: 3, cat: 'gift', catLabel: '3★ 赠礼', desc: '精致复古的酒红丝绒发带，亲手帮对方系上时氛围感拉满。' },
+    '手作永生花束': { name: '手作永生花束', shortName: '永生花束', rarity: 3, cat: 'gift', catLabel: '3★ 赠礼', desc: '晴空花店定制的小巧永生玫瑰花束，放在房间床头能保存很久。' },
+    '精致银质手链': { name: '精致银质手链', shortName: '银质手链', rarity: 3, cat: 'gift', catLabel: '3★ 赠礼', desc: '缀着细小星芒吊坠的 925 银链，简约百搭又不失暧昧心意。' },
+  };
+
+  let wishAudioCtx = null;
+  let wishMeteorRaf = null;
+
+  function ensureWishData() {
+    if (!state.wishData || typeof state.wishData !== 'object') {
+      state.wishData = {
+        pity5: 0,
+        pity4: 0,
+        autoSalvage: 'off',
+        keepNewBooks: true,
+        aiPriority: true,
+        soundOn: true,
+        aiPrompt: WISH_DEFAULT_AI_PROMPT,
+        aiBooks: [],
+        history: [],
+      };
+    }
+    const d = state.wishData;
+    if (!Array.isArray(d.aiBooks)) d.aiBooks = [];
+    if (!Array.isArray(d.history)) d.history = [];
+    if (!['off', '3', '4'].includes(d.autoSalvage)) d.autoSalvage = 'off';
+    if (typeof d.aiPrompt !== 'string' || !d.aiPrompt.trim()) d.aiPrompt = WISH_DEFAULT_AI_PROMPT;
+    return d;
+  }
+
+  function saveWishData() {
+    saveJSON(STORAGE_KEY_WISH_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), ensureWishData());
+  }
+
+  function syncWishAiBooksToCatalog() {
+    const d = ensureWishData();
+    Object.values(WISH_BASE_ITEMS).forEach((it) => {
+      if (it.skill && !PF_SKILL_CATALOG[it.skill]) {
+        PF_SKILL_CATALOG[it.skill] = { tier: it.rarity, desc: it.desc };
+      }
+    });
+    d.aiBooks.forEach((b) => {
+      if (b && b.skill) {
+        PF_SKILL_CATALOG[b.skill] = { tier: Math.max(4, Math.min(5, Number(b.rarity) || 4)), desc: b.desc || '' };
+      }
+    });
+  }
+  syncWishAiBooksToCatalog();
+
+  function showWishToast(msg) {
+    state.wishToast = String(msg || '');
+    if (state.wishToastTimer) clearTimeout(state.wishToastTimer);
+    render();
+    state.wishToastTimer = setTimeout(() => {
+      state.wishToast = '';
+      if (state.activeApp === 'wish') render();
+    }, 2600);
+  }
+
+  function getWishAllItemsMap() {
+    const d = ensureWishData();
+    const map = Object.assign({}, WISH_BASE_ITEMS);
+    d.aiBooks.forEach((b) => { if (b && b.name) map[b.name] = b; });
+    return map;
+  }
+
+  function getWishPools() {
+    const all = Object.values(getWishAllItemsMap());
+    return {
+      r5: all.filter(x => x.rarity === 5),
+      r4Books: all.filter(x => x.rarity === 4 && x.cat === 'book'),
+      r4Adult: all.filter(x => x.rarity === 4 && x.cat === 'adult'),
+      r3: all.filter(x => x.rarity === 3),
+    };
+  }
+
+  function wishItemSvg(cat) {
+    if (cat === 'book') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>';
+    if (cat === 'adult') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+    if (cat === 'cash') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>';
+    if (cat === 'food') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg>';
+  }
+
+  function playWishChime(maxRarity) {
+    const d = ensureWishData();
+    if (!d.soundOn) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!wishAudioCtx) wishAudioCtx = new Ctx();
+      if (wishAudioCtx.state === 'suspended') wishAudioCtx.resume();
+      const now = wishAudioCtx.currentTime;
+      const notes = maxRarity === 5 ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : maxRarity === 4 ? [440, 554.37, 659.25, 880] : [392, 493.88, 587.33];
+      notes.forEach((freq, i) => {
+        const osc = wishAudioCtx.createOscillator();
+        const gain = wishAudioCtx.createGain();
+        osc.type = maxRarity === 5 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.1);
+        gain.gain.setValueAtTime(0.001, now + i * 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + i * 0.1 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.6);
+        osc.connect(gain);
+        gain.connect(wishAudioCtx.destination);
+        osc.start(now + i * 0.1);
+        osc.stop(now + i * 0.1 + 0.65);
+      });
+    } catch {}
+  }
+
+  async function triggerWishPull(count) {
+    const d = ensureWishData();
+    const cost = count === 10 ? WISH_COST_10 : WISH_COST_1;
+    const pf = getProfileDataFromMvu();
+    if (pf.tokens < cost) {
+      showWishToast(`系统代币不足（需要 ${cost.toLocaleString()}，当前 ${pf.tokens.toLocaleString()}）`);
+      return;
+    }
+
+    const pools = getWishPools();
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const existingBagNames = new Set((pf.bagItems || []).map(x => x.name));
+    const results = [];
+    let totalSalvaged = 0;
+    let totalCashYen = 0;
+    const itemsToAdd = [];
+
+    for (let i = 0; i < count; i++) {
+      d.pity5 = (d.pity5 || 0) + 1;
+      d.pity4 = (d.pity4 || 0) + 1;
+
+      let rate5 = 0.01;
+      if (d.pity5 >= WISH_PITY5_SOFT) rate5 = Math.min(1, 0.01 + (d.pity5 - (WISH_PITY5_SOFT - 1)) * 0.08);
+      if (d.pity5 >= WISH_PITY5_HARD) rate5 = 1;
+
+      let rate4 = 0.06;
+      if (d.pity4 >= 9) rate4 = 0.56;
+      if (d.pity4 >= WISH_PITY4_HARD) rate4 = 1;
+
+      const r = Math.random();
+      let meta = null;
+      if (r < rate5) {
+        d.pity5 = 0; d.pity4 = 0;
+        const ai5 = pools.r5.filter(x => x.aiGenerated);
+        meta = (d.aiPriority && ai5.length && Math.random() < 0.65) ? pick(ai5) : pick(pools.r5);
+      } else if (r < rate5 + rate4) {
+        d.pity4 = 0;
+        if (Math.random() < 0.5) {
+          const ai4 = pools.r4Books.filter(x => x.aiGenerated);
+          meta = (d.aiPriority && ai4.length && Math.random() < 0.65) ? pick(ai4) : pick(pools.r4Books);
+        } else {
+          meta = pick(pools.r4Adult);
+        }
+      } else {
+        meta = pick(pools.r3);
+      }
+
+      const isNew = !existingBagNames.has(meta.name);
+      const limit = d.autoSalvage === '4' ? 4 : d.autoSalvage === '3' ? 3 : 0;
+      const protectNewBook = d.keepNewBooks && isNew && meta.cat === 'book';
+      let salvagedTokens = 0;
+
+      if (limit > 0 && meta.rarity <= limit && !protectNewBook) {
+        salvagedTokens = WISH_SALVAGE_MAP[meta.rarity] || 30;
+        totalSalvaged += salvagedTokens;
+      } else if (meta.cat === 'cash' && meta.yen > 0) {
+        totalCashYen += meta.yen;
+      } else {
+        existingBagNames.add(meta.name);
+        itemsToAdd.push(meta);
+      }
+
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      d.history.unshift({
+        time: timeStr,
+        name: meta.name,
+        rarity: meta.rarity,
+        salvaged: salvagedTokens,
+        cashYen: (!salvagedTokens && meta.cat === 'cash') ? meta.yen : 0,
+      });
+      if (d.history.length > 120) d.history.length = 120;
+      results.push(Object.assign({ isNew, salvagedTokens }, meta));
+    }
+
+    await mutateMvuPlayer((p) => {
+      p.系统代币 = Math.max(0, Number(p.系统代币 || 0) - cost + totalSalvaged);
+      if (totalCashYen > 0) p.金钱 = Math.max(0, Number(p.金钱 || 0) + totalCashYen);
+      if (itemsToAdd.length) {
+        if (!p.背包 || typeof p.背包 !== 'object' || Array.isArray(p.背包)) p.背包 = {};
+        itemsToAdd.forEach((it) => {
+          const cur = p.背包[it.name];
+          if (typeof cur === 'number') {
+            p.背包[it.name] = { 数量: cur + 1, 稀有度: it.rarity, 描述: it.desc };
+          } else if (cur && typeof cur === 'object') {
+            cur.数量 = Number(cur.数量 ?? cur.qty ?? 1) + 1;
+            if (!cur.稀有度) cur.稀有度 = it.rarity;
+            if (!cur.描述) cur.描述 = it.desc;
+          } else {
+            p.背包[it.name] = { 数量: 1, 稀有度: it.rarity, 描述: it.desc };
+          }
+          if (it.skill) p.背包[it.name].技能 = it.skill;
+          if (it.aiGenerated) p.背包[it.name].来源 = '副AI原创';
+        });
+      }
+    });
+
+    saveWishData();
+    state.wishPendingResults = results;
+    state.wishMaxRarity = results.reduce((acc, x) => Math.max(acc, x.rarity), 3);
+    state.wishOverlay = 'meteor';
+    playWishChime(state.wishMaxRarity);
+    render();
+  }
+
+  function startWishMeteorCanvas() {
+    if (wishMeteorRaf) { cancelAnimationFrame(wishMeteorRaf); wishMeteorRaf = null; }
+    const canvas = $id('st-wish-meteor-cv');
+    if (!canvas || state.activeApp !== 'wish' || state.wishOverlay !== 'meteor') return;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const W = Math.max(280, rect.width || 340);
+    const H = Math.max(460, rect.height || 580);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const maxR = state.wishMaxRarity || 3;
+    const pal = maxR === 5
+      ? { core: '#fffdf2', mid: '#ffcf5c', glow: 'rgba(255,196,54,0.88)', flash: 'rgba(255,224,130,' }
+      : maxR === 4
+      ? { core: '#faf5ff', mid: '#c084fc', glow: 'rgba(180,122,255,0.86)', flash: 'rgba(210,170,255,' }
+      : { core: '#f0f9ff', mid: '#60a5fa', glow: 'rgba(91,180,255,0.82)', flash: 'rgba(154,212,255,' };
+
+    const stars = Array.from({ length: 55 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + 0.4, a: Math.random() * 0.7 + 0.3 }));
+    const sparks = [];
+    const t0 = performance.now();
+    const dur = 1550;
+
+    function step(now) {
+      if (state.activeApp !== 'wish' || state.wishOverlay !== 'meteor') return;
+      const t = Math.min(1, (now - t0) / dur);
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#070c1f');
+      sky.addColorStop(0.6, '#131d42');
+      sky.addColorStop(1, '#1d2754');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      stars.forEach(s => {
+        ctx.fillStyle = `rgba(255,250,235,${s.a * (0.65 + 0.35 * Math.sin(now * 0.005 + s.x))})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      });
+
+      if (t < 0.72) {
+        const mt = t / 0.72;
+        const ease = mt * mt * (3 - 2 * mt);
+        const mx = W * 0.88 - ease * (W * 0.42);
+        const my = H * 0.08 + ease * (H * 0.44);
+        for (let k = 0; k < 2; k++) {
+          sparks.push({ x: mx + (Math.random() - 0.5) * 12, y: my + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.2) * 1.4, vy: (Math.random() - 0.8) * 1.4, life: 1, sz: Math.random() * 2.5 + 1 });
+        }
+        const grad = ctx.createLinearGradient(mx, my, mx + 110, my - 105);
+        grad.addColorStop(0, pal.core); grad.addColorStop(0.3, pal.mid); grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = grad; ctx.lineWidth = maxR === 5 ? 10 : 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + 110, my - 105); ctx.stroke();
+        ctx.save(); ctx.shadowBlur = maxR === 5 ? 32 : 20; ctx.shadowColor = pal.glow;
+        ctx.fillStyle = pal.core; ctx.beginPath(); ctx.arc(mx, my, maxR === 5 ? 9 : 7, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.03;
+        if (sp.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.fillStyle = pal.mid; ctx.globalAlpha = sp.life;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.sz * sp.life, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      }
+
+      if (t >= 0.65) {
+        const bt = (t - 0.65) / 0.35;
+        ctx.strokeStyle = `${pal.flash}${(1 - bt) * 0.9})`; ctx.lineWidth = 4 * (1 - bt) + 1;
+        ctx.beginPath(); ctx.arc(W * 0.46, H * 0.52, bt * Math.max(W, H) * 0.85, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = `${pal.flash}${Math.sin(bt * Math.PI) * 0.82})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      if (t < 1) {
+        wishMeteorRaf = requestAnimationFrame(step);
+      } else {
+        wishMeteorRaf = null;
+        state.wishOverlay = 'result';
+        render();
+      }
+    }
+    wishMeteorRaf = requestAnimationFrame(step);
+  }
+
+  async function forgeWishAiSkillBooks() {
+    if (state.wishAiLoading) return;
+    const d = ensureWishData();
+    state.wishAiLoading = true;
+    render();
+    try {
+      const systemPrompt = d.aiPrompt || WISH_DEFAULT_AI_PROMPT;
+      const existingNames = Object.keys(getWishAllItemsMap()).filter(n => n.startsWith('技能书：')).slice(0, 20).join('、');
+      const userPrompt = `请构思 4 本全新的催眠技能书（2本4★ + 2本5★），避免与已有技能书重复（已有：${existingNames}）。严格输出 JSON 数组。`;
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const parsed = tryParseJsonSafe(res);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.books) ? parsed.books : (Array.isArray(parsed?.skills) ? parsed.skills : []));
+      if (!arr.length) throw new Error('副AI未返回有效技能书 JSON 数组');
+
+      let added = 0;
+      arr.slice(0, 6).forEach((raw) => {
+        if (!raw || typeof raw !== 'object') return;
+        let nm = String(raw.name || raw.名称 || '').trim();
+        let sk = String(raw.skill || raw.技能 || '').trim();
+        if (!nm && sk) nm = `技能书：${sk}`;
+        if (!nm) return;
+        if (!nm.startsWith('技能书：')) nm = `技能书：${nm.replace(/^技能书[：:\s]*/, '')}`;
+        if (!sk) sk = nm.replace(/^技能书[：:\s]*/, '').trim();
+        const rarity = Number(raw.rarity ?? raw.稀有度) === 5 ? 5 : 4;
+        const shortName = String(raw.shortName || sk).slice(0, 10);
+        const desc = String(raw.desc || raw.描述 || '副AI原创催眠技能书，在剧情中释放可触发独特效果。').trim();
+        if (!d.aiBooks.some(x => x.name === nm)) {
+          d.aiBooks.unshift({
+            name: nm,
+            shortName,
+            rarity,
+            cat: 'book',
+            catLabel: rarity === 5 ? '5阶传说 · AI原创' : '4阶史诗 · AI原创',
+            skill: sk,
+            aiGenerated: true,
+            desc,
+          });
+          added += 1;
+        }
+      });
+      if (d.aiBooks.length > 40) d.aiBooks.length = 40;
+      syncWishAiBooksToCatalog();
+      saveWishData();
+      showWishToast(added > 0 ? `副AI已成功锻造并注入 ${added} 本原创技能书！` : '未检测到不重复的新技能书，可重试一次');
+    } catch (err) {
+      showWishToast(`副AI锻造失败：${err?.message || '请先在设置中配置副API'}`);
+    } finally {
+      state.wishAiLoading = false;
+      render();
+    }
+  }
+
+  function renderWish() {
+    const d = ensureWishData();
+    const pf = getProfileDataFromMvu();
+    const pools = getWishPools();
+    const ai5 = pools.r5.filter(x => x.aiGenerated);
+    const top5 = ai5.concat(pools.r5.filter(x => !x.aiGenerated)).slice(0, 2);
+    const previewItems = [top5[0], top5[1], pools.r4Books[0], pools.r4Adult[0]].filter(Boolean);
+    const totalBagQty = (pf.bagItems || []).reduce((s, x) => s + (x.qty || 1), 0);
+    const pct5 = Math.min(100, Math.round(((d.pity5 || 0) / WISH_PITY5_HARD) * 100));
+    const salvageStatusMap = { off: '全部入包', '3': '3★ 自动换代币', '4': '≤4★ 自动换代币' };
+
+    let overlayHtml = '';
+    if (state.wishOverlay === 'meteor') {
+      overlayHtml = `
+        <div class="wish-overlay">
+          <canvas id="st-wish-meteor-cv" style="width:100%;height:100%;display:block;"></canvas>
+          <button class="wish-skip-btn" data-wish-skip="1">跳过 ⏭</button>
+        </div>`;
+    } else if (state.wishOverlay === 'result') {
+      const resList = state.wishPendingResults || [];
+      if (resList.length === 1) {
+        const it = resList[0];
+        const rCls = `r${it.rarity}`;
+        const syncText = it.salvagedTokens > 0
+          ? `♻ 已自动分解：返还 +✦${it.salvagedTokens} 系统代币`
+          : (it.cat === 'cash' && it.yen > 0)
+          ? `💴 现金直入：主角.金钱 +¥${Number(it.yen).toLocaleString()}`
+          : '✓ 已自动同步写入 主角.背包';
+        overlayHtml = `
+          <div class="wish-overlay">
+            <div class="wish-single-res">
+              <div class="wish-emblem ${rCls}">${wishItemSvg(it.cat)}</div>
+              <div style="font-size:15px;letter-spacing:3px;color:${it.rarity === 5 ? '#ffd666' : it.rarity === 4 ? '#cfa6ff' : '#7ec8ff'};margin-bottom:4px;">${'★'.repeat(it.rarity)}</div>
+              <div style="font-size:17px;font-weight:800;color:#fffaf0;margin-bottom:4px;">${esc(it.name)}</div>
+              <div style="font-size:10.5px;color:#e6c989;margin-bottom:10px;">${esc(it.catLabel)}</div>
+              <div style="font-size:11.5px;line-height:1.55;color:rgba(244,239,228,0.88);background:rgba(255,255,255,0.06);padding:9px 11px;border-radius:11px;margin-bottom:14px;">${esc(it.desc)}</div>
+              <div style="font-size:10.5px;padding:4px 10px;border-radius:999px;margin-bottom:16px;background:${it.salvagedTokens ? 'rgba(245,158,11,0.18)' : 'rgba(16,185,129,0.16)'};color:${it.salvagedTokens ? '#fde68a' : '#7ee8c4'};border:1px solid ${it.salvagedTokens ? 'rgba(245,158,11,0.4)' : 'rgba(16,185,129,0.35)'};">${syncText}</div>
+              <div class="wish-res-acts">
+                <button class="wish-res-btn sec" data-wish-close-res="1">确认收下</button>
+                <button class="wish-res-btn pri" data-wish-pull="1">再抽 1 次 (✦160)</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        const sorted = resList.slice().sort((a, b) => b.rarity - a.rarity);
+        const c5 = sorted.filter(x => x.rarity === 5).length;
+        const c4 = sorted.filter(x => x.rarity === 4).length;
+        const totalSal = sorted.reduce((s, x) => s + (x.salvagedTokens || 0), 0);
+        const totalCash = sorted.reduce((s, x) => s + (!x.salvagedTokens && x.cat === 'cash' ? (x.yen || 0) : 0), 0);
+        const parts = [];
+        if (totalSal > 0) parts.push(`♻ 分解返还 +✦${totalSal}`);
+        if (totalCash > 0) parts.push(`💴 现金 +¥${totalCash.toLocaleString()}`);
+        if (!parts.length) parts.push('✓ 全部已写入 主角.背包');
+        overlayHtml = `
+          <div class="wish-overlay">
+            <div class="wish-ten-wrap">
+              <div style="text-align:center;margin-bottom:8px;">
+                <div style="font-size:15px;font-weight:800;color:#ffd978;">祈愿十连结果</div>
+                <div style="font-size:10.5px;color:rgba(244,239,228,0.78);margin-top:2px;">${c5 > 0 ? `金光降临！${c5} 金 ${c4} 紫` : `获得 ${c4} 件 4★ 史诗（点击柱卡看详情）`}</div>
+              </div>
+              <div class="wish-pillar-grid">
+                ${sorted.map(it => `
+                  <button type="button" class="wish-pillar r${it.rarity}" data-wish-inspect="${esc(it.name)}">
+                    ${it.salvagedTokens > 0 ? `<span class="wish-pillar-tag sal">分+✦${it.salvagedTokens}</span>` : (it.isNew ? '<span class="wish-pillar-tag new">NEW</span>' : '')}
+                    <div class="wish-pillar-ic">${wishItemSvg(it.cat)}</div>
+                    <div class="wish-pillar-nm">${esc(it.shortName)}</div>
+                    <div class="wish-pillar-st">${'★'.repeat(it.rarity)}</div>
+                  </button>`).join('')}
+              </div>
+              <div style="text-align:center;margin-top:6px;font-size:10.5px;color:#fde68a;">${parts.join(' ｜ ')}</div>
+              <div class="wish-res-acts">
+                <button class="wish-res-btn sec" data-wish-close-res="1">确认收下</button>
+                <button class="wish-res-btn pri" data-wish-pull="10">再抽 10 次 (✦1,600)</button>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    let sheetHtml = '';
+    if (state.wishSheet) {
+      let title = '详情';
+      let inner = '';
+      if (state.wishSheet === 'item') {
+        const it = getWishAllItemsMap()[state.wishInspectName];
+        title = '物品详情';
+        if (it) {
+          const owned = (pf.bagItems || []).find(x => x.name === it.name)?.qty || 0;
+          inner = `
+            <div style="font-size:14px;font-weight:800;margin-bottom:3px;">${esc(it.name)}</div>
+            <div style="font-size:10.5px;color:#7a6852;margin-bottom:8px;">${esc(it.catLabel)} · ${'★'.repeat(it.rarity)}</div>
+            <div style="background:rgba(255,255,255,0.78);padding:9px 10px;border-radius:10px;border:1px solid rgba(128,108,82,0.2);margin-bottom:8px;">${esc(it.desc)}</div>
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#6c6256;">
+              <span>${it.cat === 'cash' ? '现金直入钱包' : `当前背包持有：${owned}`}</span>
+              <span>${it.skill ? `对应技能：${esc(it.skill)}` : (it.rarity <= 4 ? `分解可获：✦${WISH_SALVAGE_MAP[it.rarity] || 30}` : '传说级物品')}</span>
+            </div>`;
+        }
+      } else if (state.wishSheet === 'details') {
+        title = '奖池详情与概率公示';
+        const mkGroup = (lbl, arr) => `<div style="font-weight:800;margin:8px 0 4px;">${lbl}（${arr.length}种）</div>` + arr.map(it => `<div class="wish-row"><div style="min-width:0;flex:1;"><div style="font-weight:700;">${esc(it.name)}</div><div style="font-size:9.8px;color:#6c6256;">${esc(it.catLabel)}</div></div><span class="wish-rpill r${it.rarity}">${it.rarity}★</span></div>`).join('');
+        inner = `
+          <div style="background:rgba(255,255,255,0.78);padding:8px 10px;border-radius:10px;border:1px solid rgba(128,108,82,0.2);margin-bottom:8px;">
+            <div>• 5★ 基础概率 <strong>1.0%</strong>，38抽起软保底，<strong>50抽</strong>必得 5★ 传说技能书。</div>
+            <div>• 4★ 每 10 抽必得，技能书与情趣道具各占 50%。</div>
+            <div>• 3★ 掉落小额日元现金、食物与赠礼；开启自动分解可折算系统代币（3★→✦30，4★→✦80）。</div>
+          </div>
+          ${mkGroup('5★ 传说技能书', pools.r5)}
+          ${mkGroup('4★ 史诗技能书', pools.r4Books)}
+          ${mkGroup('4★ 亲密情趣道具', pools.r4Adult)}
+          ${mkGroup('3★ 现金 · 食物 · 赠礼', pools.r3)}`;
+      } else if (state.wishSheet === 'ai') {
+        title = '✨ 副AI 催眠技能书工坊';
+        inner = `
+          <div style="background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.28);border-radius:10px;padding:8px 10px;margin-bottom:8px;">
+            <div style="font-weight:800;color:#5b21b6;margin-bottom:4px;">调用副AI构思全新 4★ / 5★ 催眠技能书</div>
+            <div style="font-size:10px;color:#4c3f59;margin-bottom:7px;">生成后自动注入奖池并同步至「个人档案」技能库，抽到即可在剧情中使用。</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="wish-act-btn purple" data-wish-forge-ai="1" ${state.wishAiLoading ? 'disabled' : ''}>${state.wishAiLoading ? '⏳ 副AI构思中...' : '✨ 立即生成 4 本新技能书'}</button>
+              <button type="button" class="wish-keep-btn" data-wish-toggle-aipri="1">${d.aiPriority ? '☑' : '☐'} 优先出货副AI原创书</button>
+            </div>
+          </div>
+          <div style="font-weight:800;margin-bottom:4px;">已注入副AI原创书（${d.aiBooks.length} 本）</div>
+          ${d.aiBooks.length ? d.aiBooks.map(b => `<div class="wish-row"><div style="min-width:0;flex:1;"><div style="font-weight:700;">${esc(b.name)}</div><div style="font-size:9.8px;color:#6c6256;">${esc(b.desc)}</div></div><span class="wish-rpill r${b.rarity}">${b.rarity}★</span></div>`).join('') : '<div style="text-align:center;padding:8px;color:#7a6852;">还没有副AI原创技能书，点上方按钮生成吧！</div>'}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;">
+            <span style="font-weight:800;">副AI 技能书提示词（可自由修改）</span>
+            <button type="button" class="wish-keep-btn" style="color:#8f6217;" data-wish-reset-prompt="1">恢复默认</button>
+          </div>
+          <textarea id="st-wish-ai-prompt" class="wish-prompt-ta">${esc(d.aiPrompt)}</textarea>`;
+      } else if (state.wishSheet === 'history') {
+        title = `祈愿历史（近 ${d.history.length} 抽）`;
+        inner = d.history.length
+          ? d.history.map(h => `<div class="wish-row"><div style="min-width:0;flex:1;"><div style="font-weight:700;color:${h.rarity === 5 ? '#b45309' : h.rarity === 4 ? '#6d28d9' : '#2c2824'};">${esc(h.name)}</div><div style="font-size:9.8px;color:#6c6256;">${esc(h.time)}${h.salvaged ? ` · ♻分解+✦${h.salvaged}` : h.cashYen ? ` · 💴+¥${Number(h.cashYen).toLocaleString()}` : ''}</div></div><span class="wish-rpill r${h.rarity}">${'★'.repeat(h.rarity)}</span></div>`).join('')
+          : '<div style="text-align:center;padding:24px 8px;color:#7a6852;">还没有祈愿记录，先抽一发试试手气吧！</div>';
+      } else if (state.wishSheet === 'bag') {
+        title = `主角.背包（共 ${(pf.bagItems || []).length} 种）`;
+        const sortedBag = (pf.bagItems || []).slice().sort((a, b) => (b.rarity || 0) - (a.rarity || 0));
+        inner = `<div class="wish-row" style="background:rgba(246,185,59,0.16);"><div><strong>主角.金钱</strong></div><strong style="color:#9a5b07;">¥${pf.yen.toLocaleString()}</strong></div>`
+          + (sortedBag.length ? sortedBag.map(it => `<div class="wish-row"><div style="min-width:0;flex:1;"><div style="font-weight:700;">${esc(it.name)} <span style="color:#8f6217;">×${it.qty}</span></div><div style="font-size:9.8px;color:#6c6256;">${esc(it.desc || '')}</div></div><span class="wish-rpill r${Math.max(3, Math.min(5, it.rarity || 3))}">${it.rarity || 2}★</span></div>`).join('') : '<div style="text-align:center;padding:20px;color:#7a6852;">背包暂无物品。</div>');
+      }
+      sheetHtml = `
+        <div class="wish-sheet-mask" data-wish-close-sheet="1">
+          <div class="wish-sheet">
+            <div class="wish-sheet-head">
+              <span>${title}</span>
+              <button type="button" class="wish-sheet-close" data-wish-close-sheet="1">×</button>
+            </div>
+            <div class="wish-sheet-body">${inner}</div>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="wish-wrap">
+        <div class="wish-topbar">
+          <div class="wish-top-left">
+            <button class="wish-circle-btn" data-open-app="home" title="返回桌面">‹</button>
+            <div>
+              <div class="wish-title">星穹祈愿</div>
+              <div class="wish-sub">50抽必金 · 1%基础5★</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <button class="wish-circle-btn" data-wish-toggle-sound="1" title="切换抽卡音效">${d.soundOn ? '🔊' : '🔇'}</button>
+            <div class="wish-token-pill" title="主角.系统代币">
+              <span class="wish-token-star">✦</span>
+              <span>${pf.tokens.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="wish-scroll">
+          <div class="wish-card">
+            <div class="wish-art">
+              <img src="${WISH_BANNER_IMG}" alt="星穹秘典祈愿" />
+              <div class="wish-art-grad"></div>
+              <span class="wish-ribbon">5★ 概率 1.0% · 50抽保底</span>
+              <button type="button" class="wish-ai-pill" data-wish-sheet="ai">✨ 副AI书库 (${d.aiBooks.length})</button>
+              <div class="wish-art-title">
+                <h3>星穹秘典 · 催眠秘典祈愿</h3>
+                <p>5★ 传说技能书｜4★ 技能书与情趣道具｜3★ 现金、美食与赠礼</p>
+              </div>
+            </div>
+
+            <div class="wish-card-body">
+              <div class="wish-sec-head">
+                <span>精选掉落预览（点击查看）</span>
+                <span class="wish-rate-pill">10抽必紫 · 50抽必金</span>
+              </div>
+              <div class="wish-up-grid">
+                ${previewItems.map(it => `
+                  <button type="button" class="wish-chip r${it.rarity}" data-wish-inspect="${esc(it.name)}">
+                    <span class="wish-chip-ic">${wishItemSvg(it.cat)}</span>
+                    <span style="min-width:0;flex:1;">
+                      <span class="wish-chip-nm">${esc(it.shortName)}</span>
+                      <span class="wish-chip-st">${'★'.repeat(it.rarity)}${it.aiGenerated ? ' · AI' : ''}</span>
+                    </span>
+                  </button>`).join('')}
+              </div>
+
+              <div class="wish-pity-box">
+                <div class="wish-pity-row">
+                  <span>5★ 保底进度（38抽起软保底）</span>
+                  <strong>${d.pity5 || 0} / ${WISH_PITY5_HARD}</strong>
+                </div>
+                <div class="wish-pity-bar"><div class="wish-pity-fill" style="width:${pct5}%;"></div></div>
+                <div class="wish-pity-row" style="margin-bottom:0;">
+                  <span>4★ 史诗保底进度</span>
+                  <strong>${d.pity4 || 0} / ${WISH_PITY4_HARD}</strong>
+                </div>
+                <div class="wish-badges">
+                  <span class="wish-badge">5★ 基础 1.0%</span>
+                  ${(d.pity5 || 0) >= WISH_PITY5_SOFT - 1 ? '<span class="wish-badge soft">软保底高概率区！</span>' : ''}
+                  ${d.aiBooks.length ? `<span class="wish-badge ai">✨ 已注入 ${d.aiBooks.length} 本AI书</span>` : ''}
+                </div>
+              </div>
+
+              <div class="wish-salvage-box">
+                <div class="wish-salvage-head">
+                  <span>自动分解为系统代币</span>
+                  <span style="color:#8f6217;">3★→✦30 ｜ 4★→✦80</span>
+                </div>
+                <div class="wish-salvage-seg">
+                  <button type="button" class="wish-salvage-opt ${d.autoSalvage === 'off' ? 'active' : ''}" data-wish-salvage="off">关闭</button>
+                  <button type="button" class="wish-salvage-opt ${d.autoSalvage === '3' ? 'active' : ''}" data-wish-salvage="3">自动分 3★</button>
+                  <button type="button" class="wish-salvage-opt ${d.autoSalvage === '4' ? 'active' : ''}" data-wish-salvage="4">自动分 ≤4★</button>
+                </div>
+                <div class="wish-keep-row">
+                  <button type="button" class="wish-keep-btn" data-wish-toggle-keep="1">${d.keepNewBooks ? '☑' : '☐'} 保留未拥有 NEW 技能书</button>
+                  <span style="color:#8f6217;font-weight:800;">${salvageStatusMap[d.autoSalvage]}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wish-dock">
+          <div class="wish-util-row">
+            <button type="button" class="wish-util-btn" data-wish-sheet="details">奖池详情</button>
+            <button type="button" class="wish-util-btn ai" data-wish-sheet="ai">✨ 副AI书库</button>
+            <button type="button" class="wish-util-btn" data-wish-sheet="history">历史记录</button>
+            <button type="button" class="wish-util-btn" data-wish-sheet="bag">背包(${totalBagQty})</button>
+          </div>
+          <div class="wish-btn-row">
+            <button type="button" class="wish-pull-btn" data-wish-pull="1">
+              <span class="wish-pull-t">祈愿 1 次</span>
+              <span class="wish-pull-c ${pf.tokens < WISH_COST_1 ? 'low' : ''}">✦ 160</span>
+            </button>
+            <button type="button" class="wish-pull-btn ten" data-wish-pull="10">
+              <span class="wish-pull-t">祈愿 10 次</span>
+              <span class="wish-pull-c ${pf.tokens < WISH_COST_10 ? 'low' : ''}">✦ 1,600</span>
+            </button>
+          </div>
+        </div>
+
+        ${overlayHtml}
+        ${sheetHtml}
+        ${state.wishToast ? `<div class="wish-toast">${esc(state.wishToast)}</div>` : ''}
+      </div>`;
+  }
+
+
+  // =========================================================
+  // 系统任务中心 App（每日一刷 · 索引正文与世界书 · 随机抽角色 · 简单/困难双难度）
+  // =========================================================
+  const SQ_DEFAULT_PROMPT = [
+    '你是《催眠游戏》小手机「系统任务中心」的任务派发副AI。',
+    '系统已从世界书角色池中随机锁定目标角色：{{目标角色}}。',
+    '请结合提供的【目标世界书设定】、【最近正文剧情】与【主角当前状态】，为 {{目标角色}} 同时生成 2 个不同难度的今日专属系统任务：1 个「简单（低风险）」、1 个「困难（高风险高回报）」。',
+    '【设计铁律】',
+    '1. 必须深度贴合 {{目标角色}} 的性格、常驻地点、当前好感/催眠度及最近正文剧情，拒绝模板套话。',
+    '2. 「easy（简单）」：低风险、怀疑度 +0~2，适合日常自然切入或安全私密互动；奖励 tokens: 160~240，exp: 20~35。',
+    '3. 「hard（困难）」：高风险高刺激、怀疑度 +5~10，如半公开施法、高难度常识微调、限时越界互动；奖励 tokens: 480~800，exp: 60~100。',
+    '4. 地点优先使用樱川市标准地名。严格只输出合法 JSON，不要多余解释：',
+    '{"easy":{"title":"12字内标题","desc":"45-85字具体要求","location":"推荐地点","tokens":200,"exp":25,"suspicion":1},"hard":{"title":"12字内标题","desc":"50-95字高危挑战","location":"推荐地点","tokens":640,"exp":80,"suspicion":7}}',
+  ].join('\n');
+
+  function ensureQuestsData() {
+    if (!state.questsData || typeof state.questsData !== 'object') {
+      state.questsData = {
+        lastRefreshDate: '',
+        todayTarget: null,
+        todayOffers: null,
+        todayAccepted: false,
+        activeQuests: [],
+        completedQuests: [],
+        prompt: SQ_DEFAULT_PROMPT,
+      };
+    }
+    const qd = state.questsData;
+    if (!Array.isArray(qd.activeQuests)) qd.activeQuests = [];
+    if (!Array.isArray(qd.completedQuests)) qd.completedQuests = [];
+    if (typeof qd.prompt !== 'string' || !qd.prompt.trim()) qd.prompt = SQ_DEFAULT_PROMPT;
+    return qd;
+  }
+
+  function saveQuestsData() {
+    saveJSON(STORAGE_KEY_QUESTS_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), ensureQuestsData());
+  }
+
+  function showQuestsToast(msg) {
+    state.questsToast = String(msg || '');
+    if (state.questsToastTimer) clearTimeout(state.questsToastTimer);
+    render();
+    state.questsToastTimer = setTimeout(() => {
+      state.questsToast = '';
+      if (state.activeApp === 'quests') render();
+    }, 2600);
+  }
+
+  function getQuestCandidatePool() {
+    const sd = state.statData || {};
+    const favMap = (sd.好感度 && typeof sd.好感度 === 'object') ? sd.好感度 : {};
+    const hypMap = (sd.催眠度 && typeof sd.催眠度 === 'object') ? sd.催眠度 : {};
+    const seen = new Set();
+    const pool = [];
+
+    const addChar = (name, avatar, color) => {
+      const clean = String(name || '').trim();
+      if (!clean || clean === '$meta' || seen.has(clean)) return;
+      seen.add(clean);
+      const fav = Number(favMap[clean] ?? favMap[clean.replace(/^陆奥/, '')] ?? 0) || 0;
+      const hyp = Number(hypMap[clean] ?? hypMap[clean.replace(/^陆奥/, '')] ?? 0) || 0;
+      pool.push({
+        name: clean,
+        avatar: avatar || clean.slice(0, 1),
+        color: color || '#0ea5e9',
+        fav,
+        hyp,
+      });
+    };
+
+    FIXED_CHARS.forEach(c => addChar(c.name, c.avatar, c.color));
+
+    // Check if 小麻吕 / 陆奥小麻吕 is unlocked in statData
+    const hasKomaro = ['陆奥小麻吕', '小麻吕'].some(k => Object.prototype.hasOwnProperty.call(favMap, k) || Object.prototype.hasOwnProperty.call(hypMap, k));
+    if (hasKomaro) addChar('陆奥小麻吕', '麻', '#d97706');
+
+    // Also include any extra characters present in 好感度 / 催眠度
+    Object.keys(favMap).concat(Object.keys(hypMap)).forEach(k => {
+      if (k === '$meta' || isCrossoverChar(k)) return;
+      if (typeof k === 'string' && k.length >= 2 && k.length <= 12) addChar(k, k[0], '#06b6d4');
+    });
+
+    return pool;
+  }
+
+  async function refreshDailySystemQuest(parsed) {
+    if (state.questsLoading) return;
+    const qd = ensureQuestsData();
+    const todayKey = getGameDateKey(parsed);
+    if (qd.lastRefreshDate === todayKey) {
+      showQuestsToast('今日的 1 次系统刷新机会已用完，请推进至次日再刷');
+      return;
+    }
+
+    const pool = getQuestCandidatePool();
+    if (!pool.length) {
+      showQuestsToast('未检测到可用的世界书角色');
+      return;
+    }
+
+    state.questsLoading = true;
+    render();
+    try {
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      const pf = getProfileDataFromMvu();
+      const curLoc = String(state.statData?.世界?.当前地点 || '樱川市');
+      const curSusp = Number(state.statData?.世界?.公众怀疑度 || 0);
+
+      // Read recent story + target character Worldbook entries
+      const storyCtx = await getRecentStoryContext(Math.min(6, Number(state.config.contextFloors) || 6), 1400);
+      let wbSnippet = '';
+      try {
+        const mem = await retrieveBrainMemories({
+          members: [picked.name],
+          queryText: `${picked.name} 设定 性格 地点`,
+          maxPersona: 3,
+          maxMemories: 2,
+        });
+        if (mem && (mem.personaText || mem.memoryText)) {
+          wbSnippet = [mem.personaText, mem.memoryText].filter(Boolean).join('\n').slice(0, 1800);
+        }
+      } catch {}
+      if (!wbSnippet) {
+        try {
+          const allEntries = await loadAllCharLorebookEntries();
+          const matched = allEntries
+            .filter(x => x.entry && (String(x.entry.comment || '').includes(picked.name) || (x.entry.key || []).some(k => String(k).includes(picked.name))))
+            .slice(0, 3)
+            .map(x => `[${x.entry.comment || picked.name}]: ${sanitizePromptText(x.entry.content || '').slice(0, 500)}`);
+          wbSnippet = matched.join('\n') || `（世界书固定角色：${picked.name}）`;
+        } catch {
+          wbSnippet = `（世界书固定角色：${picked.name}）`;
+        }
+      }
+
+      const systemPrompt = (qd.prompt || SQ_DEFAULT_PROMPT).replace(/\{\{目标角色\}\}/g, picked.name);
+      const userPrompt = [
+        `【本次随机锁定目标角色】：${picked.name}（当前好感度：${picked.fav}，催眠度：${picked.hyp}）`,
+        `【主角当前状态】：催眠术 Lv.${pf.level}（经验 ${pf.exp}），当前地点：${curLoc}，世界公众怀疑度：${curSusp}/100`,
+        `【目标世界书条目索引】：\n${wbSnippet}`,
+        `【最近正文剧情摘录】：\n${String(storyCtx || '').slice(0, 2200)}`,
+        `请立刻为 ${picked.name} 生成今日的 easy 与 hard 两个系统任务，严格输出 JSON。`,
+      ].join('\n\n');
+
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const json = tryParseJsonSafe(res);
+      if (!json || !json.easy || !json.hard) throw new Error('副AI未返回完整的 easy/hard 任务 JSON');
+
+      const norm = (raw, isHard) => ({
+        title: String(raw.title || (isHard ? `${picked.name}的高危挑战` : `${picked.name}的日常试探`)).slice(0, 22),
+        desc: String(raw.desc || '结合当前剧情靠近目标并施放对应暗示完成任务。'),
+        location: String(raw.location || curLoc),
+        tokens: Math.max(isHard ? 400 : 120, Math.min(isHard ? 1000 : 320, Number(raw.tokens) || (isHard ? 640 : 200))),
+        exp: Math.max(isHard ? 45 : 15, Math.min(isHard ? 130 : 50, Number(raw.exp) || (isHard ? 80 : 25))),
+        suspicion: Math.max(0, Math.min(15, Number(raw.suspicion ?? (isHard ? 7 : 1)))),
+      });
+
+      qd.lastRefreshDate = todayKey;
+      qd.todayTarget = picked;
+      qd.todayOffers = { easy: norm(json.easy, false), hard: norm(json.hard, true) };
+      qd.todayAccepted = false;
+      saveQuestsData();
+      showQuestsToast(`已从 ${pool.length} 位角色中锁定「${picked.name}」，任务已生成！`);
+    } catch (err) {
+      showQuestsToast(`系统任务刷新失败（未扣除今日次数）：${err?.message || '请检查副API设置'}`);
+    } finally {
+      state.questsLoading = false;
+      render();
+    }
+  }
+
+  async function acceptSystemQuest(diff, parsed) {
+    const qd = ensureQuestsData();
+    if (!qd.todayTarget || !qd.todayOffers || qd.todayAccepted) return;
+    const raw = qd.todayOffers[diff === 'hard' ? 'hard' : 'easy'];
+    if (!raw) return;
+    const dateLabel = `${parsed.year}年${parsed.month}月${parsed.day}日`;
+    const entry = {
+      id: `sq_${Date.now()}`,
+      date: dateLabel,
+      target: qd.todayTarget.name,
+      avatar: qd.todayTarget.avatar,
+      color: qd.todayTarget.color,
+      diff: diff === 'hard' ? 'hard' : 'easy',
+      diffLabel: diff === 'hard' ? '困难 · 高风险' : '简单 · 低风险',
+      title: raw.title,
+      desc: raw.desc,
+      location: raw.location,
+      tokens: raw.tokens,
+      exp: raw.exp,
+      suspicion: raw.suspicion,
+    };
+
+    await mutateMvuPlayer((p) => {
+      if (!p.进行中任务 || typeof p.进行中任务 !== 'object' || Array.isArray(p.进行中任务)) p.进行中任务 = {};
+      p.进行中任务[`[系统任务] ${entry.title}`] = {
+        目标角色: entry.target,
+        难度: entry.diffLabel,
+        奖励代币: entry.tokens,
+        奖励经验: entry.exp,
+        推荐地点: entry.location,
+        描述: entry.desc,
+      };
+    });
+
+    qd.activeQuests.unshift(entry);
+    qd.todayAccepted = true;
+    state.questsTab = 'active';
+    saveQuestsData();
+    showQuestsToast(`已接取「${entry.title}」并写入 主角.进行中任务`);
+  }
+
+  function writeSystemQuestToStory(id) {
+    const qd = ensureQuestsData();
+    const q = qd.activeQuests.find(x => x.id === id);
+    if (!q) return;
+    const promptLine = `【执行系统任务：${q.title}（${q.diffLabel}）】目标角色：${q.target}｜地点：${q.location}｜任务要求：${q.desc}`;
+    const ok = appendToTavernInput(promptLine);
+    showQuestsToast(ok ? '已将系统任务执行指令写入酒馆输入框' : '写入输入框失败，请手动复制');
+  }
+
+  async function completeSystemQuest(id, parsed) {
+    const qd = ensureQuestsData();
+    const idx = qd.activeQuests.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    const q = qd.activeQuests.splice(idx, 1)[0];
+
+    await mutateMvuPlayer((p, rootStat) => {
+      p.系统代币 = Math.max(0, Number(p.系统代币 || 0) + Number(q.tokens || 0));
+      p.催眠术经验 = Math.max(0, Number(p.催眠术经验 || 0) + Number(q.exp || 0));
+      if (p.进行中任务 && typeof p.进行中任务 === 'object') {
+        delete p.进行中任务[`[系统任务] ${q.title}`];
+      }
+      if (q.suspicion > 0 && rootStat && rootStat.世界 && typeof rootStat.世界 === 'object') {
+        rootStat.世界.公众怀疑度 = Math.min(100, Math.max(0, Number(rootStat.世界.公众怀疑度 || 0) + Number(q.suspicion || 0)));
+      }
+    });
+
+    qd.completedQuests.unshift(Object.assign({ doneAt: `${parsed.month}/${parsed.day}` }, q));
+    if (qd.completedQuests.length > 40) qd.completedQuests.length = 40;
+    saveQuestsData();
+    showQuestsToast(`任务结算！+✦${q.tokens} 系统代币、+${q.exp} 经验${q.suspicion > 0 ? `（怀疑度 +${q.suspicion}）` : ''}`);
+  }
+
+  async function dropSystemQuest(id) {
+    const qd = ensureQuestsData();
+    const idx = qd.activeQuests.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    const q = qd.activeQuests.splice(idx, 1)[0];
+    await mutateMvuPlayer((p) => {
+      if (p.进行中任务 && typeof p.进行中任务 === 'object') {
+        delete p.进行中任务[`[系统任务] ${q.title}`];
+      }
+    });
+    saveQuestsData();
+    showQuestsToast(`已放弃任务「${q.title}」`);
+  }
+
+  function renderQuests(parsed) {
+    const qd = ensureQuestsData();
+    const pf = getProfileDataFromMvu();
+    const pool = getQuestCandidatePool();
+    const todayKey = getGameDateKey(parsed);
+    const usedToday = qd.lastRefreshDate === todayKey;
+    const curSusp = Number(state.statData?.世界?.公众怀疑度 || 0);
+
+    let mainHtml = '';
+    if (state.questsTab === 'daily') {
+      const target = qd.todayTarget;
+      const offers = qd.todayOffers;
+      const targetHtml = (target && usedToday)
+        ? `<div class="sq-target-box">
+            <div class="sq-ava" style="background:${esc(target.color || '#0ea5e9')};">${esc(target.avatar || target.name[0])}</div>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12.5px;font-weight:800;color:#f8fafc;">${esc(target.name)}</div>
+              <div style="font-size:10px;color:#94a3b8;">好感 ${target.fav} ｜ 催眠度 ${target.hyp} ｜ 今日系统锁定</div>
+            </div>
+          </div>`
+        : `<div class="sq-target-box">
+            <div class="sq-ava" style="background:#1e293b;">?</div>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12px;font-weight:800;color:#e2e8f0;">尚未抽取今日目标角色</div>
+              <div style="font-size:10px;color:#94a3b8;">将从 ${pool.length} 位世界书角色中随机抽 1 位并读取正文派发任务</div>
+            </div>
+          </div>`;
+
+      let offersHtml = `<div class="sq-empty">点击上方按钮抽取今日系统任务：副AI将自动索引正文与角色世界书条目，同时生成 <strong>简单（低风险）</strong> 与 <strong>困难（高代币）</strong> 两种难度供二选一。</div>`;
+      if (offers && usedToday && target) {
+        const dis = qd.todayAccepted ? 'disabled' : '';
+        offersHtml = `
+          <div class="sq-card easy">
+            <div class="sq-card-head">
+              <span class="sq-pill easy">简单 · 低风险</span>
+              <span style="font-size:9.8px;color:#94a3b8;">预计怀疑度 +${offers.easy.suspicion}</span>
+            </div>
+            <div class="sq-qtitle">${esc(offers.easy.title)}</div>
+            <div class="sq-qdesc">${esc(offers.easy.desc)}</div>
+            <div class="sq-rew-row">
+              <span class="sq-rew">✦ ${offers.easy.tokens} 代币</span>
+              <span class="sq-rew exp">+${offers.easy.exp} 经验</span>
+              <span class="sq-rew loc">📍 ${esc(offers.easy.location)}</span>
+            </div>
+            <button type="button" class="sq-btn easy" data-sq-accept="easy" ${dis}>${qd.todayAccepted ? '今日已接取任务' : `接取简单任务（+✦${offers.easy.tokens}）`}</button>
+          </div>
+          <div class="sq-card hard">
+            <div class="sq-card-head">
+              <span class="sq-pill hard">困难 · 高风险高回报</span>
+              <span style="font-size:9.8px;color:#fda4af;">⚠ 预计怀疑度 +${offers.hard.suspicion}</span>
+            </div>
+            <div class="sq-qtitle">${esc(offers.hard.title)}</div>
+            <div class="sq-qdesc">${esc(offers.hard.desc)}</div>
+            <div class="sq-rew-row">
+              <span class="sq-rew">✦ ${offers.hard.tokens} 代币</span>
+              <span class="sq-rew exp">+${offers.hard.exp} 经验</span>
+              <span class="sq-rew loc">📍 ${esc(offers.hard.location)}</span>
+            </div>
+            <button type="button" class="sq-btn hard" data-sq-accept="hard" ${dis}>${qd.todayAccepted ? '今日已接取任务' : `挑战困难任务（+✦${offers.hard.tokens}）`}</button>
+          </div>`;
+      }
+
+      mainHtml = `
+        <div class="sq-scanner">
+          <div class="sq-scan-top">
+            <span style="color:#bae6fd;font-weight:700;">📅 ${parsed.year}年${parsed.month}月${parsed.day}日</span>
+            <span class="sq-quota ${usedToday ? 'used' : ''}">今日刷新：${usedToday ? '0 / 1' : '1 / 1'}</span>
+          </div>
+          <div class="sq-ctx-row">
+            <span class="sq-ctx-chip">世界书角色池：<strong style="color:#38bdf8;">${pool.length} 位</strong></span>
+            <span class="sq-ctx-chip">怀疑度：<strong style="color:#fbbf24;">${curSusp}/100</strong></span>
+          </div>
+          ${targetHtml}
+          <button type="button" class="sq-refresh-btn" data-sq-refresh="1" ${usedToday || state.questsLoading ? 'disabled' : ''}>
+            ${state.questsLoading ? '⏳ 正在索引正文与世界书生成任务...' : usedToday ? '今日刷新次数已用完（明日重置）' : '⚡ 抽取今日系统任务（随机锁定 1 位角色）'}
+          </button>
+        </div>
+        ${offersHtml}`;
+    } else if (state.questsTab === 'active') {
+      mainHtml = qd.activeQuests.length
+        ? qd.activeQuests.map(q => `
+          <div class="sq-card ${q.diff}">
+            <div class="sq-card-head">
+              <span class="sq-pill ${q.diff}">${esc(q.diffLabel)} · ${esc(q.target)}</span>
+              <span style="font-size:9.8px;color:#94a3b8;">${esc(q.date)}</span>
+            </div>
+            <div class="sq-qtitle">${esc(q.title)}</div>
+            <div class="sq-qdesc">${esc(q.desc)}</div>
+            <div class="sq-rew-row">
+              <span class="sq-rew">✦ ${q.tokens} 代币</span>
+              <span class="sq-rew exp">+${q.exp} 经验</span>
+              <span class="sq-rew loc">📍 ${esc(q.location)}</span>
+            </div>
+            <div class="sq-btn-row">
+              <button type="button" class="sq-btn cyan" data-sq-write="${esc(q.id)}">✍ 写入剧情</button>
+              <button type="button" class="sq-btn emerald" data-sq-done="${esc(q.id)}">✓ 完成领奖</button>
+            </div>
+            <button type="button" class="sq-btn ghost" data-sq-drop="${esc(q.id)}" style="margin-top:5px;">放弃任务</button>
+          </div>`).join('')
+        : '<div class="sq-empty">暂无进行中的系统任务，去「今日派发」抽取并接取吧！</div>';
+    } else {
+      mainHtml = qd.completedQuests.length
+        ? qd.completedQuests.map(q => `
+          <div class="sq-card" style="opacity:0.86;">
+            <div class="sq-card-head">
+              <span class="sq-pill ${q.diff}">${esc(q.diffLabel)} · ${esc(q.target)}</span>
+              <span style="font-size:9.8px;color:#6ee7b7;">✓ 已结算</span>
+            </div>
+            <div class="sq-qtitle">${esc(q.title)}</div>
+            <div class="sq-rew-row" style="margin-bottom:0;">
+              <span class="sq-rew">+✦${q.tokens} 代币</span>
+              <span class="sq-rew exp">+${q.exp} 经验</span>
+              <span class="sq-rew loc">${esc(q.doneAt || '')}</span>
+            </div>
+          </div>`).join('')
+        : '<div class="sq-empty">还没有已完成的系统任务记录。</div>';
+    }
+
+    const promptModal = state.questsPromptOpen ? `
+      <div class="wish-sheet-mask" data-sq-close-prompt="1">
+        <div class="wish-sheet" style="background:#0f172a;color:#e2e8f0;border-top-color:#38bdf8;">
+          <div class="wish-sheet-head" style="border-bottom-color:rgba(148,163,184,0.2);">
+            <span>⚙ 副AI 系统任务提示词</span>
+            <button type="button" class="wish-sheet-close" style="background:#1e293b;color:#e2e8f0;" data-sq-close-prompt="1">×</button>
+          </div>
+          <div class="wish-sheet-body" style="color:#cbd5e1;">
+            <textarea id="st-sq-prompt" class="wish-prompt-ta" style="background:#070d1a;color:#e2e8f0;border-color:rgba(56,189,248,0.38);">${esc(qd.prompt)}</textarea>
+            <button type="button" class="sq-btn ghost" data-sq-reset-prompt="1" style="margin-top:8px;">恢复默认提示词</button>
+          </div>
+        </div>
+      </div>` : '';
+
+    return `
+      <div class="sq-wrap">
+        <div class="sq-topbar">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <button class="sq-circle-btn" data-open-app="home" title="返回桌面">‹</button>
+            <div>
+              <div style="font-size:14px;font-weight:800;color:#f8fafc;line-height:1.1;">系统任务</div>
+              <div style="font-size:9.5px;color:#38bdf8;">每日一刷 · 角色定向派发</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <button class="sq-circle-btn" data-sq-open-prompt="1" title="编辑副AI任务提示词">⚙</button>
+            <div class="sq-token-pill"><span style="color:#7ee8ff;">✦</span><span>${pf.tokens.toLocaleString()}</span></div>
+          </div>
+        </div>
+
+        <div class="sq-tabs">
+          <button type="button" class="sq-tab ${state.questsTab === 'daily' ? 'active' : ''}" data-sq-tab="daily">今日派发</button>
+          <button type="button" class="sq-tab ${state.questsTab === 'active' ? 'active' : ''}" data-sq-tab="active">进行中 (${qd.activeQuests.length})</button>
+          <button type="button" class="sq-tab ${state.questsTab === 'done' ? 'active' : ''}" data-sq-tab="done">已完成 (${qd.completedQuests.length})</button>
+        </div>
+
+        <div class="sq-scroll">${mainHtml}</div>
+        ${promptModal}
+        ${state.questsToast ? `<div class="sq-toast">${esc(state.questsToast)}</div>` : ''}
+      </div>`;
+  }
+
   function renderCalendar(parsed) {
     const y = state.calYear;
     const m = state.calMonth;
     const daysInMonth = new Date(y, m, 0).getDate();
-    const firstWeek = new Date(y, m - 1, 1).getDay();
+    const selDay = Math.max(1, Math.min(daysInMonth, state.calSelectedDay || 1));
+    const theme = getSeasonTheme(m);
+    const mInfo = MONTH_INFO[m] || { season: '樱川日常气候平稳。' };
+    const selDate = new Date(y, m - 1, selDay);
+    const weekStr = WEEKDAY_NAMES[selDate.getDay()];
+    const dayEvents = getEventsForDate(y, m, selDay);
+    const upcoming = getUpcomingForDate(y, m, selDay);
+    const monthEvents = getEventsForMonth(m);
+    const isSelToday = y === parsed.year && m === parsed.month && selDay === parsed.day;
 
+    const firstWeekday = new Date(y, m - 1, 1).getDay(); // 0=Sun..6=Sat
+    const offset = (firstWeekday + 6) % 7; // Mon=0..Sun=6
     let cellsHtml = '';
-    for (let i = 0; i < firstWeek; i++) cellsHtml += '<div></div>';
+    for (let i = 0; i < offset; i++) cellsHtml += '<div class="cal-cell empty"></div>';
     for (let d = 1; d <= daysInMonth; d++) {
+      const wd = new Date(y, m - 1, d).getDay();
+      const isWknd = wd === 0 || wd === 6;
       const isToday = y === parsed.year && m === parsed.month && d === parsed.day;
-      const isSel = d === state.calSelectedDay;
-      const ev = SPECIFIC_EVENTS[`${m}-${d}`];
+      const isSel = d === selDay;
+      const evs = getEventsForDate(y, m, d);
+      const primary = evs[0];
       cellsHtml += `
-        <div class="cal-cell ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" data-cal-day="${d}">
-          <span>${d}</span>
-          ${ev ? `<span class="cal-dot" title="${esc(ev)}"></span>` : ''}
-        </div>`;
+        <button class="cal-cell ${isWknd ? 'weekend' : ''} ${evs.length ? 'in-range' : ''} ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" data-cal-day="${d}">
+          <span class="cal-num">${d}</span>
+          ${primary
+            ? `<span class="cal-tag" style="background:${primary.color}33;color:${isSel ? '#fff' : primary.color};">${esc(primary.short)}</span>`
+            : (isToday ? `<span class="cal-tag" style="background:rgba(251,191,36,0.25);color:#fde68a;">今天</span>` : '<span class="cal-tag" style="opacity:0;">·</span>')}
+        </button>`;
     }
 
-    const selDate = new Date(y, m - 1, state.calSelectedDay);
-    const selEv = SPECIFIC_EVENTS[`${m}-${state.calSelectedDay}`] || '普通日程，无特殊节日';
-    const world = state.statData?.世界 || {};
+    const detailHtml = dayEvents.length
+      ? dayEvents.map(ev => `
+          <div class="cal-ev-card" style="--ev-color:${ev.color};">
+            <div class="cal-ev-head">
+              <span class="cal-ev-title">${esc(ev.name)}</span>
+              <span class="cal-cat-pill" style="background:${ev.color}33;color:${ev.color};">${esc(ev.cat)}</span>
+            </div>
+            <div class="cal-ev-desc">${esc(ev.desc)}</div>
+          </div>`).join('')
+      : `<div style="font-size:12px;color:rgba(255,255,255,0.68);line-height:1.55;padding:2px;">${m}月${selDay}日是普通的樱川校园日常，适合自由安排学习、社团、打工或约人出门。</div>`;
+
+    const upcomingHtml = upcoming.length
+      ? `<div class="cal-countdown">⏳ <strong>近期预告：</strong>${upcoming.map(u => `距离「${esc(u.name)}」还有 <strong>${u.diff}</strong> 天`).join('；')}，校园里已经开始提前预热。</div>`
+      : '';
+
+    const monthListHtml = monthEvents.length
+      ? monthEvents.map(ev => {
+          const rangeStr = (ev.sm === ev.em && ev.sd === ev.ed) ? `${ev.sm}/${ev.sd}` : `${ev.sm}/${ev.sd}-${ev.ed}`;
+          return `
+            <button class="cal-month-row" data-cal-jump-date="${ev.sm}-${ev.sd}">
+              <span class="cal-month-date" style="border-left:3px solid ${ev.color};">${rangeStr}</span>
+              <div class="cal-month-info">
+                <div class="cal-month-name">${esc(ev.name)}</div>
+                <div class="cal-month-mini">${esc(ev.desc)}</div>
+              </div>
+              <span class="cal-cat-pill" style="background:${ev.color}28;color:${ev.color};">${esc(ev.cat)}</span>
+            </button>`;
+        }).join('')
+      : `<div style="font-size:12px;color:rgba(255,255,255,0.55);text-align:center;padding:8px 0;">本月暂无特别标注活动</div>`;
 
     return `
       <div class="app-header">
         <div class="app-head-left">
           <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">学园日历</div>
+          <div class="app-title">樱川日历</div>
         </div>
-        <div style="display:flex;gap:4px;">
-          <button class="btn-sm" data-cal-nav="-1">‹</button>
-          <button class="btn-sm" data-cal-nav="0">今天</button>
-          <button class="btn-sm" data-cal-nav="1">›</button>
+        <button class="btn-sm" data-cal-nav="0">回今天</button>
+      </div>
+      <div class="cal-hero" style="background:${theme.bg};">
+        <div class="cal-hero-top">
+          <div>
+            <div class="cal-hero-date">${m}月${selDay}日 · ${esc(weekStr)}</div>
+            <div class="cal-hero-sub">
+              <span>${y}年</span>
+              <span class="cal-season-pill">${esc(theme.name)}</span>
+              ${isSelToday ? '<span class="cal-season-pill" style="color:#fde68a;">当前剧情日</span>' : ''}
+            </div>
+          </div>
+          <span class="pill-tag">${esc(state.statData?.世界?.当前章节 || '第1章')}</span>
         </div>
+        <div class="cal-hero-weather">${esc(mInfo.season)}</div>
       </div>
       <div class="card">
-        <div style="text-align:center;font-weight:600;margin-bottom:10px;color:#ffdf85;">${y}年 ${m}月</div>
-        <div class="cal-grid" style="margin-bottom:6px;font-size:11px;color:rgba(255,255,255,0.55);">
-          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        <div class="cal-nav-bar">
+          <span class="cal-nav-title">${y}年 ${m}月</span>
+          <div style="display:flex;gap:5px;">
+            <button class="btn-sm" data-cal-nav="-1">‹</button>
+            <button class="btn-sm" data-cal-nav="1">›</button>
+          </div>
+        </div>
+        <div class="cal-weekdays">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
         </div>
         <div class="cal-grid">${cellsHtml}</div>
       </div>
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12px;color:rgba(255,255,255,0.68);">${m}月${state.calSelectedDay}日 · ${WEEKDAY_NAMES[selDate.getDay()]}</span>
-          <span class="pill-tag">${esc(world.当前章节 || '第1章')}</span>
+        <div class="cal-sec-label">
+          <span>📌 ${m}月${selDay}日 校园日程</span>
+          <span style="font-size:10.5px;font-weight:500;opacity:0.65;">${dayEvents.length ? `${dayEvents.length} 项活动` : '常规上课/日常'}</span>
         </div>
-        <div style="margin-top:6px;font-size:13.5px;color:#ffdf85;font-weight:600;">${esc(selEv)}</div>
+        ${detailHtml}
+        ${upcomingHtml}
+      </div>
+      <div class="card">
+        <div class="cal-sec-label">
+          <span>🗓️ ${m}月校园大事记</span>
+          <span style="font-size:10.5px;font-weight:500;opacity:0.65;">点击跳转查看</span>
+        </div>
+        ${monthListHtml}
       </div>
     `;
   }
@@ -4811,45 +9547,136 @@ ${KOMARO_OPENING_STORY}
 
   function renderTimetable(parsed) {
     const curPeriod = getCurrentPeriod(parsed);
-    const dayBtns = [1, 2, 3, 4, 5]
-      .map(d => `<button class="seg-btn ${state.timetableDay === d ? 'active' : ''}" data-tt-day="${d}">周${'日一二三四五六'[d]}</button>`)
-      .join('');
-    const lessons = TIMETABLE_DATA[state.timetableDay] || [];
-    const rows = lessons
-      .map(item => {
-        const isNow = parsed.weekDayNum === state.timetableDay && curPeriod === item.period;
-        return `
-          <div class="tt-row ${isNow ? 'current' : ''}">
-            <div>
-              <div style="font-weight:600;">${esc(item.period)} · ${esc(item.name)}</div>
-              <div style="font-size:11px;opacity:0.7;margin-top:2px;">${esc(item.time)}</div>
-            </div>
-            ${isNow ? '<span class="pill-tag">进行中</span>' : ''}
-          </div>`;
-      })
-      .join('');
+    const ttView = state.ttView === 'week' ? 'week' : 'day';
+    const ttDay = state.timetableDay >= 1 && state.timetableDay <= 7 ? state.timetableDay : 1;
+    const todayIso = parsed.weekDayNum === 0 ? 7 : parsed.weekDayNum;
+    const DAY_SHORT = ['', '一', '二', '三', '四', '五', '六', '日'];
 
-    const todayLessons = TIMETABLE_DATA[parsed.weekDayNum] || [];
+    const todayLessons = TIMETABLE_DATA[todayIso] || [];
     const activeLesson = todayLessons.find(l => l.period === curPeriod);
-    const nowBanner = activeLesson
-      ? `正在上课：<b>${esc(activeLesson.period)} · ${esc(activeLesson.name)}</b>（${esc(activeLesson.time)}）`
-      : parsed.weekDayNum === 0 || parsed.weekDayNum === 6
-        ? `当前为 <b>周末休息日</b>，今日无课`
-        : `当前处于 <b>${esc(curPeriod)}</b>（非上课时段）`;
+    const nowText = activeLesson
+      ? `正在上课：${activeLesson.period} ${activeLesson.name}`
+      : (todayIso >= 6 ? `周${DAY_SHORT[todayIso]} ${parsed.timeStr} · 周末休息日` : `周${DAY_SHORT[todayIso]} ${parsed.timeStr} · ${curPeriod}`);
+    const nowTag = activeLesson ? activeLesson.room : (todayIso >= 6 ? '今日无课' : '自由安排');
+
+    const bannerHtml = `
+      <div class="tt-banner">
+        <div class="tt-banner-top">
+          <div>
+            <div class="tt-school">私立樱川高等学校 · 高二B班</div>
+            <div class="tt-teacher">班主任：鹦川流衣（国语担当）</div>
+          </div>
+          <div class="tt-view-toggle">
+            <button class="tt-view-btn ${ttView === 'day' ? 'active' : ''}" data-tt-view="day">日视图</button>
+            <button class="tt-view-btn ${ttView === 'week' ? 'active' : ''}" data-tt-view="week">周总览</button>
+          </div>
+        </div>
+        <div class="tt-now-strip">
+          <span>🕒 ${esc(nowText)}</span>
+          <span style="color:#fde68a;font-weight:700;flex-shrink:0;">${esc(nowTag)}</span>
+        </div>
+      </div>`;
+
+    let mainContent = '';
+    if (ttView === 'week') {
+      let gridHtml = `<div class="tt-wg-head">节</div>`;
+      for (let d = 1; d <= 5; d++) {
+        gridHtml += `<div class="tt-wg-head ${d === todayIso ? 'is-today-col' : ''}">周${DAY_SHORT[d]}</div>`;
+      }
+      for (let p = 0; p < 6; p++) {
+        gridHtml += `<div class="tt-wg-p">${p + 1}限</div>`;
+        for (let d = 1; d <= 5; d++) {
+          const item = TIMETABLE_DATA[d][p];
+          const st = SUBJ_STYLE[item.cat] || SUBJ_STYLE.math;
+          const isSel = state.ttWeekSel && state.ttWeekSel.day === d && state.ttWeekSel.idx === p;
+          gridHtml += `
+            <button class="tt-wg-cell" data-tt-wcell="${d}-${p}" style="background:${st.bg};border-color:${isSel ? '#fff' : st.color + '55'};">
+              <span style="color:${st.color};">${esc(item.short)}</span>
+              <span class="tt-wg-sub">${item.teacher === '鹦川流衣' ? '流衣' : esc(item.room.replace('高二B班', '本班'))}</span>
+            </button>`;
+        }
+      }
+      let popHtml = `<div class="tt-wg-pop" style="color:rgba(255,255,255,0.52);text-align:center;">点击上方任意课程格子查看时间、教室与授课老师</div>`;
+      if (state.ttWeekSel && TIMETABLE_DATA[state.ttWeekSel.day]?.[state.ttWeekSel.idx]) {
+        const item = TIMETABLE_DATA[state.ttWeekSel.day][state.ttWeekSel.idx];
+        const st = SUBJ_STYLE[item.cat] || SUBJ_STYLE.math;
+        popHtml = `
+          <div class="tt-wg-pop" style="border-left:3.5px solid ${st.color};">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong style="font-size:13px;color:#fff;">周${DAY_SHORT[state.ttWeekSel.day]} · ${esc(item.period)} ${esc(item.name)}</strong>
+              <span class="tt-room-tag">${esc(item.room)}</span>
+            </div>
+            <div style="color:rgba(255,255,255,0.75);">⏰ ${esc(item.time)} ｜ 授课：<span class="${item.teacher === '鹦川流衣' ? 'tt-teacher-rui' : ''}">${esc(item.teacher)}</span></div>
+          </div>`;
+      }
+      mainContent = `
+        <div class="card">
+          <div class="cal-sec-label">
+            <span>📚 本周 30 节课程总览</span>
+            <span style="font-size:10.5px;font-weight:500;opacity:0.65;">周一至周五</span>
+          </div>
+          <div class="tt-week-grid">${gridHtml}</div>
+          ${popHtml}
+        </div>`;
+    } else {
+      const pillsHtml = [1, 2, 3, 4, 5, 6, 7]
+        .map(d => `<button class="tt-day-pill ${d >= 6 ? 'is-wknd' : ''} ${ttDay === d ? 'active' : ''}" data-tt-day="${d}">周${DAY_SHORT[d]}</button>`)
+        .join('');
+      const lessons = TIMETABLE_DATA[ttDay];
+      if (!lessons) {
+        mainContent = `
+          <div class="tt-day-pills">${pillsHtml}</div>
+          <div class="tt-wknd-card">
+            <h3>✨ 周${DAY_SHORT[ttDay]} · 樱川休日</h3>
+            <p>全天无课！适合睡个懒觉，约上心仪的角色去樱川商业街逛街、去海滨散步，或者自由安排兼职与探索。</p>
+          </div>`;
+      } else {
+        const renderSlot = item => {
+          const st = SUBJ_STYLE[item.cat] || SUBJ_STYLE.math;
+          const isRui = item.teacher === '鹦川流衣';
+          const isNow = todayIso === ttDay && curPeriod === item.period;
+          return `
+            <div class="tt-slot ${isNow ? 'current' : ''}" style="--subj-color:${st.color};">
+              <div class="tt-time-col">
+                <span class="tt-period">${esc(item.period)}</span>
+                <span class="tt-clock">${esc(item.time)}</span>
+              </div>
+              <div class="tt-main-col">
+                <div class="tt-subj-row">
+                  <span class="tt-subj-name">${esc(item.name)}</span>
+                  <span class="tt-room-tag">${isNow ? '进行中' : esc(item.room)}</span>
+                </div>
+                <div class="tt-meta-line">
+                  <span class="${isRui ? 'tt-teacher-rui' : ''}">${isRui ? '★ 授课：鹦川流衣' : '授课：' + esc(item.teacher)}</span>
+                </div>
+              </div>
+            </div>`;
+        };
+        mainContent = `
+          <div class="tt-day-pills">${pillsHtml}</div>
+          ${lessons.slice(0, 4).map(renderSlot).join('')}
+          <div class="tt-break-bar">
+            <span>🍱 午休时间（12:35 - 13:20）</span>
+            <span>食堂 · 天台 · 图书馆</span>
+          </div>
+          ${lessons.slice(4).map(renderSlot).join('')}
+          <div class="tt-after-bar">
+            <span>🌇 放学后（15:10 起）</span>
+            <span>社团活动 · 自由探索</span>
+          </div>`;
+      }
+    }
 
     return `
       <div class="app-header">
         <div class="app-head-left">
           <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">学园课程表</div>
+          <div class="app-title">高二B班课程表</div>
         </div>
         <span class="pill-tag">${esc(curPeriod)}</span>
       </div>
-      <div class="card" style="padding:9px 12px;margin-bottom:10px;font-size:12px;background:rgba(99,102,241,0.16);border-color:rgba(129,140,248,0.35);">
-        ${nowBanner}
-      </div>
-      <div class="seg-bar" style="grid-template-columns:repeat(5,1fr);">${dayBtns}</div>
-      ${rows}
+      ${bannerHtml}
+      ${mainContent}
     `;
   }
 
@@ -5114,7 +9941,7 @@ ${KOMARO_OPENING_STORY}
   function renderWeibo() {
     const parsed = parseGameTime();
     const world = state.statData?.世界 || {};
-    const eventToday = SPECIFIC_EVENTS[`${parsed.month}-${parsed.day}`] || '校园日常';
+    const eventToday = getPrimaryEventNameForDate(parsed.year, parsed.month, parsed.day) || '校园日常';
 
     let mainHtml = '';
     if (state.weiboBottomTab === 'msg') {
@@ -5305,7 +10132,17 @@ ${KOMARO_OPENING_STORY}
     let panelHtml = '';
 
     if (tab === 'appearance') {
+      const festWpOn = cfg.festivalWallpaper !== false;
       panelHtml = `
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:600;color:#fff;">特殊节日自动启用限定动态壁纸</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.62);margin-top:3px;line-height:1.45;">万圣节、圣诞节、樱花招新、烟花祭、学园祭、考试周等自动切换氛围壁纸与轻粒子动效；关闭则保留自选壁纸（仅显示桌面提醒胶囊）。</div>
+            </div>
+            <button class="btn-sm" data-cfg-toggle="festivalWallpaper" style="flex-shrink:0;padding:6px 12px;${festWpOn ? 'background:rgba(139,92,246,0.45);border-color:rgba(196,181,253,0.75);color:#fff;' : ''}">${festWpOn ? '已开启' : '已关闭'}</button>
+          </div>
+        </div>
         <div class="card">
           <div style="font-size:13px;font-weight:600;margin-bottom:6px;">内置写实壁纸</div>
           <div class="wp-grid">
@@ -5353,7 +10190,7 @@ ${KOMARO_OPENING_STORY}
           <input id="cfg-url" class="text-input" value="${esc(cfg.apiBaseUrl)}" placeholder="https://api.openai.com/v1">
           <label class="field-label">API Key</label>
           <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
-          <label class="field-label">模型名称</label>
+          <label class="field-label">聊天专用模型（微信私聊 / 群聊 / 访客）</label>
           <div class="input-row">
             <input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">
             <button class="btn-sm" data-fetch-models="1">读取模型</button>
@@ -5362,8 +10199,18 @@ ${KOMARO_OPENING_STORY}
           ${
             state.fetchedModels.length
               ? `<select id="cfg-model-select" class="text-input" style="margin-top:6px;padding:7px 8px;">
-                  <option value="">-- 从已读取的 ${state.fetchedModels.length} 个模型中选择 --</option>
+                  <option value="">-- 为聊天选择已读取的模型 (${state.fetchedModels.length}) --</option>
                   ${state.fetchedModels.map(m => `<option value="${esc(m)}" ${cfg.model === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                </select>`
+              : ''
+          }
+          <label class="field-label">论坛与任务生成模型（微博 / 暗网 / 技能书 / 系统任务；留空同聊天模型）</label>
+          <input id="cfg-gen-model" class="text-input" value="${esc(cfg.genModel || '')}" placeholder="留空默认沿用上方聊天模型（可填更快或更开放的模型）">
+          ${
+            state.fetchedModels.length
+              ? `<select id="cfg-gen-model-select" class="text-input" style="margin-top:6px;padding:7px 8px;">
+                  <option value="">-- 为论坛/任务选择已读取的模型 (${state.fetchedModels.length}) --</option>
+                  ${state.fetchedModels.map(m => `<option value="${esc(m)}" ${(cfg.genModel || '') === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
                 </select>`
               : ''
           }
@@ -6794,6 +11641,11 @@ ${KOMARO_OPENING_STORY}
     let bodyHtml = '';
     switch (state.activeApp) {
       case 'calendar': bodyHtml = renderCalendar(parsed); break;
+      case 'profile': bodyHtml = renderProfile(parsed); break;
+      case 'quests': bodyHtml = renderQuests(parsed); break;
+      case 'wish': bodyHtml = renderWish(); break;
+      case 'jobs': bodyHtml = renderJobs(); break;
+      case 'darknet': bodyHtml = renderDarknet(); break;
       case 'characters': bodyHtml = renderCharacters(); break;
       case 'timetable': bodyHtml = renderTimetable(parsed); break;
       case 'map': bodyHtml = renderMap(); break;
@@ -6807,6 +11659,11 @@ ${KOMARO_OPENING_STORY}
     const isHome = state.activeApp === 'home';
     const isWechat = state.activeApp === 'chat';
     const isWeibo = state.activeApp === 'weibo';
+    const isProfile = state.activeApp === 'profile';
+    const isJobs = state.activeApp === 'jobs';
+    const isDarknet = state.activeApp === 'darknet';
+    const isWish = state.activeApp === 'wish';
+    const isQuests = state.activeApp === 'quests';
     const prevScreen = $id('st-android-screen');
     const prevApp = prevScreen?.dataset?.app || '';
     const prevWbTab = prevScreen?.dataset?.wbTab || '';
@@ -6820,14 +11677,24 @@ ${KOMARO_OPENING_STORY}
       wxScroll: $q('.wx-scroll')?.scrollTop || 0,
       wxScrollGray: $q('.wx-scroll-gray')?.scrollTop || 0,
       wxMsgArea: $id('st-wx-msg-area')?.scrollTop || 0,
+      pfScroll: $q('.pf-scroll')?.scrollTop || 0,
+      jbScroll: $q('.jb-scroll')?.scrollTop || 0,
+      dnScroll: $q('.dn-scroll')?.scrollTop || 0,
+      wishScroll: $q('.wish-scroll')?.scrollTop || 0,
+      sqScroll: $q('.sq-scroll')?.scrollTop || 0,
     };
 
-    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : '';
-    const bodyCls = isHome ? 'home-mode' : isWechat || isWeibo ? 'full-app-mode' : '';
+    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? 'profile-cel-mode' : isJobs ? 'jobs-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
+    const bodyCls = isHome ? 'home-mode' : isWechat || isWeibo || isProfile || isJobs || isDarknet || isWish || isQuests ? 'full-app-mode' : '';
+    const homeFestObj = isHome && state.config.festivalWallpaper !== false
+      ? getFestivalThemeForDate(parsed.year, parsed.month, parsed.day)
+      : null;
+    const homeFestBgHtml = homeFestObj ? buildFestivalBgHtml(homeFestObj) : '';
 
     rootEl.innerHTML = `
       <div id="st-phone-win" class="phone-window">
         <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}" data-chat-id="${esc(state.activeChatId || '')}" data-msg-count="${curMsgCount}">
+          ${homeFestBgHtml}
           <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动窗口">
             <span>${esc(parsed.timeStr)}</span>
             <div class="sys-camera-pill"></div>
@@ -6845,7 +11712,7 @@ ${KOMARO_OPENING_STORY}
     `;
 
     const screenEl = $id('st-android-screen');
-    if (isHome) applyHomeWallpaper(screenEl);
+    if (isHome) applyHomeWallpaper(screenEl, parsed);
     applyHostFrameLayout();
     makeDraggable($id('st-sys-bar'), 'winX', 'winY');
 
@@ -6856,6 +11723,16 @@ ${KOMARO_OPENING_STORY}
       if (wxf && prevScroll.wxScroll > 0) wxf.scrollTop = prevScroll.wxScroll;
       const wxg = $q('.wx-scroll-gray');
       if (wxg && prevScroll.wxScrollGray > 0) wxg.scrollTop = prevScroll.wxScrollGray;
+      const pfs = $q('.pf-scroll');
+      if (pfs && prevScroll.pfScroll > 0) pfs.scrollTop = prevScroll.pfScroll;
+      const jbs = $q('.jb-scroll');
+      if (jbs && prevScroll.jbScroll > 0) jbs.scrollTop = prevScroll.jbScroll;
+      const dns = $q('.dn-scroll');
+      if (dns && prevScroll.dnScroll > 0) dns.scrollTop = prevScroll.dnScroll;
+      const wsh = $q('.wish-scroll');
+      if (wsh && prevScroll.wishScroll > 0) wsh.scrollTop = prevScroll.wishScroll;
+      const sqs = $q('.sq-scroll');
+      if (sqs && prevScroll.sqScroll > 0) sqs.scrollTop = prevScroll.sqScroll;
       if (prevWbTab === `${state.weiboBottomTab}_${state.weiboTab}`) {
         const wbf = $q('.wb-feed');
         if (wbf && prevScroll.wbFeed > 0) wbf.scrollTop = prevScroll.wbFeed;
@@ -6865,6 +11742,7 @@ ${KOMARO_OPENING_STORY}
     bindDynamicInputs(curChatSess, prevChatId, prevMsgCount, curMsgCount, prevScroll);
     bindGarmentMiniGame();
     bindMapInteractions();
+    if (isWish && state.wishOverlay === 'meteor') startWishMeteorCanvas();
 
     // 重绘后若原输入框仍存在于当前页面，自动无损恢复焦点与光标位置
     if (restoreId) {
@@ -6881,6 +11759,56 @@ ${KOMARO_OPENING_STORY}
   }
 
   function bindDynamicInputs(curChatSess, prevChatId, prevMsgCount, curMsgCount, prevScroll) {
+
+    const jbSearch = $id('st-jb-search');
+    if (jbSearch) {
+      jbSearch.addEventListener('input', ev => {
+        state.jobsQuery = ev.target.value;
+        if (!focusShield.isComposing) render();
+      });
+      jbSearch.addEventListener('compositionend', ev => {
+        state.jobsQuery = ev.target.value;
+        render();
+      });
+    }
+
+    const sqPromptTa = $id('st-sq-prompt');
+    if (sqPromptTa) {
+      sqPromptTa.addEventListener('input', ev => {
+        const qd = ensureQuestsData();
+        qd.prompt = ev.target.value;
+        saveQuestsData();
+      });
+    }
+    const wishPromptTa = $id('st-wish-ai-prompt');
+    if (wishPromptTa) {
+      wishPromptTa.addEventListener('input', ev => {
+        const wd = ensureWishData();
+        wd.aiPrompt = ev.target.value;
+        saveWishData();
+      });
+    }
+    const dnCompTitle = $id('st-dn-compose-title');
+    if (dnCompTitle) {
+      dnCompTitle.addEventListener('input', ev => { state.dnComposeTitle = ev.target.value; });
+    }
+    const dnCompBody = $id('st-dn-compose-body');
+    if (dnCompBody) {
+      dnCompBody.addEventListener('input', ev => { state.dnComposeBody = ev.target.value; });
+    }
+    if (rootEl) {
+      rootEl.querySelectorAll('[data-dn-reply-input]').forEach(inp => {
+        const pid = inp.dataset.dnReplyInput;
+        inp.addEventListener('input', ev => { state.dnReplyDrafts[pid] = ev.target.value; });
+        inp.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter' && !focusShield.isComposing) {
+            ev.preventDefault();
+            $q(`[data-dn-send-reply="${pid}"]`)?.click();
+          }
+        });
+      });
+    }
+
     const wbCmtInput = $id('st-wb-cmt-input');
     if (wbCmtInput) {
       wbCmtInput.addEventListener('input', ev => { state.weiboCommentDraft = ev.target.value; });
@@ -6905,6 +11833,15 @@ ${KOMARO_OPENING_STORY}
         const modelInp = $id('cfg-model');
         if (modelInp) modelInp.value = modelSel.value;
         state.config.model = modelSel.value;
+      });
+    }
+    const genModelSel = $id('cfg-gen-model-select');
+    if (genModelSel) {
+      genModelSel.addEventListener('change', () => {
+        if (!genModelSel.value) return;
+        const genInp = $id('cfg-gen-model');
+        if (genInp) genInp.value = genModelSel.value;
+        state.config.genModel = genModelSel.value;
       });
     }
 
@@ -7213,7 +12150,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-cal-nav],[data-cal-day],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -7312,6 +12249,17 @@ ${KOMARO_OPENING_STORY}
       }
 
 
+      // 桌面节日提醒胶囊 -> 跳转樱川日历并定位到今天
+      if (target.dataset.openFestCal) {
+        releaseInputLock();
+        const p = parseGameTime();
+        state.calYear = p.year;
+        state.calMonth = p.month;
+        state.calSelectedDay = p.day;
+        state.activeApp = 'calendar';
+        render(); return;
+      }
+
       // 日历
       if (target.dataset.calNav !== undefined) {
         const step = Number(target.dataset.calNav);
@@ -7322,11 +12270,21 @@ ${KOMARO_OPENING_STORY}
           state.calMonth += step;
           if (state.calMonth < 1) { state.calMonth = 12; state.calYear--; }
           if (state.calMonth > 12) { state.calMonth = 1; state.calYear++; }
-          state.calSelectedDay = 1;
+          const maxD = new Date(state.calYear, state.calMonth, 0).getDate();
+          state.calSelectedDay = Math.min(state.calSelectedDay || 1, maxD);
         }
         render(); return;
       }
       if (target.dataset.calDay) { state.calSelectedDay = Number(target.dataset.calDay); render(); return; }
+      if (target.dataset.calJumpDate) {
+        const parts = String(target.dataset.calJumpDate).split('-').map(Number);
+        if (parts.length === 2 && parts[0] >= 1 && parts[0] <= 12 && parts[1] >= 1) {
+          state.calMonth = parts[0];
+          state.calSelectedDay = parts[1];
+          render();
+        }
+        return;
+      }
 
       // 人物状态
       if (target.dataset.charFilter) { state.charFilter = target.dataset.charFilter; render(); return; }
@@ -7344,8 +12302,285 @@ ${KOMARO_OPENING_STORY}
       if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
       if (target.dataset.refreshMvu) { syncFromMvu(); render(); return; }
 
+      // 系统任务中心 App 事件
+      if (target.dataset.sqTab) {
+        state.questsTab = target.dataset.sqTab;
+        render(); return;
+      }
+      if (target.dataset.sqRefresh) {
+        refreshDailySystemQuest(parseWorldDate(state.statData?.世界?.日期));
+        return;
+      }
+      if (target.dataset.sqAccept) {
+        acceptSystemQuest(target.dataset.sqAccept, parseWorldDate(state.statData?.世界?.日期));
+        return;
+      }
+      if (target.dataset.sqWrite) {
+        writeSystemQuestToStory(target.dataset.sqWrite);
+        return;
+      }
+      if (target.dataset.sqDone) {
+        completeSystemQuest(target.dataset.sqDone, parseWorldDate(state.statData?.世界?.日期));
+        return;
+      }
+      if (target.dataset.sqDrop) {
+        dropSystemQuest(target.dataset.sqDrop);
+        return;
+      }
+      if (target.dataset.sqOpenPrompt) {
+        state.questsPromptOpen = true;
+        render(); return;
+      }
+      if (target.dataset.sqClosePrompt) {
+        if (elTarget.classList.contains('wish-sheet-mask') || target.classList.contains('wish-sheet-close')) {
+          state.questsPromptOpen = false;
+          render();
+        }
+        return;
+      }
+      if (target.dataset.sqResetPrompt) {
+        const qd = ensureQuestsData();
+        qd.prompt = SQ_DEFAULT_PROMPT;
+        saveQuestsData();
+        showQuestsToast('已恢复默认副AI任务提示词');
+        return;
+      }
+
+      // 星穹祈愿 App 事件
+      if (target.dataset.wishPull) {
+        const cnt = Number(target.dataset.wishPull) === 10 ? 10 : 1;
+        state.wishOverlay = '';
+        triggerWishPull(cnt);
+        return;
+      }
+      if (target.dataset.wishSkip) {
+        if (wishMeteorRaf) { cancelAnimationFrame(wishMeteorRaf); wishMeteorRaf = null; }
+        state.wishOverlay = 'result';
+        render(); return;
+      }
+      if (target.dataset.wishCloseRes) {
+        state.wishOverlay = '';
+        render(); return;
+      }
+      if (target.dataset.wishSheet) {
+        state.wishSheet = target.dataset.wishSheet;
+        render(); return;
+      }
+      if (target.dataset.wishCloseSheet) {
+        if (elTarget.classList.contains('wish-sheet-mask') || target.classList.contains('wish-sheet-close')) {
+          state.wishSheet = '';
+          render();
+        }
+        return;
+      }
+      if (target.dataset.wishInspect) {
+        state.wishInspectName = target.dataset.wishInspect;
+        state.wishSheet = 'item';
+        render(); return;
+      }
+      if (target.dataset.wishSalvage) {
+        const d = ensureWishData();
+        d.autoSalvage = target.dataset.wishSalvage;
+        saveWishData();
+        const m = { off: '已关闭自动分解，全部物品入包', '3': '已开启：3★ 自动分解为 +✦30 代币', '4': '已开启：≤4★ 自动分解为系统代币' };
+        showWishToast(m[d.autoSalvage] || '已更新分解设置');
+        return;
+      }
+      if (target.dataset.wishToggleKeep) {
+        const d = ensureWishData();
+        d.keepNewBooks = !d.keepNewBooks;
+        saveWishData();
+        render(); return;
+      }
+      if (target.dataset.wishToggleSound) {
+        const d = ensureWishData();
+        d.soundOn = !d.soundOn;
+        saveWishData();
+        showWishToast(d.soundOn ? '已开启抽卡星辉音效' : '已静音');
+        return;
+      }
+      if (target.dataset.wishForgeAi) {
+        forgeWishAiSkillBooks();
+        return;
+      }
+      if (target.dataset.wishToggleAipri) {
+        const d = ensureWishData();
+        d.aiPriority = !d.aiPriority;
+        saveWishData();
+        render(); return;
+      }
+      if (target.dataset.wishResetPrompt) {
+        const d = ensureWishData();
+        d.aiPrompt = WISH_DEFAULT_AI_PROMPT;
+        saveWishData();
+        showWishToast('已恢复默认副AI技能书提示词');
+        return;
+      }
+
+      // 打工日结 App 事件
+      if (target.dataset.jbTab) {
+        state.jobsTab = target.dataset.jbTab;
+        render(); return;
+      }
+      if (target.dataset.jbCat) {
+        state.jobsCat = target.dataset.jbCat;
+        render(); return;
+      }
+      if (target.dataset.jbApply) {
+        applyDailyJob(target.dataset.jbApply);
+        return;
+      }
+      if (target.dataset.jbCancel) {
+        cancelDailyJob(target.dataset.jbCancel);
+        return;
+      }
+      if (target.dataset.jbWrite) {
+        writeDailyJobToStory(target.dataset.jbWrite);
+        return;
+      }
+      if (target.dataset.jbSettle) {
+        settleDailyJob(target.dataset.jbSettle);
+        return;
+      }
+
+      // 暗网 App 事件（暗网论坛 + 暗网悬赏）
+      if (target.dataset.dnTab) {
+        state.dnTab = target.dataset.dnTab;
+        state.dnComposeOpen = false;
+        render(); return;
+      }
+      if (target.dataset.dnForumCat) {
+        state.dnForumCat = target.dataset.dnForumCat;
+        render(); return;
+      }
+      if (target.dataset.dnRefreshForum) {
+        refreshDarknetForum();
+        return;
+      }
+      if (target.dataset.dnOpenCompose) {
+        state.dnComposeOpen = true;
+        render(); return;
+      }
+      if (target.dataset.dnCloseCompose) {
+        state.dnComposeOpen = false;
+        render(); return;
+      }
+      if (target.dataset.dnComposeCat) {
+        state.dnComposeCat = target.dataset.dnComposeCat;
+        render(); return;
+      }
+      if (target.dataset.dnSubmitPost) {
+        submitDarknetUserPost();
+        return;
+      }
+      if (target.dataset.dnClaimPost) {
+        claimDarknetPostPayout(target.dataset.dnClaimPost);
+        return;
+      }
+      if (target.dataset.dnLikePost) {
+        const dn = ensureDarknetData();
+        const post = dn.posts.find(p => p.id === target.dataset.dnLikePost);
+        if (post) {
+          post.liked = !post.liked;
+          post.likes = Math.max(0, (Number(post.likes) || 0) + (post.liked ? 1 : -1));
+          saveDarknetData();
+          render();
+        }
+        return;
+      }
+      if (target.dataset.dnToggleReplies) {
+        const pid = target.dataset.dnToggleReplies;
+        state.dnExpandedPostId = state.dnExpandedPostId === pid ? null : pid;
+        render(); return;
+      }
+      if (target.dataset.dnSendReply) {
+        const pid = target.dataset.dnSendReply;
+        const txt = String(state.dnReplyDrafts[pid] || '').trim();
+        if (!txt) {
+          showDarknetToast('请输入回帖内容');
+          return;
+        }
+        const dn = ensureDarknetData();
+        const post = dn.posts.find(p => p.id === pid);
+        if (post) {
+          if (!Array.isArray(post.replies)) post.replies = [];
+          post.replies.push({ author: '我（匿名）', text: txt });
+          state.dnReplyDrafts[pid] = '';
+          saveDarknetData();
+          showDarknetToast('匿名跟帖已发布');
+        }
+        return;
+      }
+      if (target.dataset.dnBountyView) {
+        state.dnBountyView = target.dataset.dnBountyView;
+        render(); return;
+      }
+      if (target.dataset.dnBountyCat) {
+        state.dnBountyCat = target.dataset.dnBountyCat;
+        render(); return;
+      }
+      if (target.dataset.dnRefreshBounty) {
+        refreshDarknetBounties();
+        return;
+      }
+      if (target.dataset.dnAcceptBounty) {
+        acceptDarknetBounty(target.dataset.dnAcceptBounty);
+        return;
+      }
+      if (target.dataset.dnDropBounty) {
+        dropDarknetBounty(target.dataset.dnDropBounty);
+        return;
+      }
+      if (target.dataset.dnWriteBounty) {
+        writeDarknetBountyToStory(target.dataset.dnWriteBounty);
+        return;
+      }
+      if (target.dataset.dnSettleBounty) {
+        settleDarknetBounty(target.dataset.dnSettleBounty);
+        return;
+      }
+
+      if (target.dataset.pfTab) {
+        state.profileTab = target.dataset.pfTab;
+        render();
+        return;
+      }
+      if (target.dataset.pfBagFilter) {
+        state.profileBagFilter = target.dataset.pfBagFilter;
+        state.profileSelectedBagKey = null;
+        render();
+        return;
+      }
+      if (target.dataset.pfBagSel) {
+        state.profileSelectedBagKey = target.dataset.pfBagSel;
+        render();
+        return;
+      }
+      if (target.dataset.pfBuyCourse) {
+        await buyProfileCourse(target.dataset.pfBuyCourse);
+        return;
+      }
+      if (target.dataset.pfCastSkill !== undefined) {
+        const parsedNow = parseWorldDate(state.statData?.世界?.日期);
+        castProfileSkill(target.dataset.pfCastSkill, parsedNow);
+        return;
+      }
+      if (target.dataset.pfUseItem) {
+        await useProfileBagItem(target.dataset.pfUseItem);
+        return;
+      }
+
       // 课程表
       if (target.dataset.ttDay) { state.timetableDay = Number(target.dataset.ttDay); render(); return; }
+      if (target.dataset.ttView) { state.ttView = target.dataset.ttView === 'week' ? 'week' : 'day'; render(); return; }
+      if (target.dataset.ttWcell) {
+        const parts = String(target.dataset.ttWcell).split('-').map(Number);
+        if (parts.length === 2) {
+          state.ttWeekSel = { day: parts[0], idx: parts[1] };
+          render();
+        }
+        return;
+      }
 
       // 微信
       if (target.dataset.wxMenu) { state.chatMenuOpen = !state.chatMenuOpen; render(); return; }
@@ -7636,7 +12871,7 @@ ${KOMARO_OPENING_STORY}
       }
       if (target.dataset.cfgToggle) {
         const key = target.dataset.cfgToggle;
-        const curVal = key === 'acuUseSubApiIndex' ? (state.config[key] !== false) : Boolean(state.config[key]);
+        const curVal = (key === 'acuUseSubApiIndex' || key === 'festivalWallpaper') ? (state.config[key] !== false) : Boolean(state.config[key]);
         state.config[key] = !curVal;
         saveJSON(STORAGE_KEY_CFG, state.config);
         if (key === 'useTavernPreset' && state.config[key] && !state.presetEntries.length) {
@@ -7732,6 +12967,7 @@ ${KOMARO_OPENING_STORY}
           apiBaseUrl: $id('cfg-url')?.value.trim() || '',
           apiKey: $id('cfg-key')?.value.trim() || '',
           model: $id('cfg-model')?.value.trim() || '',
+          genModel: $id('cfg-gen-model')?.value.trim() || '',
           temperature: 0.85,
           contextFloors: Number($id('cfg-floors')?.value) || 8,
           lorebookEntryName: $id('cfg-entry')?.value.trim() || '聊天记录',
@@ -7780,7 +13016,7 @@ ${KOMARO_OPENING_STORY}
     state.calYear = p.year;
     state.calMonth = p.month;
     state.calSelectedDay = p.day;
-    if (p.weekDayNum >= 1 && p.weekDayNum <= 5) state.timetableDay = p.weekDayNum;
+    state.timetableDay = p.weekDayNum === 0 ? 7 : p.weekDayNum;
     const world = state.statData?.世界 || {};
     const curKey = `${world.当前时间 || ''}||${world.当前地点 || ''}`;
     if (!state.proactiveInitialized) {
