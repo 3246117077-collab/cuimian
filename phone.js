@@ -3784,11 +3784,11 @@ ${KOMARO_OPENING_STORY}
     .android-screen.light-mode .gesture-pill, .android-screen.weibo-light .gesture-pill { background: rgba(0, 0, 0, 0.28); }
 
     /* 主屏 Material You 质感 */
-    .android-hero { padding: 18px 6px 14px; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35); }
-    .android-clock { font-size: 56px; font-weight: 300; letter-spacing: -1.8px; line-height: 1; }
-    .android-date { margin-top: 8px; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.92); }
+    .android-hero { padding: 6px 6px 8px; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35); flex-shrink: 0; }
+    .android-clock { font-size: 40px; font-weight: 300; letter-spacing: -1.5px; line-height: 1; }
+    .android-date { margin-top: 5px; font-size: 12.5px; font-weight: 500; color: rgba(255, 255, 255, 0.92); }
     .android-meta-bar {
-      margin: 0 0 18px; padding: 10px 14px; border-radius: 18px;
+      margin: 0 0 10px; padding: 7px 12px; border-radius: 14px; flex-shrink: 0;
       background: rgba(15, 20, 36, 0.34); border: 1px solid rgba(255, 255, 255, 0.2);
       backdrop-filter: blur(18px); display: flex; align-items: center; justify-content: space-between;
       gap: 8px; color: #fff; font-size: 12px; cursor: pointer; transition: background 0.15s;
@@ -3797,13 +3797,14 @@ ${KOMARO_OPENING_STORY}
     .android-meta-left { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .android-meta-pill { padding: 2px 9px; border-radius: 999px; background: rgba(255, 223, 133, 0.22); color: #ffe599; font-size: 11px; font-weight: 600; flex-shrink: 0; }
 
-    .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 8px; padding: 4px 0; }
+    .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; padding: 2px 0 6px; flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: none; }
+    .app-grid::-webkit-scrollbar { display: none; }
     .app-tile {
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
       cursor: pointer; background: transparent; border: none; color: #fff; padding: 0;
     }
     .app-icon {
-      width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+      width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
       box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.34);
       transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1); position: relative; overflow: hidden;
     }
@@ -3811,7 +3812,7 @@ ${KOMARO_OPENING_STORY}
     .app-tile:active .app-icon { transform: scale(0.94); }
     .app-tile.dragging { opacity: 0.45; transform: scale(0.92); }
     .app-tile.drop-target .app-icon { outline: 2.5px solid #ffdf85; transform: scale(1.08); }
-    .app-name { font-size: 11.5px; font-weight: 500; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65); white-space: nowrap; }
+    .app-name { font-size: 10.5px; font-weight: 500; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65); white-space: nowrap; }
 
     .ic-cal-dyn { background: #ffffff; flex-direction: column; justify-content: center; }
     .ic-cal-wk { font-size: 9.5px; font-weight: 700; color: #e11d48; line-height: 1.1; }
@@ -5493,7 +5494,10 @@ ${KOMARO_OPENING_STORY}
       position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);
       background: rgba(16, 185, 129, 0.94); color: #052e16; font-size: 11.5px; font-weight: 800;
       padding: 7px 14px; border-radius: 999px; white-space: nowrap; max-width: 90%;
-      overflow: hidden; text-overflow: ellipsis; z-index: 4
+      overflow: hidden; text-overflow: ellipsis; z-index: 45; pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+
     /* === 星穹祈愿 App (原神风) === */
     .android-screen.wish-modern-mode {
       background: radial-gradient(circle at 22% 10%, #202d5c 0%, #0d142c 58%, #070b1a 100%);
@@ -5899,9 +5903,6 @@ ${KOMARO_OPENING_STORY}
       font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 999px;
       box-shadow: 0 6px 18px rgba(0,0,0,0.45); white-space: nowrap; max-width: 92%;
       overflow: hidden; text-overflow: ellipsis; pointer-events: none;
-    }
-5; pointer-events: none;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     }
 
   `;
@@ -6684,7 +6685,7 @@ ${KOMARO_OPENING_STORY}
         }
       });
     }
-    return { level, exp, yen, tokens, skills, bagItems };
+    return { level, exp, yen, money: yen, tokens, skills, bagItems };
   }
 
   async function mutateMvuPlayer(mutatorFn) {
@@ -6900,6 +6901,7 @@ ${KOMARO_OPENING_STORY}
 
   function renderProfile(parsed) {
     const prof = getProfileDataFromMvu();
+    const userId = getTavernUserIdentity();
     const meta = PF_LEVEL_META[prof.level] || PF_LEVEL_META[1];
     const dateKey = getGameDateKey(parsed);
     const dayUsage = (state.profileSkillUsage && state.profileSkillUsage[dateKey]) || {};
@@ -7420,7 +7422,7 @@ ${KOMARO_OPENING_STORY}
           <div class="jb-summary">
             <div>
               <div class="jb-sum-lbl">当前持有现金</div>
-              <div class="jb-sum-val">¥${pf.money.toLocaleString()}</div>
+              <div class="jb-sum-val">¥${Number(pf.yen || 0).toLocaleString()}</div>
             </div>
             <div class="jb-sum-right">
               <div class="jb-sum-badge">今日已结算 ${jd.todayDone} 单</div>
@@ -8018,7 +8020,7 @@ ${KOMARO_OPENING_STORY}
 
       mainHtml = `
         <div class="dn-toolbar">
-          <span class="dn-wallet-pill">¥${pf.money.toLocaleString()}</span>
+          <span class="dn-wallet-pill">¥${Number(pf.yen || 0).toLocaleString()}</span>
           <button class="dn-compose-btn" data-dn-open-compose="1">＋ 发帖赚分成</button>
         </div>
         <div class="dn-chips">
@@ -8073,7 +8075,7 @@ ${KOMARO_OPENING_STORY}
             <span style="color:${susp >= 60 ? '#f43f5e' : susp >= 30 ? '#f59e0b' : '#34d399'};">${susp}%</span>
           </div>
           <div class="dn-susp-bar"><div class="dn-susp-fill" style="width:${susp}%;"></div></div>
-          <div class="dn-susp-hint">接单不涨怀疑度，仅在行动异常被人察觉时上升 · 当前余额 ¥${pf.money.toLocaleString()}</div>
+          <div class="dn-susp-hint">接单不涨怀疑度，仅在行动异常被人察觉时上升 · 当前余额 ¥${Number(pf.yen || 0).toLocaleString()}</div>
         </div>
         <div class="dn-subtabs">
           <button class="dn-subtab ${state.dnBountyView === 'pool' ? 'active' : ''}" data-dn-bounty-view="pool">悬赏池 (${dn.bounties.length})</button>
