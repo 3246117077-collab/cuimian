@@ -861,6 +861,12 @@ _%>
     apiBaseUrl: 'https://api.openai.com/v1',
     apiKey: '',
     model: 'gpt-4o-mini',
+    genModel: '',
+    chatRoute: 'sub',
+    forumRoute: 'same',
+    forumModel: '',
+    questRoute: 'same',
+    questModel: '',
     temperature: 0.85,
     contextFloors: 10,
     autoSaveLorebook: true,
@@ -1439,6 +1445,8 @@ _%>
     const weekDayNum = weekMap[weekday] ?? 4;
     return { raw, year, month, day, weekday, weekDayNum, timeStr, hour, minute };
   }
+
+  function parseWorldDate() { return parseGameTime(); }
 
   function getCurrentPeriod(parsed) {
     if (parsed.weekDayNum === 0 || parsed.weekDayNum === 6) return '休日';
@@ -2221,8 +2229,33 @@ _%>
   }
 
   async function callSubApi(systemPrompt, userPrompt, toolSpec = null, usePreset = false, scene = 'chat') {
-    const { apiBaseUrl, apiKey, model: chatModel, genModel, temperature, useToolCalling, customSystemPrompt } = state.config;
-    const model = (scene === 'gen' && genModel && String(genModel).trim()) ? String(genModel).trim() : chatModel;
+    const cfg = state.config || {};
+    const { apiBaseUrl, apiKey, model: chatModel, genModel, forumModel, questModel, temperature, useToolCalling, customSystemPrompt } = cfg;
+    const chatRoute = cfg.chatRoute === 'tavern' ? 'tavern' : 'sub';
+    const forumRoute = cfg.forumRoute || 'same';
+    const questRoute = cfg.questRoute || 'same';
+
+    let useTavernMain = false;
+    let model = chatModel;
+    if (scene === 'forum') {
+      if (forumRoute === 'tavern') useTavernMain = true;
+      else if (forumRoute === 'sub') model = String(forumModel || genModel || chatModel || '').trim();
+      else {
+        useTavernMain = chatRoute === 'tavern';
+        model = String(forumModel || genModel || chatModel || '').trim();
+      }
+    } else if (scene === 'quest' || scene === 'gen') {
+      if (questRoute === 'tavern') useTavernMain = true;
+      else if (questRoute === 'sub') model = String(questModel || genModel || chatModel || '').trim();
+      else {
+        useTavernMain = chatRoute === 'tavern';
+        model = String(questModel || genModel || chatModel || '').trim();
+      }
+    } else {
+      useTavernMain = chatRoute === 'tavern';
+      model = String(chatModel || '').trim();
+    }
+
     const finalSystem = customSystemPrompt && customSystemPrompt.trim()
       ? `${systemPrompt}\n\n${customSystemPrompt.trim()}`
       : systemPrompt;
@@ -2234,7 +2267,7 @@ _%>
     ];
     const tempVal = Number(temperature) || 0.85;
 
-    if (apiBaseUrl && apiKey && model) {
+    if (!useTavernMain && apiBaseUrl && apiKey && model) {
       const cleanBase = apiBaseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '');
       const stBasePayload = {
         chat_completion_source: 'custom',
@@ -2759,7 +2792,7 @@ _%>
         },
       };
 
-      const res = await callSubApi(systemPrompt, userPrompt, weiboToolSpec, true, 'gen');
+      const res = await callSubApi(systemPrompt, userPrompt, weiboToolSpec, true, 'forum');
       let items = [];
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.posts)) {
         items = res.__toolArgs.posts;
@@ -2874,7 +2907,7 @@ _%>
         },
       };
 
-      const res = await callSubApi(systemPrompt, userPrompt, reactToolSpec, true, 'gen');
+      const res = await callSubApi(systemPrompt, userPrompt, reactToolSpec, true, 'forum');
       let parsedObj = null;
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.comments)) parsedObj = res.__toolArgs;
       else {
@@ -3214,7 +3247,7 @@ ${styleHint}
         },
       };
 
-      const res = await callSubApi(systemPrompt, userPrompt, treeholeToolSpec, true, 'gen');
+      const res = await callSubApi(systemPrompt, userPrompt, treeholeToolSpec, true, 'forum');
       let items = [];
       if (res && typeof res === 'object' && Array.isArray(res.__toolArgs?.posts)) {
         items = res.__toolArgs.posts;
@@ -4022,6 +4055,27 @@ ${KOMARO_OPENING_STORY}
     }
     .btn-sm:hover { background: rgba(255, 255, 255, 0.22); }
     .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+    .cfg-route-card {
+      margin-top: 10px; padding: 10px 11px; border-radius: 12px;
+      background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(129, 140, 248, 0.28);
+    }
+    .cfg-route-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;
+    }
+    .cfg-route-title { font-size: 12px; font-weight: 700; color: #e0e7ff; }
+    .cfg-route-seg {
+      display: inline-flex; gap: 3px; background: rgba(0, 0, 0, 0.28); padding: 2px; border-radius: 8px;
+    }
+    .cfg-route-btn {
+      border: none; background: transparent; color: rgba(255, 255, 255, 0.65);
+      font-size: 10.5px; font-weight: 600; padding: 3px 7px; border-radius: 6px; cursor: pointer;
+    }
+    .cfg-route-btn.active {
+      background: rgba(99, 102, 241, 0.55); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    }
+    .cfg-route-btn.tavern.active {
+      background: rgba(16, 185, 129, 0.5); color: #ecfdf5;
+    }
     .cfg-toggle-row {
       width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
       margin-top: 8px; padding: 8px 10px; border-radius: 10px; text-align: left;
@@ -6623,7 +6677,7 @@ ${KOMARO_OPENING_STORY}
   }
 
   function getGameDateKey(parsed) {
-    const p = parsed || parseWorldDate(state.statData?.世界?.日期);
+    const p = parsed || parseGameTime();
     return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
   }
 
@@ -7720,7 +7774,7 @@ ${KOMARO_OPENING_STORY}
       ].join('\n');
       const userPrompt = '请为樱川市地下匿名论坛刷新 5 条全新的都市暗网吃瓜帖（adult/gossip/pr/odd/trace 各 1 条），每条附带 2 条匿名网友评论。';
 
-      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
       const parsedJson = tryParseJsonSafe(res);
       const rawPosts = Array.isArray(parsedJson) ? parsedJson : (Array.isArray(parsedJson?.posts) ? parsedJson.posts : []);
       if (!rawPosts.length) throw new Error('未返回有效帖子数组');
@@ -7798,7 +7852,7 @@ ${KOMARO_OPENING_STORY}
         '输出 JSON 格式：{"views":5200,"heat":"劲爆","payout":14500,"replies":[{"author":"匿名代号","text":"评论内容"}]}',
       ].join('\n');
       const userPrompt = `版块：${DN_CAT_MAP[cat]}\n标题：${title}\n正文：${body}\n请评估流量分成并生成匿名评论。`;
-      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
       const parsedJson = tryParseJsonSafe(res);
       if (parsedJson && typeof parsedJson === 'object' && (parsedJson.views || parsedJson.payout)) {
         evalRes = {
@@ -7872,7 +7926,7 @@ ${KOMARO_OPENING_STORY}
       ].join('\n');
       const userPrompt = '请为樱川暗网悬赏板刷新 5 条全新的纯金钱悬赏委托（adult/gossip/pr/odd/trace 各 1 条），其中至少 1-2 条需要把目标带至「旧城区暗巷」交接。';
 
-      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
       const parsedJson = tryParseJsonSafe(res);
       const rawBounties = Array.isArray(parsedJson) ? parsedJson : (Array.isArray(parsedJson?.bounties) ? parsedJson.bounties : []);
       if (!rawBounties.length) throw new Error('未返回有效悬赏数组');
@@ -8512,15 +8566,56 @@ ${KOMARO_OPENING_STORY}
     state.wishAiLoading = true;
     render();
     try {
+      const pf = getProfileDataFromMvu();
+      const normKey = s => String(s || '')
+        .replace(/^技能书[：:\s]*/, '')
+        .replace(/[·・\-—_\s【】\[\]（）()《》<>「」『』.,，。:：!！?？]/g, '')
+        .toLowerCase();
+
+      // 1. 收集主角已学技能（含效果摘要）
+      const learnedSkills = (pf.skills || []).filter(s => s && s.name);
+      const learnedLines = learnedSkills.length
+        ? learnedSkills.map(s => `- ${s.name}${s.desc ? `（${String(s.desc).slice(0, 36)}）` : ''}`).join('\n')
+        : '（暂无已学技能）';
+
+      // 2. 收集主角背包里已持有的技能书
+      const bagBooks = (pf.bagItems || [])
+        .filter(it => it && (String(it.name || '').includes('技能书') || it.skillName))
+        .map(it => it.skillName || String(it.name || '').replace(/^技能书[：:\s]*/, '').trim())
+        .filter(Boolean);
+
+      // 3. 收集系统基础技能目录与奖池已有技能书
+      const catalogNames = Object.keys(PF_SKILL_CATALOG || {});
+      const poolBooks = Object.values(getWishAllItemsMap())
+        .filter(it => it && (it.cat === 'book' || String(it.name || '').startsWith('技能书：')))
+        .map(it => it.skill || String(it.name || '').replace(/^技能书[：:\s]*/, '').trim())
+        .filter(Boolean);
+
+      const allForbiddenNames = Array.from(new Set([
+        ...learnedSkills.map(s => s.name),
+        ...bagBooks,
+        ...catalogNames,
+        ...poolBooks,
+        ...d.aiBooks.map(b => b.skill || String(b.name || '').replace(/^技能书[：:\s]*/, '').trim()),
+      ].filter(Boolean)));
+
+      const forbiddenKeySet = new Set(allForbiddenNames.map(normKey).filter(Boolean));
+
       const systemPrompt = d.aiPrompt || WISH_DEFAULT_AI_PROMPT;
-      const existingNames = Object.keys(getWishAllItemsMap()).filter(n => n.startsWith('技能书：')).slice(0, 20).join('、');
-      const userPrompt = `请构思 4 本全新的催眠技能书（2本4★ + 2本5★），避免与已有技能书重复（已有：${existingNames}）。严格输出 JSON 数组。`;
-      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const userPrompt = [
+        `【主角当前状态】催眠术 Lv.${pf.level}（经验 ${pf.exp}）`,
+        `【主角已掌握的催眠技能（严禁重复或换皮撞车）】：\n${learnedLines}`,
+        `【系统内置技能库 + 背包与奖池已有技能书（严禁同名或近似机制）】：\n${allForbiddenNames.join('、') || '无'}`,
+        '请避开以上全部已有技能与机制，从全新的心理/感官/认知/情趣互动维度，构思 4 本完全原创的催眠技能书（2本4★ + 2本5★）。严格只输出 JSON 数组。',
+      ].join('\n\n');
+
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'quest');
       const parsed = tryParseJsonSafe(res);
       const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.books) ? parsed.books : (Array.isArray(parsed?.skills) ? parsed.skills : []));
       if (!arr.length) throw new Error('副AI未返回有效技能书 JSON 数组');
 
       let added = 0;
+      let skippedDup = 0;
       arr.slice(0, 6).forEach((raw) => {
         if (!raw || typeof raw !== 'object') return;
         let nm = String(raw.name || raw.名称 || '').trim();
@@ -8529,27 +8624,35 @@ ${KOMARO_OPENING_STORY}
         if (!nm) return;
         if (!nm.startsWith('技能书：')) nm = `技能书：${nm.replace(/^技能书[：:\s]*/, '')}`;
         if (!sk) sk = nm.replace(/^技能书[：:\s]*/, '').trim();
+        const key = normKey(sk);
+        if (!key || forbiddenKeySet.has(key)) {
+          skippedDup += 1;
+          return;
+        }
+        forbiddenKeySet.add(key);
         const rarity = Number(raw.rarity ?? raw.稀有度) === 5 ? 5 : 4;
         const shortName = String(raw.shortName || sk).slice(0, 10);
         const desc = String(raw.desc || raw.描述 || '副AI原创催眠技能书，在剧情中释放可触发独特效果。').trim();
-        if (!d.aiBooks.some(x => x.name === nm)) {
-          d.aiBooks.unshift({
-            name: nm,
-            shortName,
-            rarity,
-            cat: 'book',
-            catLabel: rarity === 5 ? '5阶传说 · AI原创' : '4阶史诗 · AI原创',
-            skill: sk,
-            aiGenerated: true,
-            desc,
-          });
-          added += 1;
-        }
+        d.aiBooks.unshift({
+          name: nm,
+          shortName,
+          rarity,
+          cat: 'book',
+          catLabel: rarity === 5 ? '5阶传说 · AI原创' : '4阶史诗 · AI原创',
+          skill: sk,
+          aiGenerated: true,
+          desc,
+        });
+        added += 1;
       });
       if (d.aiBooks.length > 40) d.aiBooks.length = 40;
       syncWishAiBooksToCatalog();
       saveWishData();
-      showWishToast(added > 0 ? `副AI已成功锻造并注入 ${added} 本原创技能书！` : '未检测到不重复的新技能书，可重试一次');
+      showWishToast(
+        added > 0
+          ? `副AI已结合主角技能库锻造 ${added} 本全新技能书${skippedDup > 0 ? `（已过滤 ${skippedDup} 本重复）` : ''}！`
+          : '生成的技能书均与主角已有技能/奖池重复，已自动过滤，请再试一次'
+      );
     } catch (err) {
       showWishToast(`副AI锻造失败：${err?.message || '请先在设置中配置副API'}`);
     } finally {
@@ -8963,7 +9066,7 @@ ${KOMARO_OPENING_STORY}
         `请立刻为 ${picked.name} 生成今日的 easy 与 hard 两个系统任务，严格输出 JSON。`,
       ].join('\n\n');
 
-      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'gen');
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'quest');
       const json = tryParseJsonSafe(res);
       if (!json || !json.easy || !json.hard) throw new Error('副AI未返回完整的 easy/hard 任务 JSON');
 
@@ -10214,37 +10317,81 @@ ${KOMARO_OPENING_STORY}
           }
         </div>`;
     } else {
+      const chatRoute = cfg.chatRoute === 'tavern' ? 'tavern' : 'sub';
+      const forumRoute = cfg.forumRoute || 'same';
+      const questRoute = cfg.questRoute || 'same';
+      const mkModelSelect = (selId, curVal, placeholder) => state.fetchedModels.length
+        ? `<select id="${selId}" class="text-input" style="margin-top:6px;padding:7px 8px;">
+            <option value="">-- ${placeholder} (${state.fetchedModels.length}) --</option>
+            ${state.fetchedModels.map(m => `<option value="${esc(m)}" ${curVal === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+          </select>`
+        : '';
+
       panelHtml = `
         <div class="card">
-          <label class="field-label">副 API 接口地址 (OpenAI 兼容，优先经酒馆后端转发；留空走酒馆主API)</label>
+          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">🔌 副 API 连接配置</div>
+          <label class="field-label" style="margin-top:4px;">接口地址 (OpenAI 兼容，优先经酒馆后端转发；留空自动走酒馆主API)</label>
           <input id="cfg-url" class="text-input" value="${esc(cfg.apiBaseUrl)}" placeholder="https://api.openai.com/v1">
           <label class="field-label">API Key</label>
-          <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
-          <label class="field-label">聊天专用模型（微信私聊 / 群聊 / 访客）</label>
-          <div class="input-row">
-            <input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">
-            <button class="btn-sm" data-fetch-models="1">读取模型</button>
+          <div class="input-row" style="margin-top:0;">
+            <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
+            <button class="btn-sm" data-fetch-models="1" style="white-space:nowrap;">读取模型</button>
           </div>
-          ${state.modelFetchStatus ? `<div style="margin-top:5px;font-size:11px;color:#ffdf85;">${esc(state.modelFetchStatus)}</div>` : ''}
-          ${
-            state.fetchedModels.length
-              ? `<select id="cfg-model-select" class="text-input" style="margin-top:6px;padding:7px 8px;">
-                  <option value="">-- 为聊天选择已读取的模型 (${state.fetchedModels.length}) --</option>
-                  ${state.fetchedModels.map(m => `<option value="${esc(m)}" ${cfg.model === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-                </select>`
-              : ''
-          }
-          <label class="field-label">论坛与任务生成模型（微博 / 暗网 / 技能书 / 系统任务；留空同聊天模型）</label>
-          <input id="cfg-gen-model" class="text-input" value="${esc(cfg.genModel || '')}" placeholder="留空默认沿用上方聊天模型（可填更快或更开放的模型）">
-          ${
-            state.fetchedModels.length
-              ? `<select id="cfg-gen-model-select" class="text-input" style="margin-top:6px;padding:7px 8px;">
-                  <option value="">-- 为论坛/任务选择已读取的模型 (${state.fetchedModels.length}) --</option>
-                  ${state.fetchedModels.map(m => `<option value="${esc(m)}" ${(cfg.genModel || '') === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-                </select>`
-              : ''
-          }
-          <label class="field-label">读取最近正文楼层数</label>
+          ${state.modelFetchStatus ? `<div style="margin-top:5px;font-size:11px;color:#ffdf85;line-height:1.45;">${esc(state.modelFetchStatus)}</div>` : ''}
+        </div>
+
+        <div class="card" style="border-color:rgba(129,140,248,0.35);">
+          <div style="font-size:13px;font-weight:700;color:#e0e7ff;margin-bottom:2px;">🎯 模型与渠道分配</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.62);line-height:1.45;">可分别指定不同功能走「副API」或「酒馆主API」，也可为聊天、论坛、任务分配不同模型。</div>
+
+          <div class="cfg-route-card">
+            <div class="cfg-route-head">
+              <span class="cfg-route-title">💬 微信聊天 / 群聊 / 访客</span>
+              <div class="cfg-route-seg">
+                <button type="button" class="cfg-route-btn ${chatRoute === 'sub' ? 'active' : ''}" data-cfg-route="chatRoute:sub">副API</button>
+                <button type="button" class="cfg-route-btn tavern ${chatRoute === 'tavern' ? 'active' : ''}" data-cfg-route="chatRoute:tavern">酒馆主API</button>
+              </div>
+            </div>
+            ${chatRoute === 'tavern'
+              ? '<div style="font-size:11px;color:#86efac;">当前直接使用酒馆主界面连接的模型。</div>'
+              : `<input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">${mkModelSelect('cfg-model-select', cfg.model, '选择聊天专用模型')}`}
+          </div>
+
+          <div class="cfg-route-card">
+            <div class="cfg-route-head">
+              <span class="cfg-route-title">🌐 微博 / 暗网论坛 & 悬赏</span>
+              <div class="cfg-route-seg">
+                <button type="button" class="cfg-route-btn ${forumRoute === 'same' ? 'active' : ''}" data-cfg-route="forumRoute:same">同聊天</button>
+                <button type="button" class="cfg-route-btn ${forumRoute === 'sub' ? 'active' : ''}" data-cfg-route="forumRoute:sub">指定模型</button>
+                <button type="button" class="cfg-route-btn tavern ${forumRoute === 'tavern' ? 'active' : ''}" data-cfg-route="forumRoute:tavern">主API</button>
+              </div>
+            </div>
+            ${forumRoute === 'tavern'
+              ? '<div style="font-size:11px;color:#86efac;">微博与暗网将直接调用酒馆主API。</div>'
+              : forumRoute === 'same'
+                ? `<div style="font-size:11px;color:rgba(255,255,255,0.62);">跟随上方聊天渠道（${chatRoute === 'tavern' ? '酒馆主API' : esc(cfg.model || '未填模型')}）。</div>`
+                : `<input id="cfg-forum-model" class="text-input" value="${esc(cfg.forumModel || cfg.genModel || '')}" placeholder="输入微博/暗网专用模型名">${mkModelSelect('cfg-forum-model-select', cfg.forumModel || cfg.genModel || '', '选择微博/暗网模型')}`}
+          </div>
+
+          <div class="cfg-route-card">
+            <div class="cfg-route-head">
+              <span class="cfg-route-title">⚡ 系统任务 / 副AI技能书</span>
+              <div class="cfg-route-seg">
+                <button type="button" class="cfg-route-btn ${questRoute === 'same' ? 'active' : ''}" data-cfg-route="questRoute:same">同聊天</button>
+                <button type="button" class="cfg-route-btn ${questRoute === 'sub' ? 'active' : ''}" data-cfg-route="questRoute:sub">指定模型</button>
+                <button type="button" class="cfg-route-btn tavern ${questRoute === 'tavern' ? 'active' : ''}" data-cfg-route="questRoute:tavern">主API</button>
+              </div>
+            </div>
+            ${questRoute === 'tavern'
+              ? '<div style="font-size:11px;color:#86efac;">系统任务与技能书生成将直接调用酒馆主API。</div>'
+              : questRoute === 'same'
+                ? `<div style="font-size:11px;color:rgba(255,255,255,0.62);">跟随上方聊天渠道（${chatRoute === 'tavern' ? '酒馆主API' : esc(cfg.model || '未填模型')}）。</div>`
+                : `<input id="cfg-quest-model" class="text-input" value="${esc(cfg.questModel || cfg.genModel || '')}" placeholder="输入任务/技能书专用模型名">${mkModelSelect('cfg-quest-model-select', cfg.questModel || cfg.genModel || '', '选择任务/技能书模型')}`}
+          </div>
+        </div>
+
+        <div class="card">
+                    <label class="field-label">读取最近正文楼层数</label>
           <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 8}">
           <label class="field-label">世界书独立归档后缀</label>
           <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="聊天记录">
@@ -11865,13 +12012,25 @@ ${KOMARO_OPENING_STORY}
         state.config.model = modelSel.value;
       });
     }
-    const genModelSel = $id('cfg-gen-model-select');
-    if (genModelSel) {
-      genModelSel.addEventListener('change', () => {
-        if (!genModelSel.value) return;
-        const genInp = $id('cfg-gen-model');
-        if (genInp) genInp.value = genModelSel.value;
-        state.config.genModel = genModelSel.value;
+    const forumModelSel = $id('cfg-forum-model-select');
+    if (forumModelSel) {
+      forumModelSel.addEventListener('change', () => {
+        if (!forumModelSel.value) return;
+        const inp = $id('cfg-forum-model');
+        if (inp) inp.value = forumModelSel.value;
+        state.config.forumModel = forumModelSel.value;
+        saveJSON(STORAGE_KEY_CFG, state.config);
+      });
+    }
+    const questModelSel = $id('cfg-quest-model-select');
+    if (questModelSel) {
+      questModelSel.addEventListener('change', () => {
+        if (!questModelSel.value) return;
+        const inp = $id('cfg-quest-model');
+        if (inp) inp.value = questModelSel.value;
+        state.config.questModel = questModelSel.value;
+        state.config.genModel = questModelSel.value;
+        saveJSON(STORAGE_KEY_CFG, state.config);
       });
     }
 
@@ -12058,6 +12217,8 @@ ${KOMARO_OPENING_STORY}
     bindVal('cfg-url', v => { state.config.apiBaseUrl = v; });
     bindVal('cfg-key', v => { state.config.apiKey = v; });
     bindVal('cfg-model', v => { state.config.model = v; });
+    bindVal('cfg-forum-model', v => { state.config.forumModel = v; });
+    bindVal('cfg-quest-model', v => { state.config.questModel = v; state.config.genModel = v; });
     bindVal('cfg-floors', v => { state.config.contextFloors = Number(v) || 8; });
     bindVal('cfg-entry', v => { state.config.lorebookEntryName = v; });
     bindVal('cfg-acu-entry', v => { state.config.acuIndexEntryName = v; });
@@ -12222,7 +12383,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -12380,11 +12541,11 @@ ${KOMARO_OPENING_STORY}
         render(); return;
       }
       if (target.dataset.sqRefresh) {
-        refreshDailySystemQuest(parseWorldDate(state.statData?.世界?.日期));
+        refreshDailySystemQuest(parseGameTime());
         return;
       }
       if (target.dataset.sqAccept) {
-        acceptSystemQuest(target.dataset.sqAccept, parseWorldDate(state.statData?.世界?.日期));
+        acceptSystemQuest(target.dataset.sqAccept, parseGameTime());
         return;
       }
       if (target.dataset.sqWrite) {
@@ -12392,7 +12553,7 @@ ${KOMARO_OPENING_STORY}
         return;
       }
       if (target.dataset.sqDone) {
-        completeSystemQuest(target.dataset.sqDone, parseWorldDate(state.statData?.世界?.日期));
+        completeSystemQuest(target.dataset.sqDone, parseGameTime());
         return;
       }
       if (target.dataset.sqDrop) {
@@ -12633,7 +12794,7 @@ ${KOMARO_OPENING_STORY}
         return;
       }
       if (target.dataset.pfCastSkill !== undefined) {
-        const parsedNow = parseWorldDate(state.statData?.世界?.日期);
+        const parsedNow = parseGameTime();
         castProfileSkill(target.dataset.pfCastSkill, parsedNow);
         return;
       }
@@ -12941,6 +13102,15 @@ ${KOMARO_OPENING_STORY}
         await fetchSubApiModels(curUrl, curKey);
         return;
       }
+      if (target.dataset.cfgRoute) {
+        const [rKey, rVal] = String(target.dataset.cfgRoute).split(':');
+        if (rKey && rVal) {
+          state.config[rKey] = rVal;
+          saveJSON(STORAGE_KEY_CFG, state.config);
+          render();
+        }
+        return;
+      }
       if (target.dataset.cfgToggle) {
         const key = target.dataset.cfgToggle;
         const curVal = (key === 'acuUseSubApiIndex' || key === 'festivalWallpaper') ? (state.config[key] !== false) : Boolean(state.config[key]);
@@ -13038,8 +13208,10 @@ ${KOMARO_OPENING_STORY}
         state.config = Object.assign({}, state.config, {
           apiBaseUrl: $id('cfg-url')?.value.trim() || '',
           apiKey: $id('cfg-key')?.value.trim() || '',
-          model: $id('cfg-model')?.value.trim() || '',
-          genModel: $id('cfg-gen-model')?.value.trim() || '',
+          model: ($id('cfg-model') ? $id('cfg-model').value.trim() : (state.config.model || '')),
+          forumModel: ($id('cfg-forum-model') ? $id('cfg-forum-model').value.trim() : (state.config.forumModel || '')),
+          questModel: ($id('cfg-quest-model') ? $id('cfg-quest-model').value.trim() : (state.config.questModel || '')),
+          genModel: ($id('cfg-quest-model') ? $id('cfg-quest-model').value.trim() : (state.config.questModel || state.config.genModel || '')),
           temperature: 0.85,
           contextFloors: Number($id('cfg-floors')?.value) || 8,
           lorebookEntryName: $id('cfg-entry')?.value.trim() || '聊天记录',
