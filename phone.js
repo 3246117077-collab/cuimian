@@ -174,7 +174,25 @@
     return lines.join('\n');
   }
 
-  const DEFAULT_APP_ORDER = ['calendar', 'profile', 'quests', 'wish', 'jobs', 'darknet', 'characters', 'timetable', 'map', 'chat', 'weibo', 'visitor', 'settings'];
+  const DEFAULT_APP_ORDER = ['profile', 'quests', 'wish', 'jobs', 'darknet', 'timetable', 'map', 'calendar', 'visitor', 'chat', 'weibo', 'characters', 'settings'];
+  const DEFAULT_DOCK_ORDER = ['chat', 'weibo', 'characters', 'settings'];
+
+  function getNormalizedHomeLayout() {
+    const validSet = new Set(DEFAULT_APP_ORDER);
+    const rawDock = Array.isArray(state.config.dockOrder) ? state.config.dockOrder.filter(id => validSet.has(id)) : [];
+    const dockOrder = [];
+    for (const id of [...rawDock, ...DEFAULT_DOCK_ORDER, ...DEFAULT_APP_ORDER]) {
+      if (dockOrder.length >= 4) break;
+      if (!dockOrder.includes(id)) dockOrder.push(id);
+    }
+    const dockSet = new Set(dockOrder);
+    const rawApp = Array.isArray(state.config.appOrder) ? state.config.appOrder.filter(id => validSet.has(id) && !dockSet.has(id)) : [];
+    const gridOrder = [];
+    for (const id of [...rawApp, ...DEFAULT_APP_ORDER]) {
+      if (!dockSet.has(id) && !gridOrder.includes(id)) gridOrder.push(id);
+    }
+    return { gridOrder, dockOrder };
+  }
 
   const GH_AVATAR_BASE = 'https://cdn.jsdelivr.net/gh/3246117077-collab/cuimian@main/';
   const DEFAULT_AVATARS = {
@@ -860,6 +878,7 @@ _%>
     selectedPresetPromptIds: [],
     enableProactiveMsg: false,
     appOrder: [...DEFAULT_APP_ORDER],
+    dockOrder: [...DEFAULT_DOCK_ORDER],
   };
 
   const defaultChats = {
@@ -3797,22 +3816,29 @@ ${KOMARO_OPENING_STORY}
     .android-meta-left { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .android-meta-pill { padding: 2px 9px; border-radius: 999px; background: rgba(255, 223, 133, 0.22); color: #ffe599; font-size: 11px; font-weight: 600; flex-shrink: 0; }
 
-    .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; padding: 2px 0 6px; flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: none; }
+    .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 4px 0 8px; flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: none; }
     .app-grid::-webkit-scrollbar { display: none; }
     .app-tile {
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
       cursor: pointer; background: transparent; border: none; color: #fff; padding: 0;
+      position: relative; user-select: none; -webkit-user-select: none; touch-action: none;
     }
     .app-icon {
-      width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+      width: 50px; height: 50px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
       box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.34);
-      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1); position: relative; overflow: hidden;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), outline-color 0.16s; position: relative; overflow: hidden;
     }
     .app-tile:hover .app-icon { transform: scale(1.06); }
     .app-tile:active .app-icon { transform: scale(0.94); }
-    .app-tile.dragging { opacity: 0.45; transform: scale(0.92); }
-    .app-tile.drop-target .app-icon { outline: 2.5px solid #ffdf85; transform: scale(1.08); }
-    .app-name { font-size: 10.5px; font-weight: 500; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65); white-space: nowrap; }
+    .app-tile.dragging { opacity: 0.32; transform: scale(0.9); }
+    .app-tile.drop-target .app-icon { outline: 2.5px solid #ffdf85; box-shadow: 0 0 18px rgba(255, 223, 133, 0.45); transform: scale(1.09); }
+    .app-name { font-size: 11px; font-weight: 500; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65); white-space: nowrap; }
+    .app-drag-ghost {
+      position: fixed; z-index: 2147483647; pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.14); opacity: 0.94;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+      transition: none;
+    }
 
     .ic-cal-dyn { background: #ffffff; flex-direction: column; justify-content: center; }
     .ic-cal-wk { font-size: 9.5px; font-weight: 700; color: #e11d48; line-height: 1.1; }
@@ -3965,11 +3991,16 @@ ${KOMARO_OPENING_STORY}
       color: rgba(255, 255, 255, 0.92); white-space: pre-wrap; max-height: 360px; overflow-y: auto;
     }
 
-    .home-spacer { flex: 1; }
     .home-dock {
-      margin-top: 10px; padding: 10px 14px; border-radius: 26px;
-      background: rgba(15, 20, 34, 0.38); border: 1px solid rgba(255, 255, 255, 0.18);
+      flex-shrink: 0; margin-top: 8px; padding: 10px 14px; border-radius: 26px;
+      background: rgba(15, 20, 34, 0.42); border: 1px solid rgba(255, 255, 255, 0.18);
       backdrop-filter: blur(20px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: center;
+      transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
+    }
+    .home-dock.dock-active-zone {
+      border-color: rgba(255, 223, 133, 0.55);
+      background: rgba(25, 32, 56, 0.58);
+      box-shadow: 0 0 20px rgba(255, 223, 133, 0.22);
     }
     .home-dock .app-icon { width: 48px; height: 48px; border-radius: 14px; }
 
@@ -6163,25 +6194,28 @@ ${KOMARO_OPENING_STORY}
     const upcoming = !todayEvents.length ? getUpcomingForDate(parsed.year, parsed.month, parsed.day) : [];
     const totalUnread = getTotalUnreadCount();
     const wxBadgeHtml = totalUnread > 0 ? `<span class="app-unread-badge">${totalUnread > 99 ? '99+' : totalUnread}</span>` : '';
-    const catalog = {
-      calendar: `<button class="app-tile" data-app-id="calendar" data-open-app="calendar"><div class="app-icon ic-cal-dyn"><span class="ic-cal-wk">${esc(parsed.weekday)}</span><span class="ic-cal-day">${parsed.day}</span></div><span class="app-name">日历</span></button>`,
-      profile: `<button class="app-tile" data-app-id="profile" data-open-app="profile"><div class="app-icon ic-profile">${ICONS.profile}</div><span class="app-name">个人档案</span></button>`,
-      quests: `<button class="app-tile" data-app-id="quests" data-open-app="quests"><div class="app-icon ic-quests">${ICONS.quests}</div><span class="app-name">系统任务</span></button>`,
-      wish: `<button class="app-tile" data-app-id="wish" data-open-app="wish"><div class="app-icon ic-wish">${ICONS.wish}</div><span class="app-name">星穹祈愿</span></button>`,
-      jobs: `<button class="app-tile" data-app-id="jobs" data-open-app="jobs"><div class="app-icon ic-jobs">${ICONS.jobs}</div><span class="app-name">打工日结</span></button>`,
-      darknet: `<button class="app-tile" data-app-id="darknet" data-open-app="darknet"><div class="app-icon ic-darknet">${ICONS.darknet}</div><span class="app-name">暗网</span></button>`,
-      characters: `<button class="app-tile" data-app-id="characters" data-open-app="characters"><div class="app-icon ic-char">${ICONS.characters}</div><span class="app-name">人物状态</span></button>`,
-      timetable: `<button class="app-tile" data-app-id="timetable" data-open-app="timetable"><div class="app-icon ic-table">${ICONS.timetable}</div><span class="app-name">课程表</span></button>`,
-      map: `<button class="app-tile" data-app-id="map" data-open-app="map"><div class="app-icon ic-map">${ICONS.map}</div><span class="app-name">地图</span></button>`,
-      chat: `<button class="app-tile" data-app-id="chat" data-open-app="chat"><div class="app-icon ic-chat">${ICONS.wechat}</div>${wxBadgeHtml}<span class="app-name">微信</span></button>`,
-      weibo: `<button class="app-tile" data-app-id="weibo" data-open-app="weibo"><div class="app-icon ic-weibo">${ICONS.weibo}</div><span class="app-name">微博</span></button>`,
-      visitor: `<button class="app-tile" data-app-id="visitor" data-open-app="visitor"><div class="app-icon ic-visitor">${ICONS.visitor}</div><span class="app-name">异界来客</span></button>`,
-      settings: `<button class="app-tile" data-app-id="settings" data-open-app="settings"><div class="app-icon ic-set">${ICONS.settings}</div><span class="app-name">设置</span></button>`,
+    const appDefs = {
+      calendar: { name: '日历', icon: `<div class="app-icon ic-cal-dyn"><span class="ic-cal-wk">${esc(parsed.weekday)}</span><span class="ic-cal-day">${parsed.day}</span></div>` },
+      profile: { name: '个人档案', icon: `<div class="app-icon ic-profile">${ICONS.profile}</div>` },
+      quests: { name: '系统任务', icon: `<div class="app-icon ic-quests">${ICONS.quests}</div>` },
+      wish: { name: '星穹祈愿', icon: `<div class="app-icon ic-wish">${ICONS.wish}</div>` },
+      jobs: { name: '打工日结', icon: `<div class="app-icon ic-jobs">${ICONS.jobs}</div>` },
+      darknet: { name: '暗网', icon: `<div class="app-icon ic-darknet">${ICONS.darknet}</div>` },
+      characters: { name: '人物状态', icon: `<div class="app-icon ic-char">${ICONS.characters}</div>` },
+      timetable: { name: '课程表', icon: `<div class="app-icon ic-table">${ICONS.timetable}</div>` },
+      map: { name: '地图', icon: `<div class="app-icon ic-map">${ICONS.map}</div>` },
+      chat: { name: '微信', icon: `<div class="app-icon ic-chat">${ICONS.wechat}</div>`, badge: wxBadgeHtml },
+      weibo: { name: '微博', icon: `<div class="app-icon ic-weibo">${ICONS.weibo}</div>` },
+      visitor: { name: '异界来客', icon: `<div class="app-icon ic-visitor">${ICONS.visitor}</div>` },
+      settings: { name: '设置', icon: `<div class="app-icon ic-set">${ICONS.settings}</div>` },
     };
-    const savedOrder = Array.isArray(state.config.appOrder) ? state.config.appOrder.filter(id => catalog[id]) : [];
-    const order = savedOrder.length
-      ? [...savedOrder, ...DEFAULT_APP_ORDER.filter(id => !savedOrder.includes(id))]
-      : DEFAULT_APP_ORDER;
+    const renderTile = (id, isDock) => {
+      const def = appDefs[id];
+      if (!def) return '';
+      const zone = isDock ? 'dock' : 'grid';
+      return `<button class="app-tile" data-app-id="${id}" data-open-app="${id}" data-zone="${zone}" title="${esc(def.name)}（按住拖动可排序或替换底部常用栏）">${def.icon}${def.badge || ''}${isDock ? '' : `<span class="app-name">${esc(def.name)}</span>`}</button>`;
+    };
+    const { gridOrder, dockOrder } = getNormalizedHomeLayout();
 
     let festPillHtml = '';
     if (festObj) {
@@ -6232,14 +6266,8 @@ ${KOMARO_OPENING_STORY}
         </div>
         <span class="android-meta-pill">${esc(world.游戏模式 || '自由模式')}</span>
       </div>
-      <div id="st-app-grid" class="app-grid">${order.map(id => catalog[id] || '').join('')}</div>
-      <div class="home-spacer"></div>
-      <div class="home-dock">
-        <button class="app-tile" data-open-app="chat" title="微信"><div class="app-icon ic-chat">${ICONS.wechat}</div>${wxBadgeHtml}</button>
-        <button class="app-tile" data-open-app="weibo" title="微博"><div class="app-icon ic-weibo">${ICONS.weibo}</div></button>
-        <button class="app-tile" data-open-app="characters" title="人物状态"><div class="app-icon ic-char">${ICONS.characters}</div></button>
-        <button class="app-tile" data-open-app="settings" title="设置"><div class="app-icon ic-set">${ICONS.settings}</div></button>
-      </div>
+      <div id="st-app-grid" class="app-grid">${gridOrder.map(id => renderTile(id, false)).join('')}</div>
+      <div id="st-home-dock" class="home-dock">${dockOrder.map(id => renderTile(id, true)).join('')}</div>
     `;
   }
 
@@ -11894,12 +11922,17 @@ ${KOMARO_OPENING_STORY}
       });
     }
 
-    // 主页图标拖拽排序
+    // 主页图标与底部常用栏跨区拖拽排序/替换
     const appGrid = $id('st-app-grid');
-    if (appGrid) {
+    const homeDock = $id('st-home-dock');
+    if (appGrid || homeDock) {
+      const homeTiles = [
+        ...(appGrid ? Array.from(appGrid.querySelectorAll('.app-tile[data-app-id]')) : []),
+        ...(homeDock ? Array.from(homeDock.querySelectorAll('.app-tile[data-app-id]')) : []),
+      ];
       let dragAppId = null;
       let overAppId = null;
-      appGrid.querySelectorAll('.app-tile[data-app-id]').forEach(tile => {
+      homeTiles.forEach(tile => {
         tile.addEventListener('pointerdown', e => {
           if (e.button && e.button !== 0) return;
           const startX = e.clientX;
@@ -11907,16 +11940,35 @@ ${KOMARO_OPENING_STORY}
           const pid = e.pointerId;
           const srcId = tile.dataset.appId;
           let dragging = false;
+          let ghostEl = null;
+
+          const removeGhost = () => {
+            if (ghostEl && ghostEl.parentNode) ghostEl.parentNode.removeChild(ghostEl);
+            ghostEl = null;
+          };
 
           const onMove = ev => {
             if (ev.pointerId !== pid) return;
-            if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 12) {
+            if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) {
               dragging = true;
               dragAppId = srcId;
               tile.classList.add('dragging');
+              if (homeDock) homeDock.classList.add('dock-active-zone');
+              const iconNode = tile.querySelector('.app-icon');
+              if (iconNode) {
+                ghostEl = iconNode.cloneNode(true);
+                ghostEl.classList.add('app-drag-ghost');
+                ghostEl.style.left = ev.clientX + 'px';
+                ghostEl.style.top = ev.clientY + 'px';
+                uiDoc.body.appendChild(ghostEl);
+              }
             }
             if (!dragging) return;
-            appGrid.querySelectorAll('.app-tile').forEach(t => t.classList.remove('drop-target'));
+            if (ghostEl) {
+              ghostEl.style.left = ev.clientX + 'px';
+              ghostEl.style.top = ev.clientY + 'px';
+            }
+            homeTiles.forEach(t => t.classList.remove('drop-target'));
             const hit = uiDoc.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.app-tile[data-app-id]');
             if (hit && hit.dataset.appId !== srcId) {
               overAppId = hit.dataset.appId;
@@ -11932,20 +11984,38 @@ ${KOMARO_OPENING_STORY}
             uiWin.removeEventListener('pointerup', onUp, true);
             uiWin.removeEventListener('pointercancel', onUp, true);
             tile.classList.remove('dragging');
-            appGrid.querySelectorAll('.app-tile').forEach(t => t.classList.remove('drop-target'));
+            if (homeDock) homeDock.classList.remove('dock-active-zone');
+            homeTiles.forEach(t => t.classList.remove('drop-target'));
+            removeGhost();
 
             if (dragging) {
               tile.dataset.justDragged = '1';
-              setTimeout(() => { delete tile.dataset.justDragged; }, 120);
+              setTimeout(() => { delete tile.dataset.justDragged; }, 140);
               if (dragAppId && overAppId && dragAppId !== overAppId) {
-                const order = Array.isArray(state.config.appOrder) && state.config.appOrder.length === DEFAULT_APP_ORDER.length
-                  ? [...state.config.appOrder]
-                  : [...DEFAULT_APP_ORDER];
-                const i1 = order.indexOf(dragAppId);
-                const i2 = order.indexOf(overAppId);
-                if (i1 !== -1 && i2 !== -1) {
-                  [order[i1], order[i2]] = [order[i2], order[i1]];
-                  state.config.appOrder = order;
+                const { gridOrder, dockOrder } = getNormalizedHomeLayout();
+                const g1 = gridOrder.indexOf(dragAppId);
+                const g2 = gridOrder.indexOf(overAppId);
+                const d1 = dockOrder.indexOf(dragAppId);
+                const d2 = dockOrder.indexOf(overAppId);
+                let changed = false;
+                if (g1 !== -1 && g2 !== -1) {
+                  [gridOrder[g1], gridOrder[g2]] = [gridOrder[g2], gridOrder[g1]];
+                  changed = true;
+                } else if (d1 !== -1 && d2 !== -1) {
+                  [dockOrder[d1], dockOrder[d2]] = [dockOrder[d2], dockOrder[d1]];
+                  changed = true;
+                } else if (g1 !== -1 && d2 !== -1) {
+                  gridOrder[g1] = overAppId;
+                  dockOrder[d2] = dragAppId;
+                  changed = true;
+                } else if (d1 !== -1 && g2 !== -1) {
+                  dockOrder[d1] = overAppId;
+                  gridOrder[g2] = dragAppId;
+                  changed = true;
+                }
+                if (changed) {
+                  state.config.dockOrder = dockOrder;
+                  state.config.appOrder = [...gridOrder, ...dockOrder];
                   saveJSON(STORAGE_KEY_CFG, state.config);
                   render();
                 }
