@@ -908,22 +908,6 @@ _%>
         ],
       },
       {
-        id: 'wb_init_th_1',
-        board: 'treehole',
-        isAnonymous: true,
-        author: '匿名同学 #2048',
-        tag: '校园匿名树洞',
-        time: '18:12',
-        content: '树洞问一下，刚才在图书馆二楼靠窗那排是不是出什么事了？路过的时候看到平时超严肃的学姐眼神有点呆呆的，叫了两声才回过神，脸还红得离谱……是发烧了吗还是在聊什么秘密？',
-        likes: 61,
-        reposts: 4,
-        liked: false,
-        comments: [
-          { author: '匿名同学 #7731', content: '我也看到了！！而且旁边好像还坐着个男生，气氛怪怪的' },
-          { author: '匿名同学 #0915', content: '不会吧，高岭之花居然也会发呆？蹲一个后续瓜' },
-        ],
-      },
-      {
         id: 'wb_init_v3_2',
         author: '早八必睡星人',
         tag: '学园树洞',
@@ -1964,7 +1948,13 @@ _%>
     syncWishAiBooksToCatalog();
     state.questsData = loadJSON(STORAGE_KEY_QUESTS_PREFIX + saveKey, null);
     state.dnComposeOpen = false;
+    state.dnPromptOpen = false;
     state.dnExpandedPostId = null;
+    state.wishOverlay = null;
+    state.wishSheet = null;
+    state.questsPromptOpen = false;
+    state.profileSelectedBagKey = null;
+    if (wishMeteorRaf) { try { cancelAnimationFrame(wishMeteorRaf); } catch {} wishMeteorRaf = null; }
     state.proactiveInitialized = false;
     state.proactiveTurnGap = 0;
     const metaBackup = !forceResetCurrent && isUnseenSave ? loadPhoneFromChatMetadata() : null;
@@ -2610,7 +2600,8 @@ _%>
       const voiceGuide = `\n\n【微信语音条（偶尔使用）】\n当角色处于害羞、压低声音、迟疑、微喘、撒娇、催眠恍惚或情绪波动较大时，可偶尔发一条语音条，严格使用精确格式：[语音:秒数|语音转文字内容]。日常回复仍以文字与表情为主。`;
 
       const systemPrompt = (isGroup
-        ? `你正在扮演手机群聊「${session.name}」里的角色们（当前群成员：${session.members.join('、')}）。
+        ? `你正在扮演手机微信群聊「${session.name}」里的角色们（当前群名称：「${session.name}」；群成员：${session.members.join('、')}）。
+【群名感知】所有群成员在手机顶部都能清清楚楚看到当前群名「${session.name}」；如果群名带有暧昧、恶搞、调侃或特殊含义（如“后宫群”等），请让角色按各自性格与当前好感/催眠度自然吐槽、脸红或起哄，不要无视群名去胡编群聊用途。
 【轻小说手机群聊写法与防 OOC 准则】
 1. 严格以【世界书人设】与【最近十楼正文剧情】为准：每个人的说话方式、口癖、分寸感（无论是温柔克制、元气跳脱、毒舌嫌烦还是傲娇别扭）必须完全忠于世界书原设，并自然延续最近正文与数据库记忆中对用户的真实态度与关系，绝不能像换了个人一样 OOC。
 2. 群聊不要事事围着玩家转：这是她们日常水群的真实群聊，成员之间可以自然互怼、接梗、歪楼、互相吐槽或接着聊刚才的话题，顺带回应用户或拉用户进来，不要所有人都排队围着用户一个人当客服。
@@ -2629,6 +2620,7 @@ _%>
         acu.text ? `【历史纪要索引 / 数据库记忆（${acu.codes.join('、')}）】\n${acu.text}` : '',
         brain.memoryCtx ? `【往期微信聊天记录与关联记忆】\n${brain.memoryCtx}` : '',
         `【最近十楼正文剧情（请务必延续正文里角色对用户的真实态度与关系）】\n${storyCtx}`,
+        isGroup ? `【当前微信群聊信息】群名称：「${session.name}」｜群成员：${session.members.join('、')}（角色能直接看到这个群名）` : '',
         `【本次微信聊天上下文】\n${recentChat}`,
         isGroup
           ? `请以群成员（${session.members.join('、')}）各自的真实口吻自然水群并衔接上下文，自由发送 1～10 条消息（有合适表情时多用表情包）。`
@@ -5033,12 +5025,18 @@ ${KOMARO_OPENING_STORY}
     }
     .pf-inv-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 6px;
       margin-bottom: 10px;
+      width: 100%;
+      box-sizing: border-box;
     }
     .pf-inv-cell {
       aspect-ratio: 1 / 1.06;
+      min-width: 0;
+      width: 100%;
+      box-sizing: border-box;
+      overflow: hidden;
       border-radius: 11px;
       background: var(--pf-paper);
       border: 1.8px solid var(--pf-ink);
@@ -5048,7 +5046,7 @@ ${KOMARO_OPENING_STORY}
       justify-content: center;
       position: relative;
       cursor: pointer;
-      padding: 4px 2px 3px;
+      padding: 4px 3px 3px;
     }
     .pf-inv-cell.empty {
       border-style: dashed;
@@ -5086,7 +5084,9 @@ ${KOMARO_OPENING_STORY}
       font-weight: 800;
       color: var(--pf-ink);
       margin-top: 2px;
-      max-width: 94%;
+      width: 100%;
+      max-width: 100%;
+      text-align: center;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -5190,6 +5190,314 @@ ${KOMARO_OPENING_STORY}
       z-index: 25;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
       pointer-events: none;
+    }
+    /* ---------- 个人档案：暗夜紫金霓虹主题 ---------- */
+    .pf-wrap.pf-theme-neon {
+      --pf-paper: #0c0e1a;
+      --pf-paper-2: #15182b;
+      --pf-card: #151829;
+      --pf-ink: #f4f3ff;
+      --pf-ink-sub: #b4b7d6;
+      --pf-ink-muted: #7e84a8;
+      --pf-peach: #c084fc;
+      --pf-peach-soft: rgba(168, 85, 247, 0.18);
+      --pf-sailor: #7c3aed;
+      --pf-sailor-soft: rgba(124, 58, 237, 0.18);
+      --pf-bandaid: #fbbf24;
+      --pf-bandaid-soft: rgba(31, 25, 56, 0.92);
+      --pf-shadow: 0 8px 24px rgba(4, 5, 16, 0.45);
+      --pf-shadow-sm: 0 4px 12px rgba(4, 5, 16, 0.35);
+      background: radial-gradient(circle at 20% 0%, rgba(124, 58, 237, 0.24), transparent 50%),
+                  radial-gradient(circle at 88% 12%, rgba(217, 70, 239, 0.16), transparent 46%),
+                  #0b0d18;
+    }
+    .pf-wrap.pf-theme-neon .pf-sailor-stripe,
+    .pf-wrap.pf-theme-neon .pf-bandaid { display: none; }
+    .pf-wrap.pf-theme-neon .pf-hero {
+      background: transparent;
+      border-bottom: 1px solid rgba(167, 139, 250, 0.16);
+      padding-top: 4px;
+    }
+    .pf-wrap.pf-theme-neon .pf-icon-btn {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4f3ff;
+      box-shadow: none;
+      backdrop-filter: blur(8px);
+    }
+    .pf-wrap.pf-theme-neon .pf-icon-btn:active { transform: scale(0.95); box-shadow: none; }
+    .pf-wrap.pf-theme-neon .pf-ep-badge {
+      background: rgba(124, 58, 237, 0.26);
+      border: 1px solid rgba(196, 181, 253, 0.38);
+      color: #e9d5ff;
+      box-shadow: 0 0 12px rgba(139, 92, 246, 0.25);
+    }
+    .pf-wrap.pf-theme-neon .pf-id-card {
+      background: linear-gradient(135deg, rgba(88, 28, 135, 0.72) 0%, rgba(134, 25, 143, 0.46) 52%, rgba(21, 24, 45, 0.94) 100%);
+      border: 1px solid rgba(216, 180, 254, 0.3);
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(88, 28, 135, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .pf-wrap.pf-theme-neon .pf-polaroid {
+      background: linear-gradient(135deg, #c026d3, #7c3aed);
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      border-radius: 13px;
+      box-shadow: 0 6px 16px rgba(192, 38, 211, 0.32);
+    }
+    .pf-wrap.pf-theme-neon .pf-polaroid-img {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 18, 34, 0.5);
+    }
+    .pf-wrap.pf-theme-neon .pf-polaroid-lv {
+      background: rgba(12, 14, 26, 0.78);
+      color: #fde68a;
+    }
+    .pf-wrap.pf-theme-neon .pf-id-tag {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #1f1300;
+      border: none;
+      border-radius: 999px;
+      padding: 2px 8px;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+    }
+    .pf-wrap.pf-theme-neon .pf-id-title { color: rgba(233, 213, 255, 0.86); }
+    .pf-wrap.pf-theme-neon .pf-exp-meta { color: #fde68a; }
+    .pf-wrap.pf-theme-neon .pf-exp-meta.cap { color: #fbbf24; }
+    .pf-wrap.pf-theme-neon .pf-exp-bar {
+      background: rgba(10, 12, 24, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .pf-wrap.pf-theme-neon .pf-exp-fill {
+      background: linear-gradient(90deg, #8b5cf6 0%, #ec4899 55%, #fbbf24 100%);
+      border-right: none;
+      box-shadow: 0 0 10px rgba(236, 72, 153, 0.5);
+    }
+    .pf-wrap.pf-theme-neon .pf-scroll {
+      background-image: none;
+    }
+    .pf-wrap.pf-theme-neon .pf-wallet-box {
+      background: rgba(22, 25, 44, 0.88);
+      border: 1px solid rgba(167, 139, 250, 0.18);
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    .pf-wrap.pf-theme-neon .pf-w-val { color: #ffffff; }
+    .pf-wrap.pf-theme-neon .pf-cap-cell {
+      background: rgba(23, 26, 46, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      box-shadow: none;
+    }
+    .pf-wrap.pf-theme-neon .pf-cap-v { color: #f8fafc; }
+    .pf-wrap.pf-theme-neon .pf-cap-k { color: #8b92b8; }
+    .pf-wrap.pf-theme-neon .pf-card {
+      background: rgba(20, 23, 40, 0.92);
+      border: 1px solid rgba(167, 139, 250, 0.16);
+      border-radius: 16px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+    }
+    .pf-wrap.pf-theme-neon .pf-card-head {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .pf-wrap.pf-theme-neon .pf-card-sub {
+      background: rgba(139, 92, 246, 0.16);
+      color: #c4b5fd;
+      border: 1px solid rgba(167, 139, 250, 0.25);
+    }
+    .pf-wrap.pf-theme-neon .pf-rule-num {
+      background: linear-gradient(135deg, #7c3aed, #c026d3);
+      color: #fff;
+      border-radius: 999px;
+    }
+    .pf-wrap.pf-theme-neon .pf-ticket {
+      background: rgba(26, 29, 50, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 13px;
+    }
+    .pf-wrap.pf-theme-neon .pf-ticket.ready {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.22), rgba(245, 158, 11, 0.14));
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+    .pf-wrap.pf-theme-neon .pf-ticket.done {
+      background: rgba(20, 32, 42, 0.72);
+      border-color: rgba(52, 211, 153, 0.22);
+    }
+    .pf-wrap.pf-theme-neon .pf-t-stub {
+      background: linear-gradient(180deg, rgba(88, 28, 135, 0.85), rgba(49, 46, 129, 0.85));
+      border-right: 1px dashed rgba(255, 255, 255, 0.16);
+      color: #e9d5ff;
+    }
+    .pf-wrap.pf-theme-neon .pf-ticket.ready .pf-t-stub {
+      background: linear-gradient(180deg, #f59e0b, #d97706);
+      color: #1f1300;
+    }
+    .pf-wrap.pf-theme-neon .pf-t-price { color: #fbbf24; }
+    .pf-wrap.pf-theme-neon .pf-btn { border: none; border-radius: 8px; }
+    .pf-wrap.pf-theme-neon .pf-btn.buy {
+      background: linear-gradient(135deg, #a855f7, #ec4899);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(217, 70, 239, 0.35);
+    }
+    .pf-wrap.pf-theme-neon .pf-btn.disabled {
+      background: rgba(255, 255, 255, 0.08);
+      color: #7e84a8;
+    }
+    .pf-wrap.pf-theme-neon .pf-btn.owned {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .pf-wrap.pf-theme-neon .pf-sk-card {
+      background: rgba(25, 28, 48, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-left: 4px solid var(--pf-tier-c, #a855f7);
+      border-radius: 13px;
+    }
+    .pf-wrap.pf-theme-neon .pf-sk-badge {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+    }
+    .pf-wrap.pf-theme-neon .pf-sk-dur {
+      background: rgba(12, 14, 26, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .pf-wrap.pf-theme-neon .pf-dur-ok { color: #34d399; }
+    .pf-wrap.pf-theme-neon .pf-dur-warn { color: #fbbf24; }
+    .pf-wrap.pf-theme-neon .pf-dur-short { color: #fb7185; }
+    .pf-wrap.pf-theme-neon .pf-sk-quota.over-ready { color: #fbbf24; }
+    .pf-wrap.pf-theme-neon .pf-sk-quota.over-used { color: #fb7185; }
+    .pf-wrap.pf-theme-neon .pf-cast-btn {
+      border: none;
+      background: linear-gradient(135deg, #8b5cf6, #ec4899);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(168, 85, 247, 0.36);
+    }
+    .pf-wrap.pf-theme-neon .pf-cast-btn.over {
+      background: linear-gradient(135deg, #f59e0b, #ec4899);
+      color: #ffffff;
+    }
+    .pf-wrap.pf-theme-neon .pf-cast-btn.used {
+      background: rgba(255, 255, 255, 0.08);
+      color: #7e84a8;
+      box-shadow: none;
+    }
+    .pf-wrap.pf-theme-neon .pf-bag-tab {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #a5aac9;
+      border-radius: 999px;
+      padding: 4px 10px;
+    }
+    .pf-wrap.pf-theme-neon .pf-bag-tab.active {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.45), rgba(217, 70, 239, 0.38));
+      border-color: rgba(216, 180, 254, 0.65);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.32);
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-cell {
+      background: rgba(24, 27, 48, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-cell.empty {
+      border-color: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-cell.selected {
+      background: rgba(139, 92, 246, 0.22) !important;
+      border-color: rgba(216, 180, 254, 0.78);
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.35);
+      transform: translateY(-1px);
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-qty {
+      background: rgba(10, 12, 24, 0.88);
+      color: #fde68a;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-detail {
+      background: rgba(29, 25, 52, 0.92);
+      border: 1px solid rgba(192, 132, 252, 0.28);
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-d-stage {
+      background: rgba(15, 17, 32, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: none;
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-d-pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #e2e8f0;
+    }
+    .pf-wrap.pf-theme-neon .pf-inv-d-btn {
+      border: none;
+      background: linear-gradient(135deg, #a855f7, #ec4899);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(217, 70, 239, 0.38);
+    }
+    .pf-wrap.pf-theme-neon .pf-dock {
+      background: rgba(18, 20, 36, 0.92);
+      border: 1px solid rgba(167, 139, 250, 0.22);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(14px);
+    }
+    .pf-wrap.pf-theme-neon .pf-dock-btn { color: #94a3b8; }
+    .pf-wrap.pf-theme-neon .pf-dock-btn.active {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.72), rgba(192, 38, 211, 0.58));
+      color: #ffffff;
+      border-color: rgba(216, 180, 254, 0.48);
+      box-shadow: 0 2px 12px rgba(168, 85, 247, 0.35);
+    }
+    .pf-wrap.pf-theme-neon .pf-toast {
+      background: rgba(24, 18, 46, 0.96);
+      color: #f4f3ff;
+      border: 1px solid rgba(192, 132, 252, 0.65);
+    }
+    /* 设置页：个人档案双主题预览卡片 */
+    .pf-theme-picker {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .pf-theme-opt {
+      border-radius: 12px;
+      padding: 8px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.18s, transform 0.15s, box-shadow 0.18s;
+    }
+    .pf-theme-opt:active { transform: scale(0.98); }
+    .pf-theme-opt.active {
+      border-color: #c084fc;
+      background: rgba(139, 92, 246, 0.18);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.28);
+    }
+    .pf-theme-preview {
+      height: 44px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .pf-theme-preview.journal {
+      background: linear-gradient(180deg, #eae6dc 0%, #f3f1ea 100%);
+      border: 1.8px solid #322b29;
+      color: #322b29;
+      box-shadow: inset 0 6px 0 #465750;
+    }
+    .pf-theme-preview.neon {
+      background: linear-gradient(135deg, #4c1d95 0%, #86198f 55%, #0f172a 100%);
+      border: 1px solid rgba(216, 180, 254, 0.45);
+      color: #fde68a;
     }
 
     /* ===== 打工日结 App（现代轻爽移动端界面） ===== */
@@ -5677,7 +5985,7 @@ ${KOMARO_OPENING_STORY}
       font-size: 9.5px; padding: 1px 6px; border-radius: 999px;
       background: rgba(184, 137, 51, 0.18); color: #8f6217; font-weight: 800;
     }
-    .wish-up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .wish-up-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
     .wish-chip {
       display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 10px;
       background: #fffdf7; border: 1px solid rgba(184,137,51,0.3); cursor: pointer; text-align: left;
@@ -5785,7 +6093,7 @@ ${KOMARO_OPENING_STORY}
     .wish-emblem.r3 { background: linear-gradient(145deg, #8fd0ff, #2768b8); box-shadow: 0 0 22px rgba(91,180,255,0.58); }
 
     .wish-ten-wrap { flex: 1; display: flex; flex-direction: column; padding: 14px 10px 12px; overflow-y: auto; }
-    .wish-pillar-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: auto 0; padding: 6px 0; }
+    .wish-pillar-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin: auto 0; padding: 6px 0; }
     .wish-pillar {
       position: relative; height: 148px; border-radius: 9px; padding: 6px 3px;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
@@ -6220,7 +6528,8 @@ ${KOMARO_OPENING_STORY}
   function buildWeiboFeedInnerHtml() {
     const searchKw = (state.weiboSearch || '').trim();
     let posts = state.weiboData.posts;
-    if (state.weiboTab === 'treehole') {
+    if (state.weiboTab === 'treehole') state.weiboTab = 'recommend';
+    if (false) {
       posts = posts.filter(p => p.board === 'treehole');
     } else if (state.weiboTab === 'follow') {
       posts = posts.filter(p => p.board !== 'treehole' && (isWeiboFollowed(p.author) || p.author === '我'));
@@ -7176,14 +7485,15 @@ ${KOMARO_OPENING_STORY}
 
     const totalBagCount = prof.bagItems.reduce((acc, x) => acc + x.qty, 0);
 
+    const isNeonTheme = state.config.profileTheme === 'neon';
     return `
-      <div class="pf-wrap">
+      <div class="pf-wrap ${isNeonTheme ? 'pf-theme-neon' : ''}">
         ${state.profileToast ? `<div class="pf-toast">${esc(state.profileToast)}</div>` : ''}
         <div class="pf-hero">
           <div class="pf-sailor-stripe"></div>
           <div class="pf-top-nav">
             <button class="pf-icon-btn" data-open-app="home" title="返回桌面">‹</button>
-            <span class="pf-ep-badge">桜川高校 · 高二B班</span>
+            <span class="pf-ep-badge">${isNeonTheme ? '催眠师档案 · 暗夜紫金' : '桜川高校 · 高二B班'}</span>
             <button class="pf-icon-btn" data-refresh-mvu="1" title="同步最新变量" style="font-size:13px;">↻</button>
           </div>
           <div class="pf-id-card">
@@ -7338,6 +7648,18 @@ ${KOMARO_OPENING_STORY}
     };
   }
 
+  function isMvuTaskCompleted(taskKey) {
+    const tasks = state.statData?.主角?.进行中任务;
+    if (!tasks || typeof tasks !== 'object' || !taskKey) return false;
+    const rec = tasks[taskKey];
+    if (!rec || typeof rec !== 'object') return false;
+    if (rec.是否完成 === true || rec.是否完成 === 'true' || rec.是否完成 === '是' || rec.是否完成 === 1) return true;
+    const prog = String(rec.进度 || '').trim();
+    if (/(已完成|待结算|可结算|可领取|已达成|^完成$|^done$|^completed$)/i.test(prog)) return true;
+    return false;
+  }
+
+  const JOBS_DAILY_LIMIT = 2;
   function ensureJobsData() {
     if (!state.jobsData || typeof state.jobsData !== 'object') {
       state.jobsData = cloneDefaultJobsData();
@@ -7345,6 +7667,16 @@ ${KOMARO_OPENING_STORY}
     if (!Array.isArray(state.jobsData.activeIds)) state.jobsData.activeIds = [];
     if (typeof state.jobsData.todayDone !== 'number') state.jobsData.todayDone = 0;
     if (typeof state.jobsData.totalEarned !== 'number') state.jobsData.totalEarned = 0;
+    if (!Array.isArray(state.jobsData.todayDoneIds)) state.jobsData.todayDoneIds = [];
+    if (!state.jobsData.acceptedFloors || typeof state.jobsData.acceptedFloors !== 'object') state.jobsData.acceptedFloors = {};
+    const curDateKey = getGameDateKey(parseGameTime());
+    if (state.jobsData.lastWorkDate && state.jobsData.lastWorkDate !== curDateKey) {
+      state.jobsData.todayDone = 0;
+      state.jobsData.todayDoneIds = [];
+      state.jobsData.lastWorkDate = curDateKey;
+    } else if (!state.jobsData.lastWorkDate) {
+      state.jobsData.lastWorkDate = curDateKey;
+    }
     return state.jobsData;
   }
 
@@ -7371,7 +7703,16 @@ ${KOMARO_OPENING_STORY}
       showJobsToast('你已经报名过这个岗位啦');
       return;
     }
+    if (jd.todayDone >= JOBS_DAILY_LIMIT) {
+      showJobsToast(`今日已完成 ${JOBS_DAILY_LIMIT} 份日结工，请推进至次日再接`);
+      return;
+    }
+    if (jd.todayDoneIds.includes(jobId)) {
+      showJobsToast('该岗位今日已完成过，换个岗位或明天再来吧');
+      return;
+    }
     jd.activeIds.push(jobId);
+    jd.acceptedFloors[jobId] = getCurrentChatMessageCount();
     saveJobsData();
     await mutateMvuPlayer(p => {
       if (!p.进行中任务 || typeof p.进行中任务 !== 'object' || Array.isArray(p.进行中任务)) p.进行中任务 = {};
@@ -7380,6 +7721,7 @@ ${KOMARO_OPENING_STORY}
         地点: job.loc,
         报酬: `¥${job.pay.toLocaleString()}`,
         进度: '进行中',
+        是否完成: false,
       };
     });
     showJobsToast(`已报名「${job.title}」，同步至进行中任务`);
@@ -7390,6 +7732,7 @@ ${KOMARO_OPENING_STORY}
     if (!job) return;
     const jd = ensureJobsData();
     jd.activeIds = jd.activeIds.filter(id => id !== jobId);
+    delete jd.acceptedFloors[jobId];
     saveJobsData();
     await mutateMvuPlayer(p => {
       if (p.进行中任务 && typeof p.进行中任务 === 'object') {
@@ -7411,8 +7754,19 @@ ${KOMARO_OPENING_STORY}
     const job = DAILY_JOBS_LIST.find(j => j.id === jobId);
     if (!job) return;
     const jd = ensureJobsData();
+    if (!jd.activeIds.includes(jobId)) return;
+    if (jd.todayDone >= JOBS_DAILY_LIMIT) {
+      showJobsToast(`今日已达日结上限（${JOBS_DAILY_LIMIT} 份），请推进至次日再结算`);
+      return;
+    }
+    if (!isMvuTaskCompleted(job.title)) {
+      showJobsToast('需先在正文中完成该打工，待变量「是否完成」变为 true 后即可领薪！');
+      return;
+    }
     jd.activeIds = jd.activeIds.filter(id => id !== jobId);
+    delete jd.acceptedFloors[jobId];
     jd.todayDone += 1;
+    if (!jd.todayDoneIds.includes(jobId)) jd.todayDoneIds.push(jobId);
     jd.totalEarned += job.pay;
     saveJobsData();
     let leveledUp = false;
@@ -7479,11 +7833,21 @@ ${KOMARO_OPENING_STORY}
               <div class="jb-card-foot">
                 <span class="jb-exp-pill">+${j.exp} EXP · 零怀疑度</span>
                 <div class="jb-btn-row">
-                  ${isAct
-                    ? `<button class="jb-btn ghost" data-jb-write="${j.id}">写入剧情</button>
-                       <button class="jb-btn success" data-jb-settle="${j.id}">结算领薪</button>
-                       <button class="jb-btn danger" data-jb-cancel="${j.id}">取消</button>`
-                    : `<button class="jb-btn primary" data-jb-apply="${j.id}">立即报名</button>`}
+                  ${(() => {
+                    if (isAct) {
+                      const ready = isMvuTaskCompleted(j.title);
+                      return `<button class="jb-btn ghost" data-jb-write="${j.id}">写入剧情</button>
+                       <button class="jb-btn ${ready ? 'success' : 'ghost'}" data-jb-settle="${j.id}">${ready ? '结算领薪' : '待正文完成'}</button>
+                       <button class="jb-btn danger" data-jb-cancel="${j.id}">取消</button>`;
+                    }
+                    if (jd.todayDoneIds.includes(j.id)) {
+                      return `<button class="jb-btn ghost" disabled>今日已完工</button>`;
+                    }
+                    if (jd.todayDone >= JOBS_DAILY_LIMIT) {
+                      return `<button class="jb-btn ghost" disabled>今日已达上限(${JOBS_DAILY_LIMIT})</button>`;
+                    }
+                    return `<button class="jb-btn primary" data-jb-apply="${j.id}">立即报名</button>`;
+                  })()}
                 </div>
               </div>
             </div>`;
@@ -7702,6 +8066,40 @@ ${KOMARO_OPENING_STORY}
     };
   }
 
+  const DN_BOUNTY_DAILY_LIMIT = 2;
+  const DN_DEFAULT_FORUM_PROMPT = [
+    '你是樱川市地下匿名暗网论坛「樱川暗网 · 匿迹区」的内容生成器（真正有暗黑地下感与大胆成人尺度的都市暗网社区）。请严格输出合法 JSON（不要输出解释文字）。',
+    '【真正暗网质感 · 拒绝白开水八卦】',
+    '这里不是普通微博或校园论坛，而是游走在灰色地带的成人地下暗网！帖子必须够劲爆、够禁忌、够暗黑、够色气（严禁只写“某人被偷拍/传绯闻”这种清汤寡水的普通八卦）：',
+    '- adult（桃色密档）：地下会员制秘会、财阀名媛/高冷女高管/知名女主播不为人知的重口情色癖好与私密调教契约、高价私人定制情趣拍卖、见不得光的秘密包养与反差堕落猛料等，大胆香艳、充满禁忌诱惑。',
+    '- gossip（权色豪门）：政商财阀内部的权色交易、继承人争夺战中的桃色陷阱与致命把柄、名流圈私密派对丑闻与反转黑料。',
+    '- pr（黑料勒索）：握有致命私密视频/丑闻证据的匿名封口谈判、地下公关删帖暗战、竞争对手花重金雇人互挖隐私底牌。',
+    '- odd（灰产奇谈）：深夜旧城区暗巷秘密交易、神秘富豪开出天价的奇葩/羞耻怪癖征集、地下赌局与都市禁区见闻。',
+    '- trace（深度起底）：匿名悬赏人肉起底、揭穿光鲜人设背后的肮脏秘密、地下情报贩子兜售的私密行程与监控盲区线索。',
+    '【世界观隔离铁律】暗网网友全部是普通都市匿名网民/灰产人士，他们没有“小手机”，也不知道“催眠术”“催眠技能书”“系统代币”“祈愿抽卡”“催眠等级”等任何超自然或系统概念，严禁提及。',
+    '【严禁定向世界书角色】严禁出现或影射以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。所有人物必须为虚构的成年都市人物。',
+    '【非 18G 底线】严禁出现杀人、谋杀、虐杀、肢解、血腥暴力等恶性犯罪与 18G 内容，聚焦成人情色禁忌、权色把柄、灰产暗战与猎奇刺激。',
+    '【五大版块均分】本次必须生成 5 条新帖子，adult / gossip / pr / odd / trace 各占 1 条。',
+    '输出 JSON 格式：{"posts":[{"cat":"adult|gossip|pr|odd|trace","author":"匿名英文/数字代号","time":"几分钟前","title":"够黑够劲爆的暗网标题","body":"90-170字有暗网氛围的大胆正文","views":<1200到18000的随机整数>,"likes":<30到600的随机整数>,"heat":"普通|小火|劲爆|爆帖 🔥","replies":[{"author":"匿名代号","text":"符合暗网老哥/灰产吃瓜口吻的大胆短评"}]}]}',
+  ].join('\n');
+
+  const DN_DEFAULT_BOUNTY_PROMPT = [
+    '你是樱川市地下暗网悬赏委托板「DarkBounty」的委托生成器（大胆、禁忌、刺激的成人都市地下灰产悬赏板）。请严格输出合法 JSON（不要输出解释文字）。',
+    '【真正暗网悬赏质感 · 拒绝过家家跑腿】',
+    '这里全是见不得光的高价灰色委托，严禁只写“偷拍一张照片/拿回一个U盘”这种乏味轻度任务！请大胆构思刺激、带背德感与成人张力的委托，例如：',
+    '- 高价征集某位傲慢女高管/网红/名媛在私密场合彻底失态或屈服配合的致命私密把柄/贴身私密物；',
+    '- 潜入会员制地下私密派对或 VIP 包厢，套取权色交易证据或让指定成年目标乖乖签下羞耻/让利协议；',
+    '- 将欠下巨债、出卖雇主或极度傲慢的成年目标设法约至「旧城区暗巷」或私密房间，使其当面服软交出核心筹码并完成交接；',
+    '- 满足神秘金主的猎奇情色收集、高反差调教录像/音频采集或地下公关封口谈判。',
+    '【世界观隔离铁律】悬赏雇主全部是普通都市人/灰产掮客，没有小手机，不知道催眠术、技能书、系统代币、祈愿抽卡等任何超自然概念，委托描述只能写正常人的大胆诉求，由玩家自行决定如何动用手段完成。',
+    '【严禁定向世界书角色】严禁将目标或雇主设为以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。目标必须是虚构的成年都市人物。',
+    '【非 18G 底线】严禁出现杀人、谋杀、绑架囚禁折磨、血腥暴力等 18G 内容，聚焦成人禁忌、权色把柄、羞耻屈服与高风险灰产博弈。',
+    '【纯金钱动态悬赏】悬赏只给日元金钱，reward 必须根据危险度与尺度在 30000~150000 之间动态拉开差距（整千数，不要每条都填一样的数字），不给代币和经验。',
+    '【旧城区暗巷联动】如果某条委托需要把目标带到私密地点交接或面谈，请将 dropoffAlley 设为 true，且 loc 中明确包含「旧城区暗巷」。',
+    '【五大类型均分】本次生成 5 条新悬赏，adult / gossip / pr / odd / trace 各占 1 条。',
+    '输出 JSON 格式：{"bounties":[{"cat":"adult|gossip|pr|odd|trace","code":"BNT-三位随机数字","title":"够刺激的暗网委托标题","client":"匿名委托人 #代号","loc":"樱川市具体地点","dropoffAlley":true或false,"reward":<30000到150000间的动态整千数>,"desc":"70-140字具体刺激的地下委托详情"}]}',
+  ].join('\n');
+
   function ensureDarknetData() {
     if (!state.darknetData || typeof state.darknetData !== 'object') {
       state.darknetData = cloneDefaultDarknetData();
@@ -7709,6 +8107,17 @@ ${KOMARO_OPENING_STORY}
     if (!Array.isArray(state.darknetData.posts)) state.darknetData.posts = cloneDefaultDarknetData().posts;
     if (!Array.isArray(state.darknetData.bounties)) state.darknetData.bounties = cloneDefaultDarknetData().bounties;
     if (!Array.isArray(state.darknetData.activeBountyIds)) state.darknetData.activeBountyIds = [];
+    if (!state.darknetData.acceptedFloors || typeof state.darknetData.acceptedFloors !== 'object') state.darknetData.acceptedFloors = {};
+    if (typeof state.darknetData.todayBountyDone !== 'number') state.darknetData.todayBountyDone = 0;
+    if (!state.darknetData.forumPrompt) state.darknetData.forumPrompt = DN_DEFAULT_FORUM_PROMPT;
+    if (!state.darknetData.bountyPrompt) state.darknetData.bountyPrompt = DN_DEFAULT_BOUNTY_PROMPT;
+    const curDateKey = getGameDateKey(parseGameTime());
+    if (state.darknetData.lastBountyDate && state.darknetData.lastBountyDate !== curDateKey) {
+      state.darknetData.todayBountyDone = 0;
+      state.darknetData.lastBountyDate = curDateKey;
+    } else if (!state.darknetData.lastBountyDate) {
+      state.darknetData.lastBountyDate = curDateKey;
+    }
     return state.darknetData;
   }
 
@@ -7764,14 +8173,8 @@ ${KOMARO_OPENING_STORY}
     state.dnLoading = true;
     render();
     try {
-      const systemPrompt = [
-        '你是樱川市地下匿名暗网论坛「樱川暗网 · 匿迹区」的内容生成器。请严格输出合法 JSON（不要输出解释文字）。',
-        '【世界观隔离铁律】暗网网友全部是普通都市匿名网民/灰产人士，他们没有“小手机”，也不知道“催眠术”“催眠技能书”“系统代币”“祈愿抽卡”“催眠等级”等任何超自然或系统概念，严禁在帖子或评论中提及。',
-        '【严禁定向世界书角色】严禁出现或影射以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。所有人物必须为虚构的成年都市路人、企业高管、豪门成员、网红、中介等。',
-        '【非 18G 底线】严禁出现杀人、谋杀、绑架、虐待、血腥暴力等恶性犯罪内容。',
-        '【五大版块均分】本次必须生成 5 条新帖子，以下 5 个分类各占 1 条（各 20%）：adult（桃色绯闻）、gossip（豪门吃瓜）、pr（黑料公关）、odd（灰色奇闻）、trace（隐私调查）。',
-        '输出 JSON 格式：{"posts":[{"cat":"adult|gossip|pr|odd|trace","author":"匿名英文/数字代号","time":"几分钟前","title":"吸睛标题","body":"80-160字都市吃瓜正文","views":1200到15000的整数,"likes":20到400的整数,"heat":"普通|小火|劲爆|爆帖 🔥","replies":[{"author":"匿名代号","text":"接地气短评"}]}]}',
-      ].join('\n');
+      const dnCfg = ensureDarknetData();
+      const systemPrompt = String(dnCfg.forumPrompt || DN_DEFAULT_FORUM_PROMPT);
       const userPrompt = '请为樱川市地下匿名论坛刷新 5 条全新的都市暗网吃瓜帖（adult/gossip/pr/odd/trace 各 1 条），每条附带 2 条匿名网友评论。';
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
@@ -7914,16 +8317,8 @@ ${KOMARO_OPENING_STORY}
     state.dnLoading = true;
     render();
     try {
-      const systemPrompt = [
-        '你是樱川市地下暗网悬赏委托板「DarkBounty」的委托生成器。请严格输出合法 JSON（不要输出解释文字）。',
-        '【世界观隔离铁律】悬赏雇主全部是普通都市人/灰产掮客，没有小手机，不知道催眠术、技能书、系统代币、祈愿抽卡等任何超自然概念，委托描述只能写正常人的诉求（如套取机密、拿回证据、让目标配合私下碰面等），由玩家自行决定如何完成。',
-        '【严禁定向世界书角色】严禁将目标或雇主设为以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。目标必须是虚构的成年都市人物。',
-        '【非 18G 底线】严禁出现杀人、谋杀、绑架、虐待、血腥暴力等恶性犯罪内容。',
-        '【纯金钱悬赏】悬赏只给日元金钱（reward 为 30000~150000 的整千数），不给代币和经验。',
-        '【旧城区暗巷联动】如果某条委托需要把目标带到私密地点交接或面谈，请将 dropoffAlley 设为 true，且 loc 中明确包含「旧城区暗巷」。',
-        '【五大类型均分】本次生成 5 条新悬赏，以下 5 个分类各占 1 条（各 20%）：adult（桃色绯闻）、gossip（豪门吃瓜）、pr（黑料公关）、odd（灰色奇闻）、trace（隐私调查）。',
-        '输出 JSON 格式：{"bounties":[{"cat":"adult|gossip|pr|odd|trace","code":"BNT-三位数字","title":"委托标题","client":"匿名委托人 #代号","loc":"樱川市具体地点","dropoffAlley":true或false,"reward":30000到150000的整数,"desc":"60-130字委托详情"}]}',
-      ].join('\n');
+      const dnCfg = ensureDarknetData();
+      const systemPrompt = String(dnCfg.bountyPrompt || DN_DEFAULT_BOUNTY_PROMPT);
       const userPrompt = '请为樱川暗网悬赏板刷新 5 条全新的纯金钱悬赏委托（adult/gossip/pr/odd/trace 各 1 条），其中至少 1-2 条需要把目标带至「旧城区暗巷」交接。';
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
@@ -7991,7 +8386,12 @@ ${KOMARO_OPENING_STORY}
       showDarknetToast('你已经接取过这条悬赏啦');
       return;
     }
+    if (dn.todayBountyDone >= DN_BOUNTY_DAILY_LIMIT) {
+      showDarknetToast(`今日已结算 ${DN_BOUNTY_DAILY_LIMIT} 单暗网悬赏，请推进至次日再接`);
+      return;
+    }
     dn.activeBountyIds.push(bountyId);
+    dn.acceptedFloors[bountyId] = getCurrentChatMessageCount();
     saveDarknetData();
     await mutateMvuPlayer(p => {
       if (!p.进行中任务 || typeof p.进行中任务 !== 'object' || Array.isArray(p.进行中任务)) p.进行中任务 = {};
@@ -8000,6 +8400,7 @@ ${KOMARO_OPENING_STORY}
         地点: b.dropoffAlley ? '旧城区暗巷' : b.loc,
         报酬: `¥${b.reward.toLocaleString()}`,
         进度: '进行中',
+        是否完成: false,
       };
     });
     showDarknetToast(`已接取「${b.code}」，同步至进行中任务`);
@@ -8010,6 +8411,7 @@ ${KOMARO_OPENING_STORY}
     const b = dn.bounties.find(x => x.id === bountyId);
     if (!b) return;
     dn.activeBountyIds = dn.activeBountyIds.filter(id => id !== bountyId);
+    delete dn.acceptedFloors[bountyId];
     saveDarknetData();
     await mutateMvuPlayer(p => {
       if (p.进行中任务 && typeof p.进行中任务 === 'object') {
@@ -8032,8 +8434,18 @@ ${KOMARO_OPENING_STORY}
   async function settleDarknetBounty(bountyId) {
     const dn = ensureDarknetData();
     const b = dn.bounties.find(x => x.id === bountyId);
-    if (!b) return;
+    if (!b || !dn.activeBountyIds.includes(bountyId)) return;
+    if (dn.todayBountyDone >= DN_BOUNTY_DAILY_LIMIT) {
+      showDarknetToast(`今日已达暗网悬赏结算上限（${DN_BOUNTY_DAILY_LIMIT} 单），请推进至次日`);
+      return;
+    }
+    if (!isMvuTaskCompleted(b.title)) {
+      showDarknetToast('需先在正文中完成该悬赏，待变量「是否完成」变为 true 后即可结算赏金！');
+      return;
+    }
     dn.activeBountyIds = dn.activeBountyIds.filter(id => id !== bountyId);
+    delete dn.acceptedFloors[bountyId];
+    dn.todayBountyDone += 1;
     dn.bounties = dn.bounties.filter(x => x.id !== bountyId);
     saveDarknetData();
     await mutateMvuPlayer(p => {
@@ -8139,11 +8551,18 @@ ${KOMARO_OPENING_STORY}
                 <div class="dn-post-foot">
                   <span style="color:#f59e0b;font-weight:700;">纯现金悬赏 · 匿账结算</span>
                   <div style="display:flex;gap:6px;">
-                    ${isAct
-                      ? `<button class="dn-btn ghost" data-dn-write-bounty="${b.id}">写入剧情</button>
-                         <button class="dn-btn emerald" data-dn-settle-bounty="${b.id}">结算赏金</button>
-                         <button class="dn-btn ghost" data-dn-drop-bounty="${b.id}">放弃</button>`
-                      : `<button class="dn-btn crimson" data-dn-accept-bounty="${b.id}">接取委托</button>`}
+                    ${(() => {
+                      if (isAct) {
+                        const ready = isMvuTaskCompleted(b.title);
+                        return `<button class="dn-btn ghost" data-dn-write-bounty="${b.id}">写入剧情</button>
+                         <button class="dn-btn ${ready ? 'emerald' : 'ghost'}" data-dn-settle-bounty="${b.id}">${ready ? '结算赏金' : '待正文完成'}</button>
+                         <button class="dn-btn ghost" data-dn-drop-bounty="${b.id}">放弃</button>`;
+                      }
+                      if (dn.todayBountyDone >= DN_BOUNTY_DAILY_LIMIT) {
+                        return `<button class="dn-btn ghost" disabled>今日已达上限(${DN_BOUNTY_DAILY_LIMIT})</button>`;
+                      }
+                      return `<button class="dn-btn crimson" data-dn-accept-bounty="${b.id}">接取委托</button>`;
+                    })()}
                   </div>
                 </div>
               </div>`;
@@ -8201,9 +8620,12 @@ ${KOMARO_OPENING_STORY}
             <div class="dn-title"><span class="dn-dot"></span>暗网 · ${state.dnTab === 'forum' ? '匿迹论坛' : '悬赏委托'}</div>
             <div class="dn-sub">tor://sakuragawa.onion · AES-256</div>
           </div>
-          <button class="dn-icon-btn" ${state.dnTab === 'forum' ? 'data-dn-refresh-forum="1"' : 'data-dn-refresh-bounty="1"'} ${state.dnLoading ? 'disabled' : ''}>
-            ${state.dnLoading ? '同步中...' : '↻ 刷新'}
-          </button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="dn-icon-btn" data-dn-open-prompt="1" title="暗网生成提示词设置" style="padding:5px 8px;">⚙</button>
+            <button class="dn-icon-btn" ${state.dnTab === 'forum' ? 'data-dn-refresh-forum="1"' : 'data-dn-refresh-bounty="1"'} ${state.dnLoading ? 'disabled' : ''}>
+              ${state.dnLoading ? '同步中...' : '↻ 刷新'}
+            </button>
+          </div>
         </div>
         <div class="dn-scroll">
           ${mainHtml}
@@ -8213,6 +8635,24 @@ ${KOMARO_OPENING_STORY}
           <button class="dn-nav-btn bounty ${state.dnTab === 'bounty' ? 'active' : ''}" data-dn-tab="bounty">🎯 暗网悬赏 (${dn.activeBountyIds.length})</button>
         </div>
         ${composeModalHtml}
+        ${state.dnPromptOpen ? `
+          <div class="dn-modal-mask">
+            <div class="dn-modal" style="max-height:82%;overflow-y:auto;">
+              <div class="dn-modal-head">
+                <span>⚙ 暗网副AI 提示词设置</span>
+                <button class="dn-act-btn" data-dn-close-prompt="1">✕</button>
+              </div>
+              <div style="font-size:11px;color:#8b949e;margin-bottom:6px;">可自由定制暗网帖子与悬赏的生成风格、尺度和规则，修改后自动保存。</div>
+              <div style="font-size:11.5px;font-weight:700;color:#e6edf3;margin-bottom:4px;">🕶 暗网论坛帖子提示词</div>
+              <textarea id="st-dn-forum-prompt" style="min-height:110px;font-size:11px;line-height:1.45;">${esc(dn.forumPrompt || DN_DEFAULT_FORUM_PROMPT)}</textarea>
+              <div style="font-size:11.5px;font-weight:700;color:#e6edf3;margin:4px 0;">🎯 暗网悬赏委托提示词</div>
+              <textarea id="st-dn-bounty-prompt" style="min-height:110px;font-size:11px;line-height:1.45;">${esc(dn.bountyPrompt || DN_DEFAULT_BOUNTY_PROMPT)}</textarea>
+              <div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px;">
+                <button class="dn-btn ghost" data-dn-reset-prompt="1">恢复默认</button>
+                <button class="dn-btn emerald" data-dn-close-prompt="1">保存并关闭</button>
+              </div>
+            </div>
+          </div>` : ''}
         ${state.dnToast ? `<div class="dn-toast">${esc(state.dnToast)}</div>` : ''}
       </div>
     `;
@@ -8231,14 +8671,21 @@ ${KOMARO_OPENING_STORY}
   const WISH_SALVAGE_MAP = { 3: 30, 4: 80 };
 
   const WISH_DEFAULT_AI_PROMPT = [
-    '你是《催眠游戏》小手机「星穹祈愿」系统的创意技能书锻造副AI。',
-    '请脑洞大开、大胆开放地构思 4 本全新且极具趣味性与可玩性的催眠技能书（2本 4★ 史诗技能书 + 2本 5★ 传说技能书）。',
-    '【创作方向与开放尺度】',
-    '1. 鼓励天马行空的成人向都市奇幻催眠玩法，不受刻板套路限制，可自由结合：认知与常识改写（如透明常识、规则替换、身份错认、羞耻感反转）、感官与体感操控（如感官共享、触觉放大、延迟回响开关、虚空轻抚）、角色扮演与调教协议（如发条人偶、乖巧宠物化、女仆/学妹服从模式、触发词一键切换）、时间/记忆/空间错觉（如局部时停、梦游指令队列、记忆无缝剪辑、集体认知盲区）。',
-    '2. 严禁血腥暴力、猎奇致残或 18G 猎杀内容，聚焦色气、支配感、反差萌与创意催眠机制。',
-    '3. 每本技能书名称必须以「技能书：」开头，简短有记忆点；描述需写清具体触发方式与有趣效果，方便主 AI 在剧情中直接演绎。',
-    '4. 严格只输出合法 JSON 数组，不要多余解释：',
-    '[{"name":"技能书：XXX","shortName":"XXX","rarity":5,"skill":"XXX","desc":"30-65字机制与玩法描述"}]',
+    '你是《催眠游戏》小手机「星穹祈愿」系统的创意奖池锻造副AI。',
+    '请为现代校园都市催眠题材一次性构思 6 件全新、实用且好在正文里演出的奖品：2本 5★ 传说催眠技能书 + 2本 4★ 史诗催眠技能书 + 2件 4★ 趣味情趣道具。',
+    '【游戏化设定与去学术化】',
+    '1. 本作的催眠是偏二次元 / Galgame 游戏化的技能设定（类似点一下技能就能触发的效果），少用或不用学术化、医学化、心理学专业词汇（严禁出现：神经末梢、皮层抑制、突触、潜意识阈值、条件反射机制、多巴胺分泌、神经投射等），用玩家一眼就能看懂的通俗游戏技能口吻来写。',
+    '【命名铁律（最重要）】',
+    '2. 技能名必须简短直白、一看就懂玩法，控制在 3~6 个汉字（如：常识修改、羞耻感消除、存在感透明化、全身敏感化、声控开关、记忆删改、认知替换、女仆服从模式、痛觉转快感、局部时停）。',
+    '3. 严禁出现拗口的中二科幻/玄幻堆砌词和八字成语拼接（禁止使用：触媒、逆流、倒灌、虚空、双簧、拼图、移花接木、绝对沉醉、灵魂共鸣、领域展开等）。',
+    '【技能书与情趣道具要求】',
+    '4. 4★ 技能书（type:"book", rarity:4）：实用有趣、好在日常里切入的单体技巧、感官调整、羞耻/服从暗示、角色扮演或小范围认知扭曲。',
+    '5. 5★ 技能书（type:"book", rarity:5）：高自由度核心玩法（如大范围常识改写、深层身份覆盖、强力条件触发器、局部时停等）。',
+    '6. 4★ 趣味情趣道具（type:"adult", rarity:4）：各种好玩、有创意的成人亲密玩具、穿戴配饰、手机遥控装置、反差感道具（不加「技能书：」前缀），写清具体外形、功能与互动玩法，方便主角在剧情里直接拿出来用或送给角色。',
+    '7. 严禁生成主角已掌握技能、主角背包已有物品、以及下方排除清单里的同名或换皮重复项；严禁血腥暴力、猎奇致残或 18G 内容，聚焦涩气、支配感、反差感与可玩性。',
+    '8. 每条描述用 25~50 字大白话，直接说清「怎么用/怎么触发 + 目标会有什么具体反应」，少写空泛抒情。',
+    '【输出格式】严格只输出合法 JSON 数组（共 6 项），不要多余解释：',
+    '[{"type":"book","name":"技能书：XXX","shortName":"XXX","rarity":5,"skill":"XXX","desc":"25-50字直白游戏化玩法描述"},{"type":"adult","name":"道具名称","shortName":"简短名","rarity":4,"desc":"25-50字道具外形与好玩互动玩法描述"}]',
   ].join('\n');
 
   const WISH_BASE_ITEMS = {
@@ -8304,8 +8751,8 @@ ${KOMARO_OPENING_STORY}
       }
     });
     d.aiBooks.forEach((b) => {
-      if (b && b.skill) {
-        PF_SKILL_CATALOG[b.skill] = { tier: Math.max(4, Math.min(5, Number(b.rarity) || 4)), desc: b.desc || '' };
+      if (b && b.skill && (!PF_SKILL_CATALOG[b.skill] || PF_SKILL_CATALOG[b.skill].isAiForged)) {
+        PF_SKILL_CATALOG[b.skill] = { tier: Math.max(4, Math.min(5, Number(b.rarity) || 4)), desc: b.desc || '', isAiForged: true };
       }
     });
   }
@@ -8373,10 +8820,13 @@ ${KOMARO_OPENING_STORY}
   }
 
   async function triggerWishPull(count) {
+    if (state.wishPulling || state.wishOverlay === 'meteor') return;
+    state.wishPulling = true;
     const d = ensureWishData();
     const cost = count === 10 ? WISH_COST_10 : WISH_COST_1;
     const pf = getProfileDataFromMvu();
     if (pf.tokens < cost) {
+      state.wishPulling = false;
       showWishToast(`系统代币不足（需要 ${cost.toLocaleString()}，当前 ${pf.tokens.toLocaleString()}）`);
       return;
     }
@@ -8413,7 +8863,8 @@ ${KOMARO_OPENING_STORY}
           const ai4 = pools.r4Books.filter(x => x.aiGenerated);
           meta = (d.aiPriority && ai4.length && Math.random() < 0.65) ? pick(ai4) : pick(pools.r4Books);
         } else {
-          meta = pick(pools.r4Adult);
+          const ai4Adult = pools.r4Adult.filter(x => x.aiGenerated);
+          meta = (d.aiPriority && ai4Adult.length && Math.random() < 0.65) ? pick(ai4Adult) : pick(pools.r4Adult);
         }
       } else {
         meta = pick(pools.r3);
@@ -8472,7 +8923,9 @@ ${KOMARO_OPENING_STORY}
     saveWishData();
     state.wishPendingResults = results;
     state.wishMaxRarity = results.reduce((acc, x) => Math.max(acc, x.rarity), 3);
+    state.wishMeteorStartAt = performance.now();
     state.wishOverlay = 'meteor';
+    state.wishPulling = false;
     playWishChime(state.wishMaxRarity);
     render();
   }
@@ -8499,7 +8952,7 @@ ${KOMARO_OPENING_STORY}
 
     const stars = Array.from({ length: 55 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + 0.4, a: Math.random() * 0.7 + 0.3 }));
     const sparks = [];
-    const t0 = performance.now();
+    const t0 = state.wishMeteorStartAt || performance.now();
     const dur = 1550;
 
     function step(now) {
@@ -8578,25 +9031,35 @@ ${KOMARO_OPENING_STORY}
         ? learnedSkills.map(s => `- ${s.name}${s.desc ? `（${String(s.desc).slice(0, 36)}）` : ''}`).join('\n')
         : '（暂无已学技能）';
 
-      // 2. 收集主角背包里已持有的技能书
-      const bagBooks = (pf.bagItems || [])
-        .filter(it => it && (String(it.name || '').includes('技能书') || it.skillName))
-        .map(it => it.skillName || String(it.name || '').replace(/^技能书[：:\s]*/, '').trim())
+      // 2. 收集主角背包里已持有的全部物品（含技能书、情趣道具、饰品等）
+      const allBagNames = (pf.bagItems || [])
+        .map(it => String(it?.name || '').trim())
+        .filter(Boolean);
+      const bagCleanNames = allBagNames
+        .map(n => n.replace(/^技能书[：:\s]*/, '').trim())
         .filter(Boolean);
 
-      // 3. 收集系统基础技能目录与奖池已有技能书
+      // 3. 收集系统基础技能目录与奖池已有全部技能书 & 4★情趣道具
       const catalogNames = Object.keys(PF_SKILL_CATALOG || {});
-      const poolBooks = Object.values(getWishAllItemsMap())
+      const poolAll = Object.values(getWishAllItemsMap());
+      const poolBooks = poolAll
         .filter(it => it && (it.cat === 'book' || String(it.name || '').startsWith('技能书：')))
         .map(it => it.skill || String(it.name || '').replace(/^技能书[：:\s]*/, '').trim())
+        .filter(Boolean);
+      const poolAdults = poolAll
+        .filter(it => it && it.cat === 'adult')
+        .map(it => String(it.name || '').trim())
         .filter(Boolean);
 
       const allForbiddenNames = Array.from(new Set([
         ...learnedSkills.map(s => s.name),
-        ...bagBooks,
+        ...allBagNames,
+        ...bagCleanNames,
         ...catalogNames,
         ...poolBooks,
+        ...poolAdults,
         ...d.aiBooks.map(b => b.skill || String(b.name || '').replace(/^技能书[：:\s]*/, '').trim()),
+        ...d.aiBooks.map(b => String(b.name || '').trim()),
       ].filter(Boolean)));
 
       const forbiddenKeySet = new Set(allForbiddenNames.map(normKey).filter(Boolean));
@@ -8605,19 +9068,48 @@ ${KOMARO_OPENING_STORY}
       const userPrompt = [
         `【主角当前状态】催眠术 Lv.${pf.level}（经验 ${pf.exp}）`,
         `【主角已掌握的催眠技能（严禁重复或换皮撞车）】：\n${learnedLines}`,
-        `【系统内置技能库 + 背包与奖池已有技能书（严禁同名或近似机制）】：\n${allForbiddenNames.join('、') || '无'}`,
-        '请避开以上全部已有技能与机制，从全新的心理/感官/认知/情趣互动维度，构思 4 本完全原创的催眠技能书（2本4★ + 2本5★）。严格只输出 JSON 数组。',
+        `【主角背包里已持有的全部物品/道具（严禁重复生成）】：\n${allBagNames.length ? allBagNames.join('、') : '（背包暂无物品）'}`,
+        `【奖池已有技能书与 4★ 情趣道具（严禁同名或近似重复）】：\n技能书：${Array.from(new Set([...catalogNames, ...poolBooks])).join('、') || '无'}\n情趣道具：${poolAdults.join('、') || '无'}`,
+        '请严格避开以上全部已有技能、背包物品和奖池道具，构思 6 件全新奖品（2本 5★ 传说催眠技能书 + 2本 4★ 史诗催眠技能书 + 2件 4★ 趣味情趣道具）。严格只输出 JSON 数组。',
       ].join('\n\n');
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'quest');
       const parsed = tryParseJsonSafe(res);
-      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.books) ? parsed.books : (Array.isArray(parsed?.skills) ? parsed.skills : []));
-      if (!arr.length) throw new Error('副AI未返回有效技能书 JSON 数组');
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : (Array.isArray(parsed?.books) ? parsed.books : (Array.isArray(parsed?.skills) ? parsed.skills : [])));
+      if (!arr.length) throw new Error('副AI未返回有效奖品 JSON 数组');
 
-      let added = 0;
+      let addedBooks = 0;
+      let addedAdults = 0;
       let skippedDup = 0;
-      arr.slice(0, 6).forEach((raw) => {
+      arr.slice(0, 8).forEach((raw) => {
         if (!raw || typeof raw !== 'object') return;
+        const rawType = String(raw.type || raw.cat || raw.类型 || '').toLowerCase();
+        const isAdult = rawType === 'adult' || rawType === 'prop' || rawType === 'toy' || rawType.includes('道具') || rawType.includes('情趣') || (!raw.skill && !String(raw.name || '').startsWith('技能书') && rawType !== 'book' && Number(raw.rarity ?? raw.稀有度) === 4);
+
+        if (isAdult) {
+          const nm = String(raw.name || raw.名称 || '').replace(/^技能书[：:\s]*/, '').trim();
+          if (!nm) return;
+          const key = normKey(nm);
+          if (!key || forbiddenKeySet.has(key)) {
+            skippedDup += 1;
+            return;
+          }
+          forbiddenKeySet.add(key);
+          const shortName = String(raw.shortName || nm).slice(0, 10);
+          const desc = String(raw.desc || raw.描述 || '副AI原创 4★ 趣味情趣道具，可在剧情中拿出与角色互动。').trim();
+          d.aiBooks.unshift({
+            name: nm,
+            shortName,
+            rarity: 4,
+            cat: 'adult',
+            catLabel: '4★ 情趣道具 · AI原创',
+            aiGenerated: true,
+            desc,
+          });
+          addedAdults += 1;
+          return;
+        }
+
         let nm = String(raw.name || raw.名称 || '').trim();
         let sk = String(raw.skill || raw.技能 || '').trim();
         if (!nm && sk) nm = `技能书：${sk}`;
@@ -8643,15 +9135,16 @@ ${KOMARO_OPENING_STORY}
           aiGenerated: true,
           desc,
         });
-        added += 1;
+        addedBooks += 1;
       });
-      if (d.aiBooks.length > 40) d.aiBooks.length = 40;
+      const added = addedBooks + addedAdults;
+      if (d.aiBooks.length > 50) d.aiBooks.length = 50;
       syncWishAiBooksToCatalog();
       saveWishData();
       showWishToast(
         added > 0
-          ? `副AI已结合主角技能库锻造 ${added} 本全新技能书${skippedDup > 0 ? `（已过滤 ${skippedDup} 本重复）` : ''}！`
-          : '生成的技能书均与主角已有技能/奖池重复，已自动过滤，请再试一次'
+          ? `副AI已锻造 ${added} 件新品（${addedBooks}本技能书 + ${addedAdults}件情趣道具）${skippedDup > 0 ? `，过滤 ${skippedDup} 件重复` : ''}！`
+          : '生成的奖品均与主角已有技能/背包/奖池重复，已自动过滤，请再试一次'
       );
     } catch (err) {
       showWishToast(`副AI锻造失败：${err?.message || '请先在设置中配置副API'}`);
@@ -8675,9 +9168,9 @@ ${KOMARO_OPENING_STORY}
     let overlayHtml = '';
     if (state.wishOverlay === 'meteor') {
       overlayHtml = `
-        <div class="wish-overlay">
-          <canvas id="st-wish-meteor-cv" style="width:100%;height:100%;display:block;"></canvas>
-          <button class="wish-skip-btn" data-wish-skip="1">跳过 ⏭</button>
+        <div class="wish-overlay" data-wish-skip="1" style="cursor:pointer;">
+          <canvas id="st-wish-meteor-cv" style="width:100%;height:100%;display:block;pointer-events:none;"></canvas>
+          <button class="wish-skip-btn" data-wish-skip="1">点击任意处跳过 ⏭</button>
         </div>`;
     } else if (state.wishOverlay === 'result') {
       const resList = state.wishPendingResults || [];
@@ -8772,18 +9265,21 @@ ${KOMARO_OPENING_STORY}
           ${mkGroup('4★ 亲密情趣道具', pools.r4Adult)}
           ${mkGroup('3★ 现金 · 食物 · 赠礼', pools.r3)}`;
       } else if (state.wishSheet === 'ai') {
-        title = '✨ 副AI 催眠技能书工坊';
+        title = '✨ 副AI 奖池工坊（技能书 & 情趣道具）';
         inner = `
           <div style="background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.28);border-radius:10px;padding:8px 10px;margin-bottom:8px;">
-            <div style="font-weight:800;color:#5b21b6;margin-bottom:4px;">调用副AI构思全新 4★ / 5★ 催眠技能书</div>
-            <div style="font-size:10px;color:#4c3f59;margin-bottom:7px;">生成后自动注入奖池并同步至「个人档案」技能库，抽到即可在剧情中使用。</div>
+            <div style="font-weight:800;color:#5b21b6;margin-bottom:4px;">调用副AI构思 4★/5★ 催眠技能书 + 4★ 趣味情趣道具</div>
+            <div style="font-size:10px;color:#4c3f59;margin-bottom:7px;">自动读取主角已学技能与背包全部物品防重复，生成后直接注入奖池。</div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="wish-act-btn purple" data-wish-forge-ai="1" ${state.wishAiLoading ? 'disabled' : ''}>${state.wishAiLoading ? '⏳ 副AI构思中...' : '✨ 立即生成 4 本新技能书'}</button>
-              <button type="button" class="wish-keep-btn" data-wish-toggle-aipri="1">${d.aiPriority ? '☑' : '☐'} 优先出货副AI原创书</button>
+              <button type="button" class="wish-act-btn purple" data-wish-forge-ai="1" ${state.wishAiLoading ? 'disabled' : ''}>${state.wishAiLoading ? '⏳ 副AI构思中...' : '✨ 生成 6 件（4书+2道具）'}</button>
+              <button type="button" class="wish-keep-btn" data-wish-toggle-aipri="1">${d.aiPriority ? '☑' : '☐'} 优先出货副AI原创</button>
             </div>
           </div>
-          <div style="font-weight:800;margin-bottom:4px;">已注入副AI原创书（${d.aiBooks.length} 本）</div>
-          ${d.aiBooks.length ? d.aiBooks.map(b => `<div class="wish-row"><div style="min-width:0;flex:1;"><div style="font-weight:700;">${esc(b.name)}</div><div style="font-size:9.8px;color:#6c6256;">${esc(b.desc)}</div></div><span class="wish-rpill r${b.rarity}">${b.rarity}★</span></div>`).join('') : '<div style="text-align:center;padding:8px;color:#7a6852;">还没有副AI原创技能书，点上方按钮生成吧！</div>'}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span style="font-weight:800;">已注入副AI原创奖品（${d.aiBooks.length} 件）</span>
+            ${d.aiBooks.length ? `<button type="button" class="wish-keep-btn" style="color:#b91c1c;" data-wish-clear-ai="1">清空全部</button>` : ''}
+          </div>
+          ${d.aiBooks.length ? d.aiBooks.map((b, idx) => `<div class="wish-row"><div style="min-width:0;flex:1;"><div style="font-weight:700;">${esc(b.name)}</div><div style="font-size:9.8px;color:#6c6256;">${esc(b.desc)}</div></div><div style="display:flex;align-items:center;gap:5px;flex-shrink:0;"><span class="wish-rpill r${b.rarity}">${b.cat === 'adult' ? '4★道具' : `${b.rarity}★书`}</span><button type="button" class="wish-keep-btn" style="color:#b91c1c;padding:2px 6px;font-size:10px;" data-wish-del-ai="${idx}" title="从书库删除">删除</button></div></div>`).join('') : '<div style="text-align:center;padding:8px;color:#7a6852;">还没有副AI原创奖品，点上方按钮生成吧！</div>'}
           <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;">
             <span style="font-weight:800;">副AI 技能书提示词（可自由修改）</span>
             <button type="button" class="wish-keep-btn" style="color:#8f6217;" data-wish-reset-prompt="1">恢复默认</button>
@@ -8926,15 +9422,16 @@ ${KOMARO_OPENING_STORY}
   // 系统任务中心 App（每日一刷 · 索引正文与世界书 · 随机抽角色 · 简单/困难双难度）
   // =========================================================
   const SQ_DEFAULT_PROMPT = [
-    '你是《催眠游戏》小手机「系统任务中心」的任务派发副AI。',
+    '你是《催眠游戏》小手机「系统任务中心」的任务派发副AI（成人向校园都市催眠题材）。',
     '系统已从世界书角色池中随机锁定目标角色：{{目标角色}}。',
-    '请结合提供的【目标世界书设定】、【最近正文剧情】与【主角当前状态】，为 {{目标角色}} 同时生成 2 个不同难度的今日专属系统任务：1 个「简单（低风险）」、1 个「困难（高风险高回报）」。',
-    '【设计铁律】',
-    '1. 必须深度贴合 {{目标角色}} 的性格、常驻地点、当前好感/催眠度及最近正文剧情，拒绝模板套话。',
-    '2. 「easy（简单）」：低风险、怀疑度 +0~2，适合日常自然切入或安全私密互动；奖励 tokens: 160~240，exp: 20~35。',
-    '3. 「hard（困难）」：高风险高刺激、怀疑度 +5~10，如半公开施法、高难度常识微调、限时越界互动；奖励 tokens: 480~800，exp: 60~100。',
-    '4. 地点优先使用樱川市标准地名。严格只输出合法 JSON，不要多余解释：',
-    '{"easy":{"title":"12字内标题","desc":"45-85字具体要求","location":"推荐地点","tokens":200,"exp":25,"suspicion":1},"hard":{"title":"12字内标题","desc":"50-95字高危挑战","location":"推荐地点","tokens":640,"exp":80,"suspicion":7}}',
+    '请结合提供的【目标世界书设定】、【最近正文剧情】与【主角当前状态】，为 {{目标角色}} 同时生成 2 个不同难度的今日专属催眠玩法任务：1 个「简单（低风险·暧昧擦边）」、1 个「困难（高风险高回报·大胆涩气挑战）」。',
+    '【玩法与尺度铁律】',
+    '1. 必须深度贴合 {{目标角色}} 的性格反差、身材/穿着特点、常驻地点、当前好感/催眠度及最近正文剧情，拒绝敷衍过家家！严禁生成只让目标“微笑、道谢、整理书本、点头问好”这类清汤寡水的无聊任务。',
+    '2. 「easy（简单 · 低风险擦边）」：重点在“安全但心跳加速的暧昧/涩气小试探”，例如借独处或轻度暗示进行贴身耳语/气味嗅闻/私密部位轻触、植入会脸红的小口癖或乖巧顺从动作、趁机索要贴身小物或偷拍只有主角能看的羞耻私密照等。怀疑度在 0~3 之间按实际风险浮动；奖励 tokens 在 140~320 之间、exp 在 18~45 之间按内容大胆程度动态浮动。',
+    '3. 「hard（困难 · 高风险涩气挑战）」：重点在“刺激、背德感与强烈反差支配”，例如在半公开或有路人隐患的场景下暗中下达羞耻指令或测试情趣道具、打破目标高冷/端庄人设的大胆身体支配/角色扮演服从、高张力亲密越界互动或羞耻惩罚等（严禁血腥暴力/18G猎奇）。怀疑度在 5~14 之间按风险浮动；奖励 tokens 在 450~980 之间、exp 在 55~120 之间按难度动态浮动。',
+    '4. 奖励数值必须根据本次任务的实际难度、涩气度与风险动态拉开差距，严禁每次都填固定的整数模板！',
+    '5. 地点优先使用樱川市标准地名，任务描述用直白好懂的游戏任务口吻，方便主角直接写入正文开玩。严格只输出合法 JSON，不要多余解释：',
+    '{"easy":{"title":"12字内诱人标题","desc":"45-90字具体涩气玩法要求","location":"推荐地点","tokens":<140到320的动态整数>,"exp":<18到45的动态整数>,"suspicion":<0到3的整数>},"hard":{"title":"12字内高危标题","desc":"55-100字大胆刺激挑战要求","location":"推荐地点","tokens":<450到980的动态整数>,"exp":<55到120的动态整数>,"suspicion":<5到14的整数>}}',
   ].join('\n');
 
   function ensureQuestsData() {
@@ -8971,36 +9468,41 @@ ${KOMARO_OPENING_STORY}
   }
 
   function getQuestCandidatePool() {
-    const sd = state.statData || {};
-    const favMap = (sd.好感度 && typeof sd.好感度 === 'object') ? sd.好感度 : {};
-    const hypMap = (sd.催眠度 && typeof sd.催眠度 === 'object') ? sd.催眠度 : {};
     const seen = new Set();
     const pool = [];
 
-    const addChar = (name, avatar, color) => {
+    const addChar = (name, avatar, color, recOverride = null) => {
       const clean = String(name || '').trim();
-      if (!clean || clean === '$meta' || seen.has(clean)) return;
+      if (!clean || clean === '$meta' || clean.startsWith('$') || seen.has(clean)) return;
       seen.add(clean);
-      const fav = Number(favMap[clean] ?? favMap[clean.replace(/^陆奥/, '')] ?? 0) || 0;
-      const hyp = Number(hypMap[clean] ?? hypMap[clean.replace(/^陆奥/, '')] ?? 0) || 0;
+      const rec = recOverride
+        || getCharRecord(clean)
+        || getCharRecord(clean.replace(/^陆奥/, ''))
+        || {};
+      const fav = Number(rec.好感度 ?? 0) || 0;
+      const hyp = Number(rec.催眠度 ?? 0) || 0;
+      const depth = Number(rec.催眠深度 ?? 0) || 0;
+      const status = String(rec.当前状态 || '').trim();
       pool.push({
         name: clean,
         avatar: avatar || clean.slice(0, 1),
         color: color || '#0ea5e9',
         fav,
         hyp,
+        depth,
+        status,
       });
     };
 
     FIXED_CHARS.forEach(c => addChar(c.name, c.avatar, c.color));
 
-    // Check if 小麻吕 / 陆奥小麻吕 is unlocked in statData
-    const hasKomaro = ['陆奥小麻吕', '小麻吕'].some(k => Object.prototype.hasOwnProperty.call(favMap, k) || Object.prototype.hasOwnProperty.call(hypMap, k));
-    if (hasKomaro) addChar('陆奥小麻吕', '麻', '#d97706');
+    // Check if 陆奥小麻吕 / 小麻吕 is unlocked in MVU statData
+    const komaroRec = getCharRecord('陆奥小麻吕') || getCharRecord('小麻吕');
+    if (komaroRec) addChar('陆奥小麻吕', '麻', '#d97706', komaroRec);
 
-    // Also include any extra characters present in 好感度 / 催眠度
-    Object.keys(favMap).concat(Object.keys(hypMap)).forEach(k => {
-      if (k === '$meta' || isCrossoverChar(k)) return;
+    // Include any extra non-crossover characters registered under statData.其他角色
+    getOtherCharNames().forEach(k => {
+      if (k === '陆奥小麻吕' || k === '小麻吕' || isCrossoverChar(k)) return;
       if (typeof k === 'string' && k.length >= 2 && k.length <= 12) addChar(k, k[0], '#06b6d4');
     });
 
@@ -9059,7 +9561,7 @@ ${KOMARO_OPENING_STORY}
 
       const systemPrompt = (qd.prompt || SQ_DEFAULT_PROMPT).replace(/\{\{目标角色\}\}/g, picked.name);
       const userPrompt = [
-        `【本次随机锁定目标角色】：${picked.name}（当前好感度：${picked.fav}，催眠度：${picked.hyp}）`,
+        `【本次随机锁定目标角色】：${picked.name}（当前好感度：${picked.fav}，催眠度：${picked.hyp}${picked.depth ? `，催眠深度：${picked.depth}` : ''}${picked.status ? `，当前状态：${picked.status}` : ''}）`,
         `【主角当前状态】：催眠术 Lv.${pf.level}（经验 ${pf.exp}），当前地点：${curLoc}，世界公众怀疑度：${curSusp}/100`,
         `【目标世界书条目索引】：\n${wbSnippet}`,
         `【最近正文剧情摘录】：\n${String(storyCtx || '').slice(0, 2200)}`,
@@ -9118,12 +9620,15 @@ ${KOMARO_OPENING_STORY}
     await mutateMvuPlayer((p) => {
       if (!p.进行中任务 || typeof p.进行中任务 !== 'object' || Array.isArray(p.进行中任务)) p.进行中任务 = {};
       p.进行中任务[`[系统任务] ${entry.title}`] = {
+        类型: '系统任务',
         目标角色: entry.target,
         难度: entry.diffLabel,
         奖励代币: entry.tokens,
         奖励经验: entry.exp,
         推荐地点: entry.location,
         描述: entry.desc,
+        进度: '进行中',
+        是否完成: false,
       };
     });
 
@@ -9147,7 +9652,12 @@ ${KOMARO_OPENING_STORY}
     const qd = ensureQuestsData();
     const idx = qd.activeQuests.findIndex(x => x.id === id);
     if (idx < 0) return;
-    const q = qd.activeQuests.splice(idx, 1)[0];
+    const q = qd.activeQuests[idx];
+    if (!isMvuTaskCompleted(`[系统任务] ${q.title}`)) {
+      showQuestsToast('需先在正文中完成该系统任务，待变量「是否完成」变为 true 后即可领奖！');
+      return;
+    }
+    qd.activeQuests.splice(idx, 1);
 
     await mutateMvuPlayer((p, rootStat) => {
       p.系统代币 = Math.max(0, Number(p.系统代币 || 0) + Number(q.tokens || 0));
@@ -9275,7 +9785,10 @@ ${KOMARO_OPENING_STORY}
             </div>
             <div class="sq-btn-row">
               <button type="button" class="sq-btn cyan" data-sq-write="${esc(q.id)}">✍ 写入剧情</button>
-              <button type="button" class="sq-btn emerald" data-sq-done="${esc(q.id)}">✓ 完成领奖</button>
+              ${(() => {
+                const ready = isMvuTaskCompleted(`[系统任务] ${q.title}`);
+                return `<button type="button" class="sq-btn ${ready ? 'emerald' : 'ghost'}" data-sq-done="${esc(q.id)}">${ready ? '✓ 完成领奖' : '待正文完成'}</button>`;
+              })()}
             </div>
             <button type="button" class="sq-btn ghost" data-sq-drop="${esc(q.id)}" style="margin-top:5px;">放弃任务</button>
           </div>`).join('')
@@ -10170,7 +10683,6 @@ ${KOMARO_OPENING_STORY}
                   <button class="wb-subtab ${state.weiboTab === 'follow' ? 'active' : ''}" data-wb-tab="follow">关注</button>
                   <button class="wb-subtab ${state.weiboTab === 'recommend' ? 'active' : ''}" data-wb-tab="recommend">发现</button>
                   <button class="wb-subtab ${state.weiboTab === 'hot' ? 'active' : ''}" data-wb-tab="hot">热榜</button>
-                  <button class="wb-subtab ${state.weiboTab === 'treehole' ? 'active' : ''}" data-wb-tab="treehole">树洞</button>
                 </div>`
               : `<div style="flex:1;text-align:center;font-size:15px;font-weight:700;color:#222;">${state.weiboBottomTab === 'msg' ? '互动消息' : '我的主页'}</div>`
           }
@@ -10266,7 +10778,24 @@ ${KOMARO_OPENING_STORY}
 
     if (tab === 'appearance') {
       const festWpOn = cfg.festivalWallpaper !== false;
+      const pfTheme = cfg.profileTheme === 'neon' ? 'neon' : 'journal';
       panelHtml = `
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;color:#fff;">个人档案主题样式</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.62);margin-top:2px;">可在浅色手账与深色紫金霓虹之间一键切换，立即生效并自动保存。</div>
+          <div class="pf-theme-picker">
+            <button class="pf-theme-opt ${pfTheme === 'journal' ? 'active' : ''}" data-set-pf-theme="journal">
+              <div class="pf-theme-preview journal">桜川手账</div>
+              <div style="font-size:12px;font-weight:700;color:#fff;">日系手账风</div>
+              <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;">浅米纸面 · 校园描边</div>
+            </button>
+            <button class="pf-theme-opt ${pfTheme === 'neon' ? 'active' : ''}" data-set-pf-theme="neon">
+              <div class="pf-theme-preview neon">暗夜紫金</div>
+              <div style="font-size:12px;font-weight:700;color:#fff;">暗夜紫金风</div>
+              <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;">深空玻璃 · 紫粉霓虹</div>
+            </button>
+          </div>
+        </div>
         <div class="card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
             <div style="flex:1;min-width:0;">
@@ -11965,6 +12494,22 @@ ${KOMARO_OPENING_STORY}
         saveWishData();
       });
     }
+    const dnForumTa = $id('st-dn-forum-prompt');
+    if (dnForumTa) {
+      dnForumTa.addEventListener('input', ev => {
+        const dn = ensureDarknetData();
+        dn.forumPrompt = ev.target.value;
+        saveDarknetData();
+      });
+    }
+    const dnBountyTa = $id('st-dn-bounty-prompt');
+    if (dnBountyTa) {
+      dnBountyTa.addEventListener('input', ev => {
+        const dn = ensureDarknetData();
+        dn.bountyPrompt = ev.target.value;
+        saveDarknetData();
+      });
+    }
     const dnCompTitle = $id('st-dn-compose-title');
     if (dnCompTitle) {
       dnCompTitle.addEventListener('input', ev => { state.dnComposeTitle = ev.target.value; });
@@ -12383,7 +12928,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-privacy-mode],[data-privacy-reset],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -12581,6 +13126,7 @@ ${KOMARO_OPENING_STORY}
 
       // 星穹祈愿 App 事件
       if (target.dataset.wishPull) {
+        if (state.wishPulling || state.wishOverlay === 'meteor') return;
         const cnt = Number(target.dataset.wishPull) === 10 ? 10 : 1;
         state.wishOverlay = '';
         triggerWishPull(cnt);
@@ -12649,6 +13195,31 @@ ${KOMARO_OPENING_STORY}
         showWishToast('已恢复默认副AI技能书提示词');
         return;
       }
+      if (target.dataset.wishDelAi !== undefined) {
+        const idx = Number(target.dataset.wishDelAi);
+        const d = ensureWishData();
+        if (idx >= 0 && idx < d.aiBooks.length) {
+          const [removed] = d.aiBooks.splice(idx, 1);
+          if (removed && removed.skill && PF_SKILL_CATALOG[removed.skill] && PF_SKILL_CATALOG[removed.skill].isAiForged) {
+            delete PF_SKILL_CATALOG[removed.skill];
+          }
+          saveWishData();
+          showWishToast(`已删除「${removed?.shortName || removed?.name || '技能书'}」`);
+        }
+        return;
+      }
+      if (target.dataset.wishClearAi) {
+        const d = ensureWishData();
+        d.aiBooks.forEach(b => {
+          if (b && b.skill && PF_SKILL_CATALOG[b.skill] && PF_SKILL_CATALOG[b.skill].isAiForged) {
+            delete PF_SKILL_CATALOG[b.skill];
+          }
+        });
+        d.aiBooks = [];
+        saveWishData();
+        showWishToast('已清空副AI原创技能书库');
+        return;
+      }
 
       // 打工日结 App 事件
       if (target.dataset.jbTab) {
@@ -12697,6 +13268,29 @@ ${KOMARO_OPENING_STORY}
       if (target.dataset.dnCloseCompose) {
         state.dnComposeOpen = false;
         render(); return;
+      }
+      if (target.dataset.dnOpenPrompt) {
+        state.dnPromptOpen = true;
+        render(); return;
+      }
+      if (target.dataset.dnClosePrompt) {
+        const fTa = $id('st-dn-forum-prompt');
+        const bTa = $id('st-dn-bounty-prompt');
+        const dn = ensureDarknetData();
+        if (fTa) dn.forumPrompt = fTa.value;
+        if (bTa) dn.bountyPrompt = bTa.value;
+        saveDarknetData();
+        state.dnPromptOpen = false;
+        showDarknetToast('暗网提示词已保存');
+        return;
+      }
+      if (target.dataset.dnResetPrompt) {
+        const dn = ensureDarknetData();
+        dn.forumPrompt = DN_DEFAULT_FORUM_PROMPT;
+        dn.bountyPrompt = DN_DEFAULT_BOUNTY_PROMPT;
+        saveDarknetData();
+        showDarknetToast('已恢复暗网默认提示词');
+        return;
       }
       if (target.dataset.dnComposeCat) {
         state.dnComposeCat = target.dataset.dnComposeCat;
@@ -13138,6 +13732,7 @@ ${KOMARO_OPENING_STORY}
       }
       if (target.dataset.presetAll) { state.config.selectedPresetPromptIds = state.presetEntries.filter(p => p.enabled).map(p => p.id); saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
       if (target.dataset.presetNone) { state.config.selectedPresetPromptIds = []; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
+      if (target.dataset.setPfTheme) { state.config.profileTheme = target.dataset.setPfTheme === 'neon' ? 'neon' : 'journal'; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
       if (target.dataset.setWp) { state.config.wallpaperPreset = target.dataset.setWp; state.config.customWallpaper = ''; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
       if (target.dataset.applyWpUrl) { const u = $id('cfg-wp-url')?.value.trim(); if (u) { state.config.customWallpaper = u; saveJSON(STORAGE_KEY_CFG, state.config); render(); } return; }
       if (target.dataset.clearWp) { state.config.customWallpaper = ''; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
@@ -13236,12 +13831,14 @@ ${KOMARO_OPENING_STORY}
         if (curUrl !== undefined) state.config.apiBaseUrl = curUrl;
         if (curKey !== undefined) state.config.apiKey = curKey;
         if (curModel !== undefined) state.config.model = curModel;
-        state.apiTestStatus = '正在测试连接...'; render();
+        const willUseSub = state.config.chatRoute !== 'tavern' && !!(state.config.apiBaseUrl && state.config.apiKey && state.config.model);
+        const channelLabel = willUseSub ? `副API · ${state.config.model}` : '酒馆主API';
+        state.apiTestStatus = `正在测试连接（${channelLabel}）...`; render();
         try {
           const res = await callSubApi('你是连接测试助手。', '请只回复“连接成功”四个字。');
-          state.apiTestStatus = `测试通过：${String(res).slice(0, 40)}`;
+          state.apiTestStatus = `[${channelLabel}] 测试通过：${String(res).slice(0, 40)}`;
         } catch (err) {
-          state.apiTestStatus = `连接失败：${err.message}`;
+          state.apiTestStatus = `[${channelLabel}] 连接失败：${err.message}`;
         }
         render();
       }
@@ -13367,6 +13964,15 @@ ${KOMARO_OPENING_STORY}
     cleanedUp = true;
     releaseInputLock();
     if (state.voicePlayTimer) { clearTimeout(state.voicePlayTimer); state.voicePlayTimer = null; }
+    if (profileToastTimer) { clearTimeout(profileToastTimer); profileToastTimer = null; }
+    if (jobsToastTimer) { clearTimeout(jobsToastTimer); jobsToastTimer = null; }
+    if (dnToastTimer) { clearTimeout(dnToastTimer); dnToastTimer = null; }
+    if (wishToastTimer) { clearTimeout(wishToastTimer); wishToastTimer = null; }
+    if (questsToastTimer) { clearTimeout(questsToastTimer); questsToastTimer = null; }
+    if (peekAnimRaf) { try { cancelAnimationFrame(peekAnimRaf); } catch {} peekAnimRaf = null; }
+    if (wishMeteorRaf) { try { cancelAnimationFrame(wishMeteorRaf); } catch {} wishMeteorRaf = null; }
+    if (peekAudioCtx) { try { peekAudioCtx.close(); } catch {} peekAudioCtx = null; }
+    if (wishAudioCtx) { try { wishAudioCtx.close(); } catch {} wishAudioCtx = null; }
     if (frameObserver) { try { frameObserver.disconnect(); } catch {} frameObserver = null; }
     if (frameWatchTimer) { try { parentWin.clearInterval(frameWatchTimer); } catch {} frameWatchTimer = null; }
     try { parentDoc.removeEventListener('pointerdown', onParentPointerDown, true); } catch {}
