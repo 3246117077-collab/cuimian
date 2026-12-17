@@ -916,6 +916,7 @@ _%>
     acuIndexEntryName: 'TavernDB-ACU-CustomExport-纪要索引',
     acuIndexCount: 3,
     acuUseSubApiIndex: true,
+    profileTheme: 'glass',
     wallpaperPreset: 'alpine_dawn',
     customWallpaper: '',
     festivalWallpaper: true,
@@ -1015,6 +1016,7 @@ _%>
   const state = {
     currentSaveKey: initialSaveKey,
     isOpen: false,
+    islandExpanded: false,
     activeApp: 'home', // home | calendar | characters | timetable | chat | weibo | settings
     statData: null,
 
@@ -4085,14 +4087,14 @@ ${KOMARO_OPENING_STORY}
     signal: `<svg width="14" height="11" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.5" height="4" rx="0.8"/><rect x="4.2" y="5.5" width="2.5" height="6.5" rx="0.8"/><rect x="8.4" y="3" width="2.5" height="9" rx="0.8"/><rect x="12.6" y="0.5" width="2.5" height="11.5" rx="0.8"/></svg>`,
     wifi: `<svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4.2 7a5.4 5.4 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>`,
     battery: `<svg width="20" height="11" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.4" height="10" rx="2.6" stroke="currentColor" stroke-width="1.3" opacity="0.85"/><rect x="2.6" y="2.8" width="14.2" height="6.4" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/></svg>`,
-    characters: `<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.2" r="3.8"/><path d="M5 19.5c0-3.4 3.1-5.8 7-5.8s7 2.4 7 5.8v.5H5v-.5z"/></svg>`,
+    characters: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="10" cy="8.2" r="3.5" fill="#fff"/><path d="M3.8 19.2c0-3.1 2.8-5.3 6.2-5.3s6.2 2.2 6.2 5.3v.6H3.8v-.6z" fill="#fff"/><path d="M17.8 9.2c1-.9 2.5-.8 3.3.2.8.9.7 2.3-.2 3.2l-3.1 2.9-3.1-2.9c-.9-.9-1-2.3-.2-3.2.8-1 2.3-1.1 3.3-.2z" fill="#fde047"/></svg>`,
     timetable: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="16" rx="3" fill="#fff" fill-opacity="0.95"/><rect x="3" y="4.5" width="18" height="5" rx="2" fill="#4f46e5"/><circle cx="7.5" cy="3.5" r="1.2" fill="#fff"/><circle cx="16.5" cy="3.5" r="1.2" fill="#fff"/><rect x="6" y="12" width="3.5" height="2.6" rx="0.8" fill="#6366f1"/><rect x="10.8" y="12" width="3.5" height="2.6" rx="0.8" fill="#a5b4fc"/><rect x="15.5" y="12" width="2.8" height="2.6" rx="0.8" fill="#6366f1"/><rect x="6" y="16" width="5.5" height="2.4" rx="0.8" fill="#c7d2fe"/><rect x="12.8" y="16" width="5.5" height="2.4" rx="0.8" fill="#818cf8"/></svg>`,
     wechat: `<svg width="31" height="31" viewBox="0 0 24 24" fill="#fff"><path d="M9.2 4.3C5.1 4.3 1.8 7.1 1.8 10.6c0 1.9 1 3.7 2.7 4.8l-.7 2.3 2.5-1.3c.9.2 1.9.4 2.9.4.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.9 0-3.3 3-6 6.8-6 .3 0 .7 0 1 .1C16.8 6.3 13.3 4.3 9.2 4.3zm-2.4 5.1a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4.8 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/><path d="M16.5 9.9c-3.2 0-5.8 2.2-5.8 4.9s2.6 4.9 5.8 4.9c.7 0 1.4-.1 2.1-.3l2 1-.5-1.9c1.3-.9 2.2-2.2 2.2-3.7 0-2.7-2.6-4.9-5.8-4.9zm-1.9 4.2a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76zm3.8 0a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76z"/></svg>`,
     weibo: `<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><path d="M23.2 8.2c3.5.4 6.2 3.1 6.6 6.6" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M23.5 11.8c1.7.3 3 1.6 3.3 3.3" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/><path d="M16.2 11.4c-3.6 1.5-8.9 6.1-8.9 10.6 0 4.4 4.8 7.5 11.1 7.5 7 0 12.1-3.6 12.1-7.8 0-2.3-1.9-3.9-4.5-4.1.7-1.7.1-3.4-1.7-3.8-1.4-.3-3.1.2-4.6 1 .5-2.1-.6-4.6-3.5-3.4z" fill="#e6162d"/><ellipse cx="17.1" cy="22.1" rx="6.6" ry="4.5" fill="#fff"/><circle cx="15.9" cy="22.2" r="2.9" fill="#18181b"/><circle cx="14.9" cy="21.2" r="1" fill="#fff"/><circle cx="17.2" cy="23.1" r="0.55" fill="#fff"/></svg>`,
-    settings: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="#475569" stroke-width="2.2" stroke-dasharray="2.4 2.1"/><circle cx="12" cy="12" r="5.5" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/><circle cx="12" cy="12" r="2.2" fill="#475569"/></svg>`,
+    settings: `<svg width="31" height="31" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.6" stroke="#f8fafc" stroke-width="2.4" stroke-dasharray="2.5 2.05"/><circle cx="12" cy="12" r="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.4"/><circle cx="12" cy="12" r="2.5" fill="#334155"/></svg>`,
     jobs: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="13" rx="3" fill="#fff" fill-opacity="0.96"/><path d="M8.5 7V5.4A1.9 1.9 0 0 1 10.4 3.5h3.2a1.9 1.9 0 0 1 1.9 1.9V7" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><path d="M3 12.2h18" stroke="#2563eb" stroke-width="1.6"/><rect x="9.6" y="10.8" width="4.8" height="3" rx="1" fill="#f97316"/></svg>`,
     darknet: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#10b981" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="5.2" fill="rgba(16,185,129,0.16)" stroke="#34d399" stroke-width="1.5"/><path d="M12 7.2v9.6M7.2 12h9.6" stroke="#10b981" stroke-width="1.2" stroke-opacity="0.75"/><circle cx="12" cy="12" r="2" fill="#f43f5e"/></svg>`,
-    profile: `<svg width="32" height="32" viewBox="0 0 56 54" fill="none"><path d="M18 14 C10 10 7 6 9 4 C14 7 19 9 23 11" fill="#ef9d82" stroke="#322b29" stroke-width="2.4" stroke-linejoin="round"/><path d="M38 14 C46 10 49 6 47 4 C42 7 37 9 33 11" fill="#ef9d82" stroke="#322b29" stroke-width="2.4" stroke-linejoin="round"/><circle cx="28" cy="30" r="17" fill="#f3d48c" stroke="#322b29" stroke-width="2.6"/><circle cx="28" cy="30" r="12.5" fill="#faf8f3" stroke="#322b29" stroke-width="2"/><path d="M28 20 V22 M28 38 V40 M18 30 H20 M36 30 H38" stroke="#465750" stroke-width="2" stroke-linecap="round"/><path d="M28 30 V23 M28 30 L33 32.5" stroke="#322b29" stroke-width="2.4" stroke-linecap="round"/><circle cx="28" cy="30" r="2.2" fill="#ef9d82" stroke="#322b29" stroke-width="1.5"/></svg>`,
+    profile: `<svg width="31" height="31" viewBox="0 0 28 28" fill="none"><rect x="3" y="5.5" width="22" height="17" rx="4" fill="rgba(255,255,255,0.12)" stroke="#fde68a" stroke-width="1.6"/><path d="M3 10.2h22" stroke="#fde68a" stroke-width="1.4" stroke-opacity="0.65"/><circle cx="9.5" cy="16" r="2.3" fill="#fde68a"/><path d="M6.3 20.4c0-1.6 1.4-2.7 3.2-2.7s3.2 1.1 3.2 2.7" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><path d="M15.5 14.8h6M15.5 18.2h4.2" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.9"/></svg>`,
     visitor: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2.5l2.3 6.2L20.5 11l-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3L12 2.5z" fill="#fff" stroke="#fde68a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="19" cy="5" r="1.5" fill="#fde68a"/><circle cx="5.2" cy="18.2" r="1.1" fill="#fbcfe8"/></svg>`,
     map: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M3 6.5l5.5-2.2 7 2.4L21 4.5v13l-5.5 2.2-7-2.4L3 19.5v-13z" fill="rgba(255,255,255,0.22)" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 4.3v13M15.5 6.7v13" stroke="#fff" stroke-width="1.5" stroke-opacity="0.8"/><path d="M12 7.2a2.5 2.5 0 0 0-2.5 2.5c0 2 2.5 4.6 2.5 4.6s2.5-2.6 2.5-4.6A2.5 2.5 0 0 0 12 7.2z" fill="#fde047" stroke="#0f172a" stroke-width="1.1"/><circle cx="12" cy="9.7" r="0.9" fill="#0f172a"/></svg>`,
     phoneFab: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`,
@@ -4182,72 +4184,176 @@ ${KOMARO_OPENING_STORY}
       background: #ede9fe; padding: 0 4px; border-radius: 4px; margin-right: 4px;
     }
 
-    /* 旗舰钛金属机身 */
-    .phone-window {
-      position: relative; width: 100%; height: 100%; border-radius: 44px; padding: 8px;
-      background: linear-gradient(155deg, #353a4f, #11131d 55%, #272b3d);
-      box-shadow: inset 0 0 0 1.2px rgba(255, 255, 255, 0.2);
+    /* ==================== 旗舰真机钛金属外壳 & 实体按键 ==================== */
+    .phone-shell-stage {
+      position: relative; width: 100%; height: 100%; padding: 4px 5px 8px;
       display: flex; flex-direction: column;
     }
+    .phone-window {
+      position: relative; width: 100%; height: 100%; border-radius: 48px; padding: 9px;
+      background: linear-gradient(145deg, #6b7280 0%, #373c48 22%, #181a21 52%, #2c313d 80%, #565d6b 100%);
+      box-shadow:
+        0 24px 56px rgba(0, 0, 0, 0.68),
+        0 4px 14px rgba(0, 0, 0, 0.42),
+        inset 0 0 0 1.4px rgba(255, 255, 255, 0.34),
+        inset 0 0 0 3px rgba(15, 17, 23, 0.92);
+      display: flex; flex-direction: column;
+    }
+    /* 听筒微缝 */
+    .phone-earpiece {
+      position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+      width: 48px; height: 3px; border-radius: 99px;
+      background: #08090c; box-shadow: inset 0 1px 1px rgba(255,255,255,0.12);
+      z-index: 12; pointer-events: none;
+    }
+    /* 侧边实体金属按键 */
+    .hw-btn {
+      position: absolute; width: 3.5px; border-radius: 3px 0 0 3px;
+      background: linear-gradient(180deg, #747b8a, #323743 55%, #5d6473);
+      box-shadow: -1px 1px 3px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.4);
+      pointer-events: none; z-index: 1;
+    }
+    .hw-btn.mute { left: -3px; top: 102px; height: 22px; }
+    .hw-btn.vol-up { left: -3px; top: 140px; height: 44px; }
+    .hw-btn.vol-dn { left: -3px; top: 194px; height: 44px; }
+    .hw-btn.power {
+      left: auto; right: -3px; top: 158px; height: 64px;
+      border-radius: 0 3px 3px 0;
+      box-shadow: 1px 1px 3px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.4);
+    }
+
     .android-screen {
-      flex: 1; min-height: 0; border-radius: 36px; overflow: hidden;
+      flex: 1; min-height: 0; border-radius: 39px; overflow: hidden;
       display: flex; flex-direction: column; position: relative;
       background: linear-gradient(180deg, #12172e 0%, #1b153f 42%, #2c1348 80%, #0f071a 100%);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.72);
     }
     .android-screen.light-mode { background: #EDEDED; color: #191919; }
     .android-screen.weibo-light { background: #FFFFFF; color: #191919; }
 
-    /* 状态栏 */
+    /* 状态栏与灵动岛 (Dynamic Island) */
     .sys-bar {
-      height: 36px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between;
-      font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, 0.96);
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.32); flex-shrink: 0; cursor: grab; touch-action: none; position: relative; z-index: 6;
+      height: 40px; padding: 2px 18px 0; display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 700; letter-spacing: -0.2px; color: rgba(255, 255, 255, 0.97);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28); flex-shrink: 0; cursor: grab; touch-action: none; position: relative; z-index: 30;
     }
     .sys-bar:active { cursor: grabbing; }
+    .sys-time-lbl { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
     .android-screen.light-mode .sys-bar { background: #EDEDED; color: #191919; text-shadow: none; }
     .android-screen.weibo-light .sys-bar { background: #FFFFFF; color: #191919; text-shadow: none; }
+
     .sys-camera-pill {
-      position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
-      width: 64px; height: 16px; border-radius: 99px; background: #0a0b10;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); pointer-events: none;
+      position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+      min-width: 88px; height: 24px; padding: 0 9px; border-radius: 999px; background: #07080c;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 7px;
+      cursor: pointer; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s;
     }
-    .sys-icons { display: flex; align-items: center; gap: 6px; }
+    .sys-camera-pill:hover { transform: translateX(-50%) scale(1.04); box-shadow: 0 4px 14px rgba(0,0,0,0.38), inset 0 0 0 1px rgba(255,255,255,0.18); }
+    .sys-camera-pill:active { transform: translateX(-50%) scale(0.97); }
+    .di-lens {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3b82f6 0%, #1e1b4b 45%, #030712 85%);
+      box-shadow: inset 0 0 0 1.2px rgba(255, 255, 255, 0.14); flex-shrink: 0;
+    }
+    .di-live-dots { display: inline-flex; align-items: center; gap: 4px; }
+    .di-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981; }
+    .di-dot.warn { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+    .di-dot.danger { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+    .di-mini-txt { font-size: 9.5px; font-weight: 800; color: #f8fafc; letter-spacing: 0; line-height: 1; font-variant-numeric: tabular-nums; }
+
+    /* 灵动岛展开态悬浮窗 */
+    .island-drawer {
+      position: absolute; left: 12px; right: 12px; top: 38px; z-index: 45;
+      padding: 12px 14px; border-radius: 24px;
+      background: rgba(10, 12, 18, 0.94); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      animation: diPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes diPopIn {
+      0% { opacity: 0; transform: translateY(-8px) scale(0.94); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .di-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .di-chip {
+      font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1); color: #e2e8f0; border: none; cursor: pointer;
+    }
+    .di-chip.wx { background: rgba(7, 193, 96, 0.24); color: #86efac; }
+    .di-bar-bg { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 5px; }
+    .di-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34d399, #fbbf24, #ef4444); }
+
+    .sys-icons { display: flex; align-items: center; gap: 5px; }
     .close-phone-btn {
-      margin-left: 4px; background: rgba(255, 255, 255, 0.18); border: none; color: inherit;
-      border-radius: 50%; width: 20px; height: 20px; font-size: 11px; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center;
+      margin-left: 3px; background: rgba(255, 255, 255, 0.16); border: none; color: inherit;
+      border-radius: 50%; width: 20px; height: 20px; font-size: 10.5px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s;
     }
-    .android-screen.light-mode .close-phone-btn, .android-screen.weibo-light .close-phone-btn { background: rgba(0, 0, 0, 0.08); }
+    .close-phone-btn:hover { background: rgba(255, 255, 255, 0.28); }
+    .android-screen.light-mode .close-phone-btn, .android-screen.weibo-light .close-phone-btn { background: rgba(0, 0, 0, 0.07); }
 
     .screen-body {
-      flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px 14px;
+      flex: 1; min-height: 0; overflow-y: auto; padding: 10px 15px 14px;
       scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
       position: relative; z-index: 2;
     }
-    .screen-body.home-mode { display: flex; flex-direction: column; padding: 10px 16px 10px; overflow: hidden; }
+    .screen-body.home-mode { display: flex; flex-direction: column; padding: 8px 15px 8px; overflow: hidden; }
     .screen-body.full-app-mode { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-    .gesture-bar { height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; z-index: 2; }
+    .gesture-bar { height: 21px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; z-index: 15; }
+    .gesture-bar:hover .gesture-pill { width: 128px; opacity: 0.95; }
     .android-screen.light-mode .gesture-bar { background: #F7F7F7; }
     .android-screen.weibo-light .gesture-bar { background: #FFFFFF; }
-    .gesture-pill { width: 114px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); transition: width 0.15s; }
-    .android-screen.light-mode .gesture-pill, .android-screen.weibo-light .gesture-pill { background: rgba(0, 0, 0, 0.28); }
+    .gesture-pill { width: 118px; height: 4.5px; border-radius: 999px; background: rgba(255, 255, 255, 0.76); transition: width 0.18s ease, opacity 0.18s; }
+    .android-screen.light-mode .gesture-pill, .android-screen.weibo-light .gesture-pill { background: rgba(0, 0, 0, 0.3); }
 
-    /* 主屏 Material You 质感 */
-    .android-hero { padding: 6px 6px 8px; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35); flex-shrink: 0; }
-    .android-clock { font-size: 40px; font-weight: 300; letter-spacing: -1.5px; line-height: 1; }
-    .android-date { margin-top: 5px; font-size: 12.5px; font-weight: 500; color: rgba(255, 255, 255, 0.92); }
-    .android-meta-bar {
-      margin: 0 0 10px; padding: 7px 12px; border-radius: 14px; flex-shrink: 0;
-      background: rgba(15, 20, 36, 0.34); border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(18px); display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; color: #fff; font-size: 12px; cursor: pointer; transition: background 0.15s;
+    /* ==================== 旗舰 iOS 18 / 澎湃 OS 桌面双小组件 ==================== */
+    .ios-widget-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin: 2px 0 14px; flex-shrink: 0;
     }
-    .android-meta-bar:hover { background: rgba(15, 20, 36, 0.46); }
-    .android-meta-left { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .android-meta-pill { padding: 2px 9px; border-radius: 999px; background: rgba(255, 223, 133, 0.22); color: #ffe599; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+    .ios-widget {
+      position: relative; border-radius: 22px; padding: 12px 13px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(15, 23, 42, 0.42) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+      color: #fff; display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 112px; overflow: hidden; text-align: left;
+    }
+    button.ios-widget { cursor: pointer; transition: transform 0.16s ease, background 0.16s; }
+    button.ios-widget:hover { transform: translateY(-1px); }
+    button.ios-widget:active { transform: scale(0.97); }
+    .ios-w-clock {
+      font-size: 33px; font-weight: 700; letter-spacing: -1.4px; line-height: 1;
+      font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgba(0,0,0,0.22);
+    }
+    .ios-w-date { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.92); margin-top: 4px; }
+    .ios-w-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 8px; }
+    .ios-w-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+      background: rgba(255, 255, 255, 0.2); color: #fff; backdrop-filter: blur(6px);
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .ios-w-pill.gold { background: rgba(251, 191, 36, 0.28); color: #fef08a; border: 1px solid rgba(253, 224, 71, 0.35); }
+    .ios-w-ev-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .ios-w-ev-tag {
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase;
+      color: #fde68a; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .ios-w-ev-title {
+      font-size: 12.5px; font-weight: 700; line-height: 1.32; color: #fff;
+      margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .ios-w-ev-sub {
+      font-size: 10px; color: rgba(255, 255, 255, 0.8); margin-top: 3px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
 
-    .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 4px 0 8px; flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: none; }
+    .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px 8px; padding: 2px 0 8px; flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: none; }
     .app-grid::-webkit-scrollbar { display: none; }
     .app-tile {
       display: flex; flex-direction: column; align-items: center; gap: 5px;
@@ -4255,15 +4361,19 @@ ${KOMARO_OPENING_STORY}
       position: relative; user-select: none; -webkit-user-select: none; touch-action: none;
     }
     .app-icon {
-      width: 50px; height: 50px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      width: 54px; height: 54px; border-radius: 14.5px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.26), inset 0 1.2px 0.5px rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(0, 0, 0, 0.18);
       transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), outline-color 0.16s; position: relative; overflow: hidden;
     }
+    .app-icon::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 46%);
+    }
     .app-tile:hover .app-icon { transform: scale(1.06); }
-    .app-tile:active .app-icon { transform: scale(0.94); }
+    .app-tile:active .app-icon { transform: scale(0.93); }
     .app-tile.dragging { opacity: 0.32; transform: scale(0.9); }
     .app-tile.drop-target .app-icon { outline: 2.5px solid #ffdf85; box-shadow: 0 0 18px rgba(255, 223, 133, 0.45); transform: scale(1.09); }
-    .app-name { font-size: 11px; font-weight: 500; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65); white-space: nowrap; }
+    .app-name { font-size: 11px; font-weight: 500; letter-spacing: 0.1px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.62); white-space: nowrap; }
     .app-drag-ghost {
       position: fixed; z-index: 2147483647; pointer-events: none;
       transform: translate(-50%, -50%) scale(1.14); opacity: 0.94;
@@ -4271,21 +4381,22 @@ ${KOMARO_OPENING_STORY}
       transition: none;
     }
 
-    .ic-cal-dyn { background: #ffffff; flex-direction: column; justify-content: center; }
-    .ic-cal-wk { font-size: 9.5px; font-weight: 700; color: #e11d48; line-height: 1.1; }
-    .ic-cal-day { font-size: 25px; font-weight: 600; color: #18181b; line-height: 1.05; margin-top: 1px; }
-    .ic-char { background: linear-gradient(145deg, #f43f8e, #db2777); }
-    .ic-table { background: linear-gradient(145deg, #6366f1, #4338ca); }
-    .ic-chat { background: linear-gradient(145deg, #1ad46f, #06ad56); }
-    .ic-weibo { background: linear-gradient(145deg, #fde047, #facc15); }
-    .ic-set { background: linear-gradient(145deg, #e2e8f0, #94a3b8); }
-    .ic-visitor { background: linear-gradient(145deg, #f472b6, #8b5cf6 55%, #3b82f6); }
-    .ic-profile { background: linear-gradient(145deg, #fbe5dc, #ef9d82 58%, #465750); border: 1.5px solid rgba(50,43,41,0.35); }
-    .ic-jobs { background: linear-gradient(145deg, #3b82f6, #1d4ed8); }
-    .ic-darknet { background: linear-gradient(145deg, #161b22, #090d14); border: 1.4px solid rgba(16,185,129,0.45); }
-    .ic-wish { background: linear-gradient(145deg, #2b235a, #111836); border: 1.4px solid rgba(255, 217, 120, 0.72); box-shadow: 0 4px 12px rgba(246, 185, 59, 0.28); }
-    .ic-quests { background: linear-gradient(145deg, #0f294a, #09152b); border: 1.4px solid rgba(56, 189, 248, 0.62); box-shadow: 0 4px 12px rgba(56, 189, 248, 0.26); }
-    .ic-map { background: linear-gradient(145deg, #0ea5e9, #10b981 95%); }
+    .ic-cal-dyn { background: linear-gradient(180deg, #ffffff 0%, #f4f4f6 100%); flex-direction: column; justify-content: center; }
+    .ic-cal-dyn::after { display: none; }
+    .ic-cal-wk { font-size: 9.5px; font-weight: 800; color: #ff3b30; line-height: 1.1; letter-spacing: 0.4px; }
+    .ic-cal-day { font-size: 26px; font-weight: 400; color: #1c1c1e; line-height: 1.05; margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .ic-char { background: linear-gradient(160deg, #ff6495 0%, #ec4899 52%, #be185d 100%); }
+    .ic-table { background: linear-gradient(160deg, #7c83ff 0%, #5b54f1 55%, #3730a3 100%); }
+    .ic-chat { background: linear-gradient(180deg, #2ce075 0%, #07c160 100%); }
+    .ic-weibo { background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%); }
+    .ic-set { background: linear-gradient(180deg, #cbd5e1 0%, #64748b 100%); }
+    .ic-visitor { background: linear-gradient(150deg, #f472b6 0%, #8b5cf6 54%, #3b82f6 100%); }
+    .ic-profile { background: linear-gradient(150deg, #2b3040 0%, #151822 100%); border: 1px solid rgba(251, 191, 36, 0.48); }
+    .ic-jobs { background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%); }
+    .ic-darknet { background: linear-gradient(160deg, #1e293b 0%, #090d14 100%); border: 1px solid rgba(16,185,129,0.5); }
+    .ic-wish { background: linear-gradient(155deg, #3b2d7a 0%, #131836 100%); border: 1px solid rgba(255, 217, 120, 0.65); }
+    .ic-quests { background: linear-gradient(160deg, #0ea5e9 0%, #0f294a 100%); }
+    .ic-map { background: linear-gradient(155deg, #34d399 0%, #0ea5e9 100%); }
 
     /* ===== 樱川市四分区地图 App（手机端深度适配） ===== */
     .map-zone-tabs {
@@ -4423,17 +4534,19 @@ ${KOMARO_OPENING_STORY}
     }
 
     .home-dock {
-      flex-shrink: 0; margin-top: 8px; padding: 10px 14px; border-radius: 26px;
-      background: rgba(15, 20, 34, 0.42); border: 1px solid rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(20px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: center;
+      flex-shrink: 0; margin-top: 8px; padding: 11px 14px; border-radius: 30px;
+      background: rgba(255, 255, 255, 0.22); border: 1px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(28px) saturate(170%); -webkit-backdrop-filter: blur(28px) saturate(170%);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: center;
       transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
     }
     .home-dock.dock-active-zone {
-      border-color: rgba(255, 223, 133, 0.55);
-      background: rgba(25, 32, 56, 0.58);
-      box-shadow: 0 0 20px rgba(255, 223, 133, 0.22);
+      border-color: rgba(255, 223, 133, 0.65);
+      background: rgba(255, 255, 255, 0.34);
+      box-shadow: 0 0 22px rgba(255, 223, 133, 0.28);
     }
-    .home-dock .app-icon { width: 48px; height: 48px; border-radius: 14px; }
+    .home-dock .app-icon { width: 52px; height: 52px; border-radius: 14px; }
 
     /* 通用暗色 App 卡片与控件 */
     .app-header {
@@ -4523,36 +4636,212 @@ ${KOMARO_OPENING_STORY}
     }
     .seg-btn.active { background: rgba(255, 255, 255, 0.18); color: #fff; font-weight: 600; }
 
-    /* 人物状态 */
-    .char-card {
-      display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 15px;
-      background: rgba(255, 255, 255, 0.065); border: 1px solid rgba(255, 255, 255, 0.1);
-      margin-bottom: 8px; cursor: pointer; transition: background 0.15s, transform 0.15s;
+    /* ==================== 人物状态 App（清爽浅色毛玻璃羁绊图鉴风） ==================== */
+    .android-screen.char-light-mode {
+      background: #F4F5FA !important;
+      color: #1E293B;
     }
-    .char-card:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
+    .android-screen.char-light-mode .sys-bar {
+      background: rgba(244, 245, 250, 0.92);
+      color: #111827;
+      text-shadow: none;
+    }
+    .android-screen.char-light-mode .close-phone-btn {
+      background: rgba(15, 23, 42, 0.07);
+      color: #111827;
+    }
+    .android-screen.char-light-mode .gesture-bar { background: #F4F5FA; }
+    .android-screen.char-light-mode .gesture-pill { background: rgba(15, 23, 42, 0.28); }
+
+    .ch-app {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      background:
+        radial-gradient(circle at 92% 0%, rgba(244, 114, 182, 0.12), transparent 42%),
+        radial-gradient(circle at 8% 14%, rgba(139, 92, 246, 0.1), transparent 44%),
+        #F4F5FA;
+      color: #1E293B;
+    }
+    .ch-header {
+      padding: 6px 14px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(244, 245, 250, 0.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06); flex-shrink: 0; z-index: 10;
+    }
+    .ch-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ch-back-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: none;
+      background: #FFFFFF; color: #1E293B; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+    .ch-back-btn:active { transform: scale(0.94); }
+    .ch-title { font-size: 16px; font-weight: 800; color: #0F172A; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch-sub-lbl { font-size: 10px; color: #64748B; font-weight: 600; margin-top: 1px; }
+    .ch-top-pill {
+      padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(15, 23, 42, 0.08);
+      background: #FFFFFF; color: #334155; font-size: 11.5px; font-weight: 700;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .ch-top-pill.wx {
+      background: #ECFDF5; color: #059669; border-color: rgba(16, 185, 129, 0.28);
+    }
+    .ch-scroll {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 18px;
+      scrollbar-width: thin; scrollbar-color: rgba(15, 23, 42, 0.14) transparent;
+    }
+    .ch-sum-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .ch-sum-box {
+      background: #FFFFFF; border-radius: 15px; padding: 8px 10px;
+      border: 1px solid rgba(15, 23, 42, 0.05); box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
+      display: flex; flex-direction: column; align-items: flex-start;
+    }
+    .ch-sum-v { font-size: 16px; font-weight: 800; color: #0F172A; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .ch-sum-k { font-size: 10px; font-weight: 600; color: #64748B; margin-top: 2px; }
+
+    .ch-seg {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px;
+      background: #E2E8F0; padding: 3.5px; border-radius: 12px; margin-bottom: 11px;
+    }
+    .ch-seg-btn {
+      border: none; background: transparent; color: #64748B; padding: 6.5px 6px;
+      border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.16s;
+    }
+    .ch-seg-btn.active {
+      background: #FFFFFF; color: #0F172A; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .ch-card {
+      background: #FFFFFF; border-radius: 20px; padding: 12px 13px; margin-bottom: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.055);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.045);
+      cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ch-card:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.075); }
+    .ch-card:active { transform: scale(0.99); }
+    .ch-card.is-pinned {
+      border-color: rgba(245, 158, 11, 0.42);
+      background: linear-gradient(145deg, #FFFBEB 0%, #FFFFFF 48%);
+    }
+    .ch-card-top { display: flex; align-items: center; gap: 11px; }
+    .ch-ava-ring {
+      position: relative; width: 54px; height: 54px; border-radius: 17px; padding: 2px; flex-shrink: 0;
+      background: linear-gradient(135deg, #CBD5E1, #E2E8F0);
+    }
+    .ch-ava-ring.hypno { background: linear-gradient(135deg, #EC4899, #8B5CF6); box-shadow: 0 4px 12px rgba(168, 85, 247, 0.25); }
+    .ch-ava-ring.warn { background: linear-gradient(135deg, #F59E0B, #EF4444); box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2); }
+    .ch-ava-inner {
+      width: 100%; height: 100%; border-radius: 15px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px; color: #FFFFFF; border: 2px solid #FFFFFF;
+    }
+    .ch-wx-dot {
+      position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%;
+      background: #07C160; color: #FFFFFF; font-size: 9.5px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 5px rgba(7, 193, 96, 0.35);
+    }
+    .ch-head-info { flex: 1; min-width: 0; }
+    .ch-name-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .ch-name-txt { font-size: 15px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch-pin-tag {
+      font-size: 9.5px; font-weight: 800; padding: 1.5px 6px; border-radius: 999px;
+      background: #FEF3C7; color: #B45309; flex-shrink: 0;
+    }
+    .ch-stage-pill {
+      font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: #F3E8FF; color: #7E22CE; flex-shrink: 0;
+    }
+    .ch-pin-btn {
+      border: none; background: #F1F5F9; color: #94A3B8; width: 26px; height: 26px;
+      border-radius: 8px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .ch-pin-btn.on { background: #FEF3C7; color: #F59E0B; }
+    .ch-status-line {
+      margin-top: 4px; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #475569;
+    }
+    .ch-status-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch-hint-chip {
+      font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px;
+      background: #EDE9FE; color: #6D28D9; flex-shrink: 0;
+    }
+
+    .ch-mini-grid {
+      margin-top: 10px; padding-top: 9px; border-top: 1px solid #F1F5F9;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px;
+    }
+    .ch-m-item { display: flex; flex-direction: column; gap: 3px; }
+    .ch-m-lbl { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 700; color: #64748B; font-variant-numeric: tabular-nums; }
+    .ch-m-track { height: 5.5px; border-radius: 999px; background: #EEF2F6; overflow: hidden; }
+    .ch-m-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .ch-m-fill.favor { background: linear-gradient(90deg, #FB7185, #F43F5E); }
+    .ch-m-fill.hypno { background: linear-gradient(90deg, #A855F7, #7C3AED); }
+    .ch-m-fill.depth { background: linear-gradient(90deg, #EC4899, #6366F1); }
+    .ch-m-fill.vig-low { background: linear-gradient(90deg, #34D399, #10B981); }
+    .ch-m-fill.vig-mid { background: linear-gradient(90deg, #FBBF24, #F59E0B); }
+    .ch-m-fill.vig-high { background: linear-gradient(90deg, #F87171, #DC2626); }
+
+    /* 角色详情页 */
+    .ch-hero-card {
+      background: #FFFFFF; border-radius: 22px; padding: 14px; margin-bottom: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.055); box-shadow: 0 6px 20px rgba(15, 23, 42, 0.045);
+    }
+    .ch-gauge-row { margin-top: 9px; }
+    .ch-gauge-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; color: #334155; font-variant-numeric: tabular-nums; }
+    .ch-gauge-bar { height: 7.5px; border-radius: 999px; background: #EEF2F6; overflow: hidden; margin-top: 4px; }
+
+    .ch-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      background: #E2E8F0; padding: 3.5px; border-radius: 13px; margin-bottom: 10px;
+    }
+    .ch-tab {
+      border: none; background: transparent; color: #64748B; padding: 7px 3px;
+      border-radius: 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .ch-tab.active {
+      background: #FFFFFF; color: #0F172A; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+    .ch-detail-card {
+      background: #FFFFFF; border-radius: 20px; padding: 14px; margin-bottom: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.055); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+    .ch-sec-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      margin-bottom: 9px;
+    }
+    .ch-desc-body {
+      font-size: 13px; line-height: 1.72; color: #1E293B;
+      background: #F8FAFC; padding: 11px 12px; border-radius: 14px; border: 1px solid #EEF2F6;
+    }
+    .ch-hint-box {
+      padding: 10px 12px; border-radius: 14px; margin-bottom: 8px;
+      border: 1px solid #FDE68A; background: #FFFBEB;
+    }
+    .ch-hint-box.perm {
+      border-color: #DDD6FE; background: #F5F3FF;
+    }
+    .android-screen.char-light-mode .peek-info-box {
+      background: #F8FAFC; border: 1px solid #E2E8F0;
+    }
+    .android-screen.char-light-mode .peek-info-label { color: #DB2777; }
+    .android-screen.char-light-mode .peek-info-tags { color: #7C3AED; font-weight: 700; }
+    .android-screen.char-light-mode .peek-info-text { color: #1E293B; }
+    .android-screen.char-light-mode .peek-info-text.muted { color: #94A3B8; }
+    .android-screen.char-light-mode .peek-btn-strip {
+      background: #FDF2F8; color: #BE185D; border-color: #FBCFE8;
+    }
+
+    /* 保留旧通用类名兜底 */
     .avatar {
       width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
       font-weight: 600; font-size: 16px; color: #fff; flex-shrink: 0;
     }
-    .char-meta { flex: 1; min-width: 0; }
-    .char-name-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; gap: 6px; }
-    .char-sub { font-size: 11.5px; color: rgba(255, 255, 255, 0.66); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mini-bars { display: flex; gap: 8px; margin-top: 5px; font-size: 10.5px; color: #ffdf85; flex-wrap: wrap; }
-    .hint-badge {
-      padding: 1px 6px; border-radius: 99px; font-size: 10px;
-      background: rgba(192, 132, 252, 0.22); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.38);
-    }
-    .prog-track { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); overflow: hidden; margin-top: 4px; }
-    .prog-favor { height: 100%; background: linear-gradient(90deg, #d99b1e, #ffdf85); border-radius: 99px; }
-    .prog-hypno { height: 100%; background: linear-gradient(90deg, #8b3dff, #e0aaff); border-radius: 99px; }
-    .prog-depth { height: 100%; background: linear-gradient(90deg, #ec4899, #f472b6); border-radius: 99px; }
-    .prog-vigilance { height: 100%; background: linear-gradient(90deg, #f59e0b, #ef4444); border-radius: 99px; }
-    .sub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0; }
-    .sub-tab {
-      background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; color: rgba(255, 255, 255, 0.68);
-      padding: 7px 2px; border-radius: 9px; font-size: 11.5px; cursor: pointer;
-    }
-    .sub-tab.active { color: #ffdf85; border-color: rgba(255, 223, 133, 0.42); background: rgba(255, 255, 255, 0.14); font-weight: 600; }
+    .prog-track { height: 7px; border-radius: 99px; background: #EEF2F6; overflow: hidden; margin-top: 4px; }
+    .prog-favor { height: 100%; background: linear-gradient(90deg, #FB7185, #F43F5E); border-radius: 99px; }
+    .prog-hypno { height: 100%; background: linear-gradient(90deg, #A855F7, #7C3AED); border-radius: 99px; }
+    .prog-depth { height: 100%; background: linear-gradient(90deg, #EC4899, #6366F1); border-radius: 99px; }
+    .prog-vigilance { height: 100%; background: linear-gradient(90deg, #F59E0B, #EF4444); border-radius: 99px; }
 
     /* 精绘隐私掀裙互动框（自适应小手机窄屏，未暴露锁死拖不动） */
     .peek-card { padding: 10px !important; }
@@ -4880,6 +5169,255 @@ ${KOMARO_OPENING_STORY}
     .stk-card img { width: 100%; height: 68px; object-fit: contain; border-radius: 6px; background: rgba(0,0,0,0.18); }
     .stk-note { font-size: 10.5px; color: rgba(255,255,255,0.85); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .stk-del { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; border: none; background: rgba(0,0,0,0.65); color: #fff; font-size: 11px; cursor: pointer; line-height: 18px; }
+
+    /* ==================== 五大写实独立手机 App 通用外壳 & 专属样式 ==================== */
+    .android-screen.real-light-app {
+      background: #F2F2F7 !important;
+      color: #1C1C1E;
+    }
+    .android-screen.real-light-app .sys-bar {
+      background: rgba(242, 242, 247, 0.94);
+      color: #111827;
+      text-shadow: none;
+    }
+    .android-screen.real-light-app .close-phone-btn {
+      background: rgba(15, 23, 42, 0.07);
+      color: #111827;
+    }
+    .android-screen.real-light-app .gesture-bar { background: #F2F2F7; }
+    .android-screen.real-light-app .gesture-pill { background: rgba(15, 23, 42, 0.28); }
+
+    .real-app-wrap {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      background: #F2F2F7; color: #1C1C1E;
+    }
+    .real-app-wrap.white-bg { background: #F6F7FB; }
+    .real-app-header {
+      height: 46px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(60, 60, 67, 0.1); flex-shrink: 0; z-index: 12;
+    }
+    .real-nav-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .real-back-btn {
+      border: none; background: transparent; color: #007AFF; font-size: 14px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 2px; cursor: pointer; padding: 4px 6px 4px 0; flex-shrink: 0;
+    }
+    .real-back-btn:active { opacity: 0.55; }
+    .real-nav-title {
+      font-size: 16px; font-weight: 700; color: #111827; letter-spacing: -0.2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .real-action-pill {
+      border: none; background: #EEF2FF; color: #4F46E5; padding: 5px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .real-action-pill.coral { background: #FFE4E6; color: #E11D48; }
+    .real-action-pill.blue { background: #E0F2FE; color: #0284C7; }
+    .real-app-scroll {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 20px;
+      scrollbar-width: thin; scrollbar-color: rgba(15, 23, 42, 0.14) transparent;
+    }
+
+    /* 1) iOS 系统设置写实样式 */
+    .ios-id-card {
+      background: #FFFFFF; border-radius: 16px; padding: 12px 13px; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+    .ios-id-ava {
+      width: 52px; height: 52px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+      background: linear-gradient(135deg, #6366F1, #8B5CF6); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px;
+      box-shadow: 0 3px 10px rgba(99, 102, 241, 0.22);
+    }
+    .ios-id-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ios-seg {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+      background: rgba(118, 118, 128, 0.14); padding: 3px; border-radius: 10px; margin-bottom: 12px;
+    }
+    .ios-seg-btn {
+      border: none; background: transparent; color: #3C3C43; padding: 6px 4px;
+      border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .ios-seg-btn.active {
+      background: #FFFFFF; color: #000000; font-weight: 700;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.09);
+    }
+    .ios-group-title {
+      font-size: 11.5px; font-weight: 600; color: #6C6C70; padding: 0 8px 5px;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .ios-group-card {
+      background: #FFFFFF; border-radius: 14px; padding: 12px 13px; margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.035);
+    }
+    .android-screen.real-light-app .field-label { color: #6C6C70; font-weight: 600; margin: 9px 0 4px; }
+    .android-screen.real-light-app .text-input {
+      background: #F2F2F7; border: 1px solid #E5E5EA; color: #1C1C1E; border-radius: 10px;
+    }
+    .android-screen.real-light-app .text-input:focus { border-color: #007AFF; background: #FFFFFF; }
+    .android-screen.real-light-app .btn-sm {
+      background: #F2F2F7; border: 1px solid #D1D1D6; color: #007AFF; font-weight: 600; border-radius: 9px;
+    }
+    .android-screen.real-light-app .btn-sm:hover { background: #E5E5EA; }
+    .android-screen.real-light-app .pf-theme-opt {
+      background: #F8FAFC; border: 1.5px solid #E2E8F0;
+    }
+    .android-screen.real-light-app .pf-theme-opt.active {
+      background: #EEF2FF; border-color: #6366F1; box-shadow: 0 2px 10px rgba(99, 102, 241, 0.15);
+    }
+    .android-screen.real-light-app .cfg-route-card {
+      background: #F8FAFC; border: 1px solid #E2E8F0;
+    }
+    .android-screen.real-light-app .cfg-route-title { color: #1E293B; }
+    .android-screen.real-light-app .cfg-route-seg { background: #E2E8F0; }
+    .android-screen.real-light-app .cfg-route-btn { color: #64748B; }
+    .android-screen.real-light-app .cfg-route-btn.active { background: #4F46E5; color: #FFFFFF; }
+    .android-screen.real-light-app .cfg-route-btn.tavern.active { background: #10B981; color: #FFFFFF; }
+    .android-screen.real-light-app .cfg-toggle-row {
+      background: #F8FAFC; border: 1px solid #EEF2F6; color: #1C1C1E; font-weight: 500;
+    }
+    .android-screen.real-light-app .cfg-toggle-row.is-on {
+      background: #F0FDF4; border-color: #BBF7D0;
+    }
+    .android-screen.real-light-app .cfg-switch { background: #D1D1D6; width: 40px; height: 22px; }
+    .android-screen.real-light-app .cfg-switch-knob { width: 18px; height: 18px; }
+    .android-screen.real-light-app .cfg-toggle-row.is-on .cfg-switch { background: #34C759; }
+    .android-screen.real-light-app .cfg-toggle-row.is-on .cfg-switch-knob { transform: translateX(18px); }
+    .android-screen.real-light-app .cfg-preset-row { color: #1E293B; }
+    .android-screen.real-light-app .cfg-check-dot { border-color: #94A3B8; color: #FFFFFF; }
+    .android-screen.real-light-app .stk-card { background: #F8FAFC; border-color: #E2E8F0; }
+    .android-screen.real-light-app .stk-card img { background: #FFFFFF; }
+    .android-screen.real-light-app .stk-note { color: #334155; font-weight: 600; }
+
+    /* 2) Apple 日历 / TimeTree 写实样式 */
+    .cal-white-card {
+      background: #FFFFFF; border-radius: 18px; padding: 13px; margin-bottom: 11px;
+      border: 1px solid rgba(15, 23, 42, 0.05); box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .android-screen.real-light-app .cal-nav-title { color: #0F172A; font-size: 15px; font-weight: 800; }
+    .android-screen.real-light-app .cal-weekdays { color: #94A3B8; font-weight: 700; }
+    .android-screen.real-light-app .cal-weekdays span:nth-child(6),
+    .android-screen.real-light-app .cal-weekdays span:nth-child(7) { color: #F43F5E; }
+    .android-screen.real-light-app .cal-cell { color: #1E293B; border-radius: 12px; }
+    .android-screen.real-light-app .cal-cell.weekend .cal-num { color: #E11D48; }
+    .android-screen.real-light-app .cal-cell.in-range { background: #F8FAFC; }
+    .android-screen.real-light-app .cal-cell.today {
+      background: #FFF1F2; border-color: #FDA4AF;
+    }
+    .android-screen.real-light-app .cal-cell.today .cal-num { color: #E11D48; font-weight: 900; }
+    .android-screen.real-light-app .cal-cell.selected {
+      background: linear-gradient(135deg, #FF3B30, #EC4899) !important;
+      border-color: transparent !important; color: #FFFFFF !important;
+      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.32);
+    }
+    .android-screen.real-light-app .cal-cell.selected .cal-num { color: #FFFFFF !important; }
+    .android-screen.real-light-app .cal-sec-label { color: #334155; font-size: 12.5px; }
+    .android-screen.real-light-app .cal-ev-card {
+      background: #F8FAFC; border: 1px solid #EEF2F6; border-left: 4px solid var(--ev-color, #6366F1);
+    }
+    .android-screen.real-light-app .cal-ev-title { color: #0F172A; }
+    .android-screen.real-light-app .cal-ev-desc { color: #475569; }
+    .android-screen.real-light-app .cal-countdown {
+      background: #FFFBEB; border-color: #FDE68A; color: #92400E;
+    }
+    .android-screen.real-light-app .cal-month-row {
+      background: #F8FAFC; border-color: #EEF2F6;
+    }
+    .android-screen.real-light-app .cal-month-row:hover { background: #F1F5F9; }
+    .android-screen.real-light-app .cal-month-date { background: #FFFFFF; color: #334155; border: 1px solid #E2E8F0; }
+    .android-screen.real-light-app .cal-month-name { color: #0F172A; }
+    .android-screen.real-light-app .cal-month-mini { color: #64748B; }
+
+    /* 3) WakeUp / 超级课程表写实样式 */
+    .tt-hero-light {
+      border-radius: 18px; padding: 13px 14px; margin-bottom: 11px;
+      background: linear-gradient(135deg, #4F46E5 0%, #6366F1 55%, #0EA5E9 100%);
+      color: #FFFFFF; box-shadow: 0 8px 20px rgba(79, 70, 229, 0.22);
+    }
+    .android-screen.real-light-app .tt-day-pill {
+      background: #FFFFFF; border-color: #E2E8F0; color: #475569; box-shadow: 0 1px 4px rgba(15,23,42,0.03);
+    }
+    .android-screen.real-light-app .tt-day-pill.is-wknd { color: #E11D48; }
+    .android-screen.real-light-app .tt-day-pill.active {
+      background: #4F46E5; border-color: #4F46E5; color: #FFFFFF; box-shadow: 0 4px 10px rgba(79,70,229,0.28);
+    }
+    .android-screen.real-light-app .tt-slot {
+      background: #FFFFFF; border: 1px solid #EEF2F6; border-left: 4px solid var(--subj-color, #6366F1);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.035);
+    }
+    .android-screen.real-light-app .tt-slot.current {
+      background: #ECFDF5; border-color: #6EE7B7; border-left: 4px solid #10B981;
+    }
+    .android-screen.real-light-app .tt-clock { color: #64748B; }
+    .android-screen.real-light-app .tt-subj-name { color: #0F172A; }
+    .android-screen.real-light-app .tt-room-tag { background: #F1F5F9; color: #475569; font-weight: 700; }
+    .android-screen.real-light-app .tt-slot.current .tt-room-tag { background: #10B981; color: #FFFFFF; }
+    .android-screen.real-light-app .tt-meta-line { color: #64748B; }
+    .android-screen.real-light-app .tt-teacher-rui { color: #4F46E5; font-weight: 700; }
+    .android-screen.real-light-app .tt-break-bar {
+      background: #FFFBEB; border-color: #FCD34D; color: #B45309; font-weight: 600;
+    }
+    .android-screen.real-light-app .tt-after-bar {
+      background: linear-gradient(135deg, #FFF1F2, #F3E8FF); border-color: #FBCFE8; color: #9D174D; font-weight: 600;
+    }
+    .android-screen.real-light-app .tt-wg-head { background: #F1F5F9; color: #475569; }
+    .android-screen.real-light-app .tt-wg-head.is-today-col { background: #4F46E5; color: #FFFFFF; }
+    .android-screen.real-light-app .tt-wg-p { background: #F8FAFC; color: #64748B; border: 1px solid #EEF2F6; }
+    .android-screen.real-light-app .tt-wg-cell { border-radius: 10px; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }
+    .android-screen.real-light-app .tt-wg-pop { background: #F8FAFC; border-color: #E2E8F0; color: #334155; }
+    .android-screen.real-light-app .tt-wknd-card {
+      background: #FFFFFF; border-color: #FBCFE8; box-shadow: 0 6px 18px rgba(15,23,42,0.04);
+    }
+    .android-screen.real-light-app .tt-wknd-card h3 { color: #BE185D; }
+    .android-screen.real-light-app .tt-wknd-card p { color: #475569; }
+
+    /* 4) Apple Maps / 高德地图写实导航样式 */
+    .map-search-pill {
+      display: flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 14px;
+      background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.07);
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05); margin-bottom: 9px;
+    }
+    .android-screen.real-light-app .map-zone-tab {
+      background: #FFFFFF; color: #475569; border: 1px solid #E2E8F0;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+    .android-screen.real-light-app .map-zone-tab.active {
+      background: #0F172A; color: #FFFFFF; border-color: #0F172A;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+    .android-screen.real-light-app .map-viewport {
+      width: 100%; margin: 0 0 8px; border-radius: 18px;
+      border: 1px solid rgba(15, 23, 42, 0.1); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
+    }
+    .android-screen.real-light-app .map-toolbar { color: #64748B; font-weight: 600; padding: 0 2px; }
+    .map-sheet-card {
+      background: #FFFFFF; border-radius: 20px; padding: 12px 14px 14px;
+      border: 1px solid rgba(15, 23, 42, 0.06); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    .map-sheet-grab {
+      width: 34px; height: 4px; border-radius: 999px; background: #CBD5E1; margin: 0 auto 10px;
+    }
+    .android-screen.real-light-app .map-risk-low { background: #DCFCE7; color: #15803D; border-color: #BBF7D0; }
+    .android-screen.real-light-app .map-risk-mid { background: #FEF3C7; color: #B45309; border-color: #FDE68A; }
+    .android-screen.real-light-app .map-risk-high { background: #FFE4E6; color: #BE185D; border-color: #FECDD3; }
+
+    /* 5) 异界来客 · 次元通行证终端样式 */
+    .vis-pass-card {
+      background: #FFFFFF; border-radius: 22px; padding: 15px; margin-bottom: 12px;
+      border: 1px solid rgba(139, 92, 246, 0.16);
+      box-shadow: 0 10px 26px rgba(109, 40, 217, 0.07);
+      position: relative; overflow: hidden;
+    }
+    .vis-pass-card::before {
+      content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px;
+      background: linear-gradient(90deg, #EC4899, #8B5CF6, #3B82F6);
+    }
+    .vis-reader-card {
+      background: #FFFDF9; border-radius: 18px; padding: 15px;
+      border: 1px solid #E5E0D8; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      font-size: 13px; line-height: 1.82; color: #292524; white-space: pre-wrap;
+    }
 
     /* 原生微信 App */
     .wx-app { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #EDEDED; color: #191919; position: relative; }
@@ -5886,11 +6424,308 @@ ${KOMARO_OPENING_STORY}
       color: #f4f3ff;
       border: 1px solid rgba(192, 132, 252, 0.65);
     }
-    /* 设置页：个人档案双主题预览卡片 */
+    /* ---------- 个人档案第3主题：旗舰琉璃白 · 手机钱包黑卡风 (glass) ---------- */
+    .android-screen.profile-glass-mode {
+      background: #F4F5F9 !important;
+      color: #111827;
+    }
+    .android-screen.profile-glass-mode .sys-bar {
+      background: #F4F5F9;
+      color: #111827;
+      text-shadow: none;
+    }
+    .android-screen.profile-glass-mode .close-phone-btn {
+      background: rgba(15, 23, 42, 0.08);
+      color: #111827;
+    }
+    .android-screen.profile-glass-mode .gesture-bar { background: #F4F5F9; }
+    .android-screen.profile-glass-mode .gesture-pill { background: rgba(15, 23, 42, 0.28); }
+
+    .pf-wrap.pf-theme-glass {
+      --pf-paper: #F4F5F9;
+      --pf-paper-2: #EEF0F6;
+      --pf-card: #FFFFFF;
+      --pf-ink: #111827;
+      --pf-ink-sub: #4B5563;
+      --pf-ink-muted: #9CA3AF;
+      --pf-peach: #6366F1;
+      --pf-peach-soft: rgba(99, 102, 241, 0.1);
+      --pf-sailor: #111827;
+      --pf-sailor-soft: #F3F4F6;
+      --pf-bandaid: #F59E0B;
+      --pf-bandaid-soft: #F9FAFB;
+      --pf-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+      --pf-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.04);
+      background: #F4F5F9;
+      color: #111827;
+    }
+    .pf-wrap.pf-theme-glass .pf-sailor-stripe,
+    .pf-wrap.pf-theme-glass .pf-bandaid { display: none; }
+    .pf-wrap.pf-theme-glass .pf-hero {
+      background: #F4F5F9;
+      border-bottom: none;
+      padding-bottom: 6px;
+    }
+    .pf-wrap.pf-theme-glass .pf-icon-btn {
+      border: none;
+      background: #FFFFFF;
+      color: #111827;
+      border-radius: 50%;
+      width: 30px; height: 30px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+      font-weight: 700;
+    }
+    .pf-wrap.pf-theme-glass .pf-icon-btn:active { transform: scale(0.94); box-shadow: none; }
+    .pf-wrap.pf-theme-glass .pf-ep-badge {
+      background: #FFFFFF;
+      color: #1F2937;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      border-radius: 999px;
+      padding: 4px 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      font-weight: 700;
+    }
+    /* Apple Card 黑金钛金属会员卡面 */
+    .pf-wrap.pf-theme-glass .pf-id-card {
+      background:
+        radial-gradient(circle at 88% 16%, rgba(251, 191, 36, 0.25), transparent 44%),
+        radial-gradient(circle at 12% 90%, rgba(129, 140, 248, 0.24), transparent 48%),
+        linear-gradient(135deg, #161923 0%, #242938 52%, #10121a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 14px 14px;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      color: #F9FAFB;
+    }
+    .pf-wrap.pf-theme-glass .pf-polaroid {
+      width: 58px; height: 58px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1.5px solid rgba(253, 224, 71, 0.55);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      padding: 3px;
+      position: relative;
+    }
+    .pf-wrap.pf-theme-glass .pf-polaroid-img {
+      width: 100%; height: 100%;
+      border-radius: 12px;
+      border: none;
+    }
+    .pf-wrap.pf-theme-glass .pf-polaroid-lv {
+      position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%);
+      width: auto; padding: 1px 7px; border-radius: 999px;
+      background: linear-gradient(135deg, #FDE68A, #F59E0B);
+      color: #1F1300; font-size: 8.8px; font-weight: 900;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .pf-wrap.pf-theme-glass .pf-id-name { color: #FFFFFF; font-size: 15.5px; font-weight: 800; letter-spacing: -0.2px; }
+    .pf-wrap.pf-theme-glass .pf-id-tag {
+      background: rgba(251, 191, 36, 0.18);
+      color: #FDE68A;
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      border-radius: 999px;
+      padding: 1.5px 8px;
+      font-weight: 700;
+    }
+    .pf-wrap.pf-theme-glass .pf-id-title { color: rgba(226, 232, 240, 0.78); font-weight: 500; }
+    .pf-wrap.pf-theme-glass .pf-exp-meta { color: #E2E8F0; font-weight: 600; }
+    .pf-wrap.pf-theme-glass .pf-exp-meta.cap { color: #FCD34D; }
+    .pf-wrap.pf-theme-glass .pf-exp-bar {
+      background: rgba(255, 255, 255, 0.14);
+      border: none;
+      height: 6.5px;
+    }
+    .pf-wrap.pf-theme-glass .pf-exp-fill {
+      background: linear-gradient(90deg, #818CF8 0%, #C084FC 52%, #FBBF24 100%);
+      border-right: none;
+      border-radius: 999px;
+    }
+    .pf-wrap.pf-theme-glass .pf-scroll {
+      background-image: none;
+      padding-top: 8px;
+    }
+    .pf-wrap.pf-theme-glass .pf-wallet-box {
+      background: #FFFFFF;
+      border: 1px solid rgba(15, 23, 42, 0.05);
+      border-radius: 16px;
+      padding: 10px 11px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .pf-wrap.pf-theme-glass .pf-ex-mini-btn {
+      border: none;
+      background: linear-gradient(135deg, #111827, #374151);
+      color: #FDE68A;
+      border-radius: 999px;
+      padding: 4px 10px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+      font-weight: 700;
+    }
+    .pf-wrap.pf-theme-glass .pf-ex-panel {
+      background: #FFFFFF;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      border-radius: 18px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    }
+    .pf-wrap.pf-theme-glass .pf-ex-item {
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      background: #F8FAFC;
+      border-radius: 12px;
+    }
+    .pf-wrap.pf-theme-glass .pf-ex-item.hot {
+      background: linear-gradient(135deg, #FEF3C7, #EEF2FF);
+      border-color: rgba(99, 102, 241, 0.25);
+    }
+    .pf-wrap.pf-theme-glass .pf-ex-inp {
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      border-radius: 10px;
+    }
+    .pf-wrap.pf-theme-glass .pf-cap-cell {
+      background: #FFFFFF;
+      border: 1px solid rgba(15, 23, 42, 0.05);
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+      padding: 8px 3px;
+    }
+    .pf-wrap.pf-theme-glass .pf-cap-v { color: #111827; font-weight: 800; }
+    .pf-wrap.pf-theme-glass .pf-cap-k { color: #6B7280; font-weight: 600; }
+    .pf-wrap.pf-theme-glass .pf-card {
+      background: #FFFFFF;
+      border: 1px solid rgba(15, 23, 42, 0.05);
+      border-radius: 18px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+      padding: 13px 14px;
+    }
+    .pf-wrap.pf-theme-glass .pf-card-head {
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .pf-wrap.pf-theme-glass .pf-card-sub {
+      background: #F1F5F9;
+      color: #475569;
+      border: none;
+      border-radius: 999px;
+      padding: 2.5px 9px;
+      font-weight: 700;
+    }
+    .pf-wrap.pf-theme-glass .pf-rule-num {
+      background: #EEF2FF;
+      color: #4F46E5;
+      border-radius: 999px;
+    }
+    .pf-wrap.pf-theme-glass .pf-ticket {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 15px;
+      box-shadow: none;
+    }
+    .pf-wrap.pf-theme-glass .pf-ticket.ready {
+      background: linear-gradient(135deg, #EEF2FF, #FDF4FF);
+      border-color: #A5B4FC;
+    }
+    .pf-wrap.pf-theme-glass .pf-ticket.done {
+      background: #F0FDF4;
+      border-color: #BBF7D0;
+    }
+    .pf-wrap.pf-theme-glass .pf-t-stub {
+      background: #1E293B;
+      color: #F8FAFC;
+      border-right: none;
+    }
+    .pf-wrap.pf-theme-glass .pf-ticket.ready .pf-t-stub {
+      background: linear-gradient(180deg, #4F46E5, #7C3AED);
+      color: #FFFFFF;
+    }
+    .pf-wrap.pf-theme-glass .pf-ticket.done .pf-t-stub {
+      background: #10B981;
+      color: #FFFFFF;
+    }
+    .pf-wrap.pf-theme-glass .pf-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 12px;
+      box-shadow: none;
+    }
+    .pf-wrap.pf-theme-glass .pf-btn.buy {
+      background: linear-gradient(135deg, #4F46E5, #7C3AED);
+      color: #FFFFFF;
+      box-shadow: 0 4px 10px rgba(79, 70, 229, 0.28);
+    }
+    .pf-wrap.pf-theme-glass .pf-btn.disabled {
+      background: #E2E8F0;
+      color: #94A3B8;
+    }
+    .pf-wrap.pf-theme-glass .pf-btn.owned {
+      background: #DCFCE7;
+      color: #15803D;
+    }
+    .pf-wrap.pf-theme-glass .pf-sk-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-left: 4px solid var(--pf-tier-c, #6366F1);
+      border-radius: 14px;
+      box-shadow: none;
+    }
+    .pf-wrap.pf-theme-glass .pf-sk-badge { border: none; border-radius: 999px; }
+    .pf-wrap.pf-theme-glass .pf-sk-dur { background: #FFFFFF; border: 1px solid #EEF2F6; border-radius: 9px; }
+    .pf-wrap.pf-theme-glass .pf-cast-btn {
+      border: none; border-radius: 999px; box-shadow: 0 3px 10px rgba(99, 102, 241, 0.24);
+      background: linear-gradient(135deg, #4F46E5, #7C3AED); color: #FFFFFF;
+    }
+    .pf-wrap.pf-theme-glass .pf-cast-btn.over { background: linear-gradient(135deg, #F59E0B, #EC4899); }
+    .pf-wrap.pf-theme-glass .pf-cast-btn.used { background: #E2E8F0; color: #94A3B8; box-shadow: none; }
+    .pf-wrap.pf-theme-glass .pf-bag-tab {
+      border: none; background: #F1F5F9; color: #64748B; border-radius: 999px; padding: 5px 11px; box-shadow: none;
+    }
+    .pf-wrap.pf-theme-glass .pf-bag-tab.active {
+      background: #111827; color: #FFFFFF; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-cell {
+      background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px;
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-cell.empty {
+      background: #F8FAFC; border: 1px dashed #E2E8F0;
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-cell.selected {
+      background: #EEF2FF !important; border: 1.5px solid #6366F1;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.16); transform: translateY(-1px);
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-qty {
+      background: rgba(17, 24, 39, 0.82); color: #FFFFFF; border-radius: 999px; padding: 0 5px;
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-detail {
+      background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 16px; box-shadow: none;
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-d-stage {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-d-pill {
+      border: 1px solid #E2E8F0; background: #FFFFFF; border-radius: 999px; padding: 2px 8px;
+    }
+    .pf-wrap.pf-theme-glass .pf-inv-d-btn {
+      border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #111827, #312E81); color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(17, 24, 39, 0.18);
+    }
+    .pf-wrap.pf-theme-glass .pf-dock {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 20px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    }
+    .pf-wrap.pf-theme-glass .pf-dock-btn { color: #64748B; border: none; }
+    .pf-wrap.pf-theme-glass .pf-dock-btn.active {
+      background: #111827; color: #FFFFFF; box-shadow: 0 3px 10px rgba(17, 24, 39, 0.18);
+    }
+    .pf-wrap.pf-theme-glass .pf-toast {
+      background: rgba(17, 24, 39, 0.92); color: #FFFFFF; border: none;
+    }
+
+    /* 设置页：个人档案三主题预览卡片 */
     .pf-theme-picker {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
       margin-top: 8px;
     }
     .pf-theme-opt {
@@ -5930,6 +6765,18 @@ ${KOMARO_OPENING_STORY}
       background: linear-gradient(135deg, #4c1d95 0%, #86198f 55%, #0f172a 100%);
       border: 1px solid rgba(216, 180, 254, 0.45);
       color: #fde68a;
+    }
+    .pf-theme-preview.glass {
+      background: linear-gradient(180deg, #F4F5F9 0%, #E2E8F0 100%);
+      border: 1px solid #CBD5E1;
+      color: #FDE68A;
+    }
+    .pf-theme-preview.glass::before {
+      content: 'VIP CARD';
+      padding: 4px 8px; border-radius: 6px;
+      background: linear-gradient(135deg, #161923, #2d3348);
+      color: #FDE68A; font-size: 9px; font-weight: 800;
+      box-shadow: 0 3px 8px rgba(15,23,42,0.22);
     }
 
     /* ===== 打工日结 App（现代轻爽移动端界面） ===== */
@@ -7019,54 +7866,48 @@ ${KOMARO_OPENING_STORY}
     };
     const { gridOrder, dockOrder } = getNormalizedHomeLayout();
 
-    let festPillHtml = '';
+    let evTag = '📅 樱川日程';
+    let evTitle = world.当前章节 || '校园日常进行中';
+    let evSub = '点击查看本月学园活动安排';
     if (festObj) {
-      festPillHtml = `
-        <button class="fest-home-pill" data-open-fest-cal="1" title="点击跳转日历查看今日活动">
-          <span class="fest-home-icon">${festObj.theme.icon}</span>
-          <div class="fest-home-txt">
-            <div class="fest-home-title">今日：${esc(festObj.event.name)}</div>
-            <div class="fest-home-sub">${esc(festObj.theme.sub)}</div>
-          </div>
-          <span class="fest-home-arrow">›</span>
-        </button>`;
+      evTag = `${festObj.theme.icon} 今日限定`;
+      evTitle = festObj.event.name;
+      evSub = festObj.theme.sub;
     } else if (todayEvents.length) {
-      festPillHtml = `
-        <button class="fest-home-pill" data-open-fest-cal="1" title="点击跳转日历查看今日活动">
-          <span class="fest-home-icon">📅</span>
-          <div class="fest-home-txt">
-            <div class="fest-home-title">今日：${esc(todayEvents[0].name)}</div>
-            <div class="fest-home-sub">${esc(todayEvents[0].desc)}</div>
-          </div>
-          <span class="fest-home-arrow">›</span>
-        </button>`;
+      evTag = '📌 今日日程';
+      evTitle = todayEvents[0].name;
+      evSub = todayEvents[0].desc;
     } else if (upcoming.length) {
-      const nextEv = upcoming[0];
-      festPillHtml = `
-        <button class="fest-home-pill" data-open-fest-cal="1" title="点击查看即将到来的校园活动">
-          <span class="fest-home-icon">⏳</span>
-          <div class="fest-home-txt">
-            <div class="fest-home-title">距离「${esc(nextEv.name)}」还有 ${nextEv.diff} 天</div>
-            <div class="fest-home-sub">点击打开樱川日历查看活动详情</div>
-          </div>
-          <span class="fest-home-arrow">›</span>
-        </button>`;
+      evTag = `⏳ 倒计时 ${upcoming[0].diff} 天`;
+      evTitle = upcoming[0].name;
+      evSub = '点击打开日历查看详情';
     }
 
     return `
-      <div class="android-hero">
-        <div class="android-clock">${esc(parsed.timeStr)}</div>
-        <div class="android-date">${parsed.year}年${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)} · ${esc(period)}</div>
-      </div>
-      ${festPillHtml}
-      <div class="android-meta-bar" data-open-app="calendar" title="点击查看学园日历">
-        <div class="android-meta-left">
-          ${ICONS.pin}
-          <span>${esc(world.当前地点 || '图书馆')}</span>
-          <span style="opacity:0.45;">|</span>
-          <span>${esc(eventToday || world.当前章节 || '第1章')}</span>
-        </div>
-        <span class="android-meta-pill">${esc(world.游戏模式 || '自由模式')}</span>
+      <div class="ios-widget-row">
+        <button type="button" class="ios-widget" data-open-app="map" title="点击打开樱川地图查看当前位置">
+          <div>
+            <div class="ios-w-clock">${esc(parsed.timeStr)}</div>
+            <div class="ios-w-date">${parsed.month}月${parsed.day}日 ${esc(parsed.weekday)} · ${esc(period)}</div>
+          </div>
+          <div class="ios-w-foot">
+            <span class="ios-w-pill" style="flex:1;">${ICONS.pin}<span>${esc(world.当前地点 || '图书馆')}</span></span>
+          </div>
+        </button>
+        <button type="button" class="ios-widget" data-open-fest-cal="1" title="点击打开樱川日历查看活动">
+          <div>
+            <div class="ios-w-ev-top">
+              <span class="ios-w-ev-tag">${evTag}</span>
+              <span style="font-size:12px;opacity:0.7;">›</span>
+            </div>
+            <div class="ios-w-ev-title">${esc(evTitle)}</div>
+            <div class="ios-w-ev-sub">${esc(evSub)}</div>
+          </div>
+          <div class="ios-w-foot">
+            <span class="ios-w-pill gold">${esc(world.游戏模式 || '自由模式')}</span>
+            <span style="font-size:9.5px;opacity:0.78;">${esc(world.当前章节 || '第1章')}</span>
+          </div>
+        </button>
       </div>
       <div id="st-app-grid" class="app-grid">${gridOrder.map(id => renderTile(id, false)).join('')}</div>
       <div id="st-home-dock" class="home-dock">${dockOrder.map(id => renderTile(id, true)).join('')}</div>
@@ -7201,66 +8042,75 @@ ${KOMARO_OPENING_STORY}
     const riskCls = selPlace?.risk === '高' ? 'map-risk-high' : selPlace?.risk === '中' ? 'map-risk-mid' : 'map-risk-low';
     const selAvaUrl = selPlace?.resident ? (state.avatars?.[selPlace.resident] || DEFAULT_AVATARS[selPlace.resident] || '') : '';
     const detailHtml = selPlace ? `
-      <div class="map-detail-card">
+      <div class="map-sheet-card">
+        <div class="map-sheet-grab"></div>
         <div class="map-detail-head">
           <div>
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px;">
-              <span class="pill-tag">${esc(zone.name)}</span>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px;">
+              <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#EEF2FF;color:#4F46E5;">${esc(zone.name)}</span>
               <span class="map-risk-tag ${riskCls}">目击风险：${esc(selPlace.risk)}</span>
               ${selPlace.hasBounty ? '<span class="map-risk-tag map-risk-high">⚡ 任务接头点</span>' : ''}
             </div>
-            <div style="font-size:14.5px;font-weight:700;color:#fff;">${esc(selPlace.name)}</div>
+            <div style="font-size:15.5px;font-weight:800;color:#0F172A;">${esc(selPlace.name)}</div>
           </div>
-          ${isSelHere ? '<span class="map-here-chip" style="padding:3px 7px;font-size:10px;">我在这里</span>' : ''}
+          ${isSelHere ? '<span class="map-here-chip" style="padding:3px 8px;font-size:10px;border-radius:999px;">📍 我在这里</span>' : ''}
         </div>
         ${selPlace.resident ? `
-          <div class="map-res-box">
+          <div style="display:flex;align-items:center;gap:9px;margin-top:9px;padding:8px 10px;border-radius:12px;background:#FDF2F8;border:1px solid #FBCFE8;">
             ${selAvaUrl ? `<img class="map-res-ava" src="${esc(selAvaUrl)}" alt="${esc(selPlace.resident)}" onerror="this.style.display='none'" />` : ''}
             <div>
-              <div style="font-size:10.5px;color:rgba(255,255,255,0.58);">角色住处</div>
-              <div style="font-size:13px;font-weight:700;color:#fbcfe8;">${esc(selPlace.resident)}</div>
+              <div style="font-size:10px;font-weight:700;color:#9D174D;">关联角色住处</div>
+              <div style="font-size:13px;font-weight:800;color:#BE185D;">${esc(selPlace.resident)}</div>
             </div>
           </div>` : ''}
-        <div style="margin-top:8px;font-size:12.5px;line-height:1.6;color:rgba(255,255,255,0.86);">${esc(selPlace.desc)}</div>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">
-          ${(selPlace.tags || []).map(t => `<span style="font-size:10.5px;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.78);">${esc(t)}</span>`).join('')}
+        <div style="margin-top:9px;font-size:12.5px;line-height:1.65;color:#334155;">${esc(selPlace.desc)}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;">
+          ${(selPlace.tags || []).map(t => `<span style="font-size:10.5px;font-weight:600;padding:2.5px 8px;border-radius:999px;background:#F1F5F9;color:#475569;">#${esc(t)}</span>`).join('')}
         </div>
       </div>` : '';
 
     const focusX = selPlace ? selPlace.x : 50;
 
     return `
-      <div class="app-header">
-        <div class="app-head-left">
-          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div>
-            <div class="app-title">樱川地图</div>
-            <div style="font-size:10.5px;color:rgba(255,255,255,0.62);">当前：${esc(curLoc)}</div>
+      <div class="real-app-wrap white-bg">
+        <div class="real-app-header">
+          <div class="real-nav-left">
+            <button class="real-back-btn" data-open-app="home">${ICONS.back}<span>桌面</span></button>
+            <span class="real-nav-title">樱川地图</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="real-action-pill" data-map-zoom="1" title="切换大图拖动或全景缩放">${state.mapZoomed ? '🗺️ 全景' : '🔍 大图'}</button>
+            <button class="real-action-pill blue" data-map-locate="1" title="回到当前所在区域">📍 定位</button>
           </div>
         </div>
-        <div style="display:flex;gap:5px;">
-          <button class="btn-sm" data-map-zoom="1" title="切换大图拖动或全景缩放">${state.mapZoomed ? '全景' : '大图'}</button>
-          <button class="btn-sm" data-map-locate="1" title="回到当前所在区域">定位</button>
+        <div class="real-app-scroll">
+          <div class="map-search-pill">
+            <span style="color:#0284C7;display:inline-flex;">${ICONS.pin}</span>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:10px;color:#64748B;font-weight:700;">当前实时定位</div>
+              <div style="font-size:12.5px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(curLoc)}</div>
+            </div>
+          </div>
+
+          <div class="map-zone-tabs">${tabsHtml}</div>
+
+          <div id="st-map-viewport" class="map-viewport ${state.mapZoomed ? 'zoomed' : ''}" data-focus-x="${focusX}">
+            <div class="map-canvas">
+              <img class="map-bg-img" src="${zone.image}" alt="${esc(zone.name)}" />
+              ${pinsHtml}
+            </div>
+          </div>
+
+          <div class="map-toolbar">
+            <span>${esc(zone.subtitle)}</span>
+            <span>${state.mapZoomed ? '⇄ 左右拖动浏览街区' : '点击地标气泡查看详情'}</span>
+          </div>
+
+          ${state.mapStatus ? `<div style="margin-bottom:8px;padding:8px 11px;border-radius:12px;background:#E0F2FE;border:1px solid #BAE6FD;font-size:11.5px;font-weight:600;color:#0369A1;">${esc(state.mapStatus)}</div>` : ''}
+
+          ${detailHtml}
         </div>
       </div>
-
-      <div class="map-zone-tabs">${tabsHtml}</div>
-
-      <div id="st-map-viewport" class="map-viewport ${state.mapZoomed ? 'zoomed' : ''}" data-focus-x="${focusX}">
-        <div class="map-canvas">
-          <img class="map-bg-img" src="${zone.image}" alt="${esc(zone.name)}" />
-          ${pinsHtml}
-        </div>
-      </div>
-
-      <div class="map-toolbar">
-        <span>${esc(zone.subtitle)}</span>
-        <span>${state.mapZoomed ? '左右滑动浏览大图' : '点坐标查看介绍'}</span>
-      </div>
-
-      ${state.mapStatus ? `<div style="margin-bottom:8px;padding:7px 10px;border-radius:10px;background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.45);font-size:11.5px;color:#bae6fd;">${esc(state.mapStatus)}</div>` : ''}
-
-      ${detailHtml}
     `;
   }
 
@@ -7967,15 +8817,17 @@ ${KOMARO_OPENING_STORY}
 
     const totalBagCount = prof.bagItems.reduce((acc, x) => acc + x.qty, 0);
 
-    const isNeonTheme = state.config.profileTheme === 'neon';
+    const pfThemeMode = state.config.profileTheme === 'neon' ? 'neon' : state.config.profileTheme === 'journal' ? 'journal' : 'glass';
+    const pfWrapThemeCls = pfThemeMode === 'neon' ? 'pf-theme-neon' : pfThemeMode === 'glass' ? 'pf-theme-glass' : '';
+    const pfTopBadgeText = pfThemeMode === 'neon' ? '催眠师档案 · 暗夜紫金' : pfThemeMode === 'glass' ? '个人档案 · 桜川终端卡' : '桜川高校 · 高二B班';
     return `
-      <div class="pf-wrap ${isNeonTheme ? 'pf-theme-neon' : ''}">
+      <div class="pf-wrap ${pfWrapThemeCls}">
         ${state.profileToast ? `<div class="pf-toast">${esc(state.profileToast)}</div>` : ''}
         <div class="pf-hero">
           <div class="pf-sailor-stripe"></div>
           <div class="pf-top-nav">
             <button class="pf-icon-btn" data-open-app="home" title="返回桌面">‹</button>
-            <span class="pf-ep-badge">${isNeonTheme ? '催眠师档案 · 暗夜紫金' : '桜川高校 · 高二B班'}</span>
+            <span class="pf-ep-badge">${pfTopBadgeText}</span>
             <button class="pf-icon-btn" data-refresh-mvu="1" title="同步最新变量" style="font-size:13px;">↻</button>
           </div>
           <div class="pf-id-card">
@@ -10533,8 +11385,8 @@ ${KOMARO_OPENING_STORY}
         <button class="cal-cell ${isWknd ? 'weekend' : ''} ${evs.length ? 'in-range' : ''} ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" data-cal-day="${d}">
           <span class="cal-num">${d}</span>
           ${primary
-            ? `<span class="cal-tag" style="background:${primary.color}33;color:${isSel ? '#fff' : primary.color};">${esc(primary.short)}</span>`
-            : (isToday ? `<span class="cal-tag" style="background:rgba(251,191,36,0.25);color:#fde68a;">今天</span>` : '<span class="cal-tag" style="opacity:0;">·</span>')}
+            ? `<span class="cal-tag" style="background:${isSel ? 'rgba(255,255,255,0.25)' : primary.color + '22'};color:${isSel ? '#fff' : primary.color};">${esc(primary.short)}</span>`
+            : (isToday ? `<span class="cal-tag" style="background:${isSel ? 'rgba(255,255,255,0.24)' : '#FFE4E6'};color:${isSel ? '#fff' : '#E11D48'};">今天</span>` : '<span class="cal-tag" style="opacity:0;">·</span>')}
         </button>`;
     }
 
@@ -10547,7 +11399,7 @@ ${KOMARO_OPENING_STORY}
             </div>
             <div class="cal-ev-desc">${esc(ev.desc)}</div>
           </div>`).join('')
-      : `<div style="font-size:12px;color:rgba(255,255,255,0.68);line-height:1.55;padding:2px;">${m}月${selDay}日是普通的樱川校园日常，适合自由安排学习、社团、打工或约人出门。</div>`;
+      : `<div style="font-size:12.5px;color:#64748B;line-height:1.6;padding:4px 2px;">${m}月${selDay}日是平稳的樱川校园日常，适合自由安排上课、社团、打工或约心仪的角色出门。</div>`;
 
     const upcomingHtml = upcoming.length
       ? `<div class="cal-countdown">⏳ <strong>近期预告：</strong>${upcoming.map(u => `距离「${esc(u.name)}」还有 <strong>${u.diff}</strong> 天`).join('；')}，校园里已经开始提前预热。</div>`
@@ -10566,57 +11418,64 @@ ${KOMARO_OPENING_STORY}
               <span class="cal-cat-pill" style="background:${ev.color}28;color:${ev.color};">${esc(ev.cat)}</span>
             </button>`;
         }).join('')
-      : `<div style="font-size:12px;color:rgba(255,255,255,0.55);text-align:center;padding:8px 0;">本月暂无特别标注活动</div>`;
+      : `<div style="font-size:12px;color:#94A3B8;text-align:center;padding:10px 0;">本月暂无特别标注活动</div>`;
 
     return `
-      <div class="app-header">
-        <div class="app-head-left">
-          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">樱川日历</div>
+      <div class="real-app-wrap white-bg">
+        <div class="real-app-header">
+          <div class="real-nav-left">
+            <button class="real-back-btn" data-open-app="home">${ICONS.back}<span>桌面</span></button>
+            <span class="real-nav-title">日历</span>
+          </div>
+          <button class="real-action-pill coral" data-cal-nav="0">今天</button>
         </div>
-        <button class="btn-sm" data-cal-nav="0">回今天</button>
-      </div>
-      <div class="cal-hero" style="background:${theme.bg};">
-        <div class="cal-hero-top">
-          <div>
-            <div class="cal-hero-date">${m}月${selDay}日 · ${esc(weekStr)}</div>
-            <div class="cal-hero-sub">
-              <span>${y}年</span>
-              <span class="cal-season-pill">${esc(theme.name)}</span>
-              ${isSelToday ? '<span class="cal-season-pill" style="color:#fde68a;">当前剧情日</span>' : ''}
+        <div class="real-app-scroll">
+          <div class="cal-hero" style="background:${theme.bg};box-shadow:0 8px 20px rgba(15,23,42,0.12);border:none;">
+            <div class="cal-hero-top">
+              <div>
+                <div class="cal-hero-date">${m}月${selDay}日 · ${esc(weekStr)}</div>
+                <div class="cal-hero-sub">
+                  <span>${y}年</span>
+                  <span class="cal-season-pill">${esc(theme.name)}</span>
+                  ${isSelToday ? '<span class="cal-season-pill" style="color:#fde68a;">当前剧情日</span>' : ''}
+                </div>
+              </div>
+              <span class="cal-season-pill">${esc(state.statData?.世界?.当前章节 || '第1章')}</span>
             </div>
+            <div class="cal-hero-weather">${esc(mInfo.season)}</div>
           </div>
-          <span class="pill-tag">${esc(state.statData?.世界?.当前章节 || '第1章')}</span>
-        </div>
-        <div class="cal-hero-weather">${esc(mInfo.season)}</div>
-      </div>
-      <div class="card">
-        <div class="cal-nav-bar">
-          <span class="cal-nav-title">${y}年 ${m}月</span>
-          <div style="display:flex;gap:5px;">
-            <button class="btn-sm" data-cal-nav="-1">‹</button>
-            <button class="btn-sm" data-cal-nav="1">›</button>
+
+          <div class="cal-white-card">
+            <div class="cal-nav-bar">
+              <span class="cal-nav-title">${y}年 ${m}月</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn-sm" data-cal-nav="-1" style="padding:3px 10px;">‹</button>
+                <button class="btn-sm" data-cal-nav="1" style="padding:3px 10px;">›</button>
+              </div>
+            </div>
+            <div class="cal-weekdays">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="cal-grid">${cellsHtml}</div>
+          </div>
+
+          <div class="cal-white-card">
+            <div class="cal-sec-label">
+              <span>📌 ${m}月${selDay}日 日程详情</span>
+              <span style="font-size:10.5px;font-weight:600;color:#64748B;">${dayEvents.length ? `${dayEvents.length} 项活动` : '常规日常'}</span>
+            </div>
+            ${detailHtml}
+            ${upcomingHtml}
+          </div>
+
+          <div class="cal-white-card">
+            <div class="cal-sec-label">
+              <span>🗓️ ${m}月学园大事记</span>
+              <span style="font-size:10.5px;font-weight:600;color:#64748B;">点击日期跳转</span>
+            </div>
+            ${monthListHtml}
           </div>
         </div>
-        <div class="cal-weekdays">
-          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
-        </div>
-        <div class="cal-grid">${cellsHtml}</div>
-      </div>
-      <div class="card">
-        <div class="cal-sec-label">
-          <span>📌 ${m}月${selDay}日 校园日程</span>
-          <span style="font-size:10.5px;font-weight:500;opacity:0.65;">${dayEvents.length ? `${dayEvents.length} 项活动` : '常规上课/日常'}</span>
-        </div>
-        ${detailHtml}
-        ${upcomingHtml}
-      </div>
-      <div class="card">
-        <div class="cal-sec-label">
-          <span>🗓️ ${m}月校园大事记</span>
-          <span style="font-size:10.5px;font-weight:500;opacity:0.65;">点击跳转查看</span>
-        </div>
-        ${monthListHtml}
       </div>
     `;
   }
@@ -10644,6 +11503,17 @@ ${KOMARO_OPENING_STORY}
       });
     const crossoverCount = allMembers.filter(m => m.group === 'crossover').length;
 
+    let deepCount = 0;
+    let alertCount = 0;
+    filtered.forEach(m => {
+      const r = getCharRecord(m.name) || {};
+      const hy = Number(r.催眠度) || 0;
+      const dp = Number(r.催眠深度) || 0;
+      const vg = Number(r.警戒度) || 0;
+      if (hy >= 40 || dp > 0) deepCount++;
+      if (vg >= 20 && hy < 70) alertCount++;
+    });
+
     const listHtml = filtered.length
       ? filtered
           .map(m => {
@@ -10652,56 +11522,101 @@ ${KOMARO_OPENING_STORY}
             const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
             const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
             const vig = Math.max(0, Math.min(100, Number(rec.警戒度) || 0));
+            const depthPct = Math.round((depth / 150) * 100);
             const stage = getDepthStage(depth);
             const hintTotal = normalizeShortHints(rec.短期暗示).length + normalizePermHints(rec.永久暗示).length;
-            const customAva = state.avatars?.[m.name];
+            const customAva = state.avatars?.[m.name] || DEFAULT_AVATARS[m.name] || '';
             const isPinned = pinnedList.includes(m.name);
+            const ringCls = (depth > 0 || hypno >= 45) ? 'hypno' : (vig >= 40 && hypno < 70) ? 'warn' : '';
+            const vigFillCls = vig >= 60 ? 'vig-high' : vig >= 20 ? 'vig-mid' : 'vig-low';
+            const stagePillBg = depth >= 100 ? '#FDF2F8' : depth > 0 ? '#F3E8FF' : '#F1F5F9';
+            const stagePillCol = depth >= 100 ? '#DB2777' : depth > 0 ? '#7E22CE' : '#475569';
+
             return `
-              <div class="char-card" data-select-char="${esc(m.name)}" style="${isPinned ? 'border-color:rgba(255,214,102,0.52);background:linear-gradient(135deg,rgba(255,214,102,0.11),rgba(255,255,255,0.06));' : ''}">
-                ${
-                  customAva
-                    ? `<div class="avatar" style="overflow:hidden;background:transparent;"><img class="wx-avatar-img" src="${esc(customAva)}" alt="${esc(m.name)}"></div>`
-                    : `<div class="avatar" style="background:${m.color};">${esc(m.avatar)}</div>`
-                }
-                <div class="char-meta">
-                  <div class="char-name-row">
-                    <span style="display:flex;align-items:center;gap:5px;">
-                      <span>${esc(m.name)}</span>
-                      ${isPinned ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(255,214,102,0.22);color:#ffd666;font-weight:700;">置顶</span>` : ''}
-                      ${rec.已加微信 === true ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(7,193,96,0.22);color:#86efac;font-weight:700;">微信✔</span>` : ''}
-                    </span>
-                    <span style="display:flex;align-items:center;gap:6px;">
-                      ${hintTotal ? `<span class="hint-badge">暗示 ${hintTotal}</span>` : ''}
-                      <span style="font-size:11px;color:${stage.color};">${esc(stage.label)}</span>
-                      <button type="button" data-pin-char="${esc(m.name)}" title="${isPinned ? '取消置顶' : '关注并置顶'}" style="border:none;background:${isPinned ? 'rgba(255,214,102,0.2)' : 'rgba(255,255,255,0.08)'};color:${isPinned ? '#ffd666' : 'rgba(255,255,255,0.52)'};border-radius:8px;padding:2px 7px;font-size:12px;line-height:1.2;cursor:pointer;">${isPinned ? '★' : '☆'}</button>
-                    </span>
+              <div class="ch-card ${isPinned ? 'is-pinned' : ''}" data-select-char="${esc(m.name)}">
+                <div class="ch-card-top">
+                  <div class="ch-ava-ring ${ringCls}">
+                    <div class="ch-ava-inner" style="background:${m.color};">
+                      ${customAva
+                        ? `<img class="wx-avatar-img" src="${esc(customAva)}" alt="${esc(m.name)}" onerror="this.style.display='none';this.parentElement.textContent='${esc(m.avatar)}';">`
+                        : esc(m.avatar)}
+                    </div>
+                    ${rec.已加微信 === true ? '<span class="ch-wx-dot" title="已添加微信好友">✓</span>' : ''}
                   </div>
-                  <div class="char-sub">状态：${esc(rec.当前状态 || '正常')}</div>
-                  <div class="mini-bars">
-                    <span>好感 ${favor}</span>
-                    <span>催眠 ${hypno}%</span>
-                    <span>深度 ${depth}/150</span>
-                    <span style="${vig >= 60 ? 'color:#f87171;font-weight:800;' : vig >= 20 ? 'color:#fbbf24;' : 'color:rgba(255,255,255,0.68);'}">警戒 ${vig}%</span>
+                  <div class="ch-head-info">
+                    <div class="ch-name-line">
+                      <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+                        <span class="ch-name-txt">${esc(m.name)}</span>
+                        ${isPinned ? '<span class="ch-pin-tag">置顶</span>' : ''}
+                      </div>
+                      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                        <span class="ch-stage-pill" style="background:${stagePillBg};color:${stagePillCol};">${esc(stage.label)}</span>
+                        <button type="button" class="ch-pin-btn ${isPinned ? 'on' : ''}" data-pin-char="${esc(m.name)}" title="${isPinned ? '取消置顶' : '关注并置顶'}">${isPinned ? '★' : '☆'}</button>
+                      </div>
+                    </div>
+                    <div class="ch-status-line">
+                      <span class="ch-status-txt">状态：${esc(rec.当前状态 || '日常清醒')}</span>
+                      ${hintTotal ? `<span class="ch-hint-chip">🔮 暗示 ×${hintTotal}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="ch-mini-grid">
+                  <div class="ch-m-item">
+                    <div class="ch-m-lbl"><span>💗 好感度</span><span style="color:#E11D48;">${favor}/100</span></div>
+                    <div class="ch-m-track"><div class="ch-m-fill favor" style="width:${favor}%;"></div></div>
+                  </div>
+                  <div class="ch-m-item">
+                    <div class="ch-m-lbl"><span>💜 催眠度</span><span style="color:#7C3AED;">${hypno}%</span></div>
+                    <div class="ch-m-track"><div class="ch-m-fill hypno" style="width:${hypno}%;"></div></div>
+                  </div>
+                  <div class="ch-m-item">
+                    <div class="ch-m-lbl"><span>🌀 催眠深度</span><span style="color:#DB2777;">${depth}/150</span></div>
+                    <div class="ch-m-track"><div class="ch-m-fill depth" style="width:${depthPct}%;"></div></div>
+                  </div>
+                  <div class="ch-m-item">
+                    <div class="ch-m-lbl"><span>🛡️ 个人警戒</span><span style="color:${vig >= 60 ? '#DC2626' : vig >= 20 ? '#D97706' : '#059669'};">${vig}%</span></div>
+                    <div class="ch-m-track"><div class="ch-m-fill ${vigFillCls}" style="width:${vig}%;"></div></div>
                   </div>
                 </div>
               </div>`;
           })
           .join('')
-      : `<div class="card" style="text-align:center;color:rgba(255,255,255,0.6);font-size:12.5px;">${activeFilter === 'crossover' ? '暂未解锁动漫联动角色，可在「联动访客」中开启' : '暂无人物记录'}</div>`;
+      : `<div class="ch-detail-card" style="text-align:center;color:#64748B;font-size:12.5px;padding:26px 14px;">${activeFilter === 'crossover' ? '暂未解锁动漫联动角色，可在桌面「异界来客」中开启偶遇' : '暂无人物记录'}</div>`;
 
     return `
-      <div class="app-header">
-        <div class="app-head-left">
-          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">人物状态</div>
+      <div class="ch-app">
+        <div class="ch-header">
+          <div class="ch-head-left">
+            <button class="ch-back-btn" data-open-app="home">${ICONS.back}</button>
+            <div>
+              <div class="ch-title">羁绊档案</div>
+              <div class="ch-sub-lbl">实时身心依赖 · 暗示与警戒监测</div>
+            </div>
+          </div>
+          <button class="ch-top-pill" data-refresh-mvu="1">↻ 同步</button>
         </div>
-        <button class="btn-sm" data-refresh-mvu="1">刷新</button>
+        <div class="ch-scroll">
+          <div class="ch-sum-strip">
+            <div class="ch-sum-box">
+              <span class="ch-sum-v">${filtered.length}</span>
+              <span class="ch-sum-k">当前名册</span>
+            </div>
+            <div class="ch-sum-box">
+              <span class="ch-sum-v" style="color:#7C3AED;">${deepCount}</span>
+              <span class="ch-sum-k">沉沦 / 恍惚</span>
+            </div>
+            <div class="ch-sum-box">
+              <span class="ch-sum-v" style="color:${alertCount > 0 ? '#D97706' : '#10B981'};">${alertCount}</span>
+              <span class="ch-sum-k">提防留意</span>
+            </div>
+          </div>
+          <div class="ch-seg">
+            <button class="ch-seg-btn ${activeFilter === 'main' ? 'active' : ''}" data-char-filter="main">樱川人物 (${allMembers.filter(x => x.group === 'main').length})</button>
+            <button class="ch-seg-btn ${activeFilter === 'crossover' ? 'active' : ''}" data-char-filter="crossover">动漫联动${crossoverCount ? ` (${crossoverCount})` : ''}</button>
+          </div>
+          ${listHtml}
+        </div>
       </div>
-      <div class="seg-bar" style="grid-template-columns:repeat(2,1fr);">
-        <button class="seg-btn ${activeFilter === 'main' ? 'active' : ''}" data-char-filter="main">樱川人物</button>
-        <button class="seg-btn ${activeFilter === 'crossover' ? 'active' : ''}" data-char-filter="crossover">动漫联动${crossoverCount ? ` (${crossoverCount})` : ''}</button>
-      </div>
-      ${listHtml}
     `;
   }
 
@@ -10728,23 +11643,38 @@ ${KOMARO_OPENING_STORY}
     const stage = getDepthStage(depth);
     const shortHints = normalizeShortHints(rec.短期暗示);
     const permHints = normalizePermHints(rec.永久暗示);
+    const totalHints = shortHints.length + permHints.length;
+    const avaUrl = state.avatars?.[name] || DEFAULT_AVATARS[name] || '';
+    const ringCls = (depth > 0 || hypno >= 45) ? 'hypno' : (vig >= 40 && hypno < 70) ? 'warn' : '';
+    const clothesRaw = String(rec.当前穿着 || '').trim();
+    const underwearRaw = String(rec.内衣 || '未暴露').trim();
+    const legInfo = parseLegwear(clothesRaw, underwearRaw);
 
     let tabHtml = '';
     if (state.charDetailTab === 'face') {
-      tabHtml = `<div class="card" style="font-size:13px;line-height:1.68;">${esc(rec.脸部描写 || '暂无神态描写')}</div>`;
+      tabHtml = `
+        <div class="ch-detail-card">
+          <div class="ch-sec-badge" style="background:#FFE4E6;color:#E11D48;">✨ 面部神态与微表情</div>
+          <div class="ch-desc-body">${esc(rec.脸部描写 || '暂无神态描写')}</div>
+        </div>`;
     } else if (state.charDetailTab === 'clothes') {
-      tabHtml = `<div class="card" style="font-size:13px;line-height:1.68;">${esc(rec.当前穿着 || '暂无穿着描写')}</div>`;
+      tabHtml = `
+        <div class="ch-detail-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:9px;">
+            <span class="ch-sec-badge" style="background:#EDE9FE;color:#6D28D9;margin-bottom:0;">👗 今日穿搭细节</span>
+            <span style="font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#F1F5F9;color:#475569;">腿部：${esc(legInfo.label)}</span>
+          </div>
+          <div class="ch-desc-body">${esc(clothesRaw || '暂无穿着描写')}</div>
+        </div>`;
     } else if (state.charDetailTab === 'privacy') {
-      const underwear = String(rec.内衣 || '未暴露').trim();
-      const clothes = String(rec.当前穿着 || '').trim();
-      const depth = Number(rec.催眠深度) || 0;
+      const underwear = underwearRaw;
+      const clothes = clothesRaw;
       const sealed = !underwear || underwear === '未暴露' || underwear.includes('未暴露') || underwear === '未知';
       const isRevealed = !sealed && state.privacyRevealed;
       const isStripped = !sealed && isRevealed && depth > 100 && state.privacyStripped;
-      const legInfo = parseLegwear(clothes, underwear);
       const canStrip = !sealed && isRevealed && depth > 100;
       tabHtml = `
-        <div class="card peek-card">
+        <div class="ch-detail-card peek-card">
           <div id="st-peek-stage" class="peek-stage ${sealed ? 'is-sealed' : ''}"
                data-sealed="${sealed ? '1' : '0'}"
                data-depth="${depth}"
@@ -10769,7 +11699,7 @@ ${KOMARO_OPENING_STORY}
           </div>
           <div class="peek-info-box">
             <div class="peek-info-head">
-              <span class="peek-info-label">${sealed ? '防线未破' : '隐私变量 · 内衣'}</span>
+              <span class="peek-info-label">${sealed ? '防线未破' : '隐私变量 · 内衣特写'}</span>
               <span id="st-peek-tags" class="peek-info-tags">${sealed ? '未暴露' : ''}</span>
             </div>
             <div id="st-peek-desc" class="peek-info-text ${sealed || !isRevealed ? 'muted' : ''}">
@@ -10793,74 +11723,106 @@ ${KOMARO_OPENING_STORY}
       const shortHtml = shortHints.length
         ? shortHints
             .map(h => `
-              <div class="hint-item">
-                <div class="hint-item-head">
-                  <b style="color:#ffdf85;">${esc(h.key)}</b>
-                  <span style="font-size:10.5px;color:rgba(255,255,255,0.55);">截止：${esc(h.end || '未设定')}</span>
+              <div class="ch-hint-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                  <b style="font-size:12.5px;color:#B45309;">⏳ ${esc(h.key)}</b>
+                  <span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:#FEF3C7;color:#92400E;">截止：${esc(h.end || '未设定')}</span>
                 </div>
-                <div style="font-size:12.5px;line-height:1.55;">${esc(h.content)}</div>
+                <div style="font-size:12.5px;line-height:1.58;color:#451A03;">${esc(h.content)}</div>
               </div>`)
             .join('')
-        : '<div style="color:rgba(255,255,255,0.5);font-size:12px;margin-bottom:8px;">暂无短期暗示</div>';
+        : '<div style="color:#94A3B8;font-size:12px;padding:8px 2px 12px;">当前暂无生效中的短期暗示</div>';
 
       const permHtml = permHints.length
         ? permHints
             .map(h => `
-              <div class="hint-item" style="border-color:rgba(216,180,254,0.22);">
-                <div class="hint-item-head"><b style="color:#d8b4fe;">${esc(h.key)}</b></div>
-                <div style="font-size:12.5px;line-height:1.55;">${esc(h.content)}</div>
+              <div class="ch-hint-box perm">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                  <b style="font-size:12.5px;color:#6D28D9;">♾️ ${esc(h.key)}</b>
+                  <span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:#EDE9FE;color:#5B21B6;">永久烙印</span>
+                </div>
+                <div style="font-size:12.5px;line-height:1.58;color:#2E1065;">${esc(h.content)}</div>
               </div>`)
             .join('')
-        : '<div style="color:rgba(255,255,255,0.5);font-size:12px;">暂无永久暗示</div>';
+        : '<div style="color:#94A3B8;font-size:12px;padding:8px 2px 4px;">当前暂无植入的永久暗示</div>';
 
       tabHtml = `
-        <div class="card">
-          <div style="font-size:12px;font-weight:600;color:#ffdf85;margin-bottom:8px;">短期暗示（${shortHints.length}）</div>
+        <div class="ch-detail-card">
+          <div class="ch-sec-badge" style="background:#FEF3C7;color:#B45309;">⏳ 短期暗示（${shortHints.length}）</div>
           ${shortHtml}
-          <div style="font-size:12px;font-weight:600;color:#d8b4fe;margin:10px 0 8px;">永久暗示（${permHints.length}）</div>
+          <div class="ch-sec-badge" style="background:#EDE9FE;color:#6D28D9;margin-top:6px;">♾️ 永久暗示（${permHints.length}）</div>
           ${permHtml}
         </div>`;
     }
 
+    const stagePillBg = depth >= 100 ? '#FDF2F8' : depth > 0 ? '#F3E8FF' : '#EEF2F6';
+    const stagePillCol = depth >= 100 ? '#DB2777' : depth > 0 ? '#7E22CE' : '#334155';
+
     return `
-      <div class="app-header">
-        <div class="app-head-left">
-          <button class="icon-back-btn" data-back-charlist="1">${ICONS.back}</button>
-          <div class="app-title">${esc(name)}</div>
-        </div>
-        <span class="pill-tag" style="color:${stage.color};border-color:${stage.color};">${esc(stage.label)} · ${depth}/150</span>
-      </div>
-      <div class="card">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
-          ${
-            state.avatars?.[name]
-              ? `<div class="avatar" style="width:46px;height:46px;overflow:hidden;background:transparent;"><img class="wx-avatar-img" src="${esc(state.avatars[name])}" alt="${esc(name)}"></div>`
-              : `<div class="avatar" style="width:46px;height:46px;background:${getCharColor(name)};">${esc(name[0] || '角')}</div>`
-          }
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:14.5px;font-weight:600;color:#fff;">${esc(name)}</div>
-            <div style="font-size:12px;color:#ffdf85;margin-top:3px;">当前状态：${esc(rec.当前状态 || '正常')}</div>
+      <div class="ch-app">
+        <div class="ch-header">
+          <div class="ch-head-left">
+            <button class="ch-back-btn" data-back-charlist="1">${ICONS.back}</button>
+            <div>
+              <div class="ch-title">${esc(name)}</div>
+              <div class="ch-sub-lbl">微博 @${esc(getWeiboHandle(name))}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${rec.已加微信 === true ? `<button type="button" class="ch-top-pill wx" data-char-jump-wx="${esc(name)}">💬 发微信</button>` : ''}
+            <span class="ch-stage-pill" style="background:${stagePillBg};color:${stagePillCol};padding:4px 9px;">${esc(stage.label)}</span>
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>好感度</span><span>${favor}/100</span></div>
-        <div class="prog-track"><div class="prog-favor" style="width:${favor}%;"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;"><span>催眠度</span><span>${hypno}/100</span></div>
-        <div class="prog-track"><div class="prog-hypno" style="width:${hypno}%;"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;"><span>催眠深度</span><span>${depth}/150</span></div>
-        <div class="prog-track"><div class="prog-depth" style="width:${Math.round((depth / 150) * 100)}%;"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;">
-          <span>个人警戒度 <span style="font-size:10.5px;color:${vig >= 60 && hypno < 70 && pLv < 5 ? '#f87171' : '#fcd34d'};">(${vigTag})</span></span>
-          <span>${vig}/100</span>
+        <div class="ch-scroll">
+          <div class="ch-hero-card">
+            <div style="display:flex;align-items:center;gap:12px;padding-bottom:11px;border-bottom:1px solid #F1F5F9;">
+              <div class="ch-ava-ring ${ringCls}" style="width:60px;height:60px;border-radius:19px;">
+                <div class="ch-ava-inner" style="border-radius:17px;background:${getCharColor(name)};font-size:20px;">
+                  ${avaUrl
+                    ? `<img class="wx-avatar-img" src="${esc(avaUrl)}" alt="${esc(name)}" onerror="this.style.display='none';this.parentElement.textContent='${esc(name[0] || '角')}';">`
+                    : esc(name[0] || '角')}
+                </div>
+                ${rec.已加微信 === true ? '<span class="ch-wx-dot">✓</span>' : ''}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span style="font-size:16px;font-weight:800;color:#0F172A;">${esc(name)}</span>
+                  <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#475569;">${esc( vigTag )}</span>
+                </div>
+                <div style="font-size:12px;color:#64748B;margin-top:4px;line-height:1.4;">当前状态：<strong style="color:#0F172A;">${esc(rec.当前状态 || '正常')}</strong></div>
+              </div>
+            </div>
+
+            <div class="ch-gauge-row">
+              <div class="ch-gauge-head"><span>💗 好感度</span><span style="color:#E11D48;">${favor} / 100</span></div>
+              <div class="ch-gauge-bar"><div class="prog-favor" style="width:${favor}%;"></div></div>
+            </div>
+            <div class="ch-gauge-row">
+              <div class="ch-gauge-head"><span>💜 催眠度（适应度 & 身心依赖）</span><span style="color:#7C3AED;">${hypno} / 100</span></div>
+              <div class="ch-gauge-bar"><div class="prog-hypno" style="width:${hypno}%;"></div></div>
+            </div>
+            <div class="ch-gauge-row">
+              <div class="ch-gauge-head"><span>🌀 当前催眠深度</span><span style="color:#DB2777;">${depth} / 150</span></div>
+              <div class="ch-gauge-bar"><div class="prog-depth" style="width:${Math.round((depth / 150) * 100)}%;"></div></div>
+            </div>
+            <div class="ch-gauge-row">
+              <div class="ch-gauge-head">
+                <span>🛡️ 个人警戒度</span>
+                <span style="color:${vig >= 60 && hypno < 70 && pLv < 5 ? '#DC2626' : '#D97706'};">${vig} / 100</span>
+              </div>
+              <div class="ch-gauge-bar"><div class="prog-vigilance" style="width:${vig}%;"></div></div>
+            </div>
+          </div>
+
+          <div class="ch-tabs">
+            <button class="ch-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">✨ 神态</button>
+            <button class="ch-tab ${state.charDetailTab === 'clothes' ? 'active' : ''}" data-char-tab="clothes">👗 穿着</button>
+            <button class="ch-tab ${state.charDetailTab === 'privacy' ? 'active' : ''}" data-char-tab="privacy">🔒 隐私</button>
+            <button class="ch-tab ${state.charDetailTab === 'hints' ? 'active' : ''}" data-char-tab="hints">🔮 暗示${totalHints ? `(${totalHints})` : ''}</button>
+          </div>
+          ${tabHtml}
         </div>
-        <div class="prog-track"><div class="prog-vigilance" style="width:${vig}%;"></div></div>
       </div>
-      <div class="sub-tabs">
-        <button class="sub-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">神态</button>
-        <button class="sub-tab ${state.charDetailTab === 'clothes' ? 'active' : ''}" data-char-tab="clothes">穿着</button>
-        <button class="sub-tab ${state.charDetailTab === 'privacy' ? 'active' : ''}" data-char-tab="privacy">隐私</button>
-        <button class="sub-tab ${state.charDetailTab === 'hints' ? 'active' : ''}" data-char-tab="hints">暗示</button>
-      </div>
-      ${tabHtml}
     `;
   }
 
@@ -10878,21 +11840,30 @@ ${KOMARO_OPENING_STORY}
       : (todayIso >= 6 ? `周${DAY_SHORT[todayIso]} ${parsed.timeStr} · 周末休息日` : `周${DAY_SHORT[todayIso]} ${parsed.timeStr} · ${curPeriod}`);
     const nowTag = activeLesson ? activeLesson.room : (todayIso >= 6 ? '今日无课' : '自由安排');
 
+    const LIGHT_SUBJ = {
+      lang: { bg: '#F3E8FF', fg: '#7E22CE', bd: '#D8B4FE' },
+      math: { bg: '#DBEAFE', fg: '#1D4ED8', bd: '#93C5FD' },
+      eng:  { bg: '#D1FAE5', fg: '#047857', bd: '#6EE7B7' },
+      sci:  { bg: '#FEF3C7', fg: '#B45309', bd: '#FCD34D' },
+      soc:  { bg: '#FFEDD5', fg: '#C2410C', bd: '#FDBA74' },
+      pe:   { bg: '#FCE7F3', fg: '#BE185D', bd: '#F9A8D4' },
+    };
+
     const bannerHtml = `
-      <div class="tt-banner">
+      <div class="tt-hero-light">
         <div class="tt-banner-top">
           <div>
             <div class="tt-school">私立樱川高等学校 · 高二B班</div>
-            <div class="tt-teacher">班主任：鹦川流衣（国语担当）</div>
+            <div class="tt-teacher">班主任：鹦川流衣（现代国语担当）</div>
           </div>
           <div class="tt-view-toggle">
-            <button class="tt-view-btn ${ttView === 'day' ? 'active' : ''}" data-tt-view="day">日视图</button>
-            <button class="tt-view-btn ${ttView === 'week' ? 'active' : ''}" data-tt-view="week">周总览</button>
+            <button class="tt-view-btn ${ttView === 'day' ? 'active' : ''}" data-tt-view="day">日课表</button>
+            <button class="tt-view-btn ${ttView === 'week' ? 'active' : ''}" data-tt-view="week">周视图</button>
           </div>
         </div>
-        <div class="tt-now-strip">
+        <div class="tt-now-strip" style="background:rgba(255,255,255,0.16);color:#FFFFFF;">
           <span>🕒 ${esc(nowText)}</span>
-          <span style="color:#fde68a;font-weight:700;flex-shrink:0;">${esc(nowTag)}</span>
+          <span style="color:#FEF08A;font-weight:800;flex-shrink:0;">${esc(nowTag)}</span>
         </div>
       </div>`;
 
@@ -10906,33 +11877,33 @@ ${KOMARO_OPENING_STORY}
         gridHtml += `<div class="tt-wg-p">${p + 1}限</div>`;
         for (let d = 1; d <= 5; d++) {
           const item = TIMETABLE_DATA[d][p];
-          const st = SUBJ_STYLE[item.cat] || SUBJ_STYLE.math;
+          const ls = LIGHT_SUBJ[item.cat] || LIGHT_SUBJ.math;
           const isSel = state.ttWeekSel && state.ttWeekSel.day === d && state.ttWeekSel.idx === p;
           gridHtml += `
-            <button class="tt-wg-cell" data-tt-wcell="${d}-${p}" style="background:${st.bg};border-color:${isSel ? '#fff' : st.color + '55'};">
-              <span style="color:${st.color};">${esc(item.short)}</span>
-              <span class="tt-wg-sub">${item.teacher === '鹦川流衣' ? '流衣' : esc(item.room.replace('高二B班', '本班'))}</span>
+            <button class="tt-wg-cell" data-tt-wcell="${d}-${p}" style="background:${ls.bg};border:1.5px solid ${isSel ? '#4F46E5' : ls.bd};color:${ls.fg};">
+              <span style="font-weight:800;">${esc(item.short)}</span>
+              <span class="tt-wg-sub" style="color:${ls.fg};opacity:0.8;">${item.teacher === '鹦川流衣' ? '★流衣' : esc(item.room.replace('高二B班', '本班'))}</span>
             </button>`;
         }
       }
-      let popHtml = `<div class="tt-wg-pop" style="color:rgba(255,255,255,0.52);text-align:center;">点击上方任意课程格子查看时间、教室与授课老师</div>`;
+      let popHtml = `<div class="tt-wg-pop" style="color:#64748B;text-align:center;">点击任意马卡龙色块查看上课时间、教室与任课老师</div>`;
       if (state.ttWeekSel && TIMETABLE_DATA[state.ttWeekSel.day]?.[state.ttWeekSel.idx]) {
         const item = TIMETABLE_DATA[state.ttWeekSel.day][state.ttWeekSel.idx];
-        const st = SUBJ_STYLE[item.cat] || SUBJ_STYLE.math;
+        const ls = LIGHT_SUBJ[item.cat] || LIGHT_SUBJ.math;
         popHtml = `
-          <div class="tt-wg-pop" style="border-left:3.5px solid ${st.color};">
+          <div class="tt-wg-pop" style="border-left:4px solid ${ls.fg};background:#FFFFFF;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <strong style="font-size:13px;color:#fff;">周${DAY_SHORT[state.ttWeekSel.day]} · ${esc(item.period)} ${esc(item.name)}</strong>
+              <strong style="font-size:13px;color:#0F172A;">周${DAY_SHORT[state.ttWeekSel.day]} · ${esc(item.period)} ${esc(item.name)}</strong>
               <span class="tt-room-tag">${esc(item.room)}</span>
             </div>
-            <div style="color:rgba(255,255,255,0.75);">⏰ ${esc(item.time)} ｜ 授课：<span class="${item.teacher === '鹦川流衣' ? 'tt-teacher-rui' : ''}">${esc(item.teacher)}</span></div>
+            <div style="color:#475569;">⏰ ${esc(item.time)} ｜ 授课：<span class="${item.teacher === '鹦川流衣' ? 'tt-teacher-rui' : ''}">${esc(item.teacher)}</span></div>
           </div>`;
       }
       mainContent = `
-        <div class="card">
+        <div class="cal-white-card">
           <div class="cal-sec-label">
             <span>📚 本周 30 节课程总览</span>
-            <span style="font-size:10.5px;font-weight:500;opacity:0.65;">周一至周五</span>
+            <span style="font-size:10.5px;font-weight:600;color:#64748B;">周一至周五</span>
           </div>
           <div class="tt-week-grid">${gridHtml}</div>
           ${popHtml}
@@ -10987,15 +11958,19 @@ ${KOMARO_OPENING_STORY}
     }
 
     return `
-      <div class="app-header">
-        <div class="app-head-left">
-          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">高二B班课程表</div>
+      <div class="real-app-wrap white-bg">
+        <div class="real-app-header">
+          <div class="real-nav-left">
+            <button class="real-back-btn" data-open-app="home">${ICONS.back}<span>桌面</span></button>
+            <span class="real-nav-title">课程表</span>
+          </div>
+          <span class="real-action-pill">${esc(curPeriod)}</span>
         </div>
-        <span class="pill-tag">${esc(curPeriod)}</span>
+        <div class="real-app-scroll">
+          ${bannerHtml}
+          ${mainContent}
+        </div>
       </div>
-      ${bannerHtml}
-      ${mainContent}
     `;
   }
 
@@ -11389,58 +12364,67 @@ ${KOMARO_OPENING_STORY}
     const komaroAva = state.avatars?.['小麻吕'] || DEFAULT_AVATARS['小麻吕'];
 
     return `
-      <div class="app-header">
-        <button class="back-btn" data-open-app="home">${ICONS.back}</button>
-        <div class="app-title">异界来客</div>
-        <span class="vis-tag ${prog.unlocked ? 'ok' : ''}">${prog.unlocked ? '已解锁 1/1' : '隐藏 0/1'}</span>
-      </div>
-      <div class="vis-hero">
-        <div class="vis-row">
-          <div class="vis-ava ${prog.unlocked ? '' : 'locked'}">
-            <img src="${esc(komaroAva)}" alt="陆奥小麻吕">
+      <div class="real-app-wrap white-bg">
+        <div class="real-app-header">
+          <div class="real-nav-left">
+            <button class="real-back-btn" data-open-app="home">${ICONS.back}<span>桌面</span></button>
+            <span class="real-nav-title">异界来客</span>
           </div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:15.5px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
-              <span>陆奥小麻吕</span>
-              <span class="vis-tag ${prog.unlocked ? 'ok' : ''}">${prog.unlocked ? '已相遇' : '灰白世界'}</span>
+          <span class="real-action-pill" style="${prog.unlocked ? 'background:#DCFCE7;color:#15803D;' : ''}">${prog.unlocked ? '✓ 已邂逅 1/1' : '待解锁 0/1'}</span>
+        </div>
+        <div class="real-app-scroll">
+          <div class="vis-pass-card">
+            <div class="vis-row">
+              <div class="vis-ava ${prog.unlocked ? '' : 'locked'}" style="border-color:#EDE9FE;box-shadow:0 6px 16px rgba(139,92,246,0.18);">
+                <img src="${esc(komaroAva)}" alt="陆奥小麻吕">
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:16px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span>陆奥小麻吕</span>
+                  <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;${prog.unlocked ? 'background:#DCFCE7;color:#15803D;' : 'background:#F1F5F9;color:#64748B;'}">${prog.unlocked ? '已加入日常' : '尚未相遇'}</span>
+                </div>
+                <div style="font-size:11.5px;color:#6D28D9;font-weight:700;margin-top:3px;">《学生会也有洞！》联动 · 131cm 低气压天然呆少女</div>
+                <div style="font-size:11.5px;color:#64748B;margin-top:4px;line-height:1.45;">“唔……刚买好的红豆面包滚到坡道下面去了……”</div>
+              </div>
             </div>
-            <div style="font-size:11.5px;color:rgba(255,255,255,0.72);margin-top:3px;">《学生会也有洞！》联动 · 樱川高校其他班 · 131cm 数学特招生</div>
-            <div style="font-size:11px;color:rgba(255,223,133,0.88);margin-top:4px;">“那是我记忆里，最后一次看见有颜色的世界……”</div>
-          </div>
-        </div>
 
-        <div class="vis-cond">
-          <div style="font-weight:600;color:#fff;">前往坡道转角 · 解锁条件（满足任意一项即可）</div>
-          <div class="vis-cond-item">
-            <span style="color:rgba(255,255,255,0.78);">任一女主好感度 ≥ ${prog.affGoal}</span>
-            <span style="color:${prog.maxAff >= prog.affGoal ? '#86efac' : '#fde68a'};font-weight:600;">${prog.maxAff} / ${prog.affGoal}</span>
-          </div>
-          <div class="vis-bar"><div class="vis-bar-fill" style="width:${affPct}%;"></div></div>
-          <div class="vis-cond-item" style="margin-top:8px;">
-            <span style="color:rgba(255,255,255,0.78);">任一女主催眠度 ≥ ${prog.hypGoal}%</span>
-            <span style="color:${prog.maxHyp >= prog.hypGoal ? '#86efac' : '#fde68a'};font-weight:600;">${prog.maxHyp}% / ${prog.hypGoal}%</span>
-          </div>
-          <div class="vis-bar"><div class="vis-bar-fill" style="width:${hypPct}%;"></div></div>
-        </div>
+            <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
+              <div style="font-size:11.5px;font-weight:800;color:#334155;">🌸 樱川坡道邂逅条件（满足任意一项即可）</div>
+              <div class="vis-cond-item" style="font-size:11.5px;">
+                <span style="color:#64748B;font-weight:600;">任一女主好感度 ≥ ${prog.affGoal}</span>
+                <span style="color:${prog.maxAff >= prog.affGoal ? '#059669' : '#D97706'};font-weight:800;">${prog.maxAff} / ${prog.affGoal}</span>
+              </div>
+              <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${affPct}%;"></div></div>
+              <div class="vis-cond-item" style="margin-top:8px;font-size:11.5px;">
+                <span style="color:#64748B;font-weight:600;">任一女主催眠度 ≥ ${prog.hypGoal}%</span>
+                <span style="color:${prog.maxHyp >= prog.hypGoal ? '#059669' : '#7C3AED'};font-weight:800;">${prog.maxHyp}% / ${prog.hypGoal}%</span>
+              </div>
+              <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${hypPct}%;"></div></div>
+            </div>
 
-        ${
-          prog.unlocked
-            ? `<button class="vis-cta" data-visitor-story="${state.visitorStoryOpen ? '0' : '1'}">${state.visitorStoryOpen ? '收起初遇剧情' : '重温初遇剧情'}</button>`
-            : `<button class="vis-cta" data-visitor-trigger="normal" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? '正在前往坡道转角...' : prog.eligible ? '前往樱川坡道 · 触发初遇剧情' : '条件未达成（推进剧情后解锁）'}</button>`
-        }
-        ${state.visitorStatus ? `<div style="margin-top:8px;font-size:11px;line-height:1.5;color:#fde68a;background:rgba(0,0,0,0.28);padding:7px 9px;border-radius:9px;">${esc(state.visitorStatus)}</div>` : ''}
+            ${
+              prog.unlocked
+                ? `<div style="display:flex;gap:8px;margin-top:12px;">
+                     <button class="vis-cta" style="margin-top:0;flex:1;" data-visitor-story="${state.visitorStoryOpen ? '0' : '1'}">${state.visitorStoryOpen ? '收起初遇记录' : '📖 重温初遇剧情'}</button>
+                     <button class="vis-cta" style="margin-top:0;flex:1;background:linear-gradient(135deg,#10B981,#059669);box-shadow:0 6px 16px rgba(16,185,129,0.28);" data-visitor-chat="小麻吕">💬 微信找她</button>
+                   </div>`
+                : `<button class="vis-cta" data-visitor-trigger="normal" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? '正在前往坡道转角...' : prog.eligible ? '✨ 前往樱川坡道 · 触发初遇剧情' : '条件未达成（推进剧情后解锁）'}</button>`
+            }
+            ${state.visitorStatus ? `<div style="margin-top:9px;font-size:11.5px;line-height:1.5;color:#4F46E5;background:#EEF2FF;border:1px solid #C7D2FE;padding:8px 10px;border-radius:10px;font-weight:600;">${esc(state.visitorStatus)}</div>` : ''}
+          </div>
+
+          ${
+            state.visitorStoryOpen
+              ? `<div class="vis-reader-card">${esc(KOMARO_OPENING_STORY)}</div>`
+              : `<div class="ios-group-card" style="font-size:12px;line-height:1.7;color:#475569;">
+                   <div style="font-weight:800;color:#0F172A;margin-bottom:5px;">📋 解锁通行证说明</div>
+                   <div>1. 自动向当前世界书写入「陆奥小麻吕」绿灯（关键词触发）人设条目</div>
+                   <div>2. 在 MVU 变量「其他角色」中同步建立小麻吕档案与微信好友</div>
+                   <div>3. 将坡道初遇剧情写入酒馆正文，正式开启互动</div>
+                 </div>`
+          }
+        </div>
       </div>
-
-      ${
-        state.visitorStoryOpen
-          ? `<div class="vis-story-box">${esc(KOMARO_OPENING_STORY)}</div>`
-          : `<div class="card" style="font-size:12px;line-height:1.65;color:rgba(255,255,255,0.78);">
-               <div style="font-weight:600;color:#fff;margin-bottom:4px;">触发后将自动完成：</div>
-               <div>1. 向角色主世界书写入「陆奥小麻吕」绿灯人设条目</div>
-               <div>2. 在 MVU 变量「其他角色」中新增小麻吕并同步至人物状态与微信</div>
-               <div>3. 将初遇剧情发送至酒馆正文，开启她的色彩世界</div>
-             </div>`
-      }
     `;
   }
 
@@ -11451,39 +12435,45 @@ ${KOMARO_OPENING_STORY}
 
     if (tab === 'appearance') {
       const festWpOn = cfg.festivalWallpaper !== false;
-      const pfTheme = cfg.profileTheme === 'neon' ? 'neon' : 'journal';
+      const pfTheme = (cfg.profileTheme === 'neon' || cfg.profileTheme === 'journal') ? cfg.profileTheme : 'glass';
       panelHtml = `
-        <div class="card">
-          <div style="font-size:13px;font-weight:700;color:#fff;">个人档案主题样式</div>
-          <div style="font-size:11px;color:rgba(255,255,255,0.62);margin-top:2px;">可在浅色手账与深色紫金霓虹之间一键切换，立即生效并自动保存。</div>
+        <div class="ios-group-title">个人档案画风（3款可选）</div>
+        <div class="ios-group-card">
+          <div style="font-size:12px;color:#6C6C70;margin-bottom:6px;">切换「个人档案」App 的界面视觉风格，点击立即生效。</div>
           <div class="pf-theme-picker">
+            <button class="pf-theme-opt ${pfTheme === 'glass' ? 'active' : ''}" data-set-pf-theme="glass">
+              <div class="pf-theme-preview glass"></div>
+              <div style="font-size:11.5px;font-weight:800;color:#111827;">旗舰琉璃白</div>
+              <div style="font-size:9.5px;color:#64748B;margin-top:1px;">写实手机黑卡风</div>
+            </button>
             <button class="pf-theme-opt ${pfTheme === 'journal' ? 'active' : ''}" data-set-pf-theme="journal">
               <div class="pf-theme-preview journal">桜川手账</div>
-              <div style="font-size:12px;font-weight:700;color:#fff;">日系手账风</div>
-              <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;">浅米纸面 · 校园描边</div>
+              <div style="font-size:11.5px;font-weight:800;color:#111827;">日系手账风</div>
+              <div style="font-size:9.5px;color:#64748B;margin-top:1px;">浅米纸面描边</div>
             </button>
             <button class="pf-theme-opt ${pfTheme === 'neon' ? 'active' : ''}" data-set-pf-theme="neon">
               <div class="pf-theme-preview neon">暗夜紫金</div>
-              <div style="font-size:12px;font-weight:700;color:#fff;">暗夜紫金风</div>
-              <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;">深空玻璃 · 紫粉霓虹</div>
+              <div style="font-size:11.5px;font-weight:800;color:#111827;">暗夜紫金风</div>
+              <div style="font-size:9.5px;color:#64748B;margin-top:1px;">深空霓虹玻璃</div>
             </button>
           </div>
         </div>
-        <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:13px;font-weight:600;color:#fff;">特殊节日自动启用限定动态壁纸</div>
-              <div style="font-size:11px;color:rgba(255,255,255,0.62);margin-top:3px;line-height:1.45;">万圣节、圣诞节、樱花招新、烟花祭、学园祭、考试周等自动切换氛围壁纸与轻粒子动效；关闭则保留自选壁纸（仅显示桌面提醒胶囊）。</div>
+
+        <div class="ios-group-title">主屏幕与动态壁纸</div>
+        <div class="ios-group-card">
+          <button type="button" class="cfg-toggle-row ${festWpOn ? 'is-on' : ''}" data-cfg-toggle="festivalWallpaper" style="margin-top:0;">
+            <div style="padding-right:6px;">
+              <div style="font-size:13px;font-weight:700;color:#111827;">节日限定动态壁纸</div>
+              <div style="font-size:11px;color:#6C6C70;margin-top:2px;line-height:1.4;">学园祭、烟花大会、圣诞节等自动切换氛围粒子壁纸</div>
             </div>
-            <button class="btn-sm" data-cfg-toggle="festivalWallpaper" style="flex-shrink:0;padding:6px 12px;${festWpOn ? 'background:rgba(139,92,246,0.45);border-color:rgba(196,181,253,0.75);color:#fff;' : ''}">${festWpOn ? '已开启' : '已关闭'}</button>
-          </div>
-        </div>
-        <div class="card">
-          <div style="font-size:13px;font-weight:600;margin-bottom:6px;">内置写实壁纸</div>
+            <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
+          </button>
+
+          <div style="font-size:12.5px;font-weight:700;color:#111827;margin:12px 0 6px;">内置写实壁纸</div>
           <div class="wp-grid">
             ${WALLPAPERS.map(w => `<div class="wp-swatch ${!cfg.customWallpaper && cfg.wallpaperPreset === w.id ? 'active' : ''}" style="background:${w.preview};" data-set-wp="${w.id}">${esc(w.name)}</div>`).join('')}
           </div>
-          <label class="field-label" style="margin-top:14px;">自定义壁纸图片链接 (URL)</label>
+          <label class="field-label" style="margin-top:12px;">自定义壁纸图片链接 (URL)</label>
           <div class="input-row" style="margin-top:0;">
             <input id="cfg-wp-url" class="text-input" value="${esc(cfg.customWallpaper && !cfg.customWallpaper.startsWith('data:') ? cfg.customWallpaper : '')}" placeholder="https://...jpg / png">
             <button class="btn-sm" data-apply-wp-url="1">应用</button>
@@ -11496,26 +12486,28 @@ ${KOMARO_OPENING_STORY}
         </div>`;
     } else if (tab === 'stickers') {
       panelHtml = `
-        <div class="card">
-          <div style="font-size:13px;font-weight:600;">添加聊天表情图片（角色会根据备注自动发送）</div>
+        <div class="ios-group-title">新增自定义表情包</div>
+        <div class="ios-group-card">
+          <div style="font-size:12px;color:#6C6C70;">添加聊天表情后，角色也会根据备注在日常闲聊时自然选用。</div>
           <label class="field-label">表情备注 / 情绪描述</label>
           <input id="stk-note-input" class="text-input" value="${esc(state.stickerPendingNote || '')}" placeholder="必填，例如：害羞捂脸、冷漠推眼镜">
-          <label class="field-label">表情图片链接 (URL) 或本地上传（支持 GIF 动图 / PNG / WebP）</label>
+          <label class="field-label">表情图片链接 (URL) 或本地上传（支持 GIF / PNG / WebP）</label>
           <input id="stk-url-input" class="text-input" placeholder="粘贴图片/GIF URL（上传本地图则可留空）">
           <input id="stk-file-input" type="file" accept="image/gif,image/webp,image/png,image/jpeg,image/*" class="text-input" style="margin-top:6px;padding:6px;">
-          ${state.stickerPendingDataUrl ? `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.06);"><img src="${esc(state.stickerPendingDataUrl)}" style="width:44px;height:44px;object-fit:contain;border-radius:6px;background:rgba(0,0,0,0.25);"><span style="font-size:11px;color:#86efac;">预览已就绪（支持动图播放）</span></div>` : ''}
-          <button class="btn-sm" style="margin-top:10px;width:100%;padding:8px;background:rgba(7,193,96,0.35);border-color:rgba(7,193,96,0.6);" data-add-sticker="1">添加到表情包库</button>
-          ${state.apiTestStatus ? `<div style="margin-top:7px;font-size:11.5px;color:#ffdf85;">${esc(state.apiTestStatus)}</div>` : ''}
+          ${state.stickerPendingDataUrl ? `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#F0FDF4;border:1px solid #BBF7D0;"><img src="${esc(state.stickerPendingDataUrl)}" style="width:44px;height:44px;object-fit:contain;border-radius:6px;background:#fff;"><span style="font-size:11.5px;color:#15803D;font-weight:700;">预览已就绪（支持动图播放）</span></div>` : ''}
+          <button class="btn-sm" style="margin-top:10px;width:100%;padding:9px;background:#34C759;border:none;color:#FFFFFF;font-weight:700;" data-add-sticker="1">＋ 添加到表情包库</button>
+          ${state.apiTestStatus ? `<div style="margin-top:7px;font-size:11.5px;color:#4F46E5;font-weight:600;">${esc(state.apiTestStatus)}</div>` : ''}
         </div>
-        <div class="card">
+        <div class="ios-group-title">表情图库管理</div>
+        <div class="ios-group-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <div style="font-size:12.5px;color:rgba(255,255,255,0.75);">已添加表情（${state.stickers.length} 张）</div>
-            <button class="btn-sm" style="padding:3px 8px;font-size:11px;" data-restore-stickers="1">恢复默认表情包</button>
+            <div style="font-size:12.5px;font-weight:700;color:#111827;">已收录表情（${state.stickers.length} 张）</div>
+            <button class="btn-sm" style="padding:4px 9px;font-size:11px;" data-restore-stickers="1">恢复默认</button>
           </div>
           ${
             state.stickers.length
               ? `<div class="stk-grid">${state.stickers.map(s => `<div class="stk-card"><button class="stk-del" data-del-sticker="${esc(s.id)}">×</button><img src="${esc(s.url)}" alt="${esc(s.note)}"><div class="stk-note">${esc(s.note)}</div></div>`).join('')}</div>`
-              : `<div style="text-align:center;font-size:12px;color:rgba(255,255,255,0.5);padding:14px 0;">暂无表情，添加后可在微信中互发</div>`
+              : `<div style="text-align:center;font-size:12px;color:#94A3B8;padding:14px 0;">暂无表情，添加后可在微信中互发</div>`
           }
         </div>`;
     } else {
@@ -11530,8 +12522,9 @@ ${KOMARO_OPENING_STORY}
         : '';
 
       panelHtml = `
-        <div class="card">
-          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">🔌 副 API 连接配置</div>
+        <div class="ios-group-title">副 API 连接与模型路由</div>
+        <div class="ios-group-card">
+          <div style="font-size:13px;font-weight:800;color:#111827;margin-bottom:4px;">🔌 副 API 连接配置</div>
           <label class="field-label" style="margin-top:4px;">接口地址 (OpenAI 兼容，优先经酒馆后端转发；留空自动走酒馆主API)</label>
           <input id="cfg-url" class="text-input" value="${esc(cfg.apiBaseUrl)}" placeholder="https://api.openai.com/v1">
           <label class="field-label">API Key</label>
@@ -11539,12 +12532,12 @@ ${KOMARO_OPENING_STORY}
             <input id="cfg-key" type="password" class="text-input" value="${esc(cfg.apiKey)}" placeholder="sk-...">
             <button class="btn-sm" data-fetch-models="1" style="white-space:nowrap;">读取模型</button>
           </div>
-          ${state.modelFetchStatus ? `<div style="margin-top:5px;font-size:11px;color:#ffdf85;line-height:1.45;">${esc(state.modelFetchStatus)}</div>` : ''}
+          ${state.modelFetchStatus ? `<div style="margin-top:6px;font-size:11px;color:#4F46E5;font-weight:600;line-height:1.45;">${esc(state.modelFetchStatus)}</div>` : ''}
         </div>
 
-        <div class="card" style="border-color:rgba(129,140,248,0.35);">
-          <div style="font-size:13px;font-weight:700;color:#e0e7ff;margin-bottom:2px;">🎯 模型与渠道分配</div>
-          <div style="font-size:11px;color:rgba(255,255,255,0.62);line-height:1.45;">可分别指定不同功能走「副API」或「酒馆主API」，也可为聊天、论坛、任务分配不同模型。</div>
+        <div class="ios-group-card">
+          <div style="font-size:13px;font-weight:800;color:#111827;margin-bottom:2px;">🎯 模型与渠道分配</div>
+          <div style="font-size:11px;color:#6C6C70;line-height:1.45;">可分别指定不同功能走「副API」或「酒馆主API」，也可为聊天、论坛、任务分配不同模型。</div>
 
           <div class="cfg-route-card">
             <div class="cfg-route-head">
@@ -11555,7 +12548,7 @@ ${KOMARO_OPENING_STORY}
               </div>
             </div>
             ${chatRoute === 'tavern'
-              ? '<div style="font-size:11px;color:#86efac;">当前直接使用酒馆主界面连接的模型。</div>'
+              ? '<div style="font-size:11px;color:#059669;font-weight:600;">✓ 当前直接使用酒馆主界面连接的模型。</div>'
               : `<input id="cfg-model" class="text-input" value="${esc(cfg.model)}" placeholder="gpt-4o-mini / deepseek-chat">${mkModelSelect('cfg-model-select', cfg.model, '选择聊天专用模型')}`}
           </div>
 
@@ -11569,9 +12562,9 @@ ${KOMARO_OPENING_STORY}
               </div>
             </div>
             ${forumRoute === 'tavern'
-              ? '<div style="font-size:11px;color:#86efac;">微博与暗网将直接调用酒馆主API。</div>'
+              ? '<div style="font-size:11px;color:#059669;font-weight:600;">✓ 微博与暗网将直接调用酒馆主API。</div>'
               : forumRoute === 'same'
-                ? `<div style="font-size:11px;color:rgba(255,255,255,0.62);">跟随上方聊天渠道（${chatRoute === 'tavern' ? '酒馆主API' : esc(cfg.model || '未填模型')}）。</div>`
+                ? `<div style="font-size:11px;color:#64748B;">跟随上方聊天渠道（${chatRoute === 'tavern' ? '酒馆主API' : esc(cfg.model || '未填模型')}）。</div>`
                 : `<input id="cfg-forum-model" class="text-input" value="${esc(cfg.forumModel || cfg.genModel || '')}" placeholder="输入微博/暗网专用模型名">${mkModelSelect('cfg-forum-model-select', cfg.forumModel || cfg.genModel || '', '选择微博/暗网模型')}`}
           </div>
 
@@ -11585,14 +12578,15 @@ ${KOMARO_OPENING_STORY}
               </div>
             </div>
             ${questRoute === 'tavern'
-              ? '<div style="font-size:11px;color:#86efac;">系统任务与技能书生成将直接调用酒馆主API。</div>'
+              ? '<div style="font-size:11px;color:#059669;font-weight:600;">✓ 系统任务与技能书生成将直接调用酒馆主API。</div>'
               : questRoute === 'same'
-                ? `<div style="font-size:11px;color:rgba(255,255,255,0.62);">跟随上方聊天渠道（${chatRoute === 'tavern' ? '酒馆主API' : esc(cfg.model || '未填模型')}）。</div>`
+                ? `<div style="font-size:11px;color:#64748B;">跟随上方聊天渠道（${chatRoute === 'tavern' ? '酒馆主API' : esc(cfg.model || '未填模型')}）。</div>`
                 : `<input id="cfg-quest-model" class="text-input" value="${esc(cfg.questModel || cfg.genModel || '')}" placeholder="输入任务/技能书专用模型名">${mkModelSelect('cfg-quest-model-select', cfg.questModel || cfg.genModel || '', '选择任务/技能书模型')}`}
           </div>
         </div>
 
-        <div class="card">
+        <div class="ios-group-title">上下文记忆与数据维护</div>
+        <div class="ios-group-card">
                     <label class="field-label">读取最近正文楼层数</label>
           <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 10}">
           <label class="field-label">去除自定义标签（读取正文时自动剔除思维链/面板，逗号分隔）</label>
@@ -11621,8 +12615,8 @@ ${KOMARO_OPENING_STORY}
             <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
           </button>
 
-          <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
-            <button type="button" class="cfg-toggle-row ${cfg.useTavernPreset ? 'is-on' : ''}" data-cfg-toggle="useTavernPreset" style="margin-top:0;color:#ffdf85;font-weight:600;">
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid #E5E5EA;">
+            <button type="button" class="cfg-toggle-row ${cfg.useTavernPreset ? 'is-on' : ''}" data-cfg-toggle="useTavernPreset" style="margin-top:0;font-weight:700;">
               <span>读取酒馆预设栏条目（附加到私聊与微博提示词）</span>
               <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
             </button>
@@ -11633,11 +12627,11 @@ ${KOMARO_OPENING_STORY}
               </select>
               <button class="btn-sm" data-load-presets="1">读取预设</button>
             </div>
-            ${state.presetLoadStatus ? `<div style="margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">${esc(state.presetLoadStatus)}</div>` : ''}
+            ${state.presetLoadStatus ? `<div style="margin-top:6px;font-size:11px;color:#64748B;">${esc(state.presetLoadStatus)}</div>` : ''}
             ${
               state.presetEntries.length
-                ? `<div style="margin-top:8px;max-height:148px;overflow-y:auto;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.1);">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px;color:rgba(255,255,255,0.65);">
+                ? `<div style="margin-top:8px;max-height:148px;overflow-y:auto;padding:6px 8px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px;color:#64748B;">
                       <span>已选 ${(cfg.selectedPresetPromptIds || []).length}/${state.presetEntries.length}</span>
                       <span style="display:flex;gap:6px;">
                         <button class="btn-sm" style="padding:2px 6px;font-size:10.5px;" data-preset-all="1">全选启用</button>
@@ -11645,7 +12639,7 @@ ${KOMARO_OPENING_STORY}
                       </span>
                     </div>
                     ${state.presetEntries
-                      .map(p => { const isCk = (cfg.selectedPresetPromptIds || []).includes(p.id); return `<button type="button" class="cfg-preset-row ${isCk ? 'is-checked' : ''}" data-toggle-preset-item="${esc(p.id)}"><span class="cfg-check-dot">${isCk ? '✓' : ''}</span><span style="color:#ffdf85;font-size:10px;">[${esc(p.role)}]</span><span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</span></button>`; })
+                      .map(p => { const isCk = (cfg.selectedPresetPromptIds || []).includes(p.id); return `<button type="button" class="cfg-preset-row ${isCk ? 'is-checked' : ''}" data-toggle-preset-item="${esc(p.id)}"><span class="cfg-check-dot">${isCk ? '✓' : ''}</span><span style="color:#4F46E5;font-weight:700;font-size:10px;">[${esc(p.role)}]</span><span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</span></button>`; })
                       .join('')}
                   </div>`
                 : ''
@@ -11656,26 +12650,26 @@ ${KOMARO_OPENING_STORY}
           <textarea id="cfg-custom-sys" class="text-input" rows="3" style="resize:vertical;font-family:inherit;" placeholder="例如：文风要求、语气偏好或角色口癖补充...">${esc(cfg.customSystemPrompt || '')}</textarea>
 
           <div style="display:flex;gap:8px;margin-top:14px;">
-            <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-save="1">保存配置</button>
-            <button class="btn-sm" style="flex:1;padding:8px;" data-cfg-test="1">测试副API</button>
+            <button class="btn-sm" style="flex:1;padding:9px;background:#007AFF;border:none;color:#FFFFFF;font-weight:700;" data-cfg-save="1">保存配置</button>
+            <button class="btn-sm" style="flex:1;padding:9px;" data-cfg-test="1">测试副API</button>
           </div>
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+          <div style="margin-top:12px;padding-top:11px;border-top:1px solid #E5E5EA;">
             ${(() => {
               const missing = inspectOldSaveMissingFields();
               const isComplete = missing.length === 0;
               return `
-                <div style="font-size:12.5px;font-weight:600;color:#e0e7ff;margin-bottom:4px;">旧档 MVU 变量无损补足</div>
-                <div style="font-size:11px;color:${isComplete ? '#86efac' : '#fde68a'};line-height:1.45;margin-bottom:8px;">
-                  ${isComplete ? '✓ 当前存档的新版变量（主角、公众怀疑度、爱丽莎、夏美）已完整。' : `检测到缺失字段：${esc(missing.join('、'))}`}
+                <div style="font-size:12.5px;font-weight:800;color:#111827;margin-bottom:4px;">旧档 MVU 变量无损补足</div>
+                <div style="font-size:11px;color:${isComplete ? '#059669' : '#D97706'};font-weight:600;line-height:1.45;margin-bottom:8px;">
+                  ${isComplete ? '✓ 当前存档的新版变量（主角、公众怀疑度、爱丽莎、夏美、个人警戒度）已完整。' : `检测到缺失字段：${esc(missing.join('、'))}`}
                 </div>
                 <div style="display:flex;gap:6px;margin-bottom:6px;">
-                  <button class="btn-sm" style="flex:1;padding:7px;background:rgba(99,102,241,0.28);border-color:rgba(129,140,248,0.55);" data-migrate-mvu="plain">无损补足缺失变量</button>
-                  <button class="btn-sm" style="flex:1;padding:7px;background:rgba(16,185,129,0.25);border-color:rgba(52,211,153,0.55);" data-migrate-mvu="comp">补足并领老档补偿</button>
+                  <button class="btn-sm" style="flex:1;padding:7px;background:#EEF2FF;border-color:#C7D2FE;color:#4F46E5;" data-migrate-mvu="plain">无损补足缺失变量</button>
+                  <button class="btn-sm" style="flex:1;padding:7px;background:#ECFDF5;border-color:#A7F3D0;color:#059669;" data-migrate-mvu="comp">补足并领老档补偿</button>
                 </div>
-                ${state.mvuMigrateStatus ? `<div style="font-size:11.5px;color:#86efac;line-height:1.45;padding:6px 8px;border-radius:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.35);margin-bottom:6px;">${esc(state.mvuMigrateStatus)}</div>` : ''}`;
+                ${state.mvuMigrateStatus ? `<div style="font-size:11.5px;color:#059669;font-weight:600;line-height:1.45;padding:6px 8px;border-radius:8px;background:#ECFDF5;border:1px solid #A7F3D0;margin-bottom:6px;">${esc(state.mvuMigrateStatus)}</div>` : ''}`;
             })()}
           </div>
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+          <div style="margin-top:12px;padding-top:11px;border-top:1px solid #E5E5EA;">
             ${(() => {
               const oldSaves = listLocalPhoneSaves();
               if (!oldSaves.length) return '';
@@ -11688,27 +12682,44 @@ ${KOMARO_OPENING_STORY}
                   <button class="btn-sm" style="white-space:nowrap;" data-migrate-save="1">导入到当前档</button>
                 </div>`;
             })()}
-            <button class="btn-sm" style="width:100%;padding:8px;margin-bottom:8px;color:#86efac;border-color:rgba(52,211,153,0.5);background:rgba(16,185,129,0.18);" data-recover-lore-chats="1">📥 从当前世界书一键找回历史微信聊天记录</button>
-            <button class="btn-sm" style="width:100%;padding:9px;color:#fca5a5;border-color:rgba(248,113,113,0.45);" data-reset-current-save="1">重置当前存档微信/微博并清理旧世界书私聊条目</button>
-            <div style="margin-top:5px;font-size:11px;color:rgba(255,255,255,0.55);line-height:1.45;">新版起微信/微博已自动随酒馆存档文件保存，移到新卡会自动恢复；老存档可用上方导入工具一键迁移。</div>
+            <button class="btn-sm" style="width:100%;padding:9px;margin-bottom:8px;color:#059669;border-color:#A7F3D0;background:#ECFDF5;font-weight:700;" data-recover-lore-chats="1">📥 从当前世界书一键找回历史微信聊天记录</button>
+            <button class="btn-sm" style="width:100%;padding:9px;color:#DC2626;border-color:#FECACA;background:#FEF2F2;font-weight:700;" data-reset-current-save="1">重置当前存档微信/微博并清理旧世界书私聊条目</button>
+            <div style="margin-top:6px;font-size:11px;color:#6C6C70;line-height:1.45;">微信/微博已启用三重存档保护（酒馆聊天变量 + IndexedDB + 顶层缓存），重开卡自动恢复；历史世界书记录可用上方按钮随时找回。</div>
           </div>
-          ${state.apiTestStatus ? `<div style="margin-top:8px;font-size:11.5px;color:#ffdf85;">${esc(state.apiTestStatus)}</div>` : ''}
+          ${state.apiTestStatus ? `<div style="margin-top:8px;font-size:11.5px;color:#4F46E5;font-weight:700;">${esc(state.apiTestStatus)}</div>` : ''}
         </div>`;
     }
 
+    const userIdSet = getTavernUserIdentity();
+    const profSet = getProfileDataFromMvu();
     return `
-      <div class="app-header">
-        <div class="app-head-left">
-          <button class="icon-back-btn" data-open-app="home">${ICONS.back}</button>
-          <div class="app-title">系统设置</div>
+      <div class="real-app-wrap">
+        <div class="real-app-header">
+          <div class="real-nav-left">
+            <button class="real-back-btn" data-open-app="home">${ICONS.back}<span>桌面</span></button>
+            <span class="real-nav-title">设置</span>
+          </div>
+        </div>
+        <div class="real-app-scroll">
+          <div class="ios-id-card">
+            <div class="ios-id-ava">
+              ${userIdSet.avatarUrl
+                ? `<img src="${esc(userIdSet.avatarUrl)}" alt="${esc(userIdSet.name)}" onerror="this.style.display='none';this.parentElement.textContent='${esc((userIdSet.name || '我')[0])}';">`
+                : esc((userIdSet.name || '我')[0])}
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:16px;font-weight:800;color:#000000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(userIdSet.name || '主角')}</div>
+              <div style="font-size:11.5px;color:#6C6C70;margin-top:2px;">桜川终端 ID · 催眠术 Lv.${profSet.level} · 云存档保护中</div>
+            </div>
+          </div>
+          <div class="ios-seg">
+            <button class="ios-seg-btn ${tab === 'appearance' ? 'active' : ''}" data-set-tab="appearance">外观与桌面</button>
+            <button class="ios-seg-btn ${tab === 'stickers' ? 'active' : ''}" data-set-tab="stickers">表情包库</button>
+            <button class="ios-seg-btn ${tab === 'api' ? 'active' : ''}" data-set-tab="api">API与数据</button>
+          </div>
+          ${panelHtml}
         </div>
       </div>
-      <div class="seg-bar">
-        <button class="seg-btn ${tab === 'appearance' ? 'active' : ''}" data-set-tab="appearance">外观壁纸</button>
-        <button class="seg-btn ${tab === 'stickers' ? 'active' : ''}" data-set-tab="stickers">表情包库</button>
-        <button class="seg-btn ${tab === 'api' ? 'active' : ''}" data-set-tab="api">API与记忆</button>
-      </div>
-      ${panelHtml}
     `;
   }
 
@@ -11778,10 +12789,11 @@ ${KOMARO_OPENING_STORY}
       const h = r && r.height > 24 ? Math.ceil(r.height) : 42;
       applyHostPos(w, h, 'fabX', 'fabY', (W, fw) => W - fw - 16, (H, fh) => H - fh - 88);
     } else {
-      const w = Math.min(372, Math.max(280, vw - 14));
-      const h = Math.min(736, Math.max(420, vh - 20));
-      host.style.borderRadius = '44px';
-      host.style.boxShadow = '0 24px 64px rgba(0, 0, 0, 0.72)';
+      const w = Math.min(380, Math.max(286, vw - 12));
+      const h = Math.min(744, Math.max(420, vh - 18));
+      host.style.borderRadius = '0px';
+      host.style.background = 'transparent';
+      host.style.boxShadow = 'none';
       applyHostPos(w, h, 'winX', 'winY', (W, pw) => Math.round((W - pw) / 2), (H, ph) => Math.round((H - ph) / 2));
     }
   }
@@ -11790,7 +12802,7 @@ ${KOMARO_OPENING_STORY}
     if (!handleEl) return;
     handleEl.addEventListener('pointerdown', e => {
       if (e.button && e.button !== 0) return;
-      if (e.target?.closest?.('button[data-toggle-phone]')) return;
+      if (e.target?.closest?.('button[data-toggle-phone], [data-toggle-island], .island-drawer')) return;
       e.preventDefault();
       releaseInputLock();
       const pid = e.pointerId;
@@ -13046,6 +14058,11 @@ ${KOMARO_OPENING_STORY}
     const isDarknet = state.activeApp === 'darknet';
     const isWish = state.activeApp === 'wish';
     const isQuests = state.activeApp === 'quests';
+    const isChars = state.activeApp === 'characters';
+    const isRealLight = state.activeApp === 'settings' || state.activeApp === 'calendar' || state.activeApp === 'timetable' || state.activeApp === 'map' || state.activeApp === 'visitor';
+    const pfThemeNow = (state.config.profileTheme === 'neon' || state.config.profileTheme === 'journal') ? state.config.profileTheme : 'glass';
+    const pfScreenCls = pfThemeNow === 'neon' ? 'quests-modern-mode' : pfThemeNow === 'journal' ? 'profile-cel-mode' : 'profile-glass-mode';
+
     const prevScreen = $id('st-android-screen');
     const prevApp = prevScreen?.dataset?.app || '';
     const prevWbTab = prevScreen?.dataset?.wbTab || '';
@@ -13064,31 +14081,73 @@ ${KOMARO_OPENING_STORY}
       dnScroll: $q('.dn-scroll')?.scrollTop || 0,
       wishScroll: $q('.wish-scroll')?.scrollTop || 0,
       sqScroll: $q('.sq-scroll')?.scrollTop || 0,
+      chScroll: $q('.ch-scroll')?.scrollTop || 0,
+      realScroll: $q('.real-app-scroll')?.scrollTop || 0,
     };
 
-    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? 'profile-cel-mode' : isJobs ? 'jobs-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
-    const bodyCls = isHome ? 'home-mode' : isWechat || isWeibo || isProfile || isJobs || isDarknet || isWish || isQuests ? 'full-app-mode' : '';
+    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? pfScreenCls : isChars ? 'char-light-mode' : isRealLight ? 'real-light-app' : isJobs ? 'jobs-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
+    const bodyCls = isHome ? 'home-mode' : 'full-app-mode';
     const homeFestObj = isHome && state.config.festivalWallpaper !== false
       ? getFestivalThemeForDate(parsed.year, parsed.month, parsed.day)
       : null;
     const homeFestBgHtml = homeFestObj ? buildFestivalBgHtml(homeFestObj) : '';
 
-    rootEl.innerHTML = `
-      <div id="st-phone-win" class="phone-window">
-        <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}" data-chat-id="${esc(state.activeChatId || '')}" data-msg-count="${curMsgCount}">
-          ${homeFestBgHtml}
-          <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动窗口">
-            <span>${esc(parsed.timeStr)}</span>
-            <div class="sys-camera-pill"></div>
-            <div class="sys-icons">
-              ${ICONS.signal}
-              ${ICONS.wifi}
-              ${ICONS.battery}
-              <button class="close-phone-btn" data-toggle-phone="1" title="收起手机">✕</button>
-            </div>
+    const totalUnreadNow = getTotalUnreadCount();
+    const pubSuspNow = Math.max(0, Math.min(100, Number(state.statData?.世界?.公众怀疑度) || 0));
+    const profQuick = getProfileDataFromMvu();
+    const diDotCls = pubSuspNow >= 60 ? 'danger' : pubSuspNow >= 25 ? 'warn' : '';
+    const diRightHtml = totalUnreadNow > 0
+      ? `<span class="di-dot" style="background:#2ce075;box-shadow:0 0 6px #2ce075;"></span><span class="di-mini-txt">${totalUnreadNow}</span>`
+      : pubSuspNow >= 20
+        ? `<span class="di-dot ${diDotCls}"></span><span class="di-mini-txt">${pubSuspNow}%</span>`
+        : `<span class="di-dot"></span>`;
+
+    const islandDrawerHtml = state.islandExpanded ? `
+      <div class="island-drawer">
+        <div class="di-row">
+          <div style="min-width:0;">
+            <div style="font-size:10px;color:#94a3b8;font-weight:700;">📍 当前位置 · Lv.${profQuick.level}</div>
+            <div style="font-size:12.5px;font-weight:800;color:#fff;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(state.statData?.世界?.当前地点 || '樱川高等学校')}</div>
           </div>
-          <div class="screen-body ${bodyCls}">${bodyHtml}</div>
-          <div class="gesture-bar" data-open-app="home" title="回到主页"><div class="gesture-pill"></div></div>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            ${totalUnreadNow > 0 ? `<button type="button" class="di-chip wx" data-open-app="chat">微信 ${totalUnreadNow} 未读</button>` : ''}
+            <button type="button" class="di-chip" data-toggle-island="1">收起</button>
+          </div>
+        </div>
+        <div style="margin-top:9px;display:flex;justify-content:space-between;font-size:10.5px;color:#cbd5e1;">
+          <span>👁️ 公众怀疑度：${pubSuspNow}/100</span>
+          <span>💴 ¥${pfFmt(profQuick.yen)} ｜ ✦${pfFmt(profQuick.tokens)}</span>
+        </div>
+        <div class="di-bar-bg"><div class="di-bar-fill" style="width:${pubSuspNow}%;"></div></div>
+      </div>` : '';
+
+    rootEl.innerHTML = `
+      <div class="phone-shell-stage">
+        <div id="st-phone-win" class="phone-window">
+          <div class="phone-earpiece"></div>
+          <div class="hw-btn mute"></div>
+          <div class="hw-btn vol-up"></div>
+          <div class="hw-btn vol-dn"></div>
+          <div class="hw-btn power"></div>
+          <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}" data-chat-id="${esc(state.activeChatId || '')}" data-msg-count="${curMsgCount}">
+            ${homeFestBgHtml}
+            <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动手机，点中间灵动岛查看实时状态">
+              <span class="sys-time-lbl">${esc(parsed.timeStr)}</span>
+              <div class="sys-camera-pill" data-toggle-island="1" title="点击展开/收起灵动岛状态胶囊">
+                <span class="di-lens"></span>
+                <span class="di-live-dots">${diRightHtml}</span>
+              </div>
+              <div class="sys-icons">
+                ${ICONS.signal}
+                ${ICONS.wifi}
+                ${ICONS.battery}
+                <button class="close-phone-btn" data-toggle-phone="1" title="收起手机">✕</button>
+              </div>
+            </div>
+            ${islandDrawerHtml}
+            <div class="screen-body ${bodyCls}">${bodyHtml}</div>
+            <div class="gesture-bar" data-open-app="home" title="点击底部手势条返回主屏幕"><div class="gesture-pill"></div></div>
+          </div>
         </div>
       </div>
     `;
@@ -13115,6 +14174,10 @@ ${KOMARO_OPENING_STORY}
       if (wsh && prevScroll.wishScroll > 0) wsh.scrollTop = prevScroll.wishScroll;
       const sqs = $q('.sq-scroll');
       if (sqs && prevScroll.sqScroll > 0) sqs.scrollTop = prevScroll.sqScroll;
+      const chs = $q('.ch-scroll');
+      if (chs && prevScroll.chScroll > 0) chs.scrollTop = prevScroll.chScroll;
+      const ras = $q('.real-app-scroll');
+      if (ras && prevScroll.realScroll > 0) ras.scrollTop = prevScroll.realScroll;
       if (prevWbTab === `${state.weiboBottomTab}_${state.weiboTab}`) {
         const wbf = $q('.wb-feed');
         if (wbf && prevScroll.wbFeed > 0) wbf.scrollTop = prevScroll.wbFeed;
@@ -13607,7 +14670,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
+        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -13618,9 +14681,15 @@ ${KOMARO_OPENING_STORY}
         return;
       }
 
+      if (target.dataset.toggleIsland) {
+        state.islandExpanded = !state.islandExpanded;
+        render();
+        return;
+      }
       if (target.dataset.togglePhone) {
         releaseInputLock();
         state.isOpen = !state.isOpen;
+        state.islandExpanded = false;
         state.chatMenuOpen = false;
         if (state.isOpen) syncFromMvu();
         else render();
@@ -13629,6 +14698,7 @@ ${KOMARO_OPENING_STORY}
       if (target.dataset.openApp) {
         if (target.dataset.justDragged) return;
         releaseInputLock();
+        state.islandExpanded = false;
         state.activeApp = target.dataset.openApp;
         state.chatSettingsOpen = false;
         state.selectedChar = null;
@@ -14362,6 +15432,20 @@ ${KOMARO_OPENING_STORY}
         state.visitorStoryOpen = target.dataset.visitorStory === '1';
         render(); return;
       }
+      if (target.dataset.charJumpWx) {
+        ensureDynamicContacts();
+        const who = target.dataset.charJumpWx;
+        const sess = state.chatData.contacts.find(c => c.type === 'single' && (c.name === who || (who === '陆奥小麻吕' && c.name === '小麻吕')));
+        state.activeApp = 'chat';
+        if (sess) {
+          sess.hiddenInChatList = false;
+          sess.unread = 0;
+          saveChatData();
+          state.activeChatId = sess.id;
+        }
+        render();
+        return;
+      }
       if (target.dataset.visitorChat) {
         ensureDynamicContacts();
         const sess = state.chatData.contacts.find(c => c.type === 'single' && c.name === target.dataset.visitorChat);
@@ -14429,7 +15513,7 @@ ${KOMARO_OPENING_STORY}
       }
       if (target.dataset.presetAll) { state.config.selectedPresetPromptIds = state.presetEntries.filter(p => p.enabled).map(p => p.id); saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
       if (target.dataset.presetNone) { state.config.selectedPresetPromptIds = []; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
-      if (target.dataset.setPfTheme) { state.config.profileTheme = target.dataset.setPfTheme === 'neon' ? 'neon' : 'journal'; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
+      if (target.dataset.setPfTheme) { const t = target.dataset.setPfTheme; state.config.profileTheme = (t === 'neon' || t === 'journal') ? t : 'glass'; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
       if (target.dataset.setWp) { state.config.wallpaperPreset = target.dataset.setWp; state.config.customWallpaper = ''; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
       if (target.dataset.applyWpUrl) { const u = $id('cfg-wp-url')?.value.trim(); if (u) { state.config.customWallpaper = u; saveJSON(STORAGE_KEY_CFG, state.config); render(); } return; }
       if (target.dataset.clearWp) { state.config.customWallpaper = ''; saveJSON(STORAGE_KEY_CFG, state.config); render(); return; }
