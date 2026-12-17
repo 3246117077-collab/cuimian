@@ -1,8 +1,8 @@
 /**
- * 酒馆助手 (JS-Slash-Runner) 前端小手机脚本 — 重制旗舰版 v3.3 (PC 焦点护盾 + 精绘隐私掀裙 + 设置开关与全量世界书修复版)
+ * 酒馆助手 (JS-Slash-Runner) 前端小手机脚本 — 重制旗舰版 v3.4 (双轨个人警戒度 + 新等级曲线 + Lv.3暗网锁 + 日元兑系统代币版)
  *
  * 适用环境：SillyTavern + 酒馆助手 (JS-Slash-Runner) + MagVarUpdate (MVU)
- * 适配变量：世界（游戏模式/当前章节/当前时间/当前地点）+ 六大固定角色 + 其他角色（好感度/催眠度/催眠深度/当前状态/脸部描写/当前穿着/内衣/短期暗示/永久暗示）
+ * 适配变量：世界（游戏模式/当前章节/当前时间/当前地点/公众怀疑度）+ 八大固定角色 + 其他角色（好感度/催眠度/催眠深度/警戒度/当前状态/脸部描写/当前穿着/内衣/短期暗示/永久暗示）
  *
  * 核心特性：
  * 1. 标准 srcdoc 独立同源 iframe + 四重 PC 输入焦点护盾：彻底解决 PC 端酒馆必须长按鼠标才能打字、松手即失焦与 IME 候选词被打断的问题
@@ -1298,14 +1298,14 @@ _%>
 
   const OLD_SAVE_COMP_PREFIX = 'st_cuimian_old_save_comp_v1_';
   const OLD_SAVE_CHAR_DEFAULTS = {
-    日高舞夜: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '保持警惕', 脸部描写: '眼神清澈平静，神态沉静，带着冷静观察与审视', 当前穿着: '深紫褐色西服外套，内搭白色挺括翻领衬衫与橙黄白相间菱格纹领带，下身白色百褶短裙，双腿穿着带金色滚边的深紫褐色过膝大腿袜，深色制服皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    鹦川流衣: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '端庄防备', 脸部描写: '神情知性端庄，目光沉着，带着成年女性与教师特有的从容', 当前穿着: '深灰蓝双排扣修身西装外套，内搭白色丝质衬衫，黑色及膝包臀裙，黑色薄丝连裤袜，黑色高跟鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    静内萤火: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '元气自然', 脸部描写: '紫罗兰色大眼睛生动明亮，神情开朗大方，带着毫不怯场的热情与活力', 当前穿着: '深紫褐色金边修身马甲背心，内搭长袖白衬衫与黄白格子大蝴蝶结领结，白色百褶短裙，深色制服皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    丰乡沙流: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '随性看戏', 脸部描写: '翠绿色大眼睛带着一丝狡黠与漫不经心，嘴角挂着促狭轻佻的笑意', 当前穿着: '深紫褐色金边制服外套半脱挂在手肘处，短袖白衬衣领口敞开露出深邃乳沟，腰间系着亮绿色金扣腰带，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    富川紫云: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '冷淡嫌烦', 脸部描写: '暗酒红色眼瞳常年半眯成厌世死鱼眼，眼神冷漠且写满不耐烦', 当前穿着: '端正扣好的深紫褐色金边制服西装外套，内搭白色黑边衬衣与黄白格纹大蝴蝶结领花，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    田浦汐见: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '呆萌悠哉', 脸部描写: '琥珀色圆润大眼睛温和呆萌，脸颊微带红晕，神情慢吞吞的十分放松', 当前穿着: '规整的深紫褐色金边制服外套，内搭白衬衣与黄白格纹领带，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    西园寺爱丽莎: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '优雅从容', 脸部描写: '湖水蓝色眼眸清亮含笑，神态大方得体，带着大小姐特有的从容与礼貌疏离', 当前穿着: '精致修身的樱川高校深紫褐色金边西装制服，内搭白色丝质衬衫与精致丝带领结，白色百褶短裙，黑色过膝袜，锃亮小皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    犬冢夏美: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 当前状态: '元气直爽', 脸部描写: '琥珀色双眸亮晶晶的充满干劲，眉眼爽朗，嘴角挂着毫不设防的阳光笑意', 当前穿着: '敞开穿着的樱川高校制服外套，内搭白色短袖衬衫与略显松散的领带，白色百褶短裙配黑色运动打底短裤，白色运动短袜与跑鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    日高舞夜: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '保持警惕', 脸部描写: '眼神清澈平静，神态沉静，带着冷静观察与审视', 当前穿着: '深紫褐色西服外套，内搭白色挺括翻领衬衫与橙黄白相间菱格纹领带，下身白色百褶短裙，双腿穿着带金色滚边的深紫褐色过膝大腿袜，深色制服皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    鹦川流衣: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '端庄防备', 脸部描写: '神情知性端庄，目光沉着，带着成年女性与教师特有的从容', 当前穿着: '深灰蓝双排扣修身西装外套，内搭白色丝质衬衫，黑色及膝包臀裙，黑色薄丝连裤袜，黑色高跟鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    静内萤火: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '元气自然', 脸部描写: '紫罗兰色大眼睛生动明亮，神情开朗大方，带着毫不怯场的热情与活力', 当前穿着: '深紫褐色金边修身马甲背心，内搭长袖白衬衫与黄白格子大蝴蝶结领结，白色百褶短裙，深色制服皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    丰乡沙流: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '随性看戏', 脸部描写: '翠绿色大眼睛带着一丝狡黠与漫不经心，嘴角挂着促狭轻佻的笑意', 当前穿着: '深紫褐色金边制服外套半脱挂在手肘处，短袖白衬衣领口敞开露出深邃乳沟，腰间系着亮绿色金扣腰带，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    富川紫云: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '冷淡嫌烦', 脸部描写: '暗酒红色眼瞳常年半眯成厌世死鱼眼，眼神冷漠且写满不耐烦', 当前穿着: '端正扣好的深紫褐色金边制服西装外套，内搭白色黑边衬衣与黄白格纹大蝴蝶结领花，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    田浦汐见: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '呆萌悠哉', 脸部描写: '琥珀色圆润大眼睛温和呆萌，脸颊微带红晕，神情慢吞吞的十分放松', 当前穿着: '规整的深紫褐色金边制服外套，内搭白衬衣与黄白格纹领带，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    西园寺爱丽莎: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '优雅从容', 脸部描写: '湖水蓝色眼眸清亮含笑，神态大方得体，带着大小姐特有的从容与礼貌疏离', 当前穿着: '精致修身的樱川高校深紫褐色金边西装制服，内搭白色丝质衬衫与精致丝带领结，白色百褶短裙，黑色过膝袜，锃亮小皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    犬冢夏美: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '元气直爽', 脸部描写: '琥珀色双眸亮晶晶的充满干劲，眉眼爽朗，嘴角挂着毫不设防的阳光笑意', 当前穿着: '敞开穿着的樱川高校制服外套，内搭白色短袖衬衫与略显松散的领带，白色百褶短裙配黑色运动打底短裤，白色运动短袜与跑鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
   };
 
   function inspectOldSaveMissingFields() {
@@ -1323,6 +1323,7 @@ _%>
     }
     FIXED_CHAR_NAMES.forEach(name => {
       if (!sd[name] || typeof sd[name] !== 'object') missing.push(name);
+      else if (sd[name].警戒度 === undefined || sd[name].警戒度 === null) missing.push(name + '.警戒度');
     });
     return missing;
   }
@@ -1372,6 +1373,10 @@ _%>
           sd[name].已加微信 = hadMsg;
           changes.push(`${name}.已加微信`);
         }
+        if (sd[name].警戒度 === undefined || sd[name].警戒度 === null || Number.isNaN(Number(sd[name].警戒度))) {
+          sd[name].警戒度 = 0;
+          changes.push(`${name}.警戒度`);
+        }
         if (!isObj(sd[name].短期暗示)) { sd[name].短期暗示 = {}; changes.push(`${name}.短期暗示`); }
         if (!isObj(sd[name].永久暗示)) { sd[name].永久暗示 = {}; changes.push(`${name}.永久暗示`); }
       }
@@ -1380,6 +1385,15 @@ _%>
     if (!isObj(sd.其他角色)) {
       sd.其他角色 = {};
       changes.push('其他角色');
+    } else {
+      Object.keys(sd.其他角色).forEach(oName => {
+        if (!oName.startsWith('$') && isObj(sd.其他角色[oName])) {
+          if (sd.其他角色[oName].警戒度 === undefined || sd.其他角色[oName].警戒度 === null || Number.isNaN(Number(sd.其他角色[oName].警戒度))) {
+            sd.其他角色[oName].警戒度 = 0;
+            changes.push(`其他角色.${oName}.警戒度`);
+          }
+        }
+      });
     }
 
     let compensation = null;
@@ -1458,17 +1472,20 @@ _%>
 
   function parseGameTime() {
     const raw = String(state.statData?.世界?.当前时间 || '2026年11月14日 星期六 18:29');
-    const year = Number((raw.match(/(\d{4})年/) || [])[1]) || 2026;
-    const month = Number((raw.match(/(\d{1,2})月/) || [])[1]) || 11;
-    const day = Number((raw.match(/(\d{1,2})日/) || [])[1]) || 14;
-    const wMatch = raw.match(/星期([一二三四五六日天])/);
-    const weekday = wMatch ? '星期' + wMatch[1] : '星期六';
+    const parsedYear = Number((raw.match(/(\d{4})年/) || [])[1]) || 2026;
+    // 旧档或旧世界书若仍残留 2016/2013 等年份，统一按现实 2026 年公历显示与推算
+    const year = parsedYear < 2026 ? 2026 : parsedYear;
+    const month = Math.min(12, Math.max(1, Number((raw.match(/(\d{1,2})月/) || [])[1]) || 11));
+    const maxDay = new Date(year, month, 0).getDate();
+    const day = Math.min(maxDay, Math.max(1, Number((raw.match(/(\d{1,2})日/) || [])[1]) || 14));
+    // 统一按现实公历计算星期几，防止 AI 算错星期导致顶栏、课表和日历互相打架
+    const realDate = new Date(year, month - 1, day);
+    const weekDayNum = realDate.getDay();
+    const weekday = WEEKDAY_NAMES[weekDayNum] || '星期六';
     const tMatch = raw.match(/(\d{1,2}):(\d{2})/);
     const hour = tMatch ? Number(tMatch[1]) : 18;
     const minute = tMatch ? Number(tMatch[2]) : 29;
     const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-    const weekMap = { 星期日: 0, 星期天: 0, 星期一: 1, 星期二: 2, 星期三: 3, 星期四: 4, 星期五: 5, 星期六: 6 };
-    const weekDayNum = weekMap[weekday] ?? 6;
     return { raw, year, month, day, weekday, weekDayNum, timeStr, hour, minute };
   }
 
@@ -2652,7 +2669,7 @@ _%>
           if (!rec) return `【${name}】${session.bio || '普通联系人'}`;
           const shortH = normalizeShortHints(rec.短期暗示).map(h => `${h.key}:${h.content}(至${h.end || '未知'})`).join('；');
           const permH = normalizePermHints(rec.永久暗示).map(h => `${h.key}:${h.content}`).join('；');
-          return `【${name}】好感度:${rec.好感度 ?? 0} 催眠度:${rec.催眠度 ?? 0} 催眠深度:${rec.催眠深度 ?? 0} 当前状态:${rec.当前状态 || '正常'} 短期暗示:${shortH || '无'} 永久暗示:${permH || '无'}`;
+          return `【${name}】好感度:${rec.好感度 ?? 0} 催眠度:${rec.催眠度 ?? 0} 催眠深度:${rec.催眠深度 ?? 0} 个人警戒度:${rec.警戒度 ?? 0} 当前状态:${rec.当前状态 || '正常'} 短期暗示:${shortH || '无'} 永久暗示:${permH || '无'}`;
         })
         .join('\n');
 
@@ -3486,6 +3503,7 @@ ${styleHint}
       好感度: 60,
       催眠度: 0,
       催眠深度: 0,
+      警戒度: 0,
       当前状态: '呆呆跪坐在洒满金色晨光的坡道人行道上，鼻梁贴着歪掉的创可贴，眼眶泛红',
       脸部描写: '眼下有很深的黑眼圈，半睁的蓝紫色死鱼眼此刻倒映着久违的色彩与泪光',
       当前穿着: '略显宽大的樱川高校冬装制服',
@@ -4204,6 +4222,7 @@ ${KOMARO_OPENING_STORY}
     .prog-favor { height: 100%; background: linear-gradient(90deg, #d99b1e, #ffdf85); border-radius: 99px; }
     .prog-hypno { height: 100%; background: linear-gradient(90deg, #8b3dff, #e0aaff); border-radius: 99px; }
     .prog-depth { height: 100%; background: linear-gradient(90deg, #ec4899, #f472b6); border-radius: 99px; }
+    .prog-vigilance { height: 100%; background: linear-gradient(90deg, #f59e0b, #ef4444); border-radius: 99px; }
     .sub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0; }
     .sub-tab {
       background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; color: rgba(255, 255, 255, 0.68);
@@ -4885,6 +4904,31 @@ ${KOMARO_OPENING_STORY}
     }
     .pf-w-lbl { font-size: 9px; font-weight: 800; color: var(--pf-ink-muted); }
     .pf-w-val { font-size: 14px; font-weight: 900; color: var(--pf-ink); font-variant-numeric: tabular-nums; margin-top: 1px; }
+    .pf-ex-mini-btn {
+      margin-left: auto; padding: 3px 7px; border-radius: 8px;
+      border: 1.6px solid var(--pf-ink); background: #ffd978; color: #2c221e;
+      font-size: 9.5px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+      box-shadow: 1.5px 1.5px 0 var(--pf-ink);
+    }
+    .pf-ex-mini-btn:active { transform: translate(1px, 1px); box-shadow: none; }
+    .pf-ex-panel {
+      background: var(--pf-card); border: 2px solid var(--pf-ink); border-radius: 12px;
+      box-shadow: var(--pf-shadow-sm); padding: 9px 10px; margin-bottom: 10px;
+    }
+    .pf-ex-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 7px; }
+    .pf-ex-item {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      padding: 7px 8px; border-radius: 10px; border: 1.6px solid var(--pf-ink);
+      background: rgba(255, 217, 120, 0.16); color: var(--pf-ink); cursor: pointer; text-align: left;
+    }
+    .pf-ex-item.hot { background: linear-gradient(135deg, rgba(255,217,120,0.38), rgba(244,114,182,0.18)); }
+    .pf-ex-item:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pf-ex-custom-row { display: flex; gap: 6px; margin-top: 7px; }
+    .pf-ex-inp {
+      flex: 1; min-width: 0; padding: 5px 8px; border-radius: 8px;
+      border: 1.6px solid var(--pf-ink); background: var(--pf-bg, #fff); color: var(--pf-ink);
+      font-size: 11.5px; font-weight: 700;
+    }
     .pf-cap-strip {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -5995,8 +6039,15 @@ ${KOMARO_OPENING_STORY}
       display: inline-flex; align-items: center; gap: 4px;
       padding: 3px 9px; border-radius: 999px;
       background: rgba(11, 16, 36, 0.88);
-      border: 1px solid rgba(230, 201, 137, 0.58);
+      border: 1px solid rgba(230, 201, 137, 0.68);
       font-size: 11.5px; font-weight: 800; color: #fff6de;
+      cursor: pointer; transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .wish-token-pill:hover { border-color: #ffd666; }
+    .wish-token-plus {
+      margin-left: 2px; padding: 0 5px; border-radius: 999px;
+      background: linear-gradient(135deg, #ffd666, #f59e0b); color: #1e1608;
+      font-size: 9.5px; font-weight: 900; line-height: 1.45;
     }
     .wish-token-star { color: #7ee8ff; text-shadow: 0 0 6px rgba(126,232,255,0.7); }
 
@@ -6945,61 +6996,69 @@ ${KOMARO_OPENING_STORY}
 
   const PF_LEVEL_META = {
     1: {
-      cn: '一级', title: '心理初窥 · 基础写实引导',
-      maxHyp: 30, maxDepth: 35, mult: '×0.8', shortCap: '1条', permCap: '0条',
-      nextExp: 100, needCourse: '',
+      cn: '一级', title: '视觉诱导 · 新手破冰',
+      maxHyp: 35, maxDepth: 50, mult: '×1.0', shortCap: '2条', permCap: '0条',
+      nextExp: 80, needCourse: '',
       rules: [
-        '需借助安静独处环境、怀表/硬币等媒介与平稳语调引导配合的目标。',
-        '仅可生效即时情绪安抚、缓解疲惫、转移注意力等浅层短期暗示，不可写入永久暗示。',
-        '经验满 100 可自然升至 Lv.2，亦可购买「小手机基础课」直接加速。',
+        '需在一对一安静环境下，借助硬币/怀表等视觉媒介与呼吸引导带入完整浅层出神(≤50)。',
+        '可下达放松卸防、醒后愉悦余韵等短期暗示与轻度暧昧接触；不可写入永久暗示。',
+        '经验满 80 可自然升至 Lv.2，亦可花 ¥10,000 购买「小手机基础课」直接加速突破。',
       ],
     },
     2: {
-      cn: '二级', title: '熟练暗示 · 高阶写实技巧',
-      maxHyp: 55, maxDepth: 65, mult: '×1.0', shortCap: '2条', permCap: '1条',
-      nextExp: 250, needCourse: '小手机进阶课',
+      cn: '二级', title: '暗示锚定 · 微醺顺从',
+      maxHyp: 60, maxDepth: 85, mult: '×1.15', shortCap: '3条', permCap: '1条',
+      nextExp: 200, needCourse: '小手机进阶课',
       rules: [
-        '脱离显眼道具，仅凭呼吸同步、语速与眼神引导让目标进入半恍惚顺从状态。',
-        '可埋下 1 条温和的永久触发词（特定词句或动作触发放松与顺从）。',
-        '经验满 250 进入瓶颈，需购买「小手机进阶课（¥100,000）」突破至 Lv.3。',
+        '脱离显眼道具，仅凭专注对视与呼吸同步带入微醺迷蒙的中度深段(≤85)。',
+        '可埋下 1 条永久触发词扳机，解锁感官放大及撩裙、轻揉、亲吻等轻中度越界容忍。',
+        '经验满 200 进入瓶颈，需购买「小手机进阶课（¥50,000）」突破至 Lv.3。',
       ],
     },
     3: {
-      cn: '三级', title: '潜意识干涉 · 临界过渡',
-      maxHyp: 75, maxDepth: 100, mult: '×1.25', shortCap: '3条', permCap: '2条',
-      nextExp: 500, needCourse: '小手机大师课',
+      cn: '三级', title: '表里干涉 · 黄金发力期',
+      maxHyp: 80, maxDepth: 120, mult: '×1.3', shortCap: '4条', permCap: '2条',
+      nextExp: 1200, needCourse: '小手机大师课',
       rules: [
-        '在走廊、图书馆等半公开场合，数秒对视、轻拍肩膀或响指即可瞬间诱导。',
-        '可生效短暂感官错位、数分钟记忆断片与轻度认知合理化。',
-        '经验满 500 进入瓶颈，需购买「小手机大师课（¥300,000）」突破至 Lv.4。',
+        '正式突破 100 深度大关！单人当面解锁深度催眠三态（自然驻留/沉溺融化/表面清醒）与唤醒断片。',
+        '同步解锁「暗网悬赏」高危高薪接单权限；注意未清理事后残痕直接唤醒仍会推高角色个人警戒度。',
+        '经验满 1,200 进入瓶颈，需筹资购买「小手机大师课（¥800,000）」突破至 Lv.4。',
       ],
     },
     4: {
-      cn: '四级', title: '认知改写 · 正式超现实',
-      maxHyp: 90, maxDepth: 130, mult: '×1.5', shortCap: '4条', permCap: '3条',
-      nextExp: 900, needCourse: '小手机禁忌课',
+      cn: '四级', title: '常识改写 · 正式超现实',
+      maxHyp: 95, maxDepth: 140, mult: '×1.6', shortCap: '6条', permCap: '4条',
+      nextExp: 3500, needCourse: '小手机禁忌课',
       rules: [
-        '可改写局部常识认知、替换或抹除特定记忆片段，支持手机语音/关键词远程唤醒。',
-        '可同时维持对 2 名目标的暗示，面对高防备目标具备心理防线穿透力。',
-        '经验满 900 进入瓶颈，需购买「小手机禁忌课（¥1,000,000）」突破至 Lv.5。',
+        '正式超现实！可改写局部常识与关系规矩、剪辑替换记忆并自动合理化事后残痕以压制个人警戒度。',
+        '支持微信语音/关键词跨空间远程唤醒，并可同时维持 2~3 名目标的多人支配。',
+        '经验满 3,500 进入终极瓶颈，需购买「小手机禁忌课（¥3,500,000）」登顶 Lv.5。',
       ],
     },
     5: {
-      cn: '五级', title: '绝对支配 · 超现实巅峰',
-      maxHyp: 100, maxDepth: 150, mult: '×1.8', shortCap: '不限', permCap: '5条',
+      cn: '五级', title: '绝对领域 · 超现实巅峰',
+      maxHyp: 100, maxDepth: 150, mult: '×2.0', shortCap: '不限', permCap: '8条',
       nextExp: null, needCourse: '',
       rules: [
-        '全面解除数值封顶！仅凭一句话或视线扫过即可瞬发暗示，支持群体氛围认知干涉。',
-        '可无缝覆盖长段记忆并重塑深层情感依恋，释放任意阶层技能书均无越级衰减。',
+        '言出法随、视线瞬发！辐射同一空间群体常识场，彻底豁免公众怀疑度与个人警戒度限制。',
+        '可无缝覆写长段记忆与深层灵魂依恋，释放任意 1~5 阶技能书均享永久完整效果。',
       ],
     },
   };
 
   const PF_COURSES = [
-    { id: 'c_basic', name: '小手机基础课', fromLv: 1, toLv: 2, minExp: 0, price: 15000, desc: 'Lv.1 可选加速课程：掌握呼吸同步与眼神引导，直接晋升至 Lv.2。' },
-    { id: 'c_adv', name: '小手机进阶课', fromLv: 2, toLv: 3, minExp: 250, price: 100000, desc: '突破 Lv.2 瓶颈：解锁半公开瞬发诱导、短暂感官错位与轻度合理化。' },
-    { id: 'c_master', name: '小手机大师课', fromLv: 3, toLv: 4, minExp: 500, price: 300000, desc: '突破 Lv.3 瓶颈：踏入正式超现实领域，掌握常识改写与远程唤醒。' },
-    { id: 'c_taboo', name: '小手机禁忌课', fromLv: 4, toLv: 5, minExp: 900, price: 1000000, desc: '突破 Lv.4 瓶颈：登顶 Lv.5 绝对支配，解除全部数值封顶与越级衰减。' },
+    { id: 'c_basic', name: '小手机基础课', fromLv: 1, toLv: 2, minExp: 0, price: 10000, desc: 'Lv.1 可选加速课程：掌握呼吸同步与眼神锚定，直接晋升至 Lv.2。' },
+    { id: 'c_adv', name: '小手机进阶课', fromLv: 2, toLv: 3, minExp: 200, price: 50000, desc: '突破 Lv.2 瓶颈：正式解锁单人深度催眠三态、表面清醒双态与暗网高薪悬赏！' },
+    { id: 'c_master', name: '小手机大师课', fromLv: 3, toLv: 4, minExp: 1200, price: 800000, desc: '突破 Lv.3 瓶颈：踏入正式超现实！解锁局部常识改写、记忆剪辑、微信隔空触发与多人同控。' },
+    { id: 'c_taboo', name: '小手机禁忌课', fromLv: 4, toLv: 5, minExp: 3500, price: 3500000, desc: '突破 Lv.4 瓶颈：登顶 Lv.5 绝对领域！群体常识场覆写、双轨警戒豁免与全阶技能永久零衰减。' },
+  ];
+
+  const TOKEN_EXCHANGE_RATE = 100; // ¥100 = ✦1 系统代币
+  const TOKEN_EXCHANGE_PACKS = [
+    { id: 'ex_50', tokens: 50, yen: 5000, label: '零钱试水', tag: '✦50 代币' },
+    { id: 'ex_160', tokens: 160, yen: 16000, label: '单抽直充', tag: '正好 1 抽' },
+    { id: 'ex_800', tokens: 800, yen: 80000, label: '五连补给', tag: '5 连祈愿' },
+    { id: 'ex_1600', tokens: 1600, yen: 150000, label: '十连特惠包', tag: '立省 ¥10,000', hot: true },
   ];
 
   const PF_TIER_STYLE = {
@@ -7200,9 +7259,43 @@ ${KOMARO_OPENING_STORY}
     await mutateMvuPlayer(p => {
       p.金钱 = Math.max(0, (Number(p.金钱) || 0) - c.price);
       p.催眠术等级 = c.toLv;
-      if (c.id === 'c_basic' && (Number(p.催眠术经验) || 0) < 100) p.催眠术经验 = 100;
+      if (c.id === 'c_basic' && (Number(p.催眠术经验) || 0) < 80) p.催眠术经验 = 80;
     });
     showProfileToast(`已报名「${c.name}」，成功突破至 Lv.${c.toLv}！`);
+  }
+
+  async function exchangeYenForTokens(packOrCustomTokens, sourceApp = 'profile') {
+    const prof = getProfileDataFromMvu();
+    let tokensToAdd = 0;
+    let yenCost = 0;
+    const preset = TOKEN_EXCHANGE_PACKS.find(x => x.id === packOrCustomTokens);
+    if (preset) {
+      tokensToAdd = preset.tokens;
+      yenCost = preset.yen;
+    } else {
+      const n = Math.floor(Number(packOrCustomTokens) || 0);
+      if (n <= 0) {
+        const msg = '请输入大于 0 的兑换代币数量';
+        return sourceApp === 'wish' ? showWishToast(msg) : showProfileToast(msg);
+      }
+      tokensToAdd = Math.min(999999, n);
+      yenCost = tokensToAdd * TOKEN_EXCHANGE_RATE;
+    }
+
+    if (prof.yen < yenCost) {
+      const diff = yenCost - prof.yen;
+      const msg = `日元余额不足！需 ¥${pfFmt(yenCost)}（还差 ¥${pfFmt(diff)}）`;
+      return sourceApp === 'wish' ? showWishToast(msg) : showProfileToast(msg);
+    }
+
+    await mutateMvuPlayer(p => {
+      p.金钱 = Math.max(0, (Number(p.金钱) || 0) - yenCost);
+      p.系统代币 = Math.max(0, (Number(p.系统代币) || 0) + tokensToAdd);
+    });
+    state.tokenCustomDraft = '';
+    const okMsg = `兑换成功！消耗 ¥${pfFmt(yenCost)} ➔ 获得 +✦${pfFmt(tokensToAdd)} 系统代币`;
+    if (sourceApp === 'wish') showWishToast(okMsg);
+    else showProfileToast(okMsg);
   }
 
   function castProfileSkill(skillIdx, parsed) {
@@ -7274,7 +7367,7 @@ ${KOMARO_OPENING_STORY}
       let upgraded = false;
       await mutateMvuPlayer(p => {
         p.催眠术经验 = (Number(p.催眠术经验) || 0) + item.exp;
-        if ((Number(p.催眠术等级) || 1) === 1 && p.催眠术经验 >= 100) {
+        if ((Number(p.催眠术等级) || 1) === 1 && p.催眠术经验 >= 80) {
           p.催眠术等级 = 2;
           upgraded = true;
         }
@@ -7595,12 +7688,37 @@ ${KOMARO_OPENING_STORY}
             </div>
             <div class="pf-wallet-box">
               ${PF_SVGS.token}
-              <div>
+              <div style="min-width:0;">
                 <div class="pf-w-lbl">系统代币（抽卡）</div>
                 <div class="pf-w-val">${pfFmt(prof.tokens)}</div>
               </div>
+              <button type="button" class="pf-ex-mini-btn" data-pf-toggle-ex="1" title="使用日元兑换系统代币">${state.pfExchangeOpen ? '收起' : '兑换'}</button>
             </div>
           </div>
+
+          ${state.pfExchangeOpen ? `
+            <div class="pf-ex-panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:800;">
+                <span>💴 日元兑换系统代币</span>
+                <span style="color:var(--pf-ink-muted);">基础汇率 ¥100 = ✦1</span>
+              </div>
+              <div class="pf-ex-grid">
+                ${TOKEN_EXCHANGE_PACKS.map(pk => `
+                  <button type="button" class="pf-ex-item ${pk.hot ? 'hot' : ''}" data-token-ex-pack="${pk.id}" data-token-ex-src="profile" ${prof.yen < pk.yen ? 'disabled' : ''}>
+                    <div style="display:flex;justify-content:space-between;width:100%;font-size:11px;font-weight:900;">
+                      <span>+✦${pfFmt(pk.tokens)}</span>
+                      <span style="color:#b45309;">¥${pfFmt(pk.yen)}</span>
+                    </div>
+                    <div style="font-size:9px;color:var(--pf-ink-muted);font-weight:700;">${esc(pk.label)} · ${esc(pk.tag)}</div>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="pf-ex-custom-row">
+                <input id="st-pf-token-inp" class="pf-ex-inp" type="number" min="1" step="10" placeholder="自定义代币数 (×¥100)..." value="${esc(state.tokenCustomDraft || '')}" />
+                <button type="button" class="pf-ex-mini-btn" style="padding:5px 10px;font-size:10.5px;" data-token-ex-custom="profile">确认兑换</button>
+              </div>
+            </div>
+          ` : ''}
 
           <div class="pf-cap-strip">
             <div class="pf-cap-cell"><div class="pf-cap-v">${meta.maxHyp}%</div><div class="pf-cap-k">催眠上限</div></div>
@@ -8446,6 +8564,11 @@ ${KOMARO_OPENING_STORY}
   }
 
   async function acceptDarknetBounty(bountyId) {
+    const pf = getProfileDataFromMvu();
+    if ((Number(pf.level) || 1) < 3) {
+      showDarknetToast('权限不足：催眠术需达到 Lv.3（表里干涉）方可接取暗网高危悬赏！');
+      return;
+    }
     const dn = ensureDarknetData();
     const b = dn.bounties.find(x => x.id === bountyId);
     if (!b) return;
@@ -8625,6 +8748,9 @@ ${KOMARO_OPENING_STORY}
                          <button class="dn-btn ${ready ? 'emerald' : 'ghost'}" data-dn-settle-bounty="${b.id}">${ready ? '结算赏金' : '待正文完成'}</button>
                          <button class="dn-btn ghost" data-dn-drop-bounty="${b.id}">放弃</button>`;
                       }
+                      if ((Number(pf.level) || 1) < 3) {
+                        return `<button class="dn-btn ghost" data-dn-accept-bounty="${b.id}" style="opacity:0.72;">🔒 需 Lv.3 接取</button>`;
+                      }
                       if (dn.todayBountyDone >= DN_BOUNTY_DAILY_LIMIT) {
                         return `<button class="dn-btn ghost" disabled>今日已达上限(${DN_BOUNTY_DAILY_LIMIT})</button>`;
                       }
@@ -8637,6 +8763,12 @@ ${KOMARO_OPENING_STORY}
         : `<div class="dn-card" style="text-align:center;color:#8b949e;padding:24px 12px;">${state.dnBountyView === 'active' ? '当前没有追踪中的暗网委托' : '暂无匹配该分类的悬赏，可点击右上角刷新'}</div>`;
 
       mainHtml = `
+        ${(Number(pf.level) || 1) < 3 ? `
+          <div class="dn-card" style="border-color:rgba(245,158,11,0.45);background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(17,24,39,0.85));padding:10px 12px;margin-bottom:8px;">
+            <div style="font-size:11.5px;font-weight:800;color:#fbbf24;">🔒 暗网高危悬赏权限锁定（当前 Lv.${pf.level} / 需 Lv.3）</div>
+            <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;line-height:1.45;">悬赏池委托涉及高防备目标当面干涉，需先在「个人档案」突破至 <strong>Lv.3 表里干涉</strong> 方可接单（前期可先逛匿迹论坛或去日结打工）。</div>
+          </div>
+        ` : ''}
         <div class="dn-susp-card">
           <div class="dn-susp-top">
             <span>⚠️ 樱川公众怀疑度</span>
@@ -8895,7 +9027,8 @@ ${KOMARO_OPENING_STORY}
     const pf = getProfileDataFromMvu();
     if (pf.tokens < cost) {
       state.wishPulling = false;
-      showWishToast(`系统代币不足（需要 ${cost.toLocaleString()}，当前 ${pf.tokens.toLocaleString()}）`);
+      state.wishSheet = 'exchange';
+      showWishToast(`系统代币不足（需 ✦${cost.toLocaleString()}），可用日元直接兑换！`);
       return;
     }
 
@@ -9358,6 +9491,32 @@ ${KOMARO_OPENING_STORY}
         inner = d.history.length
           ? d.history.map(h => `<div class="wish-row"><div style="min-width:0;flex:1;"><div style="font-weight:700;color:${h.rarity === 5 ? '#b45309' : h.rarity === 4 ? '#6d28d9' : '#2c2824'};">${esc(h.name)}</div><div style="font-size:9.8px;color:#6c6256;">${esc(h.time)}${h.salvaged ? ` · ♻分解+✦${h.salvaged}` : h.cashYen ? ` · 💴+¥${Number(h.cashYen).toLocaleString()}` : ''}</div></div><span class="wish-rpill r${h.rarity}">${'★'.repeat(h.rarity)}</span></div>`).join('')
           : '<div style="text-align:center;padding:24px 8px;color:#7a6852;">还没有祈愿记录，先抽一发试试手气吧！</div>';
+      } else if (state.wishSheet === 'exchange') {
+        title = '💴 日元兑换系统代币';
+        inner = `
+          <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(246,185,59,0.16);border:1px solid rgba(180,130,40,0.32);padding:8px 11px;border-radius:10px;margin-bottom:9px;font-size:11.5px;">
+            <div>持有日元：<strong style="color:#9a5b07;">¥${pf.yen.toLocaleString()}</strong></div>
+            <div>当前代币：<strong style="color:#0369a1;">✦${pf.tokens.toLocaleString()}</strong></div>
+          </div>
+          <div style="font-size:10.5px;color:#6c6256;margin-bottom:7px;">基础汇率：<strong>¥100 = ✦1 系统代币</strong>（单抽 ✦160 = ¥16,000，十连包享特惠折扣）</div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:10px;">
+            ${TOKEN_EXCHANGE_PACKS.map(pk => `
+              <button type="button" data-token-ex-pack="${pk.id}" data-token-ex-src="wish" ${pf.yen < pk.yen ? 'disabled' : ''} style="display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 10px;border-radius:11px;border:1.5px solid ${pk.hot ? '#d97706' : 'rgba(128,108,82,0.32)'};background:${pk.hot ? 'linear-gradient(135deg,#fef3c7,#fde68a)' : 'rgba(255,255,255,0.86)'};cursor:${pf.yen < pk.yen ? 'not-allowed' : 'pointer'};opacity:${pf.yen < pk.yen ? '0.48' : '1'};text-align:left;">
+                <div style="display:flex;justify-content:space-between;width:100%;font-size:12.5px;font-weight:900;color:#2c2824;">
+                  <span>+✦${pk.tokens.toLocaleString()}</span>
+                  <span style="color:#b45309;">¥${pk.yen.toLocaleString()}</span>
+                </div>
+                <div style="font-size:10px;color:#7a6852;font-weight:700;">${esc(pk.label)} · ${esc(pk.tag)}</div>
+              </button>
+            `).join('')}
+          </div>
+          <div style="background:rgba(255,255,255,0.78);padding:9px 10px;border-radius:10px;border:1px solid rgba(128,108,82,0.22);">
+            <div style="font-size:10.5px;font-weight:800;margin-bottom:6px;color:#4a3f35;">自定义兑换数量（按 ¥100 / ✦1 结算）</div>
+            <div style="display:flex;gap:6px;">
+              <input id="st-wish-token-inp" type="number" min="1" step="10" placeholder="输入想兑换的代币数..." value="${esc(state.tokenCustomDraft || '')}" style="flex:1;min-width:0;padding:6px 9px;border-radius:8px;border:1px solid rgba(128,108,82,0.38);font-size:12px;color:#2c2824;background:#fff;" />
+              <button type="button" class="wish-act-btn" data-token-ex-custom="wish" style="padding:6px 12px;border-radius:8px;border:none;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">立即兑换</button>
+            </div>
+          </div>`;
       } else if (state.wishSheet === 'bag') {
         title = `主角.背包（共 ${(pf.bagItems || []).length} 种）`;
         const sortedBag = (pf.bagItems || []).slice().sort((a, b) => (b.rarity || 0) - (a.rarity || 0));
@@ -9388,10 +9547,11 @@ ${KOMARO_OPENING_STORY}
           </div>
           <div style="display:flex;align-items:center;gap:5px;">
             <button class="wish-circle-btn" data-wish-toggle-sound="1" title="切换抽卡音效">${d.soundOn ? '🔊' : '🔇'}</button>
-            <div class="wish-token-pill" title="主角.系统代币">
+            <button type="button" class="wish-token-pill" data-wish-sheet="exchange" title="点击使用日元兑换系统代币">
               <span class="wish-token-star">✦</span>
               <span>${pf.tokens.toLocaleString()}</span>
-            </div>
+              <span class="wish-token-plus">＋兑</span>
+            </button>
           </div>
         </div>
 
@@ -10167,6 +10327,7 @@ ${KOMARO_OPENING_STORY}
             const favor = Math.max(0, Math.min(100, Number(rec.好感度) || 0));
             const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
             const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
+            const vig = Math.max(0, Math.min(100, Number(rec.警戒度) || 0));
             const stage = getDepthStage(depth);
             const hintTotal = normalizeShortHints(rec.短期暗示).length + normalizePermHints(rec.永久暗示).length;
             const customAva = state.avatars?.[m.name];
@@ -10196,6 +10357,7 @@ ${KOMARO_OPENING_STORY}
                     <span>好感 ${favor}</span>
                     <span>催眠 ${hypno}%</span>
                     <span>深度 ${depth}/150</span>
+                    <span style="${vig >= 60 ? 'color:#f87171;font-weight:800;' : vig >= 20 ? 'color:#fbbf24;' : 'color:rgba(255,255,255,0.68);'}">警戒 ${vig}%</span>
                   </div>
                 </div>
               </div>`;
@@ -10224,6 +10386,21 @@ ${KOMARO_OPENING_STORY}
     const favor = Math.max(0, Math.min(100, Number(rec.好感度) || 0));
     const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
     const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
+    const vig = Math.max(0, Math.min(100, Number(rec.警戒度) || 0));
+    const pLv = Number(getProfileDataFromMvu().level) || 1;
+    const vigTag = pLv >= 5
+      ? 'Lv.5常识场豁免'
+      : (hypno >= 70 && vig >= 20)
+        ? '已驯服压制·不敢声张'
+        : vig >= 80
+          ? '🚨濒临告发'
+          : vig >= 60
+            ? '⚠️高度怀疑'
+            : vig >= 40
+              ? '🔍明显提防'
+              : vig >= 20
+                ? '🍃隐约违和'
+                : '毫无戒心';
     const stage = getDepthStage(depth);
     const shortHints = normalizeShortHints(rec.短期暗示);
     const permHints = normalizePermHints(rec.永久暗示);
@@ -10347,6 +10524,11 @@ ${KOMARO_OPENING_STORY}
         <div class="prog-track"><div class="prog-hypno" style="width:${hypno}%;"></div></div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;"><span>催眠深度</span><span>${depth}/150</span></div>
         <div class="prog-track"><div class="prog-depth" style="width:${Math.round((depth / 150) * 100)}%;"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px;">
+          <span>个人警戒度 <span style="font-size:10.5px;color:${vig >= 60 && hypno < 70 && pLv < 5 ? '#f87171' : '#fcd34d'};">(${vigTag})</span></span>
+          <span>${vig}/100</span>
+        </div>
+        <div class="prog-track"><div class="prog-vigilance" style="width:${vig}%;"></div></div>
       </div>
       <div class="sub-tabs">
         <button class="sub-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">神态</button>
@@ -12936,6 +13118,8 @@ ${KOMARO_OPENING_STORY}
     bindVal('cfg-acu-entry', v => { state.config.acuIndexEntryName = v; });
     bindVal('cfg-acu-count', v => { state.config.acuIndexCount = Math.max(0, Math.min(10, Number(v) || 0)); });
     bindVal('cfg-custom-sys', v => { state.config.customSystemPrompt = v; });
+    bindVal('st-pf-token-inp', v => { state.tokenCustomDraft = v; });
+    bindVal('st-wish-token-inp', v => { state.tokenCustomDraft = v; });
 
     [['cfg-acu-subapi', 'acuUseSubApiIndex'], ['cfg-autosave', 'autoSaveLorebook'], ['cfg-toolcall', 'useToolCalling'], ['cfg-use-preset', 'useTavernPreset']].forEach(([id, key]) => {
       const el = $id(id);
@@ -13095,7 +13279,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -13537,6 +13721,24 @@ ${KOMARO_OPENING_STORY}
       if (target.dataset.pfTab) {
         state.profileTab = target.dataset.pfTab;
         render();
+        return;
+      }
+      if (target.dataset.pfToggleEx) {
+        state.pfExchangeOpen = !state.pfExchangeOpen;
+        render();
+        return;
+      }
+      if (target.dataset.tokenExPack) {
+        const src = target.dataset.tokenExSrc || 'profile';
+        await exchangeYenForTokens(target.dataset.tokenExPack, src);
+        return;
+      }
+      if (target.dataset.tokenExCustom) {
+        const src = target.dataset.tokenExCustom;
+        const inp = $id(src === 'wish' ? 'st-wish-token-inp' : 'st-pf-token-inp');
+        const val = inp ? inp.value : state.tokenCustomDraft;
+        state.tokenCustomDraft = val;
+        await exchangeYenForTokens(val, src);
         return;
       }
       if (target.dataset.pfBagFilter) {
@@ -14020,6 +14222,7 @@ ${KOMARO_OPENING_STORY}
 
   function syncFromMvu(allowProactive = false) {
     state.statData = getStatData();
+    lastMvuSnapshot = getMvuSnapshotSafe(state.statData);
     syncActiveTasksFromMvu();
     const p = parseGameTime();
     state.calYear = p.year;
@@ -14090,9 +14293,14 @@ ${KOMARO_OPENING_STORY}
       }
       if (typeof tavern_events !== 'undefined') {
         bind(tavern_events.MESSAGE_RECEIVED, () => syncFromMvu(true));
+        bind(tavern_events.MESSAGE_SWIPED, () => syncFromMvu(false));
+        bind(tavern_events.MESSAGE_DELETED, () => syncFromMvu(false));
+        bind(tavern_events.MESSAGE_EDITED, () => syncFromMvu(false));
+        bind(tavern_events.GENERATION_ENDED, () => syncFromMvu(false));
         bind(tavern_events.CHAT_CHANGED, async () => {
           releaseInputLock();
           state.proactiveInitialized = false;
+          lastMvuSnapshot = '';
           await syncSaveScopedState(false);
           syncFromMvu(false);
         });
@@ -14101,6 +14309,7 @@ ${KOMARO_OPENING_STORY}
 
     try { await syncSaveScopedState(false); } catch {}
     syncFromMvu();
+    startMvuWatch();
   }
 
   function mountUiInsideIframe() {
@@ -14126,6 +14335,32 @@ ${KOMARO_OPENING_STORY}
   let cleanedUp = false;
   let frameObserver = null;
   let frameWatchTimer = null;
+  let mvuWatchTimer = null;
+  let lastMvuSnapshot = '';
+
+  function getMvuSnapshotSafe(sd) {
+    try {
+      const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : '';
+      return `${msgId}||${JSON.stringify(sd || null)}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function startMvuWatch() {
+    if (mvuWatchTimer) return;
+    mvuWatchTimer = parentWin.setInterval(() => {
+      if (cleanedUp || !state.isOpen || isTypingInPhone()) return;
+      try {
+        const fresh = getStatData();
+        const snap = getMvuSnapshotSafe(fresh);
+        if (snap && snap !== lastMvuSnapshot) {
+          lastMvuSnapshot = snap;
+          syncFromMvu(false);
+        }
+      } catch {}
+    }, 1000);
+  }
 
   function cleanup() {
     if (cleanedUp) return;
@@ -14156,6 +14391,7 @@ ${KOMARO_OPENING_STORY}
     try { if (wishAudioCtx) { wishAudioCtx.close(); wishAudioCtx = null; } } catch {}
     try { if (frameObserver) { frameObserver.disconnect(); frameObserver = null; } } catch {}
     try { if (frameWatchTimer) { parentWin.clearInterval(frameWatchTimer); frameWatchTimer = null; } } catch {}
+    try { if (mvuWatchTimer) { parentWin.clearInterval(mvuWatchTimer); mvuWatchTimer = null; } } catch {}
     try { parentDoc.removeEventListener('pointerdown', onParentPointerDown, true); } catch {}
     try { parentDoc.removeEventListener('mousedown', onParentPointerDown, true); } catch {}
     try { parentDoc.removeEventListener('focusin', onParentFocusSteal, true); } catch {}
