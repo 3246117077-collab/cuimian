@@ -1458,7 +1458,9 @@ _%>
 
   function parseGameTime() {
     const raw = String(state.statData?.世界?.当前时间 || '2026年11月14日 星期六 18:29');
-    const year = Number((raw.match(/(\d{4})年/) || [])[1]) || 2026;
+    const parsedYear = Number((raw.match(/(\d{4})年/) || [])[1]) || 2026;
+    // 旧档或旧世界书若仍残留 2016/2013 等年份，统一按现实 2026 年公历显示与推算
+    const year = parsedYear < 2026 ? 2026 : parsedYear;
     const month = Math.min(12, Math.max(1, Number((raw.match(/(\d{1,2})月/) || [])[1]) || 11));
     const maxDay = new Date(year, month, 0).getDate();
     const day = Math.min(maxDay, Math.max(1, Number((raw.match(/(\d{1,2})日/) || [])[1]) || 14));
