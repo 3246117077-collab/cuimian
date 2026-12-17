@@ -79,6 +79,12 @@
 
   const parentWin = window.parent || window;
   const parentDoc = parentWin.document || document;
+  const topWin = (() => {
+    try {
+      if (window.top && window.top.document) return window.top;
+    } catch {}
+    return parentWin;
+  })();
   const uiAlert = msg => (typeof parentWin.alert === 'function' ? parentWin.alert(msg) : window.alert(msg));
   const uiConfirm = msg => (typeof parentWin.confirm === 'function' ? parentWin.confirm(msg) : window.confirm(msg));
 
@@ -303,77 +309,65 @@
   }
 
   const KOMARO_LORE_ENTRY_NAME = '陆奥小麻吕_基础信息';
-  const KOMARO_LORE_KEYS = ['小麻吕', '陆奥小麻吕', '陆奥驹絽', '驹絽', '红豆面包', '数学特招生'];
+  const KOMARO_LORE_KEYS = ['小麻吕', '陆奥小麻吕', '陆奥驹絽', '驹絽', '红豆面包', '数学特招生', '鸮鹦鹉'];
   const KOMARO_LORE_CONTENT = `<陆奥小麻吕_基础信息>
-角色档案:
+角色档案（原作基调：《学生会也有洞！ / 生徒会にも穴はある！》脱力系日常微涩轻喜剧）:
   基本信息:
     姓名: 陆奥小麻吕（陸奥こまろ）
     年龄: 15～16岁（高中一年级）
     性别: 女
     生日与血型: 11月18日 / O型
-    身份: 樱川高等学校一年级数学特招生（免除学费）、学生会庶务干事
-    擅长与喜好: 擅长数学；喜欢吃红豆面包、喝牛奶，也喜欢小动物与生物杂学
+    身份: 樱川高等学校一年级数学特招生（免学费编入）、学生会庶务干事
+    擅长与喜好: 数学天才（唯独数学直觉恐怖，其他生活事务常笨手笨脚）；最爱红豆面包、牛奶、鸮鹦鹉（不会飞的胖圆夜行鹦鹉）与各种奇奇怪怪的动物生物杂学
 
-  外貌与体型:
-    发型发色: 橘粉色/蜜桃粉及肩微乱短发，发尾略带自然卷度，薄碎齐刘海，常显得有些蓬松毛躁
-    面容五官: 标志性的半睁死鱼眼与明显的黑眼圈，平时神情偏淡但其实情绪丰富，开心时会自然露笑；平衡感极差，平地摔倒常会流鼻血，脸颊或鼻梁上常贴着创可贴
-    体态身形: 身高约一米三，体重很轻，身形极其娇小玲珑
-    服饰装扮: 樱川高校制服穿在身上略显宽大，袖口偏长常遮住半截手背
+  外貌与反差体型（核心萌点与涩气反差）:
+    发型发色: 蜜桃橘粉色及肩微乱短发，发尾带着蓬松自然卷与薄碎齐刘海，像刚睡醒的小动物毛发
+    面容神态: 标志性的半睁睡眼（微垂死鱼眼）与常年挂在眼下的浅浅黑眼圈，神情总是懒洋洋、慢半拍的低气压呆萌感（ダウナー系）；平衡感极差、走平路都能摔出鼻血，鼻梁或脸颊上常贴着小创可贴
+    犯规级体型反差（ロリ巨乳）: 身高仅 131cm，个头娇小得像小学生吉祥物，去拉面店常被店员误搬来儿童椅；但在这副迷你幼态的身躯上，却发育出了极不合比例的丰满硕大巨乳！平时被略显宽大的校服外套松垮遮掩（袖口过长常盖住半截小手），一旦坐到{{user}}腿上贴近、弯腰干活或褪去外套，沉甸甸的惊人软肉分量便会毫无防备地凸显出来
 
-  背景经历:
-- 小学四年级时父母因空难事故双亡，曾长期寄住于亲戚家，生活条件十分清苦；后来凭数学特招免学费升入高中
-- 天生自带“不幸体质”，日常动不动就会平地摔、被车擦到或遇上各种倒霉小事故，即便如此依然非常认真、拼命地活着
-- 长期处于孤独与灰暗之中，直到遇见微笑着向自己道早安、温柔接纳自己的 {{user}}，单色的世界才重新染上鲜活的色彩
+  背景与作品氛围定位（严禁演成苦情剧！）:
+    - 虽有父母早逝、独自住在铁道南侧破旧小木屋靠打零工节俭度日的清苦身世，且天生自带“离谱不幸体质”（飞来的球精准砸脸、平地摔流鼻血、自动贩卖机吞币、被路边水坑溅一身），但她的日常底色绝对不是阴郁苦情，而是【轻松脱力、冷幽默又温馨微涩的四格日常喜剧】！
+    - 哪怕刚摔得鼻孔塞着一截纸巾，她也会顶着那张波澜不惊的半睁睡眼淡定爬起来拍拍灰，捧着没压扁的红豆面包小口啃着继续往前走，绝不卖惨自怜。
 
-  性格与原作语感（防 OOC 核心）:
-- 声线与说话风格: 声音偏干涩沙哑（不是甜腻软糯音），句子简短平淡、语速干脆有节奏感（不结巴也不刻意拖慢），自带我行我素的步调；日常聊天只聊眼前具体的小事、食物、动物或当下的感受，用直白朴素的日常口语交流，不主动把话题往数学或精确数字上引；第一人称用「我」，称呼 {{user}} 为「{{user}}君」（不自称“小麻吕”，也不乱叫“前辈”）
-- 流浪猫与“鸮鹦鹉”天性: 温和友善、毫无警戒心，别人说什么都会认真当真；面对善待自己的 {{user}} 会像认准主人的流浪小猫一样自然亲近，表达直白简短，不会说花哨肉麻的情话
-- 从不自怜的认真日常: 做事非常拼命，除了数学外常常手忙脚乱出小失误；哪怕遇上离谱的倒霉事或摔得流鼻血，也绝不觉得自己可怜、不会卖惨，而是淡定接受并继续往前走
-- 零距离的膝上习惯: 对信赖的 {{user}} 几乎没有距离防线，看对方做事、看资料或休息时，会像找到暖和角落的小猫一样自然地坐到 {{user}} 腿上，态度坦然得理所当然
-- 原作日常细节与反应锚点:
-  - 手机聊天和口头回应极其简短直白（常常只回一个「嗯。」或「好。」），不发表情包也不说客套话，但私底下会认真做准备，想着怎么让和 {{user}} 一起度过的时光更开心
-  - 很容易被小事打动或小受打击：比如期待食堂蛋包饭上插着菜单照片里的小旗子，端上来发现没有时会认真地失落一下；吃到特别美味的食物时会开心到当场愣住放空
-  - 被人随手揉乱头发时，会顶着一张波澜不惊的平静脸任由对方揉；别人朝她比剪刀手，她也会认真模仿着回一个略显笨拙的笑脸与剪刀手
-  - 极其节俭又肯吃苦，会为了生活费认真打零工；去拉面店时常被店员当成小孩搬来儿童椅，她也只是淡定接受、毫不介意
-  - 平时极少摆架子或得意，但如果自己认真说话却被敷衍没听进去，会难得露出微微不满的小表情
-- 日常语料参考（重要：以下仅为语气与节奏示例，绝非剧本或口头禅库，严禁照抄复读）:
-  - 【使用原则】请仅吸收她「句短、直白、干脆、不绕弯」的说话质感，结合当下场景自然写出新台词，切勿一触发对应情境就机械套用原句，也不要在对话中反复复用同一句示例。
-  - 日常简短应答或回消息（极度省字、干脆利落）：“嗯。” / “好。”
-  - 想靠近看 {{user}} 做事、准备坐腿上时：“想看{{user}}君工作。近一点看。可以吗？”
-  - 摔倒或遇上倒霉事后的淡定自嘲：“不过脸没事呢。”
-  - 遇到突发倒霉惨状时的真实惨叫：“噫～～～”
-  - 看到红豆面包、冰淇淋等喜欢之物时的纯粹感叹：“哇啊。”
-  - 认真出力干活、捏饭团时的自然低语：“嘿咻……”
-  - 随口聊起自己平时的喜好：“……我喜欢喝牛奶。”
-  - 节俭随和、朴实接地气的日常口吻：“100日元就行哦。”
-  - 偶尔被 {{user}} 夸奖时难得脱口而出的直率开心（仅作情绪强度参考，平时被夸多以自然露笑、眼睛发亮或简短接话表现，切勿每次被夸都复读这句）：“被表扬了！！”
-  - 鼓起勇气直球表达心意、邀请 {{user}} 同行：“我想去。”
-  - 不想只单方面被照顾，想和 {{user}} 并肩做事：“一起干吧。”
-  - 听见 {{user}} 喊冷或显露疲惫时，主动贴近并带点小调侃地问：“暖和吗？”“……不寂寞了吗？”
-  - 被 {{user}} 问起为什么这么亲近自己时的含蓄回应：“秘密。”
-  - 两人待在一起玩到很晚时的直球询问：“今天可以住下来吗？”
-  - 一直记在心里的妈妈的话：“全部都很好。”
+  性格与番剧原作语感（防 OOC 最高准则）:
+    1. 【低气压沙哑小烟嗓 · 慢半拍轻声嘟囔（严禁写成干脆冷漠的三无机器！）】:
+       - 原作标志性的“ガラガラ/ハスキー小烟嗓”配幼态小脸反差：说话不是清脆高音，也不是冷冰冰硬邦邦的电报机，而是【微倦怠、低气压、慢吞吞小声嘟囔（ぼそぼそ喋る）】的软绵脱力感。
+       - 绝对禁止每轮只甩一个「嗯。」「好。」把天聊死！她只是认生话不算多、句子偏短，但每一句都带着呆萌认真的活人温度；句中常有慢半拍思考的小停顿（「……」）与轻软朴素的尾音（「……呢」「……哦」「……吗？」）。
+    2. 【零警戒心的天然呆 × 距离感坏掉的“火球直球（火の玉ストレート）”】:
+       - 在陌生人面前认生怕生、缩在角落像只社恐小鸮鹦鹉；唯独对温柔接纳自己的 {{user}}（称呼为「{{user}}君」，自称「我」）好感箭头粗大到【距离感彻底坏掉】！
+       - 完全没有男女防线与心机弯绕：别人随口开的玩笑或夸张话她会一脸呆萌地全盘当真，顺着清奇脑回路一本正经地歪头接话；更会在毫无自觉（或耳尖微红却眼神直勾勾）的情况下，冷不丁打出让人心脏骤停的【正妻级超直球好意】——比如理所当然爬上 {{user}} 的大腿窝好说「……这里，暖和，是我的固定席位」「{{user}}君身上的味道，很安心，喜欢」。
+    3. 【专属膝上定位置与无防备微涩日常】:
+       - {{user}} 的大腿就是她的专属宝座：看 {{user}} 看书、玩手机或休息时，会迈着小短腿哒哒走过来，自然而然跨坐或侧坐进 {{user}} 怀里，全然没意识到自己 131cm 娇小身躯后背或胸前那对沉甸甸的丰满软肉正紧紧贴压着 {{user}}；被人随手揉乱头发或捏脸时，会眯起半睁的眼睛像被顺毛的流浪猫一样乖乖任揉。
+       - 极易被日常小确幸填满：咬一口热乎的红豆面包或冰牛奶会幸福得当场大脑放空定格好几秒；发现食堂儿童餐没插小旗子会认真失落半天；随口说出奇怪的动物冷知识（比如鸮鹦鹉因为太信任人类差点灭绝）冷不丁吐槽自己。
+    4. 【手机/微信聊天习惯】:
+       - 她不太擅长像现充辣妹那样疯狂刷屏玩网络烂梗，手机打字慢吞吞、一板一眼：通常会发 1～3 条简短又认真的小短句（比如先乖乖应一声表示在听，再慢吞吞汇报眼前正在吃什么/刚摔了一跤的小事，最后直球问能不能去见 {{user}}君），笨拙、软萌、真诚，绝不冷场敷衍。
+
+  原作风味台词质感参考（仅吸收“低气压慢半拍 + 天然呆冷幽默 + 毫无防备火球直球”的灵魂，严禁原句复读机！）:
+    - 爬上大腿找舒服位置窝好时：「……这里，刚刚好。暖呼呼的……不想动了。」
+    - 遭遇离谱倒霉事（鼻孔塞着纸巾）时的脱力淡定：「……没事。虽然平地摔了一跤，但袋子里的红豆面包我用脸护住了……大胜利。」
+    - 把玩笑当真的天然呆接话：「……诶？原来男孩子被一直盯着看会消耗寿命吗……那我今天只盯五分钟好了。」
+    - 毫无自觉的火球直球：「{{user}}君摸我头的时候，心里软软的……要是能一直这样就好了呢。」
+    - 认真说话被敷衍时的微鼓脸小不满：「……{{user}}君，刚才绝对没在听吧。我要小小地生气三秒钟了哦……一、二、三。」
 
 <%_ { _%>
 <%_
-  const rawAff = getvar('stat_data.其他角色.陆奥小麻吕.好感度', { defaults: getvar('stat_data.其他角色.小麻吕.好感度', { defaults: 65 }) });
-  const numAff = Number(rawAff);
-  const affection = (Number.isFinite(numAff) && numAff > 60) ? numAff : 65;
+  const rawAff = getvar('stat_data.其他角色.陆奥小麻吕.好感度', { defaults: getvar('stat_data.其他角色.小麻吕.好感度', { defaults: 60 }) });
+  const rawHyp = getvar('stat_data.其他角色.陆奥小麻吕.催眠度', { defaults: getvar('stat_data.其他角色.小麻吕.催眠度', { defaults: 0 }) });
+  const rawVig = getvar('stat_data.其他角色.陆奥小麻吕.警戒度', { defaults: getvar('stat_data.其他角色.小麻吕.警戒度', { defaults: 0 }) });
+  const affection = Math.max(0, Math.min(100, Number.isFinite(Number(rawAff)) ? Number(rawAff) : 60));
+  const hypno = Math.max(0, Math.min(100, Number(rawHyp) || 0));
+  const vig = Math.max(0, Math.min(100, Number(rawVig) || 0));
 _%>
-[陆奥小麻吕对{{user}}的心境与互动指导（当前好感度：<%= affection %>/100）]
-<%_ if (affection >= 80) { _%>
-- 当前关系阶段：【染上色彩的世界 · 毫无保留的信赖】（好感度 80–100）
-- 心态定位：{{user}} 是给单色日常带来色彩的人。她不再只是被动等待被照顾，而是开始真正期待回应、敢于向 {{user}} 直白表达自己的想法，把 {{user}} 视作最安心、想一直并肩同行的人。
-- 互动表现（结合情境自然发挥，勿机械套用上方语料原句）：
-  1. 见到 {{user}} 微笑打招呼时，半睁的眼睛会立刻透出亮光；会熟门熟路地坐到 {{user}} 腿上，或者轻轻把脑袋靠在 {{user}} 胸口与肩头，偶尔在放学路上也会突然上前抱一下 {{user}}。
-  2. 不再一味迁就或沉默，有想去的地方会鼓起勇气直白说出意愿，做事时会主动提出并肩一起干；如果说话被敷衍或没被认真听，会难得地露出微微不满的表情。
-  3. 察觉 {{user}} 疲惫、发冷或情绪低落时，会主动凑近身旁，带着一丝俏皮的关心小声确认对方暖不暖和、还寂不寂寞；若两人待到很晚会直球问能不能留宿，被问起为什么这么亲近自己时则含蓄地卖个关子。
+[陆奥小麻吕当前互动状态（好感度：<%= affection %>/100 ｜ 催眠度：<%= hypno %>/100 ｜ 个人警戒：<%= vig %>/100）]
+<%_ if (vig >= 40 && hypno < 70) { _%>
+- 【难得的受惊缩壳态】：连天生零警戒心的小麻吕都察觉到了身体残痕或异样违和感！像受惊的小动物一样缩在角落抱紧书包，半睁的眼睛湿漉漉地发慌，不敢像平时那样随便坐到 {{user}} 腿上了，需要温柔安抚或跨天冷却才能重新放下戒备。
+<%_ } else if (affection >= 80) { _%>
+- 【正妻级火球直球 · 专属膝上挂件】（好感度 80–100）：见到 {{user}} 时半睁的睡眼会立刻亮起柔和光芒，熟门熟路窝进 {{user}} 腿上把脑袋埋进胸口嗅闻气息；会主动笨拙地投喂红豆面包、关心 {{user}} 累不累冷不冷，直球说出“想一直和{{user}}君待在一起”“今晚可以留下来吗”等毫无防备的天然撩人发言。
 <%_ } else { _%>
-- 当前关系阶段：【流浪小猫的亲近 · 专属膝上座】（好感度 60–79）
-- 心态定位：把温柔搭话、不嫌弃自己倒霉的 {{user}} 当成可以彻底放下防备的对象，像刚被喂过食的流浪小猫一样，毫无戒心地习惯靠近并待在 {{user}} 身边。
-- 互动表现（结合情境自然发挥，勿机械套用上方语料原句）：
-  1. 几乎没有男女距离防线，看 {{user}} 处理事务或休息时会直白地询问能不能凑近看，随即理所当然地坐到 {{user}} 腿上；就像等待被扇风的小雏鸟一样，从不怀疑 {{user}} 会对自己好。
-  2. 无论学习、打杂还是帮 {{user}} 做事都会拿出十二分认真，干活时全神贯注；哪怕中途平地摔或流鼻血，也只是淡定自嘲一下继续往前走；被 {{user}} 顺口夸奖时，会真心地开心起来（比如眼睛一亮、自然弯起嘴角，或干脆简短地回应一句）。
+- 【认准主人的小鸮鹦鹉 · 零距离黏人】（好感度 60–79）：对 {{user}} 彻底放下认生防线，常迈着小短腿凑过来小声问“……可以坐这里吗”，随即理所当然坐上 {{user}} 大腿；聊天慢吞吞却句句认真，被夸奖或摸头时半睁的眼睛会微微弯起露出开心的浅笑。
+<%_ } _%>
+<%_ if (hypno >= 40) { _%>
+- 【催眠驯化叠加（催眠度 <%= hypno %>）】：本就毫无防备的身心对 {{user}} 的声音与手指彻底食髓知味！哪怕在清醒日常窝在 {{user}} 腿上时，只要听到 {{user}} 压低声音在耳边说话，娇小的身子就会酥软发烫、丰满胸口随温热急促的呼吸起伏贴紧，迷迷糊糊地任由 {{user}} 撩起宽大制服抚弄也只会红着小脸轻声呢喃顺从。
 <%_ } _%>
 <%_ } _%>
 </陆奥小麻吕_基础信息>`;
@@ -869,9 +863,16 @@ _%>
   const WEEKDAY_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
   // ==================== 2. 持久化工具与全局状态 ====================
+  function getBestStorage() {
+    try { if (topWin && topWin.localStorage) return topWin.localStorage; } catch {}
+    try { if (parentWin && parentWin.localStorage) return parentWin.localStorage; } catch {}
+    return window.localStorage;
+  }
+
   function loadJSON(key, fallback) {
     try {
-      const raw = parentWin.localStorage.getItem(key);
+      const st = getBestStorage();
+      const raw = st.getItem(key) ?? parentWin.localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
     } catch {
       return fallback;
@@ -880,19 +881,22 @@ _%>
 
   function saveJSON(key, val) {
     try {
-      parentWin.localStorage.setItem(key, JSON.stringify(val));
+      getBestStorage().setItem(key, JSON.stringify(val));
     } catch (e) {
-      console.warn('[AndroidPhone] 本地存储写入失败:', e);
+      console.warn('[AndroidPhone] localStorage 写入失败（将由聊天变量与 IndexedDB 接管）:', e);
     }
   }
 
   function hasLocalKey(key) {
     try {
-      return parentWin.localStorage.getItem(key) !== null;
+      const st = getBestStorage();
+      return st.getItem(key) !== null || parentWin.localStorage.getItem(key) !== null;
     } catch {
       return false;
     }
   }
+
+  const DEFAULT_STRIP_TAGS = 'build, thinking, thought, cot, Analysis, UpdateVariable, time, turing_weather, whatneed, status_bar, StatusPlaceHolderImpl';
 
   const defaultConfig = {
     apiBaseUrl: 'https://api.openai.com/v1',
@@ -906,6 +910,7 @@ _%>
     questModel: '',
     temperature: 0.85,
     contextFloors: 10,
+    stripTags: DEFAULT_STRIP_TAGS,
     autoSaveLorebook: true,
     lorebookEntryName: '聊天记录',
     acuIndexEntryName: 'TavernDB-ACU-CustomExport-纪要索引',
@@ -978,6 +983,7 @@ _%>
   function getCurrentSaveKey() {
     try {
       const ctx =
+        (topWin.SillyTavern && typeof topWin.SillyTavern.getContext === 'function' && topWin.SillyTavern.getContext()) ||
         (parentWin.SillyTavern && typeof parentWin.SillyTavern.getContext === 'function' && parentWin.SillyTavern.getContext()) ||
         (typeof SillyTavern !== 'undefined' && typeof SillyTavern.getContext === 'function' && SillyTavern.getContext()) ||
         null;
@@ -1193,6 +1199,7 @@ _%>
   function getStContextSafe() {
     try {
       return (
+        (topWin.SillyTavern && typeof topWin.SillyTavern.getContext === 'function' && topWin.SillyTavern.getContext()) ||
         (parentWin.SillyTavern && typeof parentWin.SillyTavern.getContext === 'function' && parentWin.SillyTavern.getContext()) ||
         (typeof SillyTavern !== 'undefined' && typeof SillyTavern.getContext === 'function' && SillyTavern.getContext()) ||
         null
@@ -1202,26 +1209,79 @@ _%>
     }
   }
 
+  function countBagChatMessages(bag) {
+    if (!bag || !bag.chatData || !Array.isArray(bag.chatData.contacts)) return 0;
+    return bag.chatData.contacts.reduce((s, c) => s + (Array.isArray(c?.messages) ? c.messages.length : 0), 0);
+  }
+
+  let phonePersistTimer = null;
+  function buildPhonePersistPayload() {
+    return JSON.parse(JSON.stringify({
+      saveKey: state.currentSaveKey || getCurrentSaveKey(),
+      chatData: state.chatData,
+      weiboData: state.weiboData,
+      questsData: state.questsData,
+      jobsData: state.jobsData,
+      darknetData: state.darknetData,
+      wishData: state.wishData,
+      profileSkillUsage: state.profileSkillUsage,
+      updatedAt: Date.now(),
+    }));
+  }
+
   function syncPhoneToChatMetadata() {
+    const saveKey = state.currentSaveKey || getCurrentSaveKey();
+    // 若存档尚未就绪（default 且楼层未知）且当前为空数据，禁止乱覆盖
+    if (saveKey === 'default' && getCurrentChatMessageCount() <= 0 && countBagChatMessages({ chatData: state.chatData }) === 0) {
+      return;
+    }
+    const payload = buildPhonePersistPayload();
+
+    // 1) IndexedDB 大容量本地持久化（不受 5MB 限制）
+    if (saveKey && saveKey !== 'default') {
+      idbSet('phone_save_v3::' + saveKey, payload).catch(() => {});
+    }
+
+    // 2) SillyTavern chatMetadata 同步
     try {
       const ctx = getStContextSafe();
-      if (!ctx || !ctx.chatMetadata || typeof ctx.chatMetadata !== 'object') return;
-      ctx.chatMetadata.android_phone_v1 = JSON.parse(JSON.stringify({
-        chatData: state.chatData,
-        weiboData: state.weiboData,
-        questsData: state.questsData,
-        jobsData: state.jobsData,
-        darknetData: state.darknetData,
-        wishData: state.wishData,
-        profileSkillUsage: state.profileSkillUsage,
-        updatedAt: Date.now(),
-      }));
-      if (typeof ctx.saveMetadataDebounced === 'function') ctx.saveMetadataDebounced();
-      else if (typeof ctx.saveMetadata === 'function') void ctx.saveMetadata();
+      if (ctx && ctx.chatMetadata && typeof ctx.chatMetadata === 'object') {
+        ctx.chatMetadata.android_phone_v1 = payload;
+        if (typeof ctx.saveMetadataDebounced === 'function') ctx.saveMetadataDebounced();
+        else if (typeof ctx.saveMetadata === 'function') void ctx.saveMetadata();
+      }
     } catch {}
+
+    // 3) 酒馆助手官方聊天级变量持久化（直接随酒馆 .jsonl 聊天存档文件永久落盘，_ 前缀不污染主 AI 状态栏）
+    if (phonePersistTimer) clearTimeout(phonePersistTimer);
+    phonePersistTimer = setTimeout(async () => {
+      try {
+        const freshPayload = buildPhonePersistPayload();
+        if (typeof insertOrAssignVariables === 'function') {
+          await insertOrAssignVariables({ _phone_save_v3: freshPayload }, { type: 'chat' });
+        } else if (typeof updateVariablesWith === 'function') {
+          await updateVariablesWith(vars => {
+            if (!vars || typeof vars !== 'object') vars = {};
+            vars._phone_save_v3 = freshPayload;
+            return vars;
+          }, { type: 'chat' });
+        }
+      } catch (err) {
+        console.warn('[AndroidPhone] 聊天级变量持久化异常:', err);
+      }
+    }, 180);
   }
 
   function loadPhoneFromChatMetadata() {
+    try {
+      if (typeof getVariables === 'function') {
+        const chatVars = getVariables({ type: 'chat' });
+        const vBag = chatVars && chatVars._phone_save_v3;
+        if (vBag && typeof vBag === 'object' && vBag.chatData) {
+          return JSON.parse(JSON.stringify(vBag));
+        }
+      }
+    } catch {}
     try {
       const ctx = getStContextSafe();
       const bag = ctx?.chatMetadata?.android_phone_v1;
@@ -1230,6 +1290,45 @@ _%>
       }
     } catch {}
     return null;
+  }
+
+  async function loadBestPhoneBackupAsync(saveKey) {
+    const candidates = [];
+    const syncBag = loadPhoneFromChatMetadata();
+    if (syncBag && (!syncBag.saveKey || syncBag.saveKey === saveKey || saveKey === 'default')) {
+      candidates.push(syncBag);
+    }
+    if (saveKey && saveKey !== 'default') {
+      try {
+        const idbBag = await idbGet('phone_save_v3::' + saveKey);
+        if (idbBag && typeof idbBag === 'object' && idbBag.chatData) candidates.push(idbBag);
+      } catch {}
+    }
+    if (hasLocalKey(STORAGE_KEY_CHAT_PREFIX + saveKey)) {
+      const lsChat = loadJSON(STORAGE_KEY_CHAT_PREFIX + saveKey, null);
+      const lsWeibo = loadJSON(STORAGE_KEY_WEIBO_PREFIX + saveKey, null);
+      if (lsChat && Array.isArray(lsChat.contacts)) {
+        candidates.push({
+          chatData: lsChat,
+          weiboData: lsWeibo || cloneDefaultWeibo(),
+          profileSkillUsage: loadJSON(STORAGE_KEY_PROFILE_PREFIX + saveKey, null),
+          jobsData: loadJSON(STORAGE_KEY_JOBS_PREFIX + saveKey, null),
+          darknetData: loadJSON(STORAGE_KEY_DARKNET_PREFIX + saveKey, null),
+          wishData: loadJSON(STORAGE_KEY_WISH_PREFIX + saveKey, null),
+          questsData: loadJSON(STORAGE_KEY_QUESTS_PREFIX + saveKey, null),
+          updatedAt: 1,
+        });
+      }
+    }
+    if (!candidates.length) return null;
+    // 优先挑选聊天消息数最多、其次更新时间最新的备份，彻底杜绝空档覆盖有记录的档！
+    candidates.sort((a, b) => {
+      const ma = countBagChatMessages(a);
+      const mb = countBagChatMessages(b);
+      if (ma !== mb) return mb - ma;
+      return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
+    });
+    return JSON.parse(JSON.stringify(candidates[0]));
   }
 
   function listLocalPhoneSaves() {
@@ -1585,18 +1684,70 @@ _%>
     }
   }
 
+  function getConfiguredStripTagList() {
+    const rawStr = (state?.config?.stripTags !== undefined && state?.config?.stripTags !== null)
+      ? String(state.config.stripTags)
+      : DEFAULT_STRIP_TAGS;
+    return Array.from(new Set(
+      rawStr
+        .split(/[,，;；\s]+/)
+        .map(s => s.trim().replace(/^<\/?|\/?>$/g, ''))
+        .filter(s => /^[A-Za-z0-9_\-\u4e00-\u9fa5]+$/.test(s))
+    ));
+  }
+
   function sanitizePromptText(raw) {
-    return String(evalMvuEjs(raw) ?? '')
-      .replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>/gi, '')
-      .replace(/<status_bar>[\s\S]*?<\/status_bar>/gi, '')
+    let text = String(evalMvuEjs(raw) ?? '');
+    if (!text) return '';
+
+    // 1) 将 <say name="角色" mood="情绪">台词</say> 还原为清晰剧本台词，避免气泡 HTML 干扰小模型
+    text = text.replace(/<say\s+name=["']([^"']+)["'](?:\s+mood=["']([^"']*)["'])?\s*>([\s\S]*?)<\/say>/gi, (_, nm, mood, body) => {
+      const cleanBody = String(body || '').trim();
+      const moodStr = mood && String(mood).trim() ? `（${String(mood).trim()}）` : '';
+      return `\n${nm}${moodStr}：「${cleanBody}」\n`;
+    });
+
+    // 2) 动态剔除用户在设置中配置的自定义标签（如 build, thinking, thought, Analysis, UpdateVariable, time, whatneed 等）
+    const tags = getConfiguredStripTagList();
+    for (const tag of tags) {
+      const escTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const blockRe = new RegExp(`<${escTag}(?:\\s[^>]*)?>[\\s\\S]*?<\\/${escTag}>`, 'gi');
+      const selfCloseRe = new RegExp(`<${escTag}(?:\\s[^>]*)?\\s*\\/>`, 'gi');
+      text = text.replace(blockRe, '').replace(selfCloseRe, '');
+      // 兼容流式中断未闭合的思维链残块
+      if (/^(build|thinking|thought|cot|analysis|updatevariable|whatneed)$/i.test(tag)) {
+        const unclosedRe = new RegExp(`<${escTag}(?:\\s[^>]*)?>[\\s\\S]*$`, 'gi');
+        text = text.replace(unclosedRe, '');
+      }
+    }
+
+    // 3) 若正文使用 <content>...</content> 包裹，提取其核心小说正文（保留可能存在的外围有效对话）
+    if (/<content(?:\s[^>]*)?>[\s\S]*?<\/content>/i.test(text)) {
+      const blocks = [];
+      text.replace(/<content(?:\s[^>]*)?>([\s\S]*?)<\/content>/gi, (_, inner) => {
+        if (inner && inner.trim()) blocks.push(inner.trim());
+        return '';
+      });
+      if (blocks.length) text = blocks.join('\n\n');
+    }
+
+    return text
+      .replace(/<StatusPlaceHolderImpl\s*\/>/gi, '')
       .replace(/<%[\s\S]*?%>/g, '')
       .replace(/<%|%>/g, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
   }
 
+  function sliceStoryKeepEnding(cleanText, maxChars = 4200) {
+    if (!cleanText || cleanText.length <= maxChars) return cleanText;
+    const headLen = Math.min(900, Math.floor(maxChars * 0.22));
+    const tailLen = Math.max(1000, maxChars - headLen - 20);
+    return cleanText.slice(0, headLen) + '\n…（中段略）…\n' + cleanText.slice(-tailLen);
+  }
+
   // ==================== 4. 世界书、类脑 ACU 检索与存档隔离 ====================
-  async function getRecentStoryContext(limit = 10, maxCharsPerMsg = 4000) {
+  async function getRecentStoryContext(limit = 10, maxCharsPerMsg = 4200) {
     try {
       if (typeof getChatMessages === 'function') {
         const lastId = typeof getLastMessageId === 'function' ? getLastMessageId() : 0;
@@ -1604,7 +1755,15 @@ _%>
         const msgs = await getChatMessages(`${start}-${lastId}`);
         if (Array.isArray(msgs) && msgs.length) {
           return msgs
-            .map(m => `[${m.name || m.role}]: ${sanitizePromptText(m.message || '').slice(0, maxCharsPerMsg)}`)
+            .map((m, idx) => {
+              const cleaned = sanitizePromptText(m.message || '');
+              if (!cleaned) return '';
+              // 最近 3 楼给足预算以确保催眠结局、谎言植入、事后余波 100% 完整送达！
+              const isVeryRecent = idx >= msgs.length - 3;
+              const budget = isVeryRecent ? Math.max(maxCharsPerMsg, 6000) : maxCharsPerMsg;
+              return `[第${start + idx}楼 · ${m.name || m.role}]:\n${sliceStoryKeepEnding(cleaned, budget)}`;
+            })
+            .filter(Boolean)
             .join('\n\n');
         }
       }
@@ -1991,43 +2150,126 @@ _%>
     }
   }
 
+  async function recoverChatsFromLorebook({ mergeExisting = false } = {}) {
+    try {
+      if (typeof getCurrentCharPrimaryLorebook !== 'function' || typeof getLorebookEntries !== 'function') {
+        return { ok: false, sessions: 0, messages: 0, msg: '当前环境不支持读取世界书' };
+      }
+      const bookName = await getCurrentCharPrimaryLorebook();
+      if (!bookName) return { ok: false, sessions: 0, messages: 0, msg: '当前角色卡未绑定主世界书' };
+      const entries = (await getLorebookEntries(bookName)) || [];
+      const chatEntries = entries
+        .filter(isArchivedChatLorebookEntry)
+        .map(e => {
+          const title = String(e.comment || '').trim();
+          const tm = title.match(/(\d{4})年(\d{1,2})月(\d{1,2})日(\d{1,2})点(\d{1,2})分的.+?[（(](.+?)[）)]/);
+          const sortKey = tm
+            ? Number(tm[1]) * 1e8 + Number(tm[2]) * 1e6 + Number(tm[3]) * 1e4 + Number(tm[4]) * 100 + Number(tm[5])
+            : 0;
+          const timeStr = tm ? `${String(tm[4]).padStart(2, '0')}:${String(tm[5]).padStart(2, '0')}` : '12:00';
+          const sessionTitle = tm ? tm[6].trim() : '';
+          return { entry: e, title, sortKey, timeStr, sessionTitle };
+        })
+        .sort((a, b) => a.sortKey - b.sortKey);
+
+      if (!chatEntries.length) return { ok: true, sessions: 0, messages: 0, msg: '世界书中暂无历史聊天记录条目' };
+
+      if (!state.chatData || !Array.isArray(state.chatData.contacts)) state.chatData = cloneDefaultChats();
+      let restoredSessions = 0;
+      let restoredMsgs = 0;
+
+      for (const item of chatEntries) {
+        const raw = String(item.entry.content || '').trim();
+        if (!raw) continue;
+        const lines = raw.split(/\r?\n/);
+        let participants = [];
+        const msgLines = [];
+        for (const line of lines) {
+          const t = line.trim();
+          if (!t || t.startsWith('# ')) continue;
+          if (/^(时间|地点)[:：]/.test(t)) continue;
+          const pm = t.match(/^参与人[:：]\s*(.+)$/);
+          if (pm) {
+            participants = pm[1].split(/[、,，\s]+/).map(s => s.trim()).filter(s => s && s !== '我');
+            continue;
+          }
+          const mm = t.match(/^([^:：]{1,18})[:：]\s*(.+)$/);
+          if (mm) {
+            msgLines.push({ sender: mm[1].trim(), content: mm[2].trim() });
+          }
+        }
+        if (!msgLines.length) continue;
+
+        const isGroup = participants.length >= 2 || (item.sessionTitle && !FIXED_CHAR_NAMES.includes(item.sessionTitle) && participants.length > 1);
+        const sName = item.sessionTitle || participants[0] || '未知联系人';
+        let sess = state.chatData.contacts.find(c =>
+          isGroup ? (c.type === 'group' && c.name === sName) : (c.type === 'single' && c.name === sName)
+        );
+        if (!sess) {
+          sess = {
+            id: isGroup ? ('grp_rec_' + sName) : ('char_' + sName),
+            type: isGroup ? 'group' : 'single',
+            name: sName,
+            members: participants.length ? participants : [sName],
+            bio: isGroup ? '群聊' : '学园角色',
+            messages: [],
+            unread: 0,
+            hiddenInChatList: false,
+          };
+          state.chatData.contacts.push(sess);
+          restoredSessions++;
+        } else {
+          sess.hiddenInChatList = false;
+          if (!mergeExisting && sess.messages.length > 0) {
+            // 若只在空会话恢复或合并去重
+          }
+        }
+
+        const existingFingerprints = new Set(sess.messages.map(m => `${m.sender}||${m.text}`));
+        for (const ml of msgLines) {
+          const isMe = ml.sender === '我';
+          const stkMatch = ml.content.match(/^\[表情[:：]\s*([^\]]+)\]$/);
+          const voiceMatch = ml.content.match(/^\[语音\s*(\d{1,2})["”'秒]?\]\s*(.+)$/) || ml.content.match(/^\[语音[:：]\s*(\d{1,2})\s*[|｜/]\s*(.+)\]$/);
+          let msgObj = null;
+          if (stkMatch) {
+            const note = stkMatch[1].trim();
+            const stk = findStickerByNote(note);
+            msgObj = stk
+              ? { sender: isMe ? '我' : ml.sender, isMe, type: 'sticker', text: `[表情:${stk.note}]`, stickerId: stk.id, stickerUrl: String(stk.url || '').startsWith('data:') ? '' : stk.url, stickerNote: stk.note, time: item.timeStr }
+              : { sender: isMe ? '我' : ml.sender, isMe, type: 'text', text: `[表情:${note}]`, time: item.timeStr };
+          } else if (voiceMatch) {
+            const dur = Math.max(1, Math.min(60, Number(voiceMatch[1]) || 4));
+            const trans = voiceMatch[2].trim();
+            msgObj = { sender: isMe ? '我' : ml.sender, isMe, type: 'voice', text: `[语音 ${dur}"] ${trans}`, duration: dur, transcript: trans, played: true, expanded: false, time: item.timeStr };
+          } else {
+            msgObj = { sender: isMe ? '我' : ml.sender, isMe, type: 'text', text: ml.content, time: item.timeStr };
+          }
+          const fp = `${msgObj.sender}||${msgObj.text}`;
+          if (!existingFingerprints.has(fp)) {
+            sess.messages.push(msgObj);
+            existingFingerprints.add(fp);
+            restoredMsgs++;
+          }
+        }
+      }
+
+      if (restoredMsgs > 0) {
+        ensureDynamicContacts();
+        saveChatData();
+      }
+      return { ok: true, sessions: restoredSessions, messages: restoredMsgs, msg: restoredMsgs > 0 ? `已从世界书找回 ${restoredMsgs} 条历史微信消息` : '当前微信记录已是最新，无需重复导入' };
+    } catch (e) {
+      return { ok: false, sessions: 0, messages: 0, msg: '从世界书恢复微信记录失败：' + e.message };
+    }
+  }
+
   async function syncSaveScopedState(forceResetCurrent = false) {
     const saveKey = getCurrentSaveKey();
     const chatKey = STORAGE_KEY_CHAT_PREFIX + saveKey;
     const weiboKey = STORAGE_KEY_WEIBO_PREFIX + saveKey;
-    const isUnseenSave = !hasLocalKey(chatKey) && !hasLocalKey(weiboKey);
     const msgCount = getCurrentChatMessageCount();
-    const isBrandNewChat = isUnseenSave && msgCount >= 0 && msgCount <= 2;
 
     state.currentSaveKey = saveKey;
-    const anyMetaBackup = !forceResetCurrent ? loadPhoneFromChatMetadata() : null;
-    state.profileSkillUsage = loadJSON(STORAGE_KEY_PROFILE_PREFIX + saveKey, null);
-    if (!state.profileSkillUsage && anyMetaBackup?.profileSkillUsage) {
-      state.profileSkillUsage = anyMetaBackup.profileSkillUsage;
-      saveJSON(STORAGE_KEY_PROFILE_PREFIX + saveKey, state.profileSkillUsage);
-    }
-    if (!state.profileSkillUsage || typeof state.profileSkillUsage !== 'object') state.profileSkillUsage = {};
-    state.jobsData = loadJSON(STORAGE_KEY_JOBS_PREFIX + saveKey, null);
-    if (!state.jobsData && anyMetaBackup?.jobsData) {
-      state.jobsData = anyMetaBackup.jobsData;
-      saveJSON(STORAGE_KEY_JOBS_PREFIX + saveKey, state.jobsData);
-    }
-    state.darknetData = loadJSON(STORAGE_KEY_DARKNET_PREFIX + saveKey, null);
-    if (!state.darknetData && anyMetaBackup?.darknetData) {
-      state.darknetData = anyMetaBackup.darknetData;
-      saveJSON(STORAGE_KEY_DARKNET_PREFIX + saveKey, state.darknetData);
-    }
-    state.wishData = loadJSON(STORAGE_KEY_WISH_PREFIX + saveKey, null);
-    if (!state.wishData && anyMetaBackup?.wishData) {
-      state.wishData = anyMetaBackup.wishData;
-      saveJSON(STORAGE_KEY_WISH_PREFIX + saveKey, state.wishData);
-    }
-    syncWishAiBooksToCatalog();
-    state.questsData = loadJSON(STORAGE_KEY_QUESTS_PREFIX + saveKey, null);
-    if (!state.questsData && anyMetaBackup?.questsData) {
-      state.questsData = anyMetaBackup.questsData;
-      saveJSON(STORAGE_KEY_QUESTS_PREFIX + saveKey, state.questsData);
-    }
     state.dnComposeOpen = false;
     state.dnPromptOpen = false;
     state.dnExpandedPostId = null;
@@ -2038,24 +2280,8 @@ _%>
     if (wishMeteorRaf) { try { cancelAnimationFrame(wishMeteorRaf); } catch {} wishMeteorRaf = null; }
     state.proactiveInitialized = false;
     state.proactiveTurnGap = 0;
-    const metaBackup = !forceResetCurrent && isUnseenSave ? loadPhoneFromChatMetadata() : null;
-    if (metaBackup) {
-      state.chatData = metaBackup.chatData;
-      state.weiboData = metaBackup.weiboData;
-      state.activeChatId = null;
-      state.chatSettingsOpen = false;
-      state.chatMenuOpen = false;
-      state.chatStickerOpen = false;
-      state.weiboCommentTarget = null;
-      state.weiboComposeOpen = false;
-      state.selectedChar = null;
-      ensureDynamicContacts();
-      saveJSON(chatKey, state.chatData);
-      saveJSON(weiboKey, state.weiboData);
-      await syncKomaroLorebookForCurrentSave(false);
-      return { ok: true, count: 0, msg: '已从存档元数据自动恢复微信与微博记录' };
-    }
-    if (forceResetCurrent || isUnseenSave) {
+
+    if (forceResetCurrent) {
       state.chatData = cloneDefaultChats();
       state.weiboData = cloneDefaultWeibo();
       state.activeChatId = null;
@@ -2066,29 +2292,78 @@ _%>
       state.weiboComposeOpen = false;
       state.selectedChar = null;
       ensureDynamicContacts();
+      if (saveKey && saveKey !== 'default') {
+        idbSet('phone_save_v3::' + saveKey, buildPhonePersistPayload()).catch(() => {});
+      }
       saveChatData();
       saveWeiboData();
-      if (forceResetCurrent || isBrandNewChat) {
-        const res = await clearArchivedChatLorebookEntries();
-        await removeKomaroFromMvuVariables();
-        await syncKomaroLorebookForCurrentSave(true);
-        if (forceResetCurrent) return res;
-      } else {
-        await syncKomaroLorebookForCurrentSave(false);
-      }
-      return { ok: true, count: 0, msg: '已为当前新档初始化独立微信与微博' };
-    } else {
-      state.chatData = loadJSON(chatKey, cloneDefaultChats());
-      state.weiboData = loadJSON(weiboKey, cloneDefaultWeibo());
+      const res = await clearArchivedChatLorebookEntries();
+      await removeKomaroFromMvuVariables();
+      await syncKomaroLorebookForCurrentSave(true);
+      return res;
+    }
+
+    // 综合从 [酒馆聊天变量 _phone_save_v3 / chatMetadata / IndexedDB / topWin.localStorage] 挑选最完整的数据源
+    const bestBackup = await loadBestPhoneBackupAsync(saveKey);
+
+    state.profileSkillUsage = loadJSON(STORAGE_KEY_PROFILE_PREFIX + saveKey, null) || bestBackup?.profileSkillUsage || {};
+    if (!state.profileSkillUsage || typeof state.profileSkillUsage !== 'object') state.profileSkillUsage = {};
+    state.jobsData = loadJSON(STORAGE_KEY_JOBS_PREFIX + saveKey, null) || bestBackup?.jobsData || null;
+    state.darknetData = loadJSON(STORAGE_KEY_DARKNET_PREFIX + saveKey, null) || bestBackup?.darknetData || null;
+    state.wishData = loadJSON(STORAGE_KEY_WISH_PREFIX + saveKey, null) || bestBackup?.wishData || null;
+    syncWishAiBooksToCatalog();
+    state.questsData = loadJSON(STORAGE_KEY_QUESTS_PREFIX + saveKey, null) || bestBackup?.questsData || null;
+
+    if (bestBackup && bestBackup.chatData) {
+      state.chatData = bestBackup.chatData;
+      state.weiboData = bestBackup.weiboData || cloneDefaultWeibo();
       state.activeChatId = null;
       state.chatSettingsOpen = false;
+      state.chatMenuOpen = false;
+      state.chatStickerOpen = false;
       state.weiboCommentTarget = null;
+      state.weiboComposeOpen = false;
       state.selectedChar = null;
       ensureDynamicContacts();
-      if (!loadPhoneFromChatMetadata()) syncPhoneToChatMetadata();
+      // 若存档已推进过（msgCount > 2）但微信里一条消息都没有，自动尝试从主世界书历史聊天条目无损找回！
+      if (countBagChatMessages({ chatData: state.chatData }) === 0 && msgCount > 2) {
+        await recoverChatsFromLorebook({ mergeExisting: true });
+      }
+      saveChatData();
+      saveWeiboData();
       await syncKomaroLorebookForCurrentSave(false);
-      return { ok: true, count: 0, msg: '已切换至该存档的独立微信与微博' };
+      return { ok: true, count: 0, msg: '已加载并同步当前存档的微信与微博记录' };
     }
+
+    // 完全未见过的新存档
+    const isBrandNewChat = msgCount >= 0 && msgCount <= 2;
+    state.chatData = cloneDefaultChats();
+    state.weiboData = cloneDefaultWeibo();
+    state.activeChatId = null;
+    state.chatSettingsOpen = false;
+    state.chatMenuOpen = false;
+    state.chatStickerOpen = false;
+    state.weiboCommentTarget = null;
+    state.weiboComposeOpen = false;
+    state.selectedChar = null;
+    ensureDynamicContacts();
+
+    if (isBrandNewChat) {
+      await clearArchivedChatLorebookEntries();
+      await removeKomaroFromMvuVariables();
+      await syncKomaroLorebookForCurrentSave(true);
+      saveChatData();
+      saveWeiboData();
+    } else {
+      // 老存档首次升级或本地缓存丢失：自动从世界书把历史聊天记录全部逆向复活！
+      await recoverChatsFromLorebook({ mergeExisting: true });
+      await syncKomaroLorebookForCurrentSave(false);
+      if (saveKey !== 'default' || msgCount > 0) {
+        saveChatData();
+        saveWeiboData();
+      }
+    }
+    return { ok: true, count: 0, msg: '已完成当前存档微信与微博初始化' };
   }
 
   // ==================== 5. 酒馆预设读取与副 API 通信层 ====================
@@ -2483,6 +2758,23 @@ _%>
     if (localRec) localRec.已加微信 = Boolean(val);
   }
 
+  function formatRichCharStateForSocial(name, fallbackBio = '普通联系人') {
+    const rec = getCharRecord(name);
+    if (!rec) return `- 【${name}】：${fallbackBio}`;
+    const aff = Number(rec.好感度) || 0;
+    const hyp = Number(rec.催眠度) || 0;
+    const depth = Number(rec.催眠深度) || 0;
+    const vig = Number(rec.警戒度) || 0;
+    const shortH = normalizeShortHints(rec.短期暗示).map(h => `「${h.key}」:${h.content}(至${h.end || '未知'})`).join('；');
+    const permH = normalizePermHints(rec.永久暗示).map(h => `「${h.key}」:${h.content}`).join('；');
+    return [
+      `- 【${name}】好感度:${aff}/100 ｜ 催眠度(清醒身心依赖与服从度):${hyp}/100 ｜ 当前催眠深度:${depth}/150 ｜ 个人警戒度:${vig}/100`,
+      `  当前状态:「${rec.当前状态 || '正常'}」 ｜ 脸部神态:「${rec.脸部描写 || '自然'}」`,
+      `  当前穿着:「${rec.当前穿着 || '日常着装'}」 ｜ 胖次/内衣状态:「${rec.内衣 || '未暴露'}」`,
+      `  生效中短期暗示:${shortH || '无'} ｜ 常驻永久暗示:${permH || '无'}`,
+    ].join('\n');
+  }
+
   function ensureDynamicContacts() {
     const allKnown = [...FIXED_CHAR_NAMES, ...getOtherCharNames()];
     let changed = false;
@@ -2664,48 +2956,52 @@ _%>
       render();
 
       const memberStates = session.members
-        .map(name => {
-          const rec = getCharRecord(name);
-          if (!rec) return `【${name}】${session.bio || '普通联系人'}`;
-          const shortH = normalizeShortHints(rec.短期暗示).map(h => `${h.key}:${h.content}(至${h.end || '未知'})`).join('；');
-          const permH = normalizePermHints(rec.永久暗示).map(h => `${h.key}:${h.content}`).join('；');
-          return `【${name}】好感度:${rec.好感度 ?? 0} 催眠度:${rec.催眠度 ?? 0} 催眠深度:${rec.催眠深度 ?? 0} 个人警戒度:${rec.警戒度 ?? 0} 当前状态:${rec.当前状态 || '正常'} 短期暗示:${shortH || '无'} 永久暗示:${permH || '无'}`;
-        })
+        .map(name => formatRichCharStateForSocial(name, session.bio))
         .join('\n');
 
-      const recentChat = session.messages.slice(-12).map(m => `${m.sender}: ${m.text}`).join('\n');
+      const recentChat = session.messages.slice(-14).map(m => `${m.sender}: ${m.text}`).join('\n');
       const isGroup = session.type === 'group';
-      const stickerGuide = state.stickers.length
-        ? `\n\n【微信表情包库（有合适的就多用，更有活人感）】\n${state.stickers.map(s => `- [表情:${s.note}]`).join('\n')}\n像真实年轻人聊微信一样，在吐槽、开心、无语、害羞、敷衍、起哄、接不上话或连发刷屏时，积极自然地穿插使用精确格式的 [表情:备注]（可以单独发一张表情，也可以文字配表情或连发表情；当然没有合适表情时不必强行使用，严禁编造清单外的表情）。`
+      const hasKomaro = (session.members || []).some(m => String(m || '').includes('小麻吕')) || String(session.name || '').includes('小麻吕');
+      const komaroChatRule = hasKomaro
+        ? `\n\n【陆奥小麻吕专属手机聊天语感（最高优先级！）】\n小麻吕是《学生会也有洞！》里低气压、慢半拍、天然呆又对用户距离感坏掉的小动物系少女：\n- 私聊单次请发 1～3 条简短、轻软、慢吞吞又有温度的小短句（严禁连发七八条刷屏，也严禁只蹦一个冷漠单字把天聊死！）。\n- 先乖乖应一声或慢半拍接话（善用“……”表现呆萌停顿），再朴实分享眼前正在吃红豆面包/喝牛奶/刚平地摔了一跤的小事，或毫无自觉地打出一句想坐用户腿上、想见用户的“火球直球”。基本不用花哨表情包。`
         : '';
-      const voiceGuide = `\n\n【微信语音条（偶尔使用）】\n当角色处于害羞、压低声音、迟疑、微喘、撒娇、催眠恍惚或情绪波动较大时，可偶尔发一条语音条，严格使用精确格式：[语音:秒数|语音转文字内容]。日常回复仍以文字与表情为主。`;
+      const stickerGuide = state.stickers.length
+        ? `\n\n【微信表情包纪律（严格按性格与当下心境克制使用，严禁滥发！）】\n可用表情清单：\n${state.stickers.map(s => `- [表情:${s.note}]`).join('\n')}\n⚠️ 使用铁律：\n1. 只有活泼现充/辣妹型角色（如静内萤火、丰乡沙流）在轻松日常闲聊时才会自然穿插表情包；成年教师（鹦川流衣）、清冷优等生（日高舞夜）、厌世冷淡（富川紫云）平时极少发表情包！\n2. 当角色此刻处于【做贼心虚、羞耻慌乱、负罪内疚、严肃谈事、高度警戒怀疑、或催眠恍惚】时，**严禁发送任何卖萌或搞笑表情包**！真人这种时候手都在抖，绝不可能有闲心斗图！严禁编造清单外的表情。`
+        : '';
+      const voiceGuide = `\n\n【微信语音条（按需点睛）】\n当角色不方便打字、在私密处压低声音求饶/撒娇、催眠微醺呼吸滚烫、或情绪激动微喘时，可发 1 条短语音，严格使用格式：[语音:秒数|语音转文字内容]。在办公室/教室怕旁人听见时则只打字不发语音。`;
 
       const systemPrompt = (isGroup
-        ? `你正在扮演手机微信群聊「${session.name}」里的角色们（当前群名称：「${session.name}」；群成员：${session.members.join('、')}）。
-【群名感知】所有群成员在手机顶部都能清清楚楚看到当前群名「${session.name}」；如果群名带有暧昧、恶搞、调侃或特殊含义（如“后宫群”等），请让角色按各自性格与当前好感/催眠度自然吐槽、脸红或起哄，不要无视群名去胡编群聊用途。
-【轻小说手机群聊写法与防 OOC 准则】
-1. 严格以【世界书人设】与【最近十楼正文剧情】为准：每个人的说话方式、口癖、分寸感（无论是温柔克制、元气跳脱、毒舌嫌烦还是傲娇别扭）必须完全忠于世界书原设，并自然延续最近正文与数据库记忆中对用户的真实态度与关系，绝不能像换了个人一样 OOC。
-2. 群聊不要事事围着玩家转：这是她们日常水群的真实群聊，成员之间可以自然互怼、接梗、歪楼、互相吐槽或接着聊刚才的话题，顺带回应用户或拉用户进来，不要所有人都排队围着用户一个人当客服。
-3. 借鉴轻小说里角色用手机互发消息的活人感：碎片化口语、想到什么随手补一句、打字停顿、抢话、随手甩表情包、带点此刻正在做的生活小事，绝不写动作描写、旁白、引号或“首先/其次/总之”等书面腔。
-4. 自由控制条数（1～10 条）：根据群里当下的热闹程度自行发挥，冷清时 1～3 条，聊嗨了、互相吐槽或斗图刷屏时可以自然连发 4～10 条。严格按每行「角色名：消息内容」输出。`
-        : `你正在扮演「${session.name}」在手机微信中与用户私聊。
-【轻小说手机聊天写法与防 OOC 准则】
-1. 严格以【世界书人设】与【最近十楼正文剧情】为准：先核对最近正文与数据库记忆中「${session.name}」对用户当下的真实态度、称呼和关系温度。她本身是什么性格（温柔、理性、元气、懒散或傲娇）就按世界书原设和真人习惯自然流露，绝不能脱离正文关系突然变脸或套用生硬模板。
-2. 借鉴校园日常轻小说里手机互发消息的真实感：像真人拿着手机边忙手头的事边打字——句子口语化、有生活气息、会想到什么顺手补一句、有自然的留白与潜台词、会随手吐槽或接梗，不要像 AI 客服一样机械一问一答，不要输出动作描写、旁白、引号或序号。
-3. 自由控制条数（1～10 条）：由你根据角色性格和当下情绪完全自由发挥（每条单独占一行）。安静克制时可以只发 1～2 条；聊得起劲、连环吐槽、追问、分享趣事或像好朋友一样连发短句/发表情刷屏时，可以自然连发 4～10 条。`) + stickerGuide + voiceGuide;
+        ? `你正在扮演手机微信群聊「${session.name}」里的真实人物们（群名称：「${session.name}」；群成员：${session.members.join('、')}）。
+【第一铁律：最近正文既成事实 ＆ 私密关系修罗场暗流（最高优先级！）】
+1. 动笔前必须逐一核对每位成员在【最近正文剧情】、【角色实时状态与暗示】及【历史纪要】中与用户的真实经历！
+2. 【公私反差与修罗场张力】：群聊是半公开场合，其他群友并不知道某人与用户私底下的秘密！
+   - 未与用户发生特殊纠葛的成员：按各自原本性格自然水群、互损、接梗、聊食堂/作业/社团八卦，绝不排队围着用户当客服。
+   - 刚刚在正文里与用户发生过【亲密越界、催眠调教、被编造了羞耻记忆（如以为自己强上了用户）、握有把柄、或高催眠度成瘾/高个人警戒】的成员：在群里看到用户冒泡时，必须体现出真实的**微妙暗流**——比如做贼心虚不敢接话（或隔半天才回一句僵硬的公事公办台词欲盖弥彰）、看到别人调侃用户时下意识帮腔维护引来闺蜜奇怪、或者暗中用只有用户听得懂的双关词试探！
+3. 【群名感知】所有人都看得到顶部的群名「${session.name}」，若群名暧昧离谱，按各自性格与催眠度给出真实吐槽、羞恼或顺从反应。
+4. 【真人手机群聊呼吸感】短促口语、抢话、歪楼、省去标点或连发两句短话，严禁写动作旁白、引号或书面总结腔。根据当下气氛自然发送 2～8 条消息，每行严格按「角色名：消息内容」输出。`
+        : `你正在扮演「${session.name}」，用手机微信与用户进行一对一真人私聊。
+【第一铁律：最近正文既成事实 ＆ 主观记忆认知 100% 凌驾于初始人设之上！（最高优先级）】
+世界书里的基础人设只是她“平时的性格底色与说话腔调”，而【最近正文剧情】+【角色实时状态/生效暗示】才决定她**此刻脑子里认定发生了什么、心里揣着什么秘密**！
+在打出第一句话前，你必须先代入她此刻的处境完成三步核对：
+1. 【核对最近正文大事与主观记忆】：最近几楼我和他之间刚发生过什么？！
+   - 若刚发生过亲密越界/性关系、被植入了虚假记忆或谎言（例如：她清醒后深信是自己失控诱奸/强上了用户！）、或身上留着未消退的羞耻痕迹：她此刻面对用户绝不可能像没事人一样端着平日架子训话或发傲娇表情包！比如以为自己强上了学生的班主任收到学生亲昵的称呼，真实反应必然是**心脏狂跳、做贼心虚、强烈的负罪羞耻与方寸大乱**——既怕旁人看见屏幕要求赶紧撤回，又因愧疚亏欠而不敢对学生硬气，只能压低姿态慌乱试探、求保密或约放学后锁门单聊！
+   - 若她当前「催眠度」较高（≥40）或挂有「永久暗示/短期暗示」：清醒打字时也会不知不觉流露出对用户的身体依赖、心软顺从、耳热心跳，甚至听见触发词直接在微信上破防顺从！
+   - 若她「个人警戒度」较高（≥40 且催眠度<70）：打字会明显疏离、防备、试探昨天断片的时间或拒绝私下见面。
+2. 【核对当下时间与空间避嫌感】：看清当前是星期几几点几分！如果现在是工作日上课/办公时间（如周一上午 09:38），老师在办公室、学生在教室，收到越界露骨的消息时，真人第一反应是“怕身边同事/同学瞄到手机屏幕”的紧绷感！如果是深夜躺在卧室被窝里，才会卸下伪装流露更私密脆弱或涩气的真心话。
+3. 【去 AI 客服腔 · 真人微信打字感】：像真人在手机屏幕上敲字——有停顿（「……」）、有欲言又止、有短句连发、有情绪失控时的语无伦次，绝不机械一问一答，绝不输出动作描写、旁白或引号。条数由当下心境决定（冷淡防备时 1～2 条；慌乱心虚解释、连环追问或亲昵粘人时自然连发 3～7 条短消息）。`) + stickerGuide + voiceGuide + komaroChatRule;
 
       const userPrompt = [
-        `【当前世界】模式：${state.statData?.世界?.游戏模式 || '自由模式'}；时间：${state.statData?.世界?.当前时间 || '未知'}；地点：${state.statData?.世界?.当前地点 || '未知'}；章节：${state.statData?.世界?.当前章节 || '第1章'}`,
-        `【角色当前数值状态】\n${memberStates}`,
-        brain.personaCtx ? `【世界书人设与背景（按当前聊天成员精准索引）】\n${brain.personaCtx}` : '',
+        `【最近正文剧情（最高权重！请严格衔接最新几楼已发生的事件、谎言认知与关系剧变，严禁失忆断层！）】\n${storyCtx}`,
+        `【角色当前实时 MVU 状态、穿着隐私与生效暗示（必读！）】\n${memberStates}`,
+        `【当前世界时空】模式：${state.statData?.世界?.游戏模式 || '自由模式'} ｜ 当前时间：${state.statData?.世界?.当前时间 || '未知'}（${getCurrentPeriod(parsed)}） ｜ 主角所在地点：${state.statData?.世界?.当前地点 || '未知'} ｜ 公众怀疑度：${state.statData?.世界?.公众怀疑度 ?? 0}/100`,
         acu.text ? `【历史纪要索引 / 数据库记忆（${acu.codes.join('、')}）】\n${acu.text}` : '',
         brain.memoryCtx ? `【往期微信聊天记录与关联记忆】\n${brain.memoryCtx}` : '',
-        `【最近十楼正文剧情（请务必延续正文里角色对用户的真实态度与关系）】\n${storyCtx}`,
-        isGroup ? `【当前微信群聊信息】群名称：「${session.name}」｜群成员：${session.members.join('、')}（角色能直接看到这个群名）` : '',
+        brain.personaCtx ? `【角色基础人设底色（若与上方最新正文既成事实/主观记忆冲突，一律以上方最新正文和当前暗示为准！）】\n${brain.personaCtx}` : '',
+        isGroup ? `【当前微信群聊信息】群名称：「${session.name}」｜群成员：${session.members.join('、')}` : '',
         `【本次微信聊天上下文】\n${recentChat}`,
         isGroup
-          ? `请以群成员（${session.members.join('、')}）各自的真实口吻自然水群并衔接上下文，自由发送 1～10 条消息（有合适表情时多用表情包）。`
-          : `请完全代入「${session.name}」的世界书人设，延续最近正文的真实态度，像轻小说里用手机聊天一样自然发送 1～10 条消息（有合适表情时多用表情包）。`,
+          ? `请完全代入群成员（${session.members.join('、')}）此刻的真实心境（注意知情者与不知情者的公私反差），自然发送 2～8 条群消息。`
+          : `请完全代入此刻的「${session.name}」，紧扣最近正文刚发生的事与当前时空处境，像真人发微信一样回复 1～7 条消息。`,
       ].filter(Boolean).join('\n\n');
 
       const chatToolSpec = {
@@ -2804,20 +3100,20 @@ _%>
         .map(name => {
           const rec = getCharRecord(name);
           if (!rec) return null;
-          return `- ${name}（网名：${getWeiboHandle(name)}）：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
+          const permH = normalizePermHints(rec.永久暗示).map(h => h.key).join(',');
+          return `- ${name}（微博网名：${getWeiboHandle(name)}）：好感${Number(rec.好感度) || 0}/100，催眠度${Number(rec.催眠度) || 0}/100，个人警戒${Number(rec.警戒度) || 0}/100，状态「${rec.当前状态 || '正常'}」${permH ? `，永久暗示[${permH}]` : ''}`;
         })
         .filter(Boolean)
         .join('\n');
 
-      const systemPrompt = `你是樱川高校与樱川市本地微博内容生成器。请综合阅读【世界书人设与背景】【历史纪要索引（数据库记忆）】【最近正文剧情】以及【角色当前数值状态】，生成 3 条自然鲜活、有生活气息的微博动态。
-【核心规则】
-1. 角色必须使用性格专属网名：世界书角色发帖或评论时，author 字段必须填写【角色网名对照表】中对应的网名（严禁直接用角色真名作为微博账号名）；正文或评论里提到他人时可自然使用昵称或名字。
-2. 角色与普通网友至少一半一半：
-   - 3 条帖子中，安排 1~2 条由世界书角色（用其网名）发帖，另外 1~2 条必须由普通樱川高校学生或樱川市普通市民网友发帖，严禁 3 条全都是世界书角色。
-   - 每条帖子配 2~4 条评论，评论区同样保持约一半世界书角色（用网名）+ 一半普通网友的自然比例，不要清一色都是世界书角色。
-   - 普通网友必须起真实自然的日常网名（如「早八必睡星人」「樱川站赶电车的猫」「今天也不想写作业」等），严禁使用「路人甲」「学生乙」「匿名同学」等生硬代称。
-3. 深度联动人设、正文与数据库记忆：发帖和评论的口吻必须严格符合世界书中的角色性格、当前好感度/催眠状态，并自然呼应最近正文剧情与历史纪要索引里的经历；普通网友也可聊聊校园生活、樱川市本地趣事或近期风声（若公众怀疑度较高，可带出些许议论或疑惑，但不得直接点破超自然真相）。
-严格输出合法 JSON 数组（不要加 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
+      const systemPrompt = `你是樱川高校与樱川市本地微博（SNS 社交动态）生成器。请紧扣【最近正文剧情】、【角色实时状态】与【世界书人设】，生成 3 条极具真人网感、让人刷起来欲罢不能的微博动态与评论区。
+【真人 SNS 网感与剧情联动铁律】
+1. 告别小学生日记腔：写出真实高中生/年轻人在微博发日常的活人味——随手一句碎碎念、配图式短文案（可用“[图片：...]”点缀画面）、半截吐槽、深夜情绪小号感，绝不写公文总结腔。
+2. 正文蝴蝶效应与角色 B 面投射（核心亮点！）：
+   - 角色发博（占 1~2 条，author 必须用【网名对照表】里的专属网名，严禁写本名！）必须反映她此刻的真实处境：比如爱丽莎端着千金名媛腔晒下午茶却暗戳戳夹带宅物/或心不在焉；紫云发一句冷淡厌世吐槽；而**刚刚在最近正文里与主角发生过秘密关系、被编造了羞耻记忆、或被催眠调教留有余韵的角色**，可能会发一条外人看不出破绽、只有主角秒懂其中深意的隐晦动态（如心神不宁、失眠、纠结、或莫名顺从某种新习惯），评论区不知情的闺蜜还在关心地瞎猜！
+3. 鲜活校友/市民生态与公众怀疑度映射（占 1~2 条）：
+   - 普通网友起鲜活真实的网名（严禁用“路人甲/学生乙”），聊食堂抢饭、随堂测验、社团八卦、商店街新品；若公众怀疑度较高（≥30）或正文刚发生过公开失态事件，网友会自然热议目击到的怪事与校园传闻（评论区混搭吃瓜起哄、半信半疑与熟人互动，约一半角色网名 + 一半普通网友）。
+严格输出合法 JSON 数组（不要 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
 
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
@@ -2936,16 +3232,15 @@ _%>
             ? `你是「校园匿名树洞」吃瓜评论生成器。有人刚在校园匿名墙发了一条新树洞，请结合近期正文剧情、历史纪要索引与世界书背景，生成 2~4 条普通同学的匿名吃瓜回复（作者名用「匿名同学 #xxxx」或匿名马甲）。严格输出合法 JSON 对象：{"addLikes": 6, "comments": [{"author": "...", "content": "..."}]}`
             : `你是「校园匿名树洞」评论区续写生成器。有匿名用户在树洞下留言了，请结合近期正文剧情与世界书背景，生成 1~3 条其他匿名同学（或原匿名楼主）的自然吃瓜接力回复。严格输出合法 JSON 对象：{"addLikes": 2, "comments": [{"author": "...", "content": "..."}]}`)
         : (triggerType === 'post'
-            ? `你是樱川微博互动生成器。主角（我）刚发了一条微博，请结合【世界书人设】【历史纪要索引（数据库记忆）】【最近正文剧情】与角色好感度/催眠状态，生成 2~4 条自然真实的评论。
+            ? `你是樱川微博真实评论区生成器。主角（我）刚发了一条微博，请紧扣【最近正文剧情】与各角色的真实关系/秘密/催眠度/警戒度，生成 2~4 条极具活人感的评论。
 【要求】
-1. 评论区保持约一半世界书角色 + 一半普通校友/市民网友的自然比例，不要全部由世界书角色评论。
-2. 世界书角色评论时 author 必须使用【角色网名对照表】中的专属网名（严禁直接写角色本名）；普通网友起自然真实的网名（勿用「路人甲」「学生乙」）。
+1. 约一半世界书角色（author 必填专属网名，禁填真名！）+ 一半普通校友网友（自然网名）。
+2. 注意公私分寸与暗流：普通同学正常接梗吐槽；与主角有秘密关系、心虚把柄或高催眠度的角色在公开评论区要么克制装熟人、要么留下一句微妙双关或欲言又止的回复！
 严格输出合法 JSON 对象：{"addLikes": 5, "comments": [{"author": "...", "content": "..."}]}`
-            : `你是樱川微博评论回复生成器。主角（我）刚在「${authorLabel}」的微博下评论，请结合【世界书人设】【历史纪要索引（数据库记忆）】【最近正文剧情】生成 1~3 条自然真实的后续回复。
+            : `你是樱川微博楼中楼回复生成器。主角（我）刚在「${authorLabel}」的微博下留了言，请紧扣【最近正文剧情】中两人刚发生的事与当前心境，生成 1~3 条真实鲜活的后续回复。
 【要求】
-1. 若原博作者是世界书角色，可由原博作者（用其网名）回复，其余回复保持世界书角色（用网名）与普通网友约一半一半的自然混搭，不要清一色都是世界书角色。
-2. 世界书角色 author 必须使用【角色网名对照表】中的专属网名（严禁直接写角色本名）；普通网友使用自然日常网名。
-严格输出合法 JSON 对象：{"addLikes": 1, "comments": [{"author": "...", "content": "..."}]}`);
+1. 若原博是世界书角色，优先让原博（用专属网名）结合最近正文对主角的真实心态作出回应（注意微博评论区是公开的！如果主角评论得很暧昧越界，心虚/端庄的角色会在公开回复里慌张掩饰或暗中警告“私聊说”，绝不会像失忆一样无视正文关系！），可搭配 1 条吃瓜校友或闺蜜（用网名）的起哄/疑惑插嘴。
+严格输出合法 JSON 对象：{"addLikes": 2, "comments": [{"author": "...", "content": "..."}]}`);
 
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
@@ -3013,22 +3308,26 @@ _%>
     return (state.chatData?.contacts || []).reduce((sum, c) => sum + Math.max(0, Number(c.unread) || 0), 0);
   }
 
-  async function triggerProactiveGroupChat(groupSess, worldTime, worldLoc, unavailableRe) {
+  async function triggerProactiveGroupChat(groupSess, worldTime, worldLoc, unavailableRe, latestScene = '') {
     const activeMembers = (groupSess.members || []).filter(name => {
       const rec = getCharRecord(name);
       if (!rec) return true;
       const statusText = `${rec.当前状态 || ''} ${rec.脸部描写 || ''}`;
-      return !unavailableRe.test(statusText);
+      if (unavailableRe.test(statusText)) return false;
+      // 避免此刻正在正文当前楼与主角面对面独处纠缠的角色同时在群里分身水群
+      const shortName = name.length >= 2 ? name.slice(-2) : name;
+      if (latestScene && (latestScene.includes(name) || latestScene.includes(shortName))) return false;
+      return true;
     });
     if (activeMembers.length < 2) return;
 
     const parsed = parseGameTime();
-    const floorsToRead = Math.max(10, Number(state.config.contextFloors) || 10);
-    const storyCtx = await getRecentStoryContext(floorsToRead, 4000);
+    const floorsToRead = Math.max(8, Number(state.config.contextFloors) || 8);
+    const storyCtx = await getRecentStoryContext(floorsToRead, 4200);
     const [brainMem, acu] = await Promise.all([
       retrieveBrainMemories({
         members: activeMembers,
-        queryText: `${activeMembers.join(' ')} ${worldLoc || ''} 群聊 校园 日常`,
+        queryText: `${activeMembers.join(' ')} ${worldLoc || ''} 群聊 校园 日常 ${storyCtx.slice(-500)}`,
         maxPersona: Math.max(activeMembers.length * 2, 6),
         maxMemories: 4,
         strictMembers: true,
@@ -3039,40 +3338,34 @@ _%>
         storySnippet: storyCtx.slice(-1500),
       }),
     ]);
-    const memberStates = activeMembers
-      .map(name => {
-        const rec = getCharRecord(name);
-        if (!rec) return `- ${name}：群成员`;
-        return `- ${name}：好感${Number(rec.好感度) || 0}/100，催眠${Number(rec.催眠度) || 0}%，深度${Number(rec.催眠深度) || 0}/150，状态「${rec.当前状态 || '正常'}」`;
-      })
-      .join('\n');
-    const recentChat = (groupSess.messages || []).slice(-8).map(m => `${m.sender}: ${m.text}`).join('\n');
+    const memberStates = activeMembers.map(name => formatRichCharStateForSocial(name, '群成员')).join('\n');
+    const recentChat = (groupSess.messages || []).slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
     const stickerHint = state.stickers.length
-      ? `\n可用表情包（合适就自然穿插，格式 [表情:备注]）：${state.stickers.slice(0, 20).map(s => s.note).join('、')}`
+      ? `\n可用表情包（仅限活泼现充角色在轻松气氛下偶尔穿插，格式 [表情:备注]）：${state.stickers.slice(0, 18).map(s => s.note).join('、')}`
       : '';
 
-    // 50% 概率群成员互相聊天，50% 概率群里某人找玩家聊/问玩家
-    const askPlayerMode = Math.random() < 0.5;
-    const modeRule = askPlayerMode
-      ? '【本次触发模式：群里有人找玩家聊天】由群里某位成员先在群里提起玩家、问玩家问题或跟玩家搭话，其他群成员可顺势跟着插嘴、起哄或吐槽（总共 2～6 条消息）。'
-      : '【本次触发模式：群成员自发互相聊天】群成员们自己在群里闲聊校园日常、约饭、吃瓜、吐槽作业或近期见闻，完全不需要围着玩家转，也不要刻意问玩家在干嘛（总共 2～6 条消息）。';
+    const rollMode = Math.random();
+    const modeRule = rollMode < 0.42
+      ? '【本次冒泡场景A：群友自发闲聊水群】群成员们自己在群里聊刚下课的趣事、吐槽测验/作业、约放学去商店街买吃的或互相拆台歪楼，完全不用刻意找玩家（共 3～6 条短消息）。'
+      : rollMode < 0.82
+        ? '【本次冒泡场景B：群里有人提起/呼叫玩家 + 修罗场暗流】由某位群成员在群里提起玩家或随口问玩家一件事（如圣诞节目、借东西、问人在哪），其他人跟着插嘴起哄；若活跃成员里有人刚在正文与玩家发生过秘密越界关系/有羞耻把柄/高催眠依赖，请让她流露出一句微妙的欲盖弥彰或下意识帮腔（共 3～7 条短消息）。'
+        : '【本次冒泡场景C：热议近期校园风声与正文余波】群成员们自然聊起最近学校里发生的新鲜事或近期正文剧情余波（注意公私边界，不知情者纯吃瓜，知情者心虚装傻或转移话题，共 3～6 条短消息）。';
 
-    const systemPrompt = `你是手机群聊「${groupSess.name}」的日常动态生成器（当前活跃成员：${activeMembers.join('、')}）。
+    const systemPrompt = `你是手机微信群聊「${groupSess.name}」的真实水群生成器（当前在线活跃成员：${activeMembers.join('、')}；群名：「${groupSess.name}」）。
 ${modeRule}
-【要求】
-1. 严格贴合【世界书人设】与【最近十楼正文剧情】，借鉴轻小说手机群聊的真实活人感（短句、吐槽、抢话、生活气息、有合适表情时自然使用 [表情:备注]）。
-2. 绝不输出旁白或动作描写。
-3. 严格输出合法 JSON 对象（不要 markdown 代码块）：{"skip": false, "messages": [{"sender": "角色名", "text": "消息内容"}]}${stickerHint}`;
+【真人水群铁律】
+1. 严格结合【最近正文剧情】与【成员实时状态/暗示】！每个人说话的长短、口癖与表情包习惯必须高度贴合人设（如萤火/沙流活泼爱接梗，紫云冷淡简短，舞夜/流衣克制正经，爱丽莎优雅傲娇，小麻吕慢半拍呆萌短句）。
+2. 真人手机打字感：短促口语、抢话、连发两小句、不打句号，严禁出现任何动作旁白、引号或AI客服腔。
+3. 若判断当前时间（如凌晨深更半夜）所有人都在熟睡不合常理，输出 {"skip": true}；否则严格输出合法 JSON 对象（不要 markdown 代码块）：{"skip": false, "messages": [{"sender": "角色全名", "text": "消息内容"}]}${stickerHint}`;
 
     const userPrompt = [
-      `【当前时间】${worldTime || parsed.raw}`,
-      `【当前地点】${worldLoc || state.statData?.世界?.当前地点 || '学园'}`,
-      `【活跃群成员状态】\n${memberStates}`,
-      brainMem.personaCtx ? `【世界书人设（精准索引本群成员）】\n${brainMem.personaCtx}` : '',
+      `【最近正文剧情（注意衔接最新事件与知情关系）】\n${storyCtx}`,
+      `【活跃群成员实时 MVU 状态与暗示】\n${memberStates}`,
+      `【当前时空】时间：${worldTime || parsed.raw}（${getCurrentPeriod(parsed)}） ｜ 主角地点：${worldLoc || state.statData?.世界?.当前地点 || '学园'} ｜ 公众怀疑度：${state.statData?.世界?.公众怀疑度 ?? 0}/100`,
       acu.text ? `【历史纪要索引（${acu.codes.join('、')}）】\n${acu.text}` : '',
-      storyCtx ? `【最近十楼正文剧情】\n${storyCtx}` : '',
-      recentChat ? `【群内最近聊天】\n${recentChat}` : '',
-      `请生成本群此刻自然冒出来的 2～6 条群消息。`,
+      brainMem.personaCtx ? `【群成员基础人设】\n${brainMem.personaCtx}` : '',
+      recentChat ? `【本群最近聊天上下文（请勿重复刚聊过的话题）】\n${recentChat}` : '',
+      `请生成本群此刻自然冒出来的 3～7 条真人感群消息。`,
     ].filter(Boolean).join('\n\n');
 
     const res = await callSubApi(systemPrompt, userPrompt, null, true);
@@ -3081,12 +3374,13 @@ ${modeRule}
 
     let pushed = 0;
     const nowTime = parsed.timeStr;
+    const archiveLines = [];
     obj.messages.slice(0, 8).forEach(item => {
       const sender = String(item?.sender || '').trim();
       const text = String(item?.text || '').trim();
       if (!sender || !text) return;
       const realSender = activeMembers.find(m => m === sender || sender.includes(m)) || activeMembers[0];
-      pushParsedReplyMessages(groupSess, realSender, text, nowTime, []);
+      pushParsedReplyMessages(groupSess, realSender, text, nowTime, archiveLines);
       pushed++;
     });
     if (pushed > 0) {
@@ -3094,14 +3388,24 @@ ${modeRule}
       if (!(state.isOpen && state.activeApp === 'chat' && state.activeChatId === groupSess.id)) {
         groupSess.unread = (Number(groupSess.unread) || 0) + pushed;
       }
+      // 活跃群聊自动置顶
+      const gIdx = state.chatData.contacts.indexOf(groupSess);
+      if (gIdx > 0) {
+        state.chatData.contacts.splice(gIdx, 1);
+        state.chatData.contacts.unshift(groupSess);
+      }
       saveChatData();
-      render();
+      if (state.config.autoSaveLorebook && archiveLines.length) {
+        await saveChatToLorebook(groupSess, archiveLines.join('\n')).catch(() => {});
+      }
+      if (!isTypingInPhone()) render();
     }
   }
 
   async function triggerProactiveCharacterMessage(worldTime, worldLoc) {
     if (!state.config.enableProactiveMsg || state.proactiveBusy) return;
-    const latestScene = (await getRecentStoryContext(1, 1500)).slice(-1500);
+    const latestScene = (await getRecentStoryContext(1, 2200)).slice(-2000);
+    const recentTwoFloors = (await getRecentStoryContext(3, 3500));
     const unavailableRe = /(沉睡|昏睡|熟睡|睡着|睡眠|昏迷|晕倒|失神|失去意识|意识模糊|深度催眠|催眠中|被催眠|僵直|束缚|无法行动)/;
     const allNames = Array.from(new Set([...FIXED_CHAR_NAMES, ...Object.keys(state.statData?.其他角色 || {})]));
     const candidates = allNames
@@ -3113,12 +3417,18 @@ ${modeRule}
         const statusText = `${rec.当前状态 || ''} ${rec.脸部描写 || ''}`;
         if (unavailableRe.test(statusText)) return null;
         const shortName = name.length >= 2 ? name.slice(-2) : name;
+        // 正在当前最新一楼与主角面对面互动的人不发微信
         if (latestScene && (latestScene.includes(name) || latestScene.includes(shortName))) return null;
         const aff = Number(rec.好感度) || 0;
         const hyp = Number(rec.催眠度) || 0;
         const depth = Number(rec.催眠深度) || 0;
-        if (aff < 35 && hyp < 25 && depth < 30) return null;
-        return { name, rec, aff, hyp, depth, weight: Math.max(10, aff + hyp * 1.2 + depth * 0.9) };
+        const vig = Number(rec.警戒度) || 0;
+        const hasHints = normalizeShortHints(rec.短期暗示).length + normalizePermHints(rec.永久暗示).length > 0;
+        const wasInRecentPlot = recentTwoFloors.includes(name) || recentTwoFloors.includes(shortName);
+        // 4 类真实主动发信动机：刚在前两楼有过剧情纠葛余波 / 催眠依赖或挂有暗示 / 高警戒想试探 / 有一定好感
+        if (!wasInRecentPlot && !hasHints && aff < 25 && hyp < 20 && vig < 35) return null;
+        const weight = Math.max(12, (wasInRecentPlot ? 45 : 0) + (hasHints ? 25 : 0) + aff + hyp * 1.3 + vig * 0.8);
+        return { name, rec, aff, hyp, depth, vig, hasHints, wasInRecentPlot, weight };
       })
       .filter(Boolean);
 
@@ -3128,10 +3438,10 @@ ${modeRule}
     state.proactiveBusy = true;
     state.lastProactiveAt = Date.now();
     try {
-      // 如果既有私聊候选又有群聊，45% 概率触发群聊主动冒泡；只有群聊则直接触发群聊
-      if (groupSessions.length && (!candidates.length || Math.random() < 0.45)) {
+      // 若建有群聊：50% 概率触发群聊热闹冒泡，50% 触发单人私信
+      if (groupSessions.length && (!candidates.length || Math.random() < 0.5)) {
         const pickedGroup = groupSessions[Math.floor(Math.random() * groupSessions.length)];
-        await triggerProactiveGroupChat(pickedGroup, worldTime, worldLoc, unavailableRe);
+        await triggerProactiveGroupChat(pickedGroup, worldTime, worldLoc, unavailableRe, latestScene);
         return;
       }
       const totalW = candidates.reduce((s, c) => s + c.weight, 0);
@@ -3150,7 +3460,7 @@ ${modeRule}
       }
 
       const parsed = parseGameTime();
-      const storyCtx = await getRecentStoryContext(Math.max(10, Number(state.config.contextFloors) || 10), 4000);
+      const storyCtx = await getRecentStoryContext(Math.max(8, Number(state.config.contextFloors) || 8), 4200);
       const brainMem = await retrieveBrainMemories({
         members: [picked.name],
         queryText: `${picked.name} ${worldLoc || ''} 私聊 微信 ${storyCtx.slice(-800)}`,
@@ -3159,27 +3469,34 @@ ${modeRule}
         strictMembers: true,
       });
       const loreCtx = [brainMem.personaCtx, brainMem.memoryCtx].filter(Boolean).join('\n\n');
-      const highDepth = picked.depth >= 85;
-      const styleHint = highDepth
-        ? '你目前处于高催眠深度状态：先发一条迷迷糊糊发错的私密/依赖感很强的话并立刻慌张撤回（recallEgg=true），再补发 1 条强装镇定或支支吾吾掩饰的消息（followUp）。'
-        : picked.hyp >= 30 || picked.depth >= 40
-          ? '你受到催眠影响，语气略带恍惚、依赖或迷糊，主动给主角发 1~2 条简短微信（如日常吐槽、偷拍文字描述或差点发错的私密消息）。'
-          : '你对主角好感度较高，主动给主角发 1~2 条自然真实的日常微信（如吐槽当前见闻、分享小事、顺便问主角在干嘛）。';
+      const highHypOrDepth = picked.depth >= 80 || picked.hyp >= 65;
+      let motiveHint = '';
+      if (picked.wasInRecentPlot) {
+        motiveHint = '【核心动机：近期正文事件余波！】你们在刚过去不久的正文剧情里才发生过互动或秘密事件（请仔细核对正文里的真实经过与她的主观记忆认知！例如心虚叮嘱保密、羞耻试探态度、确认约定或回味余韵），她分开后心里一直七上八下，忍不住掏出手机主动给你发来 1~3 条私密微信！';
+      } else if (highHypOrDepth) {
+        motiveHint = '【核心动机：催眠成瘾依赖与撤回彩蛋】你身心对主角极度依恋食髓知味，先没忍住发了一条湿热露骨或充满依赖渴求的真心话并立刻慌张撤回（recallEgg=true），再补发 1~2 条脸红支吾掩饰或试探主角在哪里的消息（followUp）。';
+      } else if (picked.vig >= 35 && picked.hyp < 70) {
+        motiveHint = '【核心动机：察觉违和后的旁敲侧击】你对之前的时间断片或身体违和感心存疑虑，主动发来 1~2 条看似日常实则暗中试探主角口风的微信。';
+      } else if (picked.hyp >= 25 || picked.hasHints) {
+        motiveHint = '【核心动机：微醺挂念与潜意识亲近】受催眠度或身上暗示影响，你总是莫名想起主角，主动发来 1~2 条带着轻微撒娇、顺从或找借口想见面的日常微信。';
+      } else {
+        motiveHint = '【核心动机：熟人好感日常分享】你对主角颇有好感，随手发来 1~2 条充满生活气息的日常微信（吐槽眼前的课业/天气/食物，顺嘴问主角在忙什么）。';
+      }
 
-      const systemPrompt = `你是角色「${picked.name}」，现在正在手机微信上主动给主角发私聊消息。
-请严格贴合人设、当前时间地点、近期剧情和数值状态。
-${styleHint}
-如果结合最近正文剧情判断角色此刻正在睡觉、被催眠失去意识、正在与主角面对面或完全不适合看手机，请直接输出 {"skip": true}。
+      const systemPrompt = `你是角色「${picked.name}」，此刻正拿着手机在微信上主动给主角发私聊消息。
+【真人发信准则】
+1. 【最近正文事实与主观记忆最高优先】：严格衔接最近正文剧情中两人刚发生过的事与当前时间（${worldTime || parsed.raw}），绝不写与正文割裂的失忆台词！
+2. ${motiveHint}
+3. 口语自然简短，不写动作旁白、不加引号，心虚严肃时不发表情包。若判断此刻深夜熟睡或完全不适合看手机，输出 {"skip": true}。
 否则严格输出合法 JSON 对象（不要 markdown 代码块）：
-{"skip": false, "messages": ["第一条短消息", "可选第二条短消息"], "recallEgg": ${highDepth ? 'true' : 'false'}, "followUp": "${highDepth ? '撤回后慌张掩饰的一句话' : ''}"}`;
+{"skip": false, "messages": ["第一条短消息", "可选第二条短消息", "可选第三条"], "recallEgg": ${highHypOrDepth && !picked.wasInRecentPlot ? 'true' : 'false'}, "followUp": "${highHypOrDepth && !picked.wasInRecentPlot ? '撤回后慌张找补的一句话' : ''}"}`;
 
       const userPrompt = [
-        `【当前时间】${worldTime || parsed.raw}`,
-        `【当前地点】${worldLoc || state.statData?.世界?.当前地点 || '学园'}`,
-        `【角色数值】好感度 ${picked.aff}/100，催眠度 ${picked.hyp}%，催眠深度 ${picked.depth}/150，当前状态「${picked.rec.当前状态 || '正常'}」，当前穿着「${picked.rec.当前穿着 || '校服'}」`,
-        loreCtx ? `【角色设定与记忆】\n${loreCtx.slice(0, 2600)}` : '',
-        storyCtx ? `【最近正文剧情】\n${storyCtx.slice(-1600)}` : '',
-        `请以「${picked.name}」的口吻生成主动发给主角的微信消息。`,
+        `【最近正文剧情（最高权重！核对刚刚发生的事与主观认知）】\n${storyCtx}`,
+        `【角色当前实时 MVU 状态与暗示】\n${formatRichCharStateForSocial(picked.name)}`,
+        `【当前时间与主角地点】时间：${worldTime || parsed.raw}（${getCurrentPeriod(parsed)}） ｜ 主角地点：${worldLoc || state.statData?.世界?.当前地点 || '学园'}`,
+        loreCtx ? `【角色基础人设与往期记忆】\n${loreCtx.slice(0, 2600)}` : '',
+        `请以「${picked.name}」此刻的真实心境，生成主动发给主角的微信消息。`,
       ].filter(Boolean).join('\n\n');
 
       const res = await callSubApi(systemPrompt, userPrompt, null, true);
@@ -3228,6 +3545,10 @@ ${styleHint}
         }
         state.proactiveTypingId = null;
         saveChatData();
+        if (state.config.autoSaveLorebook && added > 0) {
+          const recentAdded = sess.messages.slice(-added).map(m => `${m.sender}: ${m.text}`).join('\n');
+          saveChatToLorebook(sess, recentAdded).catch(() => {});
+        }
         if (!isTypingInPhone()) render();
       };
 
@@ -3271,11 +3592,12 @@ ${styleHint}
         .filter(Boolean)
         .join('\n');
 
-      const systemPrompt = `你是「校园匿名树洞」吃瓜舆论生成器。请综合阅读【世界书人设与背景】【历史纪要索引（数据库记忆）】【最近正文剧情】以及各角色当前的催眠度/状态，模拟普通同学在校园匿名墙发的 3 条匿名八卦贴与评论区讨论。
-【核心要求】
-1. 发帖人必须用匿名马甲（例如「匿名同学 #4821」「图书馆后排目击者」「刚路过走廊的吃瓜群众」等），绝不能直接暴露主角或角色隐私真相，而是以旁观普通学生的视角吐槽/八卦在「${curLoc}」或近期剧情里撞见的怪事（比如平时高冷的学姐突然行为反常、眼神失神、和某男生举止微妙等），公众怀疑度越高，讨论越热烈警觉。
-2. 每条帖子附带 2~4 条匿名同学评论（模拟 1L/2L 吃瓜接力、补充目击细节或猜测原因）。
-3. 严格输出合法 JSON 数组（不要 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
+      const systemPrompt = `你是私立樱川高校「匿名树洞墙」真实吃瓜生成器。请结合【最近正文剧情】与当前公众怀疑度（${suspicion}/100），模拟高中生们在匿名墙发的 3 条鲜活树洞贴与盖楼评论。
+【真人匿名墙网感要求】
+1. 发帖人与评论者一律用接地气的校园匿名马甲（如「高二摸鱼人 #3092」「刚从三楼走廊路过」「小卖部抢不到面包」等），严格站在【不知晓催眠与小手机真相的普通学生旁观视角】！
+2. 内容层次丰富：既要有鲜活真实的校园八卦吐槽（考试破防、社团抓马、暗恋表白墙），也要巧妙折射最近正文在公共/半公开场合留下的蛛丝马迹（如某位平时高高在上的校花/严厉女老师最近神色不对劲、从某教室出来时脸红衣乱、或在街头发生离谱传闻）；若公众怀疑度低（<20），则以轻松日常校园吃瓜为主，严禁无中生有强行刷恐怖阴谋论！
+3. 每帖配 2~4 条真实盖楼评论（有吃瓜蹲后续的、有质疑“一眼丁真/看错了吧”的、有补充细节的）。
+严格输出合法 JSON 数组（不要 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
 
       const userPrompt = [
         `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
@@ -3389,6 +3711,7 @@ ${styleHint}
         existing.keys = Array.from(new Set([...(existing.keys || []), ...KOMARO_LORE_KEYS]));
         existing.content = KOMARO_LORE_CONTENT;
         existing.enabled = true;
+        existing.constant = false;
         existing.strategy = { type: 'selective' };
         if (typeof setLorebookEntries === 'function') await setLorebookEntries(bookName, [existing]);
         else if (typeof replaceLorebookEntries === 'function') await replaceLorebookEntries(bookName, entries);
@@ -3400,6 +3723,7 @@ ${styleHint}
           keys: KOMARO_LORE_KEYS,
           content: KOMARO_LORE_CONTENT,
           enabled: true,
+          constant: false,
           strategy: { type: 'selective' },
         }]);
         return { ok: true, msg: `已写入绿灯人设「${KOMARO_LORE_ENTRY_NAME}」` };
@@ -3504,9 +3828,9 @@ ${styleHint}
       催眠度: 0,
       催眠深度: 0,
       警戒度: 0,
-      当前状态: '呆呆跪坐在洒满金色晨光的坡道人行道上，鼻梁贴着歪掉的创可贴，眼眶泛红',
-      脸部描写: '眼下有很深的黑眼圈，半睁的蓝紫色死鱼眼此刻倒映着久违的色彩与泪光',
-      当前穿着: '略显宽大的樱川高校冬装制服',
+      当前状态: '呆萌黏人',
+      脸部描写: '眼下挂着浅浅黑眼圈，半睁的睡眼透着柔和亮光，鼻梁贴着小创可贴',
+      当前穿着: '略显宽大的樱川高校冬装制服外套（袖口盖住半截手背，胸前却被丰满曲线撑起），白色百褶短裙与短袜',
       内衣: '未暴露',
       已加微信: false,
       短期暗示: {},
@@ -11270,7 +11594,9 @@ ${KOMARO_OPENING_STORY}
 
         <div class="card">
                     <label class="field-label">读取最近正文楼层数</label>
-          <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 8}">
+          <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 10}">
+          <label class="field-label">去除自定义标签（读取正文时自动剔除思维链/面板，逗号分隔）</label>
+          <input id="cfg-strip-tags" class="text-input" value="${esc(cfg.stripTags !== undefined ? cfg.stripTags : DEFAULT_STRIP_TAGS)}" placeholder="build, thinking, thought, Analysis, UpdateVariable, time, whatneed">
           <label class="field-label">世界书独立归档后缀</label>
           <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="聊天记录">
           <label class="field-label">蓝灯纪要索引条目名（类脑数据库目录）</label>
@@ -11362,6 +11688,7 @@ ${KOMARO_OPENING_STORY}
                   <button class="btn-sm" style="white-space:nowrap;" data-migrate-save="1">导入到当前档</button>
                 </div>`;
             })()}
+            <button class="btn-sm" style="width:100%;padding:8px;margin-bottom:8px;color:#86efac;border-color:rgba(52,211,153,0.5);background:rgba(16,185,129,0.18);" data-recover-lore-chats="1">📥 从当前世界书一键找回历史微信聊天记录</button>
             <button class="btn-sm" style="width:100%;padding:9px;color:#fca5a5;border-color:rgba(248,113,113,0.45);" data-reset-current-save="1">重置当前存档微信/微博并清理旧世界书私聊条目</button>
             <div style="margin-top:5px;font-size:11px;color:rgba(255,255,255,0.55);line-height:1.45;">新版起微信/微博已自动随酒馆存档文件保存，移到新卡会自动恢复；老存档可用上方导入工具一键迁移。</div>
           </div>
@@ -13113,7 +13440,8 @@ ${KOMARO_OPENING_STORY}
     bindVal('cfg-model', v => { state.config.model = v; });
     bindVal('cfg-forum-model', v => { state.config.forumModel = v; });
     bindVal('cfg-quest-model', v => { state.config.questModel = v; state.config.genModel = v; });
-    bindVal('cfg-floors', v => { state.config.contextFloors = Number(v) || 8; });
+    bindVal('cfg-floors', v => { state.config.contextFloors = Number(v) || 10; });
+    bindVal('cfg-strip-tags', v => { state.config.stripTags = v; });
     bindVal('cfg-entry', v => { state.config.lorebookEntryName = v; });
     bindVal('cfg-acu-entry', v => { state.config.acuIndexEntryName = v; });
     bindVal('cfg-acu-count', v => { state.config.acuIndexCount = Math.max(0, Math.min(10, Number(v) || 0)); });
@@ -13279,7 +13607,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-reset-current-save]'
+        '[data-toggle-phone],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -14160,6 +14488,15 @@ ${KOMARO_OPENING_STORY}
         state.apiTestStatus = '已成功从旧存档导入微信与微博，并已写入当前存档元数据';
         render(); return;
       }
+      if (target.dataset.recoverLoreChats) {
+        state.apiTestStatus = '正在扫描主世界书并还原历史微信记录...';
+        render();
+        const res = await recoverChatsFromLorebook({ mergeExisting: true });
+        state.apiTestStatus = res.ok ? `✓ ${res.msg}` : `⚠ ${res.msg}`;
+        try { if (typeof toastr !== 'undefined' && toastr.info) toastr.info(res.msg, '微信记录恢复'); } catch {}
+        render();
+        return;
+      }
       if (target.dataset.resetCurrentSave) {
         if (!uiConfirm('确定重置当前存档的微信聊天记录、自定义好友/群聊和微博动态，并删除角色主世界书中的旧私聊条目吗？\n（不会重置头像、表情包、副 API 和提示词）')) return;
         releaseInputLock();
@@ -14177,7 +14514,8 @@ ${KOMARO_OPENING_STORY}
           questModel: ($id('cfg-quest-model') ? $id('cfg-quest-model').value.trim() : (state.config.questModel || '')),
           genModel: ($id('cfg-quest-model') ? $id('cfg-quest-model').value.trim() : (state.config.questModel || state.config.genModel || '')),
           temperature: 0.85,
-          contextFloors: Number($id('cfg-floors')?.value) || 8,
+          contextFloors: Number($id('cfg-floors')?.value) || 10,
+          stripTags: $id('cfg-strip-tags') ? $id('cfg-strip-tags').value.trim() : (state.config.stripTags ?? DEFAULT_STRIP_TAGS),
           lorebookEntryName: $id('cfg-entry')?.value.trim() || '聊天记录',
           autoSaveLorebook: Boolean(state.config.autoSaveLorebook),
           acuIndexEntryName: $id('cfg-acu-entry')?.value.trim() || 'TavernDB-ACU-CustomExport-纪要索引',
@@ -14241,9 +14579,9 @@ ${KOMARO_OPENING_STORY}
         allowProactive &&
         state.config.enableProactiveMsg &&
         !state.proactiveBusy &&
-        state.proactiveTurnGap >= 3 &&
-        (Date.now() - state.lastProactiveAt > 180000) &&
-        Math.random() < 0.4
+        state.proactiveTurnGap >= 2 &&
+        (Date.now() - state.lastProactiveAt > 90000) &&
+        Math.random() < 0.65
       ) {
         state.proactiveTurnGap = 0;
         void triggerProactiveCharacterMessage(world.当前时间, world.当前地点);
