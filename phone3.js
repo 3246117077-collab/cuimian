@@ -4408,11 +4408,11 @@ ${KOMARO_OPENING_STORY}
       border-bottom: 1px solid rgba(226, 232, 240, 0.9); backdrop-filter: blur(12px); flex-shrink: 0;
     }
     .pk-scroll {
-      flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px 16px;
+      flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 10px 16px;
       scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
     }
     .pk-strip-wrap {
-      display: flex; align-items: center; gap: 4px; margin-bottom: 6px;
+      display: flex; align-items: center; gap: 4px; margin-bottom: 6px; width: 100%; max-width: 100%; box-sizing: border-box;
     }
     .pk-strip-nav {
       width: 24px; height: 34px; flex-shrink: 0; border-radius: 10px;
@@ -12878,32 +12878,39 @@ ${KOMARO_OPENING_STORY}
     return { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '纯白无痕冰丝包臀低腰胖次（无蝴蝶结）' };
   }
 
-  // 供羁绊档案「穿着」页与窥视引擎共用的腿部解析函数
+  // 供羁绊档案「穿着」页与窥视引擎共用的腿部解析函数（先提取腿部/袜类分句，防止“白色衬衫/运动短袖”跨逗号误匹配）
   function parseLegwear(clothesText, underwearText) {
     const c = String(clothesText || '');
     const all = c + ' ' + String(underwearText || '');
     const dMatch = all.match(/(\d{1,2})\s*[dD]/);
-    const hasLong = /连裤袜|丝袜|黑丝|白丝|肉丝|灰丝|咖啡|摩卡|棕丝|马油|油亮|油光|亮面|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜/.test(c);
+    const legSegRe = /连裤袜|丝袜|黑丝|白丝|肉丝|灰丝|咖啡|摩卡|棕丝|马油|油亮|油光|亮面|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜|光腿|赤脚|短袜|船袜|中筒袜|无袜/;
+    const segs = c.split(/[，,；;。]+/).map(s => s.trim()).filter(Boolean);
+    const legSegs = segs.filter(s => legSegRe.test(s));
+    const lc = legSegs.length ? legSegs.join('，') : c;
+
+    const hasLong = /连裤袜|丝袜|黑丝|白丝|肉丝|灰丝|咖啡|摩卡|棕丝|马油|油亮|油光|亮面|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜/.test(lc);
 
     let id = 'bare';
-    if (!hasLong || (/短袜|船袜|中筒袜|光腿|赤脚|无袜/.test(c) && !/连裤袜|过膝|大腿袜|长筒袜|吊带袜|黑丝|白丝|肉丝|咖啡|马油|油亮|渔网|网袜/.test(c))) {
+    if (!hasLong || (/短袜|船袜|中筒袜|光腿|赤脚|无袜/.test(lc) && !/连裤袜|过膝|大腿袜|长筒袜|吊带袜|黑丝|白丝|肉丝|咖啡|马油|油亮|渔网|网袜/.test(lc))) {
       id = 'bare';
-    } else if (/渔网|网袜/.test(c)) {
+    } else if (/渔网|网袜/.test(lc)) {
       id = 'fishnet_black';
-    } else if (/马油|油亮|油光|亮面/.test(c)) {
-      id = /肉|肤/.test(c) ? 'oiled_skin' : 'oiled_black';
-    } else if (/吊带/.test(c)) {
+    } else if (/马油|油亮|油光|亮面/.test(lc)) {
+      id = /肉|肤/.test(lc) ? 'oiled_skin' : 'oiled_black';
+    } else if (/吊带/.test(lc)) {
       id = 'garter_black';
-    } else if (/过膝|大腿袜|长筒袜/.test(c)) {
-      if (/金边|紫褐/.test(c)) id = 'thigh_purple_gold';
-      else if (/三道杠|条纹|运动/.test(c)) id = 'thigh_sport';
-      else if (/白/.test(c)) id = 'thigh_white';
+    } else if (/过膝|大腿袜|长筒袜/.test(lc)) {
+      if (/金边|紫褐/.test(lc)) id = 'thigh_purple_gold';
+      else if (/三道杠|条纹|运动/.test(lc)) id = 'thigh_sport';
+      else if (/白/.test(lc)) id = 'thigh_white';
       else id = 'garter_black';
-    } else if (/咖啡|摩卡|棕/.test(c)) {
+    } else if (/咖啡|摩卡|棕/.test(lc)) {
       id = 'brown_tights';
-    } else if (/肉丝|肤色/.test(c)) {
+    } else if (/肉丝|肤色/.test(lc)) {
       id = 'skin_tights';
-    } else if (/白丝|白色.*(?:连裤|丝袜)|纯白.*连裤/.test(c)) {
+    } else if (/黑丝|透肉黑/.test(lc)) {
+      id = 'black_tights';
+    } else if (/白丝|纯白[^，,；;。]*(?:连裤|丝袜)|白色[^，,；;。]*(?:连裤|丝袜)/.test(lc)) {
       id = 'white_tights';
     } else {
       id = 'black_tights';
@@ -13216,9 +13223,9 @@ ${KOMARO_OPENING_STORY}
 
         <div class="pk-scroll">
           <div class="pk-strip-wrap">
-            <button type="button" id="st-pk-strip-prev" class="pk-strip-nav" title="向左翻角色">‹</button>
+            <button type="button" id="st-pk-strip-prev" class="pk-strip-nav" data-pk-strip-nav="-1" title="向左翻角色">‹</button>
             <div id="st-pk-char-strip" class="pk-char-strip">${charStripHtml}</div>
-            <button type="button" id="st-pk-strip-next" class="pk-strip-nav" title="向右翻角色">›</button>
+            <button type="button" id="st-pk-strip-next" class="pk-strip-nav" data-pk-strip-nav="1" title="向右翻角色">›</button>
           </div>
 
           <div class="pk-stage-card">
@@ -13281,8 +13288,6 @@ ${KOMARO_OPENING_STORY}
 
     // 顶部角色条支持 PC 滚轮横向滚动、鼠标按住拖拽滑动、以及左右箭头点击翻页
     const charStrip = $id('st-pk-char-strip');
-    const stripPrev = $id('st-pk-strip-prev');
-    const stripNext = $id('st-pk-strip-next');
     if (charStrip) {
       charStrip.addEventListener('wheel', ev => {
         if (Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) && ev.deltaY !== 0) {
@@ -13323,8 +13328,7 @@ ${KOMARO_OPENING_STORY}
       charStrip.addEventListener('click', ev => {
         if (stripDragged) { ev.preventDefault(); ev.stopPropagation(); stripDragged = false; }
       }, true);
-      if (stripPrev) stripPrev.addEventListener('click', () => { charStrip.scrollBy({ left: -170, behavior: 'smooth' }); });
-      if (stripNext) stripNext.addEventListener('click', () => { charStrip.scrollBy({ left: 170, behavior: 'smooth' }); });
+
     }
 
     const badgeEl = $id('st-peek-badge');
@@ -15331,7 +15335,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
+        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -15496,6 +15500,16 @@ ${KOMARO_OPENING_STORY}
         state.peekSyncNotice = '';
         state.activeApp = 'peek';
         render(); return;
+      }
+      if (target.dataset.pkStripNav) {
+        const dir = Number(target.dataset.pkStripNav) || 1;
+        const strip = $id('st-pk-char-strip') || $q('.pk-char-strip');
+        if (strip) {
+          const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+          const step = Math.max(140, Math.round(strip.clientWidth * 0.72));
+          strip.scrollLeft = Math.max(0, Math.min(maxScroll, strip.scrollLeft + dir * step));
+        }
+        return;
       }
       if (target.dataset.pkChar) {
         state.peekCharName = target.dataset.pkChar;
