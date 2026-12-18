@@ -111,7 +111,7 @@
     { name: '西园寺爱丽莎', group: 'main', color: '#e85d9e', avatar: '爱' },
     { name: '犬冢夏美', group: 'main', color: '#f2994a', avatar: '夏' },
   ];
-  const CROSSOVER_CHAR_NAMES = ['小麻吕', '陆奥小麻吕'];
+  const CROSSOVER_CHAR_NAMES = ['小麻吕', '陆奥小麻吕', '六花', '小鸟游六花'];
   const isCrossoverChar = name => CROSSOVER_CHAR_NAMES.includes(String(name || '').trim());
   const FIXED_CHAR_NAMES = FIXED_CHARS.map(c => c.name);
   const CHAR_WEIBO_HANDLES = {
@@ -125,6 +125,8 @@
     '犬冢夏美': '操场一阵风',
     '小麻吕': '红豆面包真好吃',
     '陆奥小麻吕': '红豆面包真好吃',
+    '六花': '邪王真眼使',
+    '小鸟游六花': '邪王真眼使',
   };
   const WEIBO_HANDLE_TO_CHAR = {
     '墨页微凉': '日高舞夜',
@@ -136,6 +138,7 @@
     'Alisa_Ribbon': '西园寺爱丽莎',
     '操场一阵风': '犬冢夏美',
     '红豆面包真好吃': '小麻吕',
+    '邪王真眼使': '小鸟游六花',
   };
   function getWeiboHandle(name) {
     const key = String(name || '').trim();
@@ -180,7 +183,7 @@
     return lines.join('\n');
   }
 
-  const DEFAULT_APP_ORDER = ['profile', 'quests', 'wish', 'jobs', 'darknet', 'timetable', 'map', 'calendar', 'visitor', 'chat', 'weibo', 'characters', 'settings'];
+  const DEFAULT_APP_ORDER = ['profile', 'peek', 'quests', 'wish', 'jobs', 'darknet', 'timetable', 'map', 'calendar', 'visitor', 'chat', 'weibo', 'characters', 'settings'];
   const DEFAULT_DOCK_ORDER = ['chat', 'weibo', 'characters', 'settings'];
 
   function getNormalizedHomeLayout() {
@@ -210,6 +213,8 @@
     '田浦汐见': GH_AVATAR_BASE + encodeURIComponent('汐见q.jpeg'),
     '小麻吕': GH_AVATAR_BASE + encodeURIComponent('小麻吕q版头像.jpeg'),
     '陆奥小麻吕': GH_AVATAR_BASE + encodeURIComponent('小麻吕q版头像.jpeg'),
+    '六花': GH_AVATAR_BASE + encodeURIComponent('小鸟游六花q.jpeg'),
+    '小鸟游六花': GH_AVATAR_BASE + encodeURIComponent('小鸟游六花q.jpeg'),
     '西园寺爱丽莎': GH_AVATAR_BASE + encodeURIComponent('爱丽莎q版.jpeg'),
     '爱丽莎': GH_AVATAR_BASE + encodeURIComponent('爱丽莎q版.jpeg'),
     '犬冢夏美': GH_AVATAR_BASE + encodeURIComponent('夏美q.jpeg'),
@@ -242,7 +247,7 @@
       subtitle: '角色住处 · 大型商超 · 樱川站 · 旧城区',
       color: '#34d399',
       image: GH_AVATAR_BASE + '3.webp',
-      keywords: ['住宅', '家', '公寓', '商超', '超市', '商场', '购物', '车站', '樱川站', '便利店', '商店街', '小店', '咖啡', '烘焙', '神社', '鸟居', '旧城', '暗巷', '舞夜', '流衣', '萤火', '沙流', '紫云', '汐见', '夏美', '犬冢', '小麻吕'],
+      keywords: ['住宅', '家', '公寓', '商超', '超市', '商场', '购物', '车站', '樱川站', '便利店', '商店街', '小店', '咖啡', '烘焙', '神社', '鸟居', '旧城', '暗巷', '舞夜', '流衣', '萤火', '沙流', '紫云', '汐见', '夏美', '犬冢', '小麻吕', '六花', '小鸟游六花'],
     },
     {
       id: 'beach_ocean',
@@ -283,7 +288,8 @@
     { id: 'home_shiun', zoneId: 'residential_station', name: '富川紫云家', short: '紫云家', type: 'home', x: 8, y: 41, risk: '低', resident: '富川紫云', desc: '住宅区西侧环境清幽的独栋住宅，周边邻居安静。', tags: ['角色住处', '富川紫云'], keywords: ['紫云家', '富川紫云家', '富川家'] },
     { id: 'home_shiomi', zoneId: 'residential_station', name: '田浦汐见家', short: '汐见家', type: 'home', x: 47, y: 11, risk: '低', resident: '田浦汐见', desc: '大商超北侧街角的蓝顶独栋住宅，通往樱川高校的坡道就在不远处。', tags: ['角色住处', '田浦汐见'], keywords: ['汐见家', '田浦汐见家', '田浦家'] },
     { id: 'home_natsumi', zoneId: 'residential_station', name: '犬冢夏美家', short: '夏美家', type: 'home', x: 6, y: 26, risk: '低', resident: '犬冢夏美', desc: '住宅区西侧红顶独栋民宅，门口常停着运动自行车。', tags: ['角色住处', '犬冢夏美'], keywords: ['夏美家', '犬冢夏美家', '犬冢家', '夏美'] },
-    { id: 'home_komaro', zoneId: 'residential_station', name: '陆奥小麻吕家', short: '小麻吕家', type: 'home', hiddenUntilUnlocked: true, x: 17, y: 84, risk: '低', resident: '陆奥小麻吕', desc: '铁道南侧旧城区里一间略显陈旧的小木屋（解锁小麻吕后显示）。', tags: ['隐藏角色住处', '陆奥小麻吕'], keywords: ['小麻吕家', '陆奥小麻吕家', '小麻吕'] },
+    { id: 'home_komaro', zoneId: 'residential_station', name: '陆奥小麻吕家', short: '小麻吕家', type: 'home', hiddenUntilUnlocked: true, unlockKey: 'komaro', x: 17, y: 84, risk: '低', resident: '陆奥小麻吕', desc: '铁道南侧旧城区里一间略显陈旧的小木屋（解锁小麻吕后显示）。', tags: ['隐藏角色住处', '陆奥小麻吕'], keywords: ['小麻吕家', '陆奥小麻吕家', '小麻吕'] },
+    { id: 'home_rikka', zoneId: 'residential_station', name: '小鸟游六花家', short: '六花家', type: 'home', hiddenUntilUnlocked: true, unlockKey: 'rikka', x: 25, y: 76, risk: '低', resident: '小鸟游六花', desc: '你家楼上刚搬来的老式公寓套间，天花板偶尔传来咚咚声与姐姐十花训人的动静（解锁六花后显示）。', tags: ['隐藏角色住处', '小鸟游六花'], keywords: ['六花家', '小鸟游六花家', '小鸟游家', '六花'] },
     // 区域 4：海滨与灯塔沙滩
     { id: 'lighthouse', zoneId: 'beach_ocean', name: '海滨红白灯塔', short: '海滨灯塔', type: 'landmark', x: 73, y: 35, risk: '低', desc: '矗立在礁石岬角上的红白条纹灯塔，俯瞰整片碧蓝海湾，是樱川市最浪漫的约会地标。', tags: ['约会地标', '海景灯塔'], keywords: ['灯塔', '岬角', '礁石'] },
     { id: 'sunny_beach', zoneId: 'beach_ocean', name: '阳光沙滩与木栈道', short: '阳光沙滩', type: 'landmark', x: 30, y: 78, risk: '低', desc: '细软的金色沙滩与沿海木栈道，摆放着遮阳伞与躺椅。', tags: ['海滨休闲', '木栈道'], keywords: ['沙滩', '海滩', '木栈道', '海边', '海洋'] },
@@ -544,6 +550,105 @@ _%>
 鼻尖明明还在往下淌着血，擦破的膝盖明明还在隐隐作痛，可我的眼眶却毫无征兆地烫得厉害，大颗大颗温热的眼泪一下子蓄满了眼角，把眼前这片绚烂得像是童话一样的世界映得亮晶晶的。
 
 我连擦鼻血都忘记了，就这样呆呆地、傻乎乎地跪坐在洒满金色晨光的人行道上，一只小手还笨拙地捂着贴歪了创可贴的鼻子，仰起脑袋，用那双总是半睁着的、此刻却倒映着漫天色彩的眼睛，毫无防备地、一眨不眨地望向蹲在我面前的你。`;
+
+  const RIKKA_LORE_ENTRY_NAME = '小鸟游六花_基础信息';
+  const RIKKA_LORE_KEYS = ['六花', '小鸟游六花', '邪王真眼', '不可视境界线', '小鸟游十花', '十花', '暴走鞋'];
+  const RIKKA_LORE_CONTENT = `<小鸟游六花_基础信息>
+[角色档案：小鸟游六花（《中二病也要谈恋爱！》联动角色）]
+姓名: 小鸟游六花（Takanashi Rikka）
+身份: 樱川高等学校一年级新生（{{user}}的高一学妹） / 刚搬到{{user}}楼上的邻居，与担任西餐厅主厨的姐姐小鸟游十花同住。
+外貌与标志装备:
+- 身材娇小（150cm），深蓝色及肩短发，头顶有一根会随情绪晃动的呆毛，左眼为清澈湛蓝色。
+- 右眼常年戴着一块纯白医用眼罩（里面戴着金色美瞳，自称封印着“邪王真眼”）；左手手臂缠着白色绷带，平时习惯穿着带滚轮的暴走鞋，手里常拎一把被称为“漆黑泽克斯原始型第二”的黑色折叠伞/长伞。
+- 便服偏爱哥特萝莉风（蕾丝花边黑色洋装、薄透黑丝过膝袜等），上学时穿樱川高校制服配长袜与暴走鞋。
+
+核心性格与日常细节:
+- 现役重度中二病少女，坚信“不可视境界线”真实存在，把现实里的尴尬、失误或逃避都强行用中二设定圆过去；一旦被戳破或被姐姐十花用不锈钢汤勺敲头，就会立刻委屈抱头发出“呜……好痛！”的惨叫。
+- 说话自带戏剧感与中二台词（如“爆裂吧现实！粉碎吧精神！放逐这个世界！”“邪王真眼是最强的！”“汝，要与我缔结契约吗？”“……被看见了啊”），但被夸奖、被直球关心或贴太近时会瞬间破功、脸红结巴。
+- 生活技能反差：极其擅长裁缝与手工，手指灵活爱转手指；学习方面数学偏科严重，极度讨厌吃番茄；会偷偷在路灯下喂小区里的三花野猫，把姐姐十花称为“不可视境界线管理局的圣调理人”。
+- 对人际距离表面上摆出“高傲契约者”架势，实则内心敏感怕寂寞，非常在意真心愿意陪她一起疯、不嘲笑她中二设定的人。
+
+<%
+  const rawAff = getvar('stat_data.其他角色.小鸟游六花.好感度', { defaults: getvar('stat_data.其他角色.六花.好感度', { defaults: 0 }) });
+  const rawHyp = getvar('stat_data.其他角色.小鸟游六花.催眠度', { defaults: getvar('stat_data.其他角色.六花.催眠度', { defaults: 0 }) });
+  const rawVig = getvar('stat_data.其他角色.小鸟游六花.警戒度', { defaults: getvar('stat_data.其他角色.六花.警戒度', { defaults: 0 }) });
+  const affection = Number(rawAff) || 0;
+  const hypno = Number(rawHyp) || 0;
+  const vig = Number(rawVig) || 0;
+%>
+[小鸟游六花当前互动状态（好感度：<%= affection %>/100 ｜ 催眠度：<%= hypno %>/100 ｜ 个人警戒：<%= vig %>/100）]
+<% if (vig >= 60) { %>
+- 【惊慌缩壳态】：六花察觉到了不对劲的违和感或身体异样，再也没法用中二台词掩饰！她下意识紧紧按住右眼眼罩往后退，声音发颤、眼神慌乱地躲避 {{user}} 的视线，甚至想立刻逃回楼上姐姐身边，需要耐心安抚或降温冷却。
+<% } else if (affection < 20) { %>
+- 【刚缔结契约的楼上学妹（0-19）】：刚和 {{user}} 在阳台撞见不久，对学长保持着中二病式的故作神秘与试探。口头上称呼 {{user}} 为“漆黑烈焰使的候选者”或“契约者”，实际还有些拘谨怕生，动不动就踩着暴走鞋溜走或躲在伞后偷瞄。
+<% } else if (affection < 40) { %>
+- 【熟络串门的日常搭档（20-39）】：已经把 {{user}} 当成可靠的学长和同伙，放学路上会自然地踩着暴走鞋滑到身边同行，也会为了躲避十花的番茄晚餐或数学作业跑来敲门避难，偶尔笨拙地分享路边喂野猫的小事。
+<% } else if (affection < 60) { %>
+- 【暗生依赖与笨拙在意（40-59）】：越来越黏着 {{user}}，一旦被 {{user}} 揉头、夸奖或顺着中二设定接梗就会耳朵通红、呆毛乱颤。嘴上仍倔强维持邪王真眼的威严，实际却会下意识记住 {{user}} 的习惯，甚至偷偷用裁缝手艺修补小物件。
+<% } else if (affection < 80) { %>
+- 【羞涩心动与恋爱试探（60-79）】：心里清楚地萌生了超出“契约同伴”的喜欢，却因为没谈过恋爱而手足无措。牵手或靠太近时会整个人僵住、语无伦次地念起乱七八糟的咒语掩饰心跳，但只要 {{user}} 温柔靠近，就会红着脸小声回应。
+<% } else { %>
+- 【卸下眼罩的恋人契约（80-100）】：全心全意信赖并深爱着 {{user}}，愿意在独处时主动在 {{user}} 面前摘下眼罩、露出真实的普通少女模样。既保留着只对恋人撒娇的可爱中二仪式感，又会笨拙而真诚地依偎在 {{user}} 怀里。
+<% } %>
+</小鸟游六花_基础信息>`;
+
+  const RIKKA_OPENING_STORY = `楼上搬来新住户，是三天前的事。
+
+这栋老式公寓隔音一般，平时楼道里顶多听见拉椅子的动静，或者傍晚飘来谁家的咖喱味。那天放学回来，单元门被一辆搬家推车堵了个严实，纸箱摞得齐胸高，只留出一条侧身才能挤过去的窄缝。
+
+你顺手帮前面搬大箱子的女人扶住玻璃门。她二十出头，个子高挑，马尾束得利落，回头道了声谢，目光往门外坡道一扫，眉头立刻皱了起来。
+
+“骨碌骨碌”的滚轮声正顺着水泥地冲过来。
+
+一个身材娇小的女生脚尖微抬，踩着带滚轮的暴走鞋一路滑进门廊。她套着深色便服，右眼扣着一块纯白医用眼罩，右手反拎着一把收拢的黑伞，滑得风风火火。
+
+“停下，六花。”高挑女人头也没回。
+
+女生脚跟往地上一顿，刹车显然没踩稳。她整个人歪歪扭扭往前冲了两步，一头撞在最外侧的纸箱上。箱子纹丝不动，她自己倒被弹回来半步，头顶那根呆毛跟着猛颤了两下，眼罩也滑歪了一截。
+
+她闷声“唔”了一下，拄着黑伞稳住身形，抬起缠着白绷带的左手把眼罩按回去，一声不吭地缩了缩脖子。
+
+高挑女人从帆布包里摸出一把不锈钢汤勺，照着她脑门敲了一记：“少发呆，快干活，六花。”
+
+“呜……好痛！”
+
+女生捂着额头蹲下身，委委屈屈地抱起脚边写着“杂物”的纸箱，踩着小碎步跟上楼梯。擦肩而过时，她从刘海底下飞快瞥了你一眼，小声嘀咕了一句：“……被看见了啊。”
+
+第二天在樱川高校的布告栏上，你见到了她的名字——小鸟游六花，高一新生。
+
+这两天楼上热闹了不少。傍晚你在客厅写作业，天花板时不时传来“咚咚”的闷响，紧接着就是那位叫十花的姐姐压低声音训人。昨天去楼下自动贩卖机买水，你还撞见她蹲在路灯底下，对着一只蜷在纸箱里的三花野猫小声念叨什么，手里攥着一罐没开封的咖啡，直到猫钻进灌木丛，才踩着滚轮鞋溜回单元门。
+
+周五晚上九点多，你洗完澡，把刚甩干的校服衬衫晾到阳台。
+
+玻璃推拉门开着一半，晚风吹进来还有些凉。你把角落里几个空纸箱往墙边挪了挪，刚直起腰，头顶忽然传来一阵粗重的摩擦声。
+
+一根麻绳贴着外墙垂了下来，绳尾在半空晃荡。
+
+你抬头看去，一截带着蕾丝花边的黑色裙摆先闯进视野。有人正抓着绳子从楼上阳台往下滑——正是楼上那个高一学妹。她换了一身黑色哥特洋装，眼罩和绷带一样没落，脚上没穿鞋，只套着一双薄透的黑丝过膝袜。
+
+她抓绳子的动作生疏得很，身子悬在半空左右打转，脚尖胡乱往外墙上蹬着找着力点。滑到你家阳台正上方时，她手臂猛地一松，整个人往下一坠，两只黑丝包裹的小脚在栏杆外侧慌乱地乱蹬起来。
+
+你来不及多想，跨前一步探出身，伸手托了上去。
+
+掌心稳稳接住了那两只悬空的小脚。薄透的黑丝贴着皮肤，顺滑得有些过分，隔着那层微凉的丝料，脚底的软肉和紧绷的足弓一下子陷进你手心里。她大概没料到下面会有人伸手，足弓猛地一弓，五根纤细的脚趾隔着黑丝在掌心狠狠蜷缩起来，连带着纤细的脚踝都在你指间轻轻一颤。
+
+那双脚小巧得一手就能拢住，丝袜包裹下的温热正一点点透进掌心。你顺势托着她的脚底往上一送，把她稳稳架上了水泥栏杆。
+
+晃动停了下来。
+
+她双手还攥着麻绳，赤足踩在栏杆上借力稳住重心，低头看了一眼站在下方的你，又低头瞄了眼自己刚才被托住的脚尖，脚趾在黑丝里不自在地动了动，却既没尖叫，也没急着抽身。
+
+过了两秒，她松开一只手，用缠着绷带的左手按住右眼眼罩，另一只蓝眼睛直勾勾盯着你。
+
+没等你问她大半夜吊绳子下来到底想干什么，她已经松开麻绳，膝盖一弯，轻巧地从栏杆上跳落到你家阳台的地砖上。黑丝踩在微凉的砖面上几乎没有声音，站直后，她的发顶还够不到你胸口。
+
+“不可视境界线……就在这附近。”她理了理歪掉的发带，顺手用那只缠着绷带的手捏住纯白眼罩的一角轻轻掀开，“爆裂吧现实！粉碎吧精神！放逐这个世界！”
+
+客厅透出来的白光落进去，右眼底下赫然是一枚亮晶晶的金色美瞳，和左眼的蓝色凑成一对异色瞳。只露了不到一秒，她便重新把眼罩按回原位。
+
+楼上隐约传来玻璃门滑开的响动，十花大概发现屋里没人了。六花耳朵动了动，非但没往回跑，反而往前凑了半步，仰起脸看着你。
+
+“邪王真眼是最强的！”她顿了顿，朝你伸出那只缠着绷带的手，“汝，要与我缔结契约吗？”`;
 
   const SUBJ_STYLE = {
     lang: { color: '#c084fc', bg: 'rgba(192,132,252,0.18)', label: '国语' },
@@ -1024,9 +1129,7 @@ _%>
     charFilter: 'main', // main | crossover
     pinnedChars: loadJSON(STORAGE_KEY_PINNED_CHARS, []),
     selectedChar: null,
-    charDetailTab: 'face', // face | clothes | privacy | hints
-    privacyRevealed: false,
-    privacyStripped: false,
+    charDetailTab: 'face', // face | clothes | hints
 
     // 日历 & 课程表子状态
     calYear: 2026,
@@ -1140,7 +1243,7 @@ _%>
     proactiveTypingId: null,
     visitorBusy: false,
     visitorStatus: '',
-    visitorStoryOpen: false,
+    visitorStoryOpen: '',
     // 城市地图状态
     mapZoneId: null,
     mapSelectedPlaceId: null,
@@ -1148,6 +1251,12 @@ _%>
     mapStatus: '',
     mapScrollLeft: null,
     mapNeedCenter: true,
+    // 私密窥视独立 App 状态
+    peekCharName: '鹦川流衣',
+    peekWardrobeOpen: false,
+    peekKeepLifted: false,
+    peekSyncNotice: '',
+    peekPose: {},
   };
 
   // ==================== 2.5 PC 输入焦点护盾（Focus Lock Shield）状态 ====================
@@ -2030,6 +2139,7 @@ _%>
         if (n === '西园寺爱丽莎') res.push('爱丽莎');
         else if (n === '犬冢夏美') res.push('夏美');
         else if (n === '陆奥小麻吕' || n === '小麻吕') res.push('小麻吕', '陆奥小麻吕');
+    else if (n === '小鸟游六花' || n === '六花') res.push('六花', '小鸟游六花');
         else if (n.length >= 3) res.push(n.slice(-2));
         return res;
       };
@@ -2301,7 +2411,9 @@ _%>
       saveWeiboData();
       const res = await clearArchivedChatLorebookEntries();
       await removeKomaroFromMvuVariables();
+      await removeRikkaFromMvuVariables();
       await syncKomaroLorebookForCurrentSave(true);
+      await syncRikkaLorebookForCurrentSave(true);
       return res;
     }
 
@@ -2334,6 +2446,7 @@ _%>
       saveChatData();
       saveWeiboData();
       await syncKomaroLorebookForCurrentSave(false);
+      await syncRikkaLorebookForCurrentSave(false);
       return { ok: true, count: 0, msg: '已加载并同步当前存档的微信与微博记录' };
     }
 
@@ -2353,13 +2466,16 @@ _%>
     if (isBrandNewChat) {
       await clearArchivedChatLorebookEntries();
       await removeKomaroFromMvuVariables();
+      await removeRikkaFromMvuVariables();
       await syncKomaroLorebookForCurrentSave(true);
+      await syncRikkaLorebookForCurrentSave(true);
       saveChatData();
       saveWeiboData();
     } else {
       // 老存档首次升级或本地缓存丢失：自动从世界书把历史聊天记录全部逆向复活！
       await recoverChatsFromLorebook({ mergeExisting: true });
       await syncKomaroLorebookForCurrentSave(false);
+      await syncRikkaLorebookForCurrentSave(false);
       if (saveKey !== 'default' || msgCount > 0) {
         saveChatData();
         saveWeiboData();
@@ -3941,7 +4057,260 @@ ${KOMARO_OPENING_STORY}
         `变量：${mvuRes.msg}`,
         `正文：${storyRes.msg}`,
       ].join(' ｜ ');
-      state.visitorStoryOpen = true;
+      state.visitorStoryOpen = 'komaro';
+    } catch (e) {
+      state.visitorStatus = '触发失败：' + e.message;
+    } finally {
+      state.visitorBusy = false;
+      render();
+    }
+  }
+
+  function getRikkaUnlockProgress() {
+    const unlocked = Boolean(getCharRecord('小鸟游六花') || getCharRecord('六花'));
+    const money = Math.max(0, Number(state.statData?.主角?.金钱) || 0);
+    const moneyGoal = 100000;
+    const eligible = unlocked || money >= moneyGoal;
+    return { unlocked, eligible, money, moneyGoal };
+  }
+
+  async function ensureRikkaLorebookEntry() {
+    try {
+      const bookName = await getPrimaryLorebookName();
+      if (!bookName) return { ok: false, msg: '未找到角色主世界书，请确认当前角色已绑定世界书' };
+      const entries = await readLorebookEntries(bookName);
+      const existing = entries.find(e => (e.comment || '') === RIKKA_LORE_ENTRY_NAME || (e.comment || '') === '小鸟游六花_角色设定');
+      if (existing) {
+        existing.comment = RIKKA_LORE_ENTRY_NAME;
+        existing.keys = Array.from(new Set([...(existing.keys || []), ...RIKKA_LORE_KEYS]));
+        existing.content = RIKKA_LORE_CONTENT;
+        existing.enabled = true;
+        existing.disable = false;
+        existing.type = 'selective';
+        existing.constant = false;
+        existing.selective = true;
+        await replaceLorebookEntries(bookName, entries);
+        return { ok: true, msg: `已更新绿灯人设「${RIKKA_LORE_ENTRY_NAME}」` };
+      }
+      if (typeof createLorebookEntry === 'function') {
+        await createLorebookEntry(bookName, {
+          comment: RIKKA_LORE_ENTRY_NAME,
+          keys: RIKKA_LORE_KEYS,
+          content: RIKKA_LORE_CONTENT,
+          enabled: true,
+          type: 'selective',
+          position: 'before_character_definition',
+          order: 121,
+        });
+        return { ok: true, msg: `已写入绿灯人设「${RIKKA_LORE_ENTRY_NAME}」` };
+      }
+      return { ok: false, msg: '当前酒馆助手版本不支持 createLorebookEntry' };
+    } catch (e) {
+      return { ok: false, msg: '写入世界书异常：' + e.message };
+    }
+  }
+
+  function isRikkaLorebookEntry(e) {
+    const c = String(e?.comment || '').trim();
+    return c === RIKKA_LORE_ENTRY_NAME || c === '小鸟游六花_角色设定';
+  }
+
+  function isRikkaUnlockedInCurrentSave() {
+    const sd = state.statData;
+    if (sd && typeof sd === 'object') {
+      const others = sd.其他角色;
+      if (others && typeof others === 'object') {
+        if (others['小鸟游六花'] || others['六花']) return true;
+      }
+    }
+    const contacts = state.chatData?.contacts || [];
+    return contacts.some(c => {
+      if (c.type !== 'single' || c.hiddenInChatList) return false;
+      const n = String(c.name || '');
+      return n.includes('六花');
+    });
+  }
+
+  async function removeRikkaLorebookEntry() {
+    try {
+      const bookName = await getPrimaryLorebookName();
+      if (!bookName) return { ok: false, msg: '未找到角色主世界书' };
+      const entries = await readLorebookEntries(bookName);
+      if (!Array.isArray(entries) || !entries.length) return { ok: true, msg: '世界书为空' };
+      const toDelete = entries.filter(isRikkaLorebookEntry);
+      if (!toDelete.length) return { ok: true, msg: '世界书中无六花条目' };
+      const kept = entries.filter(e => !isRikkaLorebookEntry(e));
+      if (typeof replaceLorebookEntries === 'function') {
+        await replaceLorebookEntries(bookName, kept);
+      } else if (typeof deleteWorldbookEntries === 'function') {
+        await deleteWorldbookEntries(bookName, isRikkaLorebookEntry);
+      } else if (typeof deleteLorebookEntries === 'function') {
+        await deleteLorebookEntries(bookName, toDelete.map(e => e.uid).filter(u => u != null));
+      }
+      return { ok: true, msg: `已从当前新档移除「${RIKKA_LORE_ENTRY_NAME}」` };
+    } catch (e) {
+      return { ok: false, msg: '移除六花世界书异常：' + e.message };
+    }
+  }
+
+  async function syncRikkaLorebookForCurrentSave(forceRemove = false) {
+    if (forceRemove || !isRikkaUnlockedInCurrentSave()) {
+      return await removeRikkaLorebookEntry();
+    }
+    return await ensureRikkaLorebookEntry();
+  }
+
+  async function removeRikkaFromMvuVariables() {
+    try {
+      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
+        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
+        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
+        if (data && data.stat_data && data.stat_data.其他角色 && typeof data.stat_data.其他角色 === 'object') {
+          let changed = false;
+          if ('六花' in data.stat_data.其他角色) { delete data.stat_data.其他角色['六花']; changed = true; }
+          if ('小鸟游六花' in data.stat_data.其他角色) { delete data.stat_data.其他角色['小鸟游六花']; changed = true; }
+          if (changed) await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+        }
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] Mvu 清理六花变量失败:', e);
+    }
+    try {
+      if (typeof updateVariablesWith === 'function') {
+        await updateVariablesWith(vars => {
+          const others = vars?.stat_data?.其他角色;
+          if (others && typeof others === 'object') {
+            delete others['六花'];
+            delete others['小鸟游六花'];
+          }
+          return vars;
+        }, { type: 'chat' });
+      }
+    } catch {}
+    if (state.statData && state.statData.其他角色 && typeof state.statData.其他角色 === 'object') {
+      delete state.statData.其他角色['六花'];
+      delete state.statData.其他角色['小鸟游六花'];
+    }
+  }
+
+  async function addRikkaToMvuVariables() {
+    const rikkaRecord = {
+      好感度: 0,
+      催眠度: 0,
+      催眠深度: 0,
+      警戒度: 0,
+      当前状态: '中二亢奋',
+      脸部描写: '深蓝短发翘着一根呆毛，右眼扣着纯白医用眼罩（底下藏着金色美瞳），左眼清澈湛蓝，神情认真又带点傲娇',
+      当前穿着: '黑色哥特洋装（蕾丝花边），纯白医用眼罩，左手白色绷带，薄透黑丝过膝袜，赤足未穿鞋',
+      内衣: '未暴露',
+      已加微信: false,
+      短期暗示: {},
+      永久暗示: {},
+    };
+    let syncedToMvu = false;
+    try {
+      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
+        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
+        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
+        if (data && data.stat_data) {
+          if (!data.stat_data.其他角色 || typeof data.stat_data.其他角色 !== 'object') data.stat_data.其他角色 = {};
+          const curRikka = data.stat_data.其他角色['小鸟游六花'];
+          if (!curRikka) {
+            data.stat_data.其他角色['小鸟游六花'] = rikkaRecord;
+            await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+          } else if (typeof curRikka.已加微信 !== 'boolean' || typeof curRikka.短期暗示 !== 'object' || curRikka.短期暗示 === null || Array.isArray(curRikka.短期暗示) || typeof curRikka.永久暗示 !== 'object' || curRikka.永久暗示 === null || Array.isArray(curRikka.永久暗示)) {
+            if (typeof curRikka.已加微信 !== 'boolean') curRikka.已加微信 = false;
+            if (typeof curRikka.短期暗示 !== 'object' || curRikka.短期暗示 === null || Array.isArray(curRikka.短期暗示)) curRikka.短期暗示 = {};
+            if (typeof curRikka.永久暗示 !== 'object' || curRikka.永久暗示 === null || Array.isArray(curRikka.永久暗示)) curRikka.永久暗示 = {};
+            await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+          }
+          syncedToMvu = true;
+        }
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] Mvu.replaceMvuData 写入六花失败，尝试回退:', e);
+    }
+
+    if (!syncedToMvu) {
+      try {
+        if (typeof insertOrAssignVariables === 'function') {
+          await insertOrAssignVariables({ stat_data: { 其他角色: { 小鸟游六花: rikkaRecord } } }, { type: 'chat' });
+          syncedToMvu = true;
+        } else if (typeof updateVariablesWith === 'function') {
+          await updateVariablesWith(vars => {
+            if (!vars.stat_data) vars.stat_data = {};
+            if (!vars.stat_data.其他角色 || typeof vars.stat_data.其他角色 !== 'object') vars.stat_data.其他角色 = {};
+            if (!vars.stat_data.其他角色['小鸟游六花']) vars.stat_data.其他角色['小鸟游六花'] = rikkaRecord;
+            return vars;
+          }, { type: 'chat' });
+          syncedToMvu = true;
+        }
+      } catch (e) {
+        console.warn('[AndroidPhone] 酒馆变量回退写入六花失败:', e);
+      }
+    }
+
+    if (!state.statData || typeof state.statData !== 'object') state.statData = {};
+    if (!state.statData.其他角色 || typeof state.statData.其他角色 !== 'object') state.statData.其他角色 = {};
+    if (!state.statData.其他角色['小鸟游六花']) state.statData.其他角色['小鸟游六花'] = rikkaRecord;
+    ensureDynamicContacts();
+    const sess = state.chatData.contacts.find(c => c.type === 'single' && (c.name === '小鸟游六花' || c.name === '六花'));
+    if (sess) {
+      sess.hiddenInChatList = false;
+      saveChatData();
+    }
+    return { ok: true, syncedToMvu, msg: syncedToMvu ? 'MVU 变量已新增「小鸟游六花」' : '已在手机端解锁「小鸟游六花」' };
+  }
+
+  async function injectRikkaOpeningStory() {
+    const storyMsg = `<rikka_monologue>
+${RIKKA_OPENING_STORY}
+</rikka_monologue>`;
+    try {
+      if (typeof createChatMessages === 'function') {
+        await createChatMessages([{ role: 'assistant', message: storyMsg }]);
+        return { ok: true, msg: '初遇剧情已写入酒馆正文' };
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] createChatMessages 失败，尝试回退:', e);
+    }
+    try {
+      const ctx = parentWin.SillyTavern?.getContext?.() || window.SillyTavern?.getContext?.();
+      if (ctx && typeof ctx.executeSlashCommandsWithOptions === 'function') {
+        const escaped = storyMsg.replace(/\|/g, '｜');
+        await ctx.executeSlashCommandsWithOptions(`/sendas name="小鸟游六花" ${escaped}`);
+        return { ok: true, msg: '初遇剧情已发送到酒馆聊天' };
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] slash sendas 失败:', e);
+    }
+    return { ok: false, msg: '未能自动写入正文，已在手机内为你展开完整剧情' };
+  }
+
+  async function triggerVisitorRikka(forceUnlock = false) {
+    if (state.visitorBusy) return;
+    const prog = getRikkaUnlockProgress();
+    if (!forceUnlock && !prog.eligible) {
+      state.visitorStatus = `尚未满足前往条件（需持有金钱 ≥ ¥${prog.moneyGoal.toLocaleString()}）`;
+      render();
+      return;
+    }
+    state.visitorBusy = true;
+    state.visitorStatus = '正在打开不可视境界线：写入绿灯人设、新增 MVU 角色并载入阳台初遇剧情...';
+    render();
+    try {
+      const [loreRes, mvuRes, storyRes] = await Promise.all([
+        ensureRikkaLorebookEntry(),
+        addRikkaToMvuVariables(),
+        injectRikkaOpeningStory(),
+      ]);
+      syncFromMvu(false);
+      state.visitorStatus = [
+        `世界书：${loreRes.msg}`,
+        `变量：${mvuRes.msg}`,
+        `正文：${storyRes.msg}`,
+      ].join(' ｜ ');
+      state.visitorStoryOpen = 'rikka';
     } catch (e) {
       state.visitorStatus = '触发失败：' + e.message;
     } finally {
@@ -4095,6 +4464,7 @@ ${KOMARO_OPENING_STORY}
     jobs: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="13" rx="3" fill="#fff" fill-opacity="0.96"/><path d="M8.5 7V5.4A1.9 1.9 0 0 1 10.4 3.5h3.2a1.9 1.9 0 0 1 1.9 1.9V7" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><path d="M3 12.2h18" stroke="#2563eb" stroke-width="1.6"/><rect x="9.6" y="10.8" width="4.8" height="3" rx="1" fill="#f97316"/></svg>`,
     darknet: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#10b981" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="5.2" fill="rgba(16,185,129,0.16)" stroke="#34d399" stroke-width="1.5"/><path d="M12 7.2v9.6M7.2 12h9.6" stroke="#10b981" stroke-width="1.2" stroke-opacity="0.75"/><circle cx="12" cy="12" r="2" fill="#f43f5e"/></svg>`,
     profile: `<svg width="31" height="31" viewBox="0 0 28 28" fill="none"><rect x="3" y="5.5" width="22" height="17" rx="4" fill="rgba(255,255,255,0.12)" stroke="#fde68a" stroke-width="1.6"/><path d="M3 10.2h22" stroke="#fde68a" stroke-width="1.4" stroke-opacity="0.65"/><circle cx="9.5" cy="16" r="2.3" fill="#fde68a"/><path d="M6.3 20.4c0-1.6 1.4-2.7 3.2-2.7s3.2 1.1 3.2 2.7" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><path d="M15.5 14.8h6M15.5 18.2h4.2" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.9"/></svg>`,
+    peek: `<svg width="30" height="30" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="9.5" fill="rgba(255,255,255,0.16)" stroke="#fff" stroke-width="1.7"/><circle cx="14" cy="14" r="5.4" fill="#fdf2f8" stroke="#fbcfe8" stroke-width="1.2"/><path d="M14 16.7s-2.7-1.75-2.7-3.45c0-.95.75-1.65 1.6-1.65.52 0 .92.26 1.1.64.18-.38.58-.64 1.1-.64.85 0 1.6.7 1.6 1.65 0 1.7-2.7 3.45-2.7 3.45z" fill="#db2777"/><circle cx="16.4" cy="11.2" r="1.05" fill="#fff"/><path d="M21.8 5.2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z" fill="#fde047"/></svg>`,
     visitor: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2.5l2.3 6.2L20.5 11l-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3L12 2.5z" fill="#fff" stroke="#fde68a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="19" cy="5" r="1.5" fill="#fde68a"/><circle cx="5.2" cy="18.2" r="1.1" fill="#fbcfe8"/></svg>`,
     map: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M3 6.5l5.5-2.2 7 2.4L21 4.5v13l-5.5 2.2-7-2.4L3 19.5v-13z" fill="rgba(255,255,255,0.22)" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 4.3v13M15.5 6.7v13" stroke="#fff" stroke-width="1.5" stroke-opacity="0.8"/><path d="M12 7.2a2.5 2.5 0 0 0-2.5 2.5c0 2 2.5 4.6 2.5 4.6s2.5-2.6 2.5-4.6A2.5 2.5 0 0 0 12 7.2z" fill="#fde047" stroke="#0f172a" stroke-width="1.1"/><circle cx="12" cy="9.7" r="0.9" fill="#0f172a"/></svg>`,
     phoneFab: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`,
@@ -4391,6 +4761,117 @@ ${KOMARO_OPENING_STORY}
     .ic-weibo { background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%); }
     .ic-set { background: linear-gradient(180deg, #cbd5e1 0%, #64748b 100%); }
     .ic-visitor { background: linear-gradient(150deg, #f472b6 0%, #8b5cf6 54%, #3b82f6 100%); }
+    .ic-peek { background: linear-gradient(150deg, #fb7185 0%, #db2777 48%, #6d28d9 100%); border: 1px solid rgba(251, 207, 232, 0.45); }
+
+    /* ===== 私密窥视独立 App (清爽毛玻璃 + Retina 舞台) ===== */
+    .pk-app {
+      display: flex; flex-direction: column; height: 100%; background: #F5F6FA; color: #1E293B; overflow: hidden;
+    }
+    .pk-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px 9px; background: rgba(255, 255, 255, 0.92);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.9); backdrop-filter: blur(12px); flex-shrink: 0;
+    }
+    .pk-scroll {
+      flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 10px 16px;
+      scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    }
+    .pk-strip-wrap {
+      display: flex; align-items: center; gap: 4px; margin-bottom: 6px; width: 100%; max-width: 100%; box-sizing: border-box;
+    }
+    .pk-strip-nav {
+      width: 24px; height: 34px; flex-shrink: 0; border-radius: 10px;
+      border: 1px solid #E2E8F0; background: #FFFFFF; color: #475569;
+      font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); transition: all 0.14s ease;
+    }
+    .pk-strip-nav:hover { border-color: #EC4899; color: #DB2777; background: #FDF2F8; }
+    .pk-strip-nav:active { transform: scale(0.92); }
+    .pk-char-strip {
+      flex: 1; min-width: 0; display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 5px;
+      cursor: grab; scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+    }
+    .pk-char-strip.dragging { cursor: grabbing; user-select: none; }
+    .pk-char-strip::-webkit-scrollbar { height: 4px; }
+    .pk-char-strip::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    .pk-char-strip::-webkit-scrollbar-track { background: transparent; }
+    .pk-char-pill {
+      display: flex; align-items: center; gap: 6px; padding: 4px 9px 4px 4px;
+      border-radius: 999px; background: #FFFFFF; border: 1.5px solid #E2E8F0;
+      cursor: pointer; flex-shrink: 0; transition: all 0.16s ease;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .pk-char-pill.active {
+      background: linear-gradient(135deg, #FDF2F8, #F5F3FF);
+      border-color: #EC4899; box-shadow: 0 4px 10px rgba(236, 72, 153, 0.16);
+    }
+    .pk-pill-ava {
+      width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; color: #fff; flex-shrink: 0;
+    }
+    .pk-pill-name { font-size: 11.5px; font-weight: 700; color: #1E293B; white-space: nowrap; }
+    .pk-pill-dot { font-size: 9.5px; font-weight: 800; color: #7C3AED; }
+
+    .pk-stage-card {
+      background: #FFFFFF; border-radius: 20px; padding: 7px;
+      border: 1px solid #E2E8F0; box-shadow: 0 8px 22px rgba(148, 163, 184, 0.14);
+    }
+    .pk-stage-box {
+      position: relative; width: 100%; aspect-ratio: 372 / 444; max-height: 416px; margin: 0 auto;
+      border-radius: 15px; overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, #FFF9FC 0%, #F5F0FA 58%, #EAE3F5 100%);
+      user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    .pk-canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    .pk-canvas:active { cursor: grabbing; }
+    .pk-hud-top {
+      position: absolute; top: 7px; left: 7px; right: 7px;
+      display: flex; justify-content: space-between; align-items: center; gap: 5px;
+      pointer-events: none; z-index: 6;
+    }
+    .pk-hud-tag {
+      font-size: 10px; font-weight: 700; padding: 3px 8.5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(8px);
+      color: #334155; border: 1px solid rgba(226, 232, 240, 0.92);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); white-space: nowrap;
+      max-width: 64%; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pk-hud-tag.accent { color: #BE185D; border-color: rgba(236, 72, 153, 0.32); }
+
+    .pk-quick-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 7px;
+    }
+    .pk-qbtn {
+      padding: 7.5px 4px; border-radius: 11px; font-size: 11px; font-weight: 700;
+      border: 1px solid #E2E8F0; background: #F8FAFC; color: #334155;
+      cursor: pointer; transition: all 0.14s ease;
+    }
+    .pk-qbtn:active:not(:disabled) { transform: scale(0.96); }
+    .pk-qbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pk-qbtn.pri {
+      background: linear-gradient(135deg, #EC4899, #8B5CF6); color: #FFFFFF; border: none;
+      box-shadow: 0 3px 10px rgba(236, 72, 153, 0.24);
+    }
+    .pk-qbtn.on { background: #FDF2F8; border-color: #EC4899; color: #BE185D; }
+
+    .pk-info-card {
+      margin-top: 8px; padding: 9px 11px; border-radius: 15px;
+      background: #FFFFFF; border: 1px solid #E2E8F0;
+    }
+    .pk-wardrobe-card {
+      margin-top: 8px; padding: 10px 11px; border-radius: 16px;
+      background: linear-gradient(145deg, #FFFFFF, #FDF2F8);
+      border: 1px solid #FBCFE8; box-shadow: 0 4px 14px rgba(236, 72, 153, 0.08);
+    }
+    .pk-chip-wrap { display: flex; flex-wrap: wrap; gap: 4.5px; margin-top: 5px; }
+    .pk-wchip {
+      padding: 4px 8.5px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+      border: 1px solid #CBD5E1; background: #FFFFFF; color: #475569; cursor: pointer;
+    }
+    .pk-wchip.active { background: #1E293B; color: #FFFFFF; border-color: #1E293B; }
+    .pk-wchip.pink.active { background: #DB2777; color: #FFFFFF; border-color: #DB2777; }
     .ic-profile { background: linear-gradient(150deg, #2b3040 0%, #151822 100%); border: 1px solid rgba(251, 191, 36, 0.48); }
     .ic-jobs { background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%); }
     .ic-darknet { background: linear-gradient(160deg, #1e293b 0%, #090d14 100%); border: 1px solid rgba(16,185,129,0.5); }
@@ -4791,7 +5272,7 @@ ${KOMARO_OPENING_STORY}
     .ch-gauge-bar { height: 7.5px; border-radius: 999px; background: #EEF2F6; overflow: hidden; margin-top: 4px; }
 
     .ch-tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
       background: #E2E8F0; padding: 3.5px; border-radius: 13px; margin-bottom: 10px;
     }
     .ch-tab {
@@ -4821,17 +5302,6 @@ ${KOMARO_OPENING_STORY}
     .ch-hint-box.perm {
       border-color: #DDD6FE; background: #F5F3FF;
     }
-    .android-screen.char-light-mode .peek-info-box {
-      background: #F8FAFC; border: 1px solid #E2E8F0;
-    }
-    .android-screen.char-light-mode .peek-info-label { color: #DB2777; }
-    .android-screen.char-light-mode .peek-info-tags { color: #7C3AED; font-weight: 700; }
-    .android-screen.char-light-mode .peek-info-text { color: #1E293B; }
-    .android-screen.char-light-mode .peek-info-text.muted { color: #94A3B8; }
-    .android-screen.char-light-mode .peek-btn-strip {
-      background: #FDF2F8; color: #BE185D; border-color: #FBCFE8;
-    }
-
     /* 保留旧通用类名兜底 */
     .avatar {
       width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
@@ -4842,93 +5312,6 @@ ${KOMARO_OPENING_STORY}
     .prog-hypno { height: 100%; background: linear-gradient(90deg, #A855F7, #7C3AED); border-radius: 99px; }
     .prog-depth { height: 100%; background: linear-gradient(90deg, #EC4899, #6366F1); border-radius: 99px; }
     .prog-vigilance { height: 100%; background: linear-gradient(90deg, #F59E0B, #EF4444); border-radius: 99px; }
-
-    /* 精绘隐私掀裙互动框（自适应小手机窄屏，未暴露锁死拖不动） */
-    .peek-card { padding: 10px !important; }
-    .peek-stage {
-      position: relative; width: 100%; height: 318px; border-radius: 16px; overflow: hidden;
-      background: radial-gradient(circle at 50% 34%, #2d144a 0%, #160a26 68%, #0d0518 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
-      user-select: none; -webkit-user-select: none; touch-action: none;
-    }
-    .peek-stage.is-sealed { cursor: not-allowed; }
-    .peek-hypno-aura {
-      position: absolute; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.45s ease;
-      background: radial-gradient(circle at 50% 48%, rgba(236, 72, 153, 0.22), rgba(168, 85, 247, 0.14) 55%, transparent 78%);
-    }
-    .peek-hypno-aura.active { opacity: 1; }
-    .peek-svg-wrap {
-      position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; z-index: 5;
-      pointer-events: auto;
-    }
-    .peek-svg-wrap svg { width: 100%; height: 100%; display: block; }
-    .peek-svg-wrap .panty-interactive { cursor: pointer; transition: filter 0.18s ease; }
-    .peek-svg-wrap .panty-interactive:hover { filter: drop-shadow(0 0 8px rgba(244, 114, 182, 0.45)); }
-    .peek-sealed-back {
-      position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 18px;
-      color: rgba(255, 255, 255, 0.55); font-size: 12px; pointer-events: none;
-    }
-    .peek-canvas {
-      position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; display: block;
-      cursor: grab; touch-action: none;
-    }
-    .peek-canvas:active { cursor: grabbing; }
-    .peek-stage.is-sealed .peek-canvas { cursor: not-allowed; }
-    .peek-top-bar {
-      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 16;
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none;
-    }
-    .peek-badge {
-      padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
-      background: rgba(16, 8, 28, 0.78); border: 1px solid rgba(244, 114, 182, 0.34);
-      color: #fbcfe8; backdrop-filter: blur(6px); max-width: 56%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .peek-badge.leg { border-color: rgba(192, 132, 252, 0.35); color: #e9d5ff; max-width: 44%; }
-    .peek-toast {
-      position: absolute; left: 50%; bottom: 14px; transform: translate(-50%, 8px); z-index: 20;
-      padding: 6px 12px; border-radius: 999px; max-width: 88%; text-align: center;
-      background: rgba(18, 9, 34, 0.9); border: 1px solid rgba(244, 114, 182, 0.45);
-      color: #fdf2f8; font-size: 11.5px; pointer-events: none; opacity: 0;
-      transition: opacity 0.22s ease, transform 0.22s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .peek-toast.show { opacity: 1; transform: translate(-50%, 0); }
-    .peek-info-box {
-      margin-top: 8px; padding: 8px 10px; border-radius: 12px;
-      background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .peek-info-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;
-    }
-    .peek-info-label {
-      font-size: 10.5px; font-weight: 600; color: #f9a8d4; letter-spacing: 0.4px;
-    }
-    .peek-info-tags {
-      font-size: 10px; color: rgba(233, 213, 255, 0.72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .peek-info-text {
-      font-size: 12px; line-height: 1.5; color: #fce7f3; word-break: break-word;
-    }
-    .peek-info-text.muted { color: rgba(255, 255, 255, 0.52); }
-    .peek-actions {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;
-    }
-    .peek-btn {
-      padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14);
-      font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity 0.18s, transform 0.12s;
-    }
-    .peek-btn:active:not(:disabled) { transform: scale(0.97); }
-    .peek-btn:disabled { opacity: 0.42; cursor: not-allowed; }
-    .peek-btn-primary {
-      background: linear-gradient(135deg, #9333ea, #ec4899); color: #fff; border-color: rgba(244, 114, 182, 0.45);
-    }
-    .peek-btn-strip {
-      background: rgba(236, 72, 153, 0.18); color: #fbcfe8; border-color: rgba(244, 114, 182, 0.42);
-    }
-    .peek-btn-strip.active {
-      background: linear-gradient(135deg, #db2777, #9333ea); color: #fff;
-    }
 
     .hint-item {
       padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.24);
@@ -7850,6 +8233,7 @@ ${KOMARO_OPENING_STORY}
       wish: { name: '星穹祈愿', icon: `<div class="app-icon ic-wish">${ICONS.wish}</div>` },
       jobs: { name: '打工日结', icon: `<div class="app-icon ic-jobs">${ICONS.jobs}</div>` },
       darknet: { name: '暗网', icon: `<div class="app-icon ic-darknet">${ICONS.darknet}</div>` },
+      peek: { name: '私密窥视', icon: `<div class="app-icon ic-peek">${ICONS.peek}</div>` },
       characters: { name: '人物状态', icon: `<div class="app-icon ic-char">${ICONS.characters}</div>` },
       timetable: { name: '课程表', icon: `<div class="app-icon ic-table">${ICONS.timetable}</div>` },
       map: { name: '地图', icon: `<div class="app-icon ic-map">${ICONS.map}</div>` },
@@ -7917,7 +8301,12 @@ ${KOMARO_OPENING_STORY}
 
   function getVisibleCityPlaces() {
     const komaroUnlocked = isKomaroUnlockedInCurrentSave();
-    return CITY_MAP_PLACES.filter(p => !p.hiddenUntilUnlocked || komaroUnlocked);
+    const rikkaUnlocked = isRikkaUnlockedInCurrentSave();
+    return CITY_MAP_PLACES.filter(p => {
+      if (!p.hiddenUntilUnlocked) return true;
+      if (p.unlockKey === 'rikka') return rikkaUnlocked;
+      return komaroUnlocked;
+    });
   }
 
   function resolveCityMapLocation(locText) {
@@ -9437,7 +9826,7 @@ ${KOMARO_OPENING_STORY}
     '- odd（灰产奇谈）：深夜旧城区暗巷秘密交易、神秘富豪开出天价的奇葩/羞耻怪癖征集、地下赌局与都市禁区见闻。',
     '- trace（深度起底）：匿名悬赏人肉起底、揭穿光鲜人设背后的肮脏秘密、地下情报贩子兜售的私密行程与监控盲区线索。',
     '【世界观隔离铁律】暗网网友全部是普通都市匿名网民/灰产人士，他们没有“小手机”，也不知道“催眠术”“催眠技能书”“系统代币”“祈愿抽卡”“催眠等级”等任何超自然或系统概念，严禁提及。',
-    '【严禁定向世界书角色】严禁出现或影射以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。所有人物必须为虚构的成年都市人物。',
+    '【严禁定向世界书角色】严禁出现或影射以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕、小鸟游六花。所有人物必须为虚构的成年都市人物。',
     '【非 18G 底线】严禁出现杀人、谋杀、虐杀、肢解、血腥暴力等恶性犯罪与 18G 内容，聚焦成人情色禁忌、权色把柄、灰产暗战与猎奇刺激。',
     '【五大版块均分】本次必须生成 5 条新帖子，adult / gossip / pr / odd / trace 各占 1 条。',
     '输出 JSON 格式：{"posts":[{"cat":"adult|gossip|pr|odd|trace","author":"匿名英文/数字代号","time":"几分钟前","title":"够黑够劲爆的暗网标题","body":"90-170字有暗网氛围的大胆正文","views":<1200到18000的随机整数>,"likes":<30到600的随机整数>,"heat":"普通|小火|劲爆|爆帖 🔥","replies":[{"author":"匿名代号","text":"符合暗网老哥/灰产吃瓜口吻的大胆短评"}]}]}',
@@ -9452,7 +9841,7 @@ ${KOMARO_OPENING_STORY}
     '- 将欠下巨债、出卖雇主或极度傲慢的成年目标设法约至「旧城区暗巷」或私密房间，使其当面服软交出核心筹码并完成交接；',
     '- 满足神秘金主的猎奇情色收集、高反差调教录像/音频采集或地下公关封口谈判。',
     '【世界观隔离铁律】悬赏雇主全部是普通都市人/灰产掮客，没有小手机，不知道催眠术、技能书、系统代币、祈愿抽卡等任何超自然概念，委托描述只能写正常人的大胆诉求，由玩家自行决定如何动用手段完成。',
-    '【严禁定向世界书角色】严禁将目标或雇主设为以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕。目标必须是虚构的成年都市人物。',
+    '【严禁定向世界书角色】严禁将目标或雇主设为以下任何角色或樱川高校学生：日高舞夜、鹦川流衣、静内萤火、丰乡沙流、富川紫云、田浦汐见、西园寺爱丽莎、犬冢夏美、小麻吕、小鸟游六花。目标必须是虚构的成年都市人物。',
     '【非 18G 底线】严禁出现杀人、谋杀、绑架囚禁折磨、血腥暴力等 18G 内容，聚焦成人禁忌、权色把柄、羞耻屈服与高风险灰产博弈。',
     '【纯金钱动态悬赏】悬赏只给日元金钱，reward 必须根据危险度与尺度在 30000~150000 之间动态拉开差距（整千数，不要每条都填一样的数字），不给代币和经验。',
     '【旧城区暗巷联动】如果某条委托需要把目标带到私密地点交接或面谈，请将 dropoffAlley 设为 true，且 loc 中明确包含「旧城区暗巷」。',
@@ -10888,8 +11277,8 @@ ${KOMARO_OPENING_STORY}
         if (!exists) {
           const target = String(val.目标角色 || '未知角色').trim();
           const fixed = FIXED_CHARS.find(c => c.name === target);
-          const avatar = fixed ? fixed.avatar : (target === '陆奥小麻吕' ? '麻' : (target.slice(0, 1) || '任'));
-          const color = fixed ? fixed.color : (target === '陆奥小麻吕' ? '#d97706' : '#0ea5e9');
+          const avatar = fixed ? fixed.avatar : (target === '陆奥小麻吕' ? '麻' : (target === '小鸟游六花' || target === '六花' ? '六' : (target.slice(0, 1) || '任')));
+          const color = fixed ? fixed.color : (target === '陆奥小麻吕' ? '#d97706' : (target === '小鸟游六花' || target === '六花' ? '#6366f1' : '#0ea5e9'));
           const diffLabel = String(val.难度 || '简单 · 低风险').trim();
           const isHard = /困难|高风险|高危/.test(diffLabel);
           qd.activeQuests.unshift({
@@ -10992,9 +11381,11 @@ ${KOMARO_OPENING_STORY}
 
     FIXED_CHARS.forEach(c => addChar(c.name, c.avatar, c.color));
 
-    // Check if 陆奥小麻吕 / 小麻吕 is unlocked in MVU statData
+    // Check if crossover visitors are unlocked in MVU statData
     const komaroRec = getCharRecord('陆奥小麻吕') || getCharRecord('小麻吕');
     if (komaroRec) addChar('陆奥小麻吕', '麻', '#d97706', komaroRec);
+    const rikkaRec = getCharRecord('小鸟游六花') || getCharRecord('六花');
+    if (rikkaRec) addChar('小鸟游六花', '六', '#6366f1', rikkaRec);
 
     // Include any extra non-crossover characters registered under statData.其他角色
     getOtherCharNames().forEach(k => {
@@ -11666,59 +12057,6 @@ ${KOMARO_OPENING_STORY}
           </div>
           <div class="ch-desc-body">${esc(clothesRaw || '暂无穿着描写')}</div>
         </div>`;
-    } else if (state.charDetailTab === 'privacy') {
-      const underwear = underwearRaw;
-      const clothes = clothesRaw;
-      const sealed = !underwear || underwear === '未暴露' || underwear.includes('未暴露') || underwear === '未知';
-      const isRevealed = !sealed && state.privacyRevealed;
-      const isStripped = !sealed && isRevealed && depth > 100 && state.privacyStripped;
-      const canStrip = !sealed && isRevealed && depth > 100;
-      tabHtml = `
-        <div class="ch-detail-card peek-card">
-          <div id="st-peek-stage" class="peek-stage ${sealed ? 'is-sealed' : ''}"
-               data-sealed="${sealed ? '1' : '0'}"
-               data-depth="${depth}"
-               data-underwear="${esc(underwear)}"
-               data-clothes="${esc(clothes)}">
-            <div class="peek-top-bar">
-              <span id="st-peek-badge" class="peek-badge">
-                ${sealed ? '🔒 未暴露 · 拖不动' : isStripped ? '已褪下胖次' : isRevealed ? '向下拉整理裙摆' : '按住裙摆向上掀'}
-              </span>
-              ${!sealed ? `<span class="peek-badge leg">腿部：${esc(legInfo.label)}</span>` : ''}
-            </div>
-            <div id="st-peek-aura" class="peek-hypno-aura ${!sealed && depth > 100 ? 'active' : ''}"></div>
-            ${sealed
-              ? `<div class="peek-sealed-back">
-                   <div style="font-size:20px;">🔒</div>
-                   <div>防线未破 · 尚未暴露</div>
-                 </div>`
-              : `<div id="st-peek-svg-wrap" class="peek-svg-wrap"></div>`
-            }
-            <canvas id="st-peek-canvas" class="peek-canvas"></canvas>
-            <div id="st-peek-toast" class="peek-toast"></div>
-          </div>
-          <div class="peek-info-box">
-            <div class="peek-info-head">
-              <span class="peek-info-label">${sealed ? '防线未破' : '隐私变量 · 内衣特写'}</span>
-              <span id="st-peek-tags" class="peek-info-tags">${sealed ? '未暴露' : ''}</span>
-            </div>
-            <div id="st-peek-desc" class="peek-info-text ${sealed || !isRevealed ? 'muted' : ''}">
-              ${sealed
-                ? '当前处于未暴露状态，裙摆被牢牢压住无法掀起。'
-                : isRevealed
-                  ? esc(underwear)
-                  : '向上掀起裙摆后查看当前胖次样式描写…'}
-            </div>
-          </div>
-          <div class="peek-actions">
-            <button id="st-peek-lift-btn" class="peek-btn peek-btn-primary" ${sealed ? 'disabled' : ''}>
-              ${sealed ? '尚未暴露 · 无法掀开' : isRevealed ? '整理放下裙摆' : '一键掀开裙摆'}
-            </button>
-            <button id="st-peek-strip-btn" class="peek-btn peek-btn-strip ${isStripped ? 'active' : ''}" ${canStrip ? '' : 'disabled'}>
-              ${sealed ? '尚未暴露' : depth > 100 ? (isStripped ? '帮她穿回胖次' : '褪下胖次') : '深度>100可褪下'}
-            </button>
-          </div>
-        </div>`;
     } else {
       const shortHtml = shortHints.length
         ? shortHints
@@ -11769,6 +12107,7 @@ ${KOMARO_OPENING_STORY}
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="ch-top-pill" style="background:#FDF2F8;color:#DB2777;border:1px solid #FBCFE8;" data-jump-peek="${esc(name)}">👁️ 窥视</button>
             ${rec.已加微信 === true ? `<button type="button" class="ch-top-pill wx" data-char-jump-wx="${esc(name)}">💬 发微信</button>` : ''}
             <span class="ch-stage-pill" style="background:${stagePillBg};color:${stagePillCol};padding:4px 9px;">${esc(stage.label)}</span>
           </div>
@@ -11817,7 +12156,6 @@ ${KOMARO_OPENING_STORY}
           <div class="ch-tabs">
             <button class="ch-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">✨ 神态</button>
             <button class="ch-tab ${state.charDetailTab === 'clothes' ? 'active' : ''}" data-char-tab="clothes">👗 穿着</button>
-            <button class="ch-tab ${state.charDetailTab === 'privacy' ? 'active' : ''}" data-char-tab="privacy">🔒 隐私</button>
             <button class="ch-tab ${state.charDetailTab === 'hints' ? 'active' : ''}" data-char-tab="hints">🔮 暗示${totalHints ? `(${totalHints})` : ''}</button>
           </div>
           ${tabHtml}
@@ -12363,6 +12701,13 @@ ${KOMARO_OPENING_STORY}
     const hypPct = Math.min(100, Math.round((prog.maxHyp / prog.hypGoal) * 100));
     const komaroAva = state.avatars?.['小麻吕'] || DEFAULT_AVATARS['小麻吕'];
 
+    const rikkaProg = getRikkaUnlockProgress();
+    const moneyPct = Math.min(100, Math.round((rikkaProg.money / rikkaProg.moneyGoal) * 100));
+    const rikkaAva = state.avatars?.['小鸟游六花'] || state.avatars?.['六花'] || DEFAULT_AVATARS['小鸟游六花'];
+
+    const unlockedCount = (prog.unlocked ? 1 : 0) + (rikkaProg.unlocked ? 1 : 0);
+    const openStory = state.visitorStoryOpen === true ? 'komaro' : String(state.visitorStoryOpen || '');
+
     return `
       <div class="real-app-wrap white-bg">
         <div class="real-app-header">
@@ -12370,9 +12715,11 @@ ${KOMARO_OPENING_STORY}
             <button class="real-back-btn" data-open-app="home">${ICONS.back}<span>桌面</span></button>
             <span class="real-nav-title">异界来客</span>
           </div>
-          <span class="real-action-pill" style="${prog.unlocked ? 'background:#DCFCE7;color:#15803D;' : ''}">${prog.unlocked ? '✓ 已邂逅 1/1' : '待解锁 0/1'}</span>
+          <span class="real-action-pill" style="${unlockedCount > 0 ? 'background:#DCFCE7;color:#15803D;' : ''}">${unlockedCount > 0 ? `✓ 已邂逅 ${unlockedCount}/2` : '待解锁 0/2'}</span>
         </div>
         <div class="real-app-scroll">
+          ${state.visitorStatus ? `<div style="margin-bottom:10px;font-size:11.5px;line-height:1.5;color:#4F46E5;background:#EEF2FF;border:1px solid #C7D2FE;padding:8px 10px;border-radius:10px;font-weight:600;">${esc(state.visitorStatus)}</div>` : ''}
+
           <div class="vis-pass-card">
             <div class="vis-row">
               <div class="vis-ava ${prog.unlocked ? '' : 'locked'}" style="border-color:#EDE9FE;box-shadow:0 6px 16px rgba(139,92,246,0.18);">
@@ -12405,24 +12752,57 @@ ${KOMARO_OPENING_STORY}
             ${
               prog.unlocked
                 ? `<div style="display:flex;gap:8px;margin-top:12px;">
-                     <button class="vis-cta" style="margin-top:0;flex:1;" data-visitor-story="${state.visitorStoryOpen ? '0' : '1'}">${state.visitorStoryOpen ? '收起初遇记录' : '📖 重温初遇剧情'}</button>
+                     <button class="vis-cta" style="margin-top:0;flex:1;" data-visitor-story="komaro">${openStory === 'komaro' ? '收起初遇记录' : '📖 重温初遇剧情'}</button>
                      <button class="vis-cta" style="margin-top:0;flex:1;background:linear-gradient(135deg,#10B981,#059669);box-shadow:0 6px 16px rgba(16,185,129,0.28);" data-visitor-chat="小麻吕">💬 微信找她</button>
                    </div>`
-                : `<button class="vis-cta" data-visitor-trigger="normal" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? '正在前往坡道转角...' : prog.eligible ? '✨ 前往樱川坡道 · 触发初遇剧情' : '条件未达成（推进剧情后解锁）'}</button>`
+                : `<button class="vis-cta" data-visitor-trigger="komaro" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? '正在前往坡道转角...' : prog.eligible ? '✨ 前往樱川坡道 · 触发初遇剧情' : '条件未达成（推进剧情后解锁）'}</button>`
             }
-            ${state.visitorStatus ? `<div style="margin-top:9px;font-size:11.5px;line-height:1.5;color:#4F46E5;background:#EEF2FF;border:1px solid #C7D2FE;padding:8px 10px;border-radius:10px;font-weight:600;">${esc(state.visitorStatus)}</div>` : ''}
           </div>
 
-          ${
-            state.visitorStoryOpen
-              ? `<div class="vis-reader-card">${esc(KOMARO_OPENING_STORY)}</div>`
-              : `<div class="ios-group-card" style="font-size:12px;line-height:1.7;color:#475569;">
-                   <div style="font-weight:800;color:#0F172A;margin-bottom:5px;">📋 解锁通行证说明</div>
-                   <div>1. 自动向当前世界书写入「陆奥小麻吕」绿灯（关键词触发）人设条目</div>
-                   <div>2. 在 MVU 变量「其他角色」中同步建立小麻吕档案与微信好友</div>
-                   <div>3. 将坡道初遇剧情写入酒馆正文，正式开启互动</div>
-                 </div>`
-          }
+          ${openStory === 'komaro' ? `<div class="vis-reader-card" style="margin-bottom:12px;">${esc(KOMARO_OPENING_STORY)}</div>` : ''}
+
+          <div class="vis-pass-card" style="margin-top:12px;">
+            <div class="vis-row">
+              <div class="vis-ava ${rikkaProg.unlocked ? '' : 'locked'}" style="border-color:#E0E7FF;box-shadow:0 6px 16px rgba(99,102,241,0.22);">
+                <img src="${esc(rikkaAva)}" alt="小鸟游六花">
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:16px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span>小鸟游六花</span>
+                  <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;${rikkaProg.unlocked ? 'background:#DCFCE7;color:#15803D;' : 'background:#F1F5F9;color:#64748B;'}">${rikkaProg.unlocked ? '已加入日常' : '尚未相遇'}</span>
+                </div>
+                <div style="font-size:11.5px;color:#4F46E5;font-weight:700;margin-top:3px;">《中二病也要谈恋爱！》联动 · 樱川高一学妹 / 楼上邻居</div>
+                <div style="font-size:11.5px;color:#64748B;margin-top:4px;line-height:1.45;">“邪王真眼是最强的！汝，要与我缔结契约吗？”</div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
+              <div style="font-size:11.5px;font-weight:800;color:#334155;">👁️ 公寓阳台邂逅条件</div>
+              <div class="vis-cond-item" style="font-size:11.5px;">
+                <span style="color:#64748B;font-weight:600;">持有金钱 ≥ ¥${rikkaProg.moneyGoal.toLocaleString()}</span>
+                <span style="color:${rikkaProg.money >= rikkaProg.moneyGoal ? '#059669' : '#4F46E5'};font-weight:800;">¥${rikkaProg.money.toLocaleString()} / ¥${rikkaProg.moneyGoal.toLocaleString()}</span>
+              </div>
+              <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${moneyPct}%;background:linear-gradient(90deg,#6366F1,#F59E0B);"></div></div>
+            </div>
+
+            ${
+              rikkaProg.unlocked
+                ? `<div style="display:flex;gap:8px;margin-top:12px;">
+                     <button class="vis-cta" style="margin-top:0;flex:1;background:linear-gradient(135deg,#4F46E5,#6366F1);" data-visitor-story="rikka">${openStory === 'rikka' ? '收起初遇记录' : '📖 重温初遇剧情'}</button>
+                     <button class="vis-cta" style="margin-top:0;flex:1;background:linear-gradient(135deg,#10B981,#059669);box-shadow:0 6px 16px rgba(16,185,129,0.28);" data-visitor-chat="小鸟游六花">💬 微信找她</button>
+                   </div>`
+                : `<button class="vis-cta" style="background:linear-gradient(135deg,#4F46E5,#6366F1);" data-visitor-trigger="rikka" ${!rikkaProg.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? '正在打开不可视境界线...' : rikkaProg.eligible ? '✨ 回到公寓阳台 · 触发初遇剧情' : '条件未达成（金钱达到 ¥100,000 后解锁）'}</button>`
+            }
+          </div>
+
+          ${openStory === 'rikka' ? `<div class="vis-reader-card" style="margin-bottom:12px;">${esc(RIKKA_OPENING_STORY)}</div>` : ''}
+
+          <div class="ios-group-card" style="font-size:12px;line-height:1.7;color:#475569;margin-top:12px;">
+            <div style="font-weight:800;color:#0F172A;margin-bottom:5px;">📋 解锁通行证说明</div>
+            <div>1. 自动向当前世界书写入对应角色的绿灯（关键词触发）人设条目</div>
+            <div>2. 在 MVU 变量「其他角色」中同步建立角色档案与微信好友</div>
+            <div>3. 将初遇剧情写入酒馆正文，正式开启联动互动</div>
+          </div>
         </div>
       </div>
     `;
@@ -12843,810 +13223,477 @@ ${KOMARO_OPENING_STORY}
   let peekAnimRaf = 0;
   let peekAudioCtx = null;
 
-  // ==================== 2. 索引「当前穿着」判定 12 种袜类 / 光腿 ====================
-      function parseLegwear(clothesText, underwearText) {
-        const cTxt = String(clothesText || '');
-        const src = `${cTxt} ${underwearText || ''}`;
+  // ==================== V3 Retina 零锯齿私密窥视独立 App & MVU 变量双向联动引擎 ====================
+  const PK_STOCKINGS = [
+    { id: 'bare', label: '白嫩光腿', mvuText: '白嫩光腿', isTights: false, d: 15, g: 10 },
+    { id: 'black_tights', label: '透肉黑丝连裤', mvuText: '20D哑光透肉黑丝连裤袜', isTights: true, d: 20, g: 13 },
+    { id: 'oiled_black', label: '油亮黑丝马油', mvuText: '18D油亮黑丝马油连裤袜', isTights: true, d: 18, g: 88 },
+    { id: 'skin_tights', label: '裸感肉丝连裤', mvuText: '16D裸感肉丝连裤袜', isTights: true, d: 16, g: 14 },
+    { id: 'oiled_skin', label: '油亮肉丝马油', mvuText: '14D油亮肉丝马油袜', isTights: true, d: 14, g: 85 },
+    { id: 'white_tights', label: '纯欲白丝连裤', mvuText: '26D纯白丝袜连裤袜', isTights: true, d: 26, g: 16 },
+    { id: 'brown_tights', label: '摩卡咖啡连裤', mvuText: '22D摩卡咖啡连裤袜', isTights: true, d: 22, g: 22 },
+    { id: 'fishnet_black', label: '细格黑渔网袜', mvuText: '细格黑渔网连裤袜', isTights: true, d: 25, g: 12 },
+    { id: 'garter_black', label: '黑蕾丝吊带袜', mvuText: '黑蕾丝吊带过膝袜', isTights: false, garter: true, d: 24, g: 18 },
+    { id: 'thigh_white', label: '白蕾丝过膝袜', mvuText: '纯白蕾丝过膝袜', isTights: false, d: 34, g: 15 },
+    { id: 'thigh_purple_gold', label: '樱川金边过膝', mvuText: '深紫褐金边过膝大腿袜', isTights: false, d: 48, g: 16 },
+    { id: 'thigh_sport', label: '三道杠运动袜', mvuText: '黑色三道杠运动过膝袜', isTights: false, d: 58, g: 8 },
+  ];
 
-        const hasLongCue = /连裤袜|丝袜|黑丝|白丝|肉丝|灰丝|咖啡丝|棕丝|马油袜|油亮|油光|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜/.test(src);
-        if (!hasLongCue || (/短袜|船袜|中筒袜|光腿|赤脚/.test(cTxt) && !/连裤袜|过膝|大腿袜|马油袜|长筒袜|吊带袜|黑丝|白丝|肉丝|灰丝|渔网|网袜/.test(cTxt))) {
-          return { type: 'bare', label: '光腿' };
-        }
+  const PK_PANTY_TYPES = [
+    { id: 'commando', label: '真空未穿', mvuText: '真空未穿胖次', sheer: 0, bow: false },
+    { id: 'lace_brief', label: '花卉蕾丝低腰', mvuText: '半透花卉蕾丝低腰三角胖次（无蝴蝶结）', sheer: 38, bow: false },
+    { id: 'classic_clean', label: '极简无痕包臀', mvuText: '无痕冰丝包臀低腰胖次（无蝴蝶结）', sheer: 8, bow: false },
+    { id: 'sport_boxer', label: '纯棉运动平角', mvuText: '纯棉罗纹运动平角胖次（无蝴蝶结）', sheer: 0, bow: false },
+    { id: 'string_high', label: '细带金环高叉', mvuText: '细双带金环高叉胖次（无蝴蝶结）', sheer: 22, bow: false },
+    { id: 'side_tie', label: '侧腰绑带解扣', mvuText: '侧腰系带低腰胖次（无蝴蝶结）', sheer: 18, bow: false },
+    { id: 'satin_bow', label: '真丝缎面细结', mvuText: '真丝缎面低腰胖次（配细丝带蝴蝶结）', sheer: 10, bow: true },
+    { id: 'frill_cute', label: '荷叶花边软萌', mvuText: '荷叶花边胖次（配小蝴蝶结）', sheer: 8, bow: true },
+  ];
 
-        if (/渔网|网袜|网格丝袜/.test(src)) {
-          const whiteNet = /白.*(?:渔网|网袜)/.test(src);
-          return { type: 'fishnet', label: whiteNet ? '白渔网袜' : '黑渔网袜', whiteNet, isTights: true };
-        }
+  const PK_PANTY_COLORS = [
+    { id: 'black_noir', label: '魅夜纯黑', main: '#231f2d', mid: '#17141f', dark: '#0c0a12', trim: '#3b324a', bow: '#be123c' },
+    { id: 'pure_white', label: '纯白', main: '#fbfaff', mid: '#eeeaf7', dark: '#d5cde6', trim: '#ffffff', bow: '#a855f7' },
+    { id: 'wine_red', label: '酒红', main: '#9f1239', mid: '#7f1030', dark: '#4c0519', trim: '#fb7185', bow: '#fbbf24' },
+    { id: 'sakura_pink', label: '樱花粉', main: '#ffe4ef', mid: '#fbcfe8', dark: '#f472b6', trim: '#fff5f9', bow: '#ec4899' },
+    { id: 'hot_pink', label: '艳桃粉', main: '#f472b6', mid: '#db2777', dark: '#9d174d', trim: '#fbcfe8', bow: '#fde047' },
+    { id: 'sky_stripe', label: '蓝白横条纹', main: '#e0f2fe', mid: '#bae6fd', dark: '#7dd3fc', trim: '#ffffff', bow: '#3b82f6', stripe: '#60a5fa' },
+    { id: 'lavender', label: '丁香浅紫', main: '#f3e8ff', mid: '#e9d5ff', dark: '#c084fc', trim: '#faf5ff', bow: '#9333ea' },
+    { id: 'peach_milk', label: '蜜桃奶杏', main: '#fff3e6', mid: '#ffe0c2', dark: '#f7bfa0', trim: '#ffffff', bow: '#fb7185', dots: '#fda4af' },
+    { id: 'lemon_cream', label: '柠檬鹅黄', main: '#fef9c3', mid: '#fef08a', dark: '#facc15', trim: '#ffffff', bow: '#eab308' },
+  ];
 
-        if (/马油袜|油亮|油光|亮面丝袜/.test(src)) {
-          const ctxStr = src.match(/.{0,8}(?:马油袜|油亮|油光|亮面丝袜)/)?.[0] || '';
-          if (/白/.test(ctxStr)) return { type: 'oiled_white', label: '白色马油袜', isTights: true };
-          if (/肤|肉|裸/.test(ctxStr)) return { type: 'oiled_skin', label: '肤色马油袜', isTights: true };
-          return { type: 'oiled_black', label: '黑色马油袜', isTights: true };
-        }
+  const PK_SKIN_TONES = {
+    porcelain:    { lit: [255, 243, 238], base: [248, 223, 214], shade: [220, 174, 163], deep: [185, 129, 120], mucosal: [236, 126, 144] },
+    fair:         { lit: [255, 241, 232], base: [246, 219, 204], shade: [216, 169, 151], deep: [181, 124, 109], mucosal: [234, 122, 138] },
+    cream:        { lit: [254, 239, 227], base: [245, 214, 195], shade: [214, 164, 142], deep: [179, 119, 100], mucosal: [232, 120, 136] },
+    warm:         { lit: [252, 233, 215], base: [240, 203, 176], shade: [207, 152, 124], deep: [170, 110, 88],  mucosal: [226, 114, 126] },
+    sport_coffee: { lit: [222, 178, 143], base: [202, 151, 115], shade: [168, 113, 81],  deep: [132, 81, 55],   mucosal: [198, 102, 105] },
+  };
 
-        if (/吊带袜|过膝|大腿袜|长筒袜/.test(src)) {
-          const hasGarter = /吊带/.test(src);
-          const isJkStripe = /三道杠|条纹.*(?:过膝|大腿袜|长筒)|学院.*过膝/.test(src);
-          let color = '#24192e', edge = '#140c1d', label = hasGarter ? '黑蕾丝吊带袜' : (isJkStripe ? '条纹过膝袜' : '过膝大腿袜');
-          if (/深紫褐|紫褐|紫/.test(src)) {
-            color = '#3b1f3e'; edge = '#210e24'; label = '深紫褐过膝袜';
-          } else if (/白丝|白色.*(?:过膝|大腿袜|长筒袜|吊带袜)/.test(src)) {
-            color = '#f5f1fa'; edge = '#d5cde0'; label = hasGarter ? '白蕾丝吊带袜' : '白色过膝袜';
-          } else if (/黑丝|黑色.*(?:过膝|大腿袜|长筒袜|吊带袜)/.test(src)) {
-            color = '#1b1623'; edge = '#0c0912'; label = hasGarter ? '黑蕾丝吊带袜' : '黑色过膝袜';
-          }
-          const goldTrim = /金边|金色滚边|金/.test(src);
-          return {
-            type: 'thigh_high',
-            label: goldTrim ? `${label}(金边)` : label,
-            color, edge, goldTrim, hasGarter, isJkStripe,
-            isTights: false
-          };
-        }
+  // 严格三种体型分配（未分配或新加角色统一归为 normal 正常体型！）
+  const PK_CHAR_PROFILES = {
+    '鹦川流衣': { bodyType: 'curvy', skinTone: 'porcelain', hasMole: true, defaultPanty: '魅夜纯黑半透花卉蕾丝低腰三角胖次（无蝴蝶结）' },
+    '西园寺爱丽莎': { bodyType: 'curvy', skinTone: 'cream', hasMole: false, defaultPanty: '樱花粉荷叶花边胖次（配小蝴蝶结）' },
+    '爱丽莎': { bodyType: 'curvy', skinTone: 'cream', hasMole: false, defaultPanty: '樱花粉荷叶花边胖次（配小蝴蝶结）' },
+    '丰乡沙流': { bodyType: 'curvy', skinTone: 'warm', hasMole: false, defaultPanty: '艳桃粉细双带金环高叉胖次（无蝴蝶结）' },
+    '犬冢夏美': { bodyType: 'normal', skinTone: 'sport_coffee', hasMole: false, defaultPanty: '蓝白横条纹纯棉罗纹运动平角胖次（无蝴蝶结）' },
+    '夏美': { bodyType: 'normal', skinTone: 'sport_coffee', hasMole: false, defaultPanty: '蓝白横条纹纯棉罗纹运动平角胖次（无蝴蝶结）' },
+    '静内萤火': { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '柠檬鹅黄无痕冰丝包臀低腰胖次（无蝴蝶结）' },
+    '日高舞夜': { bodyType: 'slender', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白真丝缎面低腰胖次（配细丝带蝴蝶结）' },
+    '富川紫云': { bodyType: 'slender', skinTone: 'porcelain', hasMole: false, defaultPanty: '丁香浅紫侧腰系带低腰胖次（无蝴蝶结）' },
+    '田浦汐见': { bodyType: 'slender', skinTone: 'cream', hasMole: false, defaultPanty: '蜜桃奶杏无痕冰丝包臀低腰胖次（无蝴蝶结）' },
+    '小麻吕': { bodyType: 'slender', skinTone: 'porcelain', hasMole: false, defaultPanty: '蜜桃奶杏波点荷叶花边胖次（配小蝴蝶结）' },
+    '陆奥小麻吕': { bodyType: 'slender', skinTone: 'porcelain', hasMole: false, defaultPanty: '蜜桃奶杏波点荷叶花边胖次（配小蝴蝶结）' },
+    '六花': { bodyType: 'slender', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质小蕾丝边胖次' },
+    '小鸟游六花': { bodyType: 'slender', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质小蕾丝边胖次' },
+  };
 
-        if (/肉丝|肤色.*(?:丝袜|连裤袜)|肉色.*(?:丝袜|连裤袜)/.test(src)) {
-          return { type: 'skin_tights', label: '哑光肉丝', isTights: true };
-        }
+  function getCharPhysicalTraits(name) {
+    const p = PK_CHAR_PROFILES[name];
+    if (p) return p;
+    return { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '纯白无痕冰丝包臀低腰胖次（无蝴蝶结）' };
+  }
 
-        if (/灰丝|烟灰|灰色.*(?:丝袜|连裤袜)|咖啡丝|棕丝/.test(src)) {
-          const isBrown = /咖啡|棕/.test(src);
-          return { type: 'gray_tights', label: isBrown ? '咖啡色丝袜' : '烟灰丝袜', isBrown, isTights: true };
-        }
+  // 供羁绊档案「穿着」页与窥视引擎共用的腿部解析函数（先提取腿部/袜类分句，防止“白色衬衫/运动短袖”跨逗号误匹配）
+  function parseLegwear(clothesText, underwearText) {
+    const c = String(clothesText || '');
+    const all = c + ' ' + String(underwearText || '');
+    const dMatch = all.match(/(\d{1,2})\s*[dD]/);
+    const legSegRe = /连裤袜|丝袜|黑丝|白丝|肉丝|灰丝|咖啡|摩卡|棕丝|马油|油亮|油光|亮面|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜|光腿|赤脚|短袜|船袜|中筒袜|无袜/;
+    const segs = c.split(/[，,；;。]+/).map(s => s.trim()).filter(Boolean);
+    const legSegs = segs.filter(s => legSegRe.test(s));
+    const lc = legSegs.length ? legSegs.join('，') : c;
 
-        if (/白丝|白色.*(?:连裤袜|丝袜)|纯白.*连裤袜/.test(src)) {
-          return { type: 'white_tights', label: '白丝连裤袜', isTights: true };
-        }
+    const hasLong = /连裤袜|丝袜|黑丝|白丝|肉丝|灰丝|咖啡|摩卡|棕丝|马油|油亮|油光|亮面|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜/.test(lc);
 
-        return { type: 'black_tights', label: '黑丝连裤袜', isTights: true };
-      }
+    let id = 'bare';
+    if (!hasLong || (/短袜|船袜|中筒袜|光腿|赤脚|无袜/.test(lc) && !/连裤袜|过膝|大腿袜|长筒袜|吊带袜|黑丝|白丝|肉丝|咖啡|马油|油亮|渔网|网袜/.test(lc))) {
+      id = 'bare';
+    } else if (/渔网|网袜/.test(lc)) {
+      id = 'fishnet_black';
+    } else if (/马油|油亮|油光|亮面/.test(lc)) {
+      id = /肉|肤/.test(lc) ? 'oiled_skin' : 'oiled_black';
+    } else if (/吊带/.test(lc)) {
+      id = 'garter_black';
+    } else if (/过膝|大腿袜|长筒袜/.test(lc)) {
+      if (/金边|紫褐/.test(lc)) id = 'thigh_purple_gold';
+      else if (/三道杠|条纹|运动/.test(lc)) id = 'thigh_sport';
+      else if (/白/.test(lc)) id = 'thigh_white';
+      else id = 'garter_black';
+    } else if (/咖啡|摩卡|棕/.test(lc)) {
+      id = 'brown_tights';
+    } else if (/肉丝|肤色/.test(lc)) {
+      id = 'skin_tights';
+    } else if (/黑丝|透肉黑/.test(lc)) {
+      id = 'black_tights';
+    } else if (/白丝|纯白[^，,；;。]*(?:连裤|丝袜)|白色[^，,；;。]*(?:连裤|丝袜)/.test(lc)) {
+      id = 'white_tights';
+    } else {
+      id = 'black_tights';
+    }
 
-      // ==================== 3. 单独索引「内衣」解析 10 种胖次 ====================
-      function parsePantyStyle(text) {
-        const s = String(text || '');
+    const meta = PK_STOCKINGS.find(s => s.id === id) || PK_STOCKINGS[0];
+    const denier = dMatch ? Math.max(5, Math.min(85, Number(dMatch[1]))) : meta.d;
+    const gloss = meta.g;
+    let dropL = 0, dropR = 0;
+    if (/左腿.*(?:脱|褪)/.test(c)) { dropL = 1.06; dropR = 0; }
+    else if (/右腿.*(?:脱|褪)/.test(c)) { dropR = 1.06; dropL = 0; }
+    else if (/丝袜.*(?:褪至|半褪)/.test(c)) { dropL = 0.56; dropR = 0.56; }
+    else if (/丝袜.*(?:已脱|脱掉)/.test(c)) { dropL = 1.06; dropR = 1.06; }
 
-        let main = '#fcf9ff', mid = '#f0e8f8', dark = '#d8cae9', stroke = '#b9a3d6', bow = '#c084fc', stripeColor = 'rgba(139,92,246,0.28)';
-        if (/黑|墨黑|纯黑|暗黑/.test(s)) {
-          main = '#2e2938'; mid = '#211d29'; dark = '#120f18'; stroke = '#5a506e'; bow = /暗红|红/.test(s) ? '#e11d48' : '#a855f7'; stripeColor = 'rgba(255,255,255,0.18)';
-        } else if (/酒红|暗红|绯红|深红|红/.test(s)) {
-          main = '#ae1642'; mid = '#890f32'; dark = '#58071f'; stroke = '#fb7185'; bow = /金/.test(s) ? '#fbbf24' : '#fda4af'; stripeColor = 'rgba(255,220,230,0.26)';
-        } else if (/桃粉|玫红|艳粉/.test(s)) {
-          main = '#f472b6'; mid = '#ec4899'; dark = '#be185d'; stroke = '#fbcfe8'; bow = '#ffffff'; stripeColor = 'rgba(255,255,255,0.35)';
-        } else if (/粉|樱|浅粉/.test(s)) {
-          main = '#fde4f2'; mid = '#fbcfe8'; dark = '#f472b6'; stroke = '#ec4899'; bow = '#ffffff'; stripeColor = 'rgba(236,72,153,0.24)';
-        } else if (/墨绿|深绿|绿|薄荷|翠/.test(s)) {
-          const light = /薄荷|浅绿/.test(s);
-          main = light ? '#b8f7dc' : '#146f69';
-          mid = light ? '#6ee7b7' : '#0f544f';
-          dark = light ? '#10b981' : '#083330';
-          stroke = '#2dd4bf';
-          bow = /金/.test(s) ? '#fde047' : '#fef08a';
-          stripeColor = 'rgba(255,255,255,0.24)';
-        } else if (/藏青|深蓝/.test(s)) {
-          main = '#1e3a8a'; mid = '#1d3174'; dark = '#111d4a'; stroke = '#60a5fa'; bow = '#f8fafc'; stripeColor = 'rgba(255,255,255,0.28)';
-        } else if (/蓝白|天蓝|浅蓝|蓝|海/.test(s)) {
-          main = '#e8f6ff'; mid = '#bae6fd'; dark = '#7dd3fc'; stroke = '#60a5fa'; bow = '#3b82f6'; stripeColor = 'rgba(59,130,246,0.38)';
-        } else if (/明黄|鹅黄|黄|柠檬/.test(s)) {
-          main = '#fef5ad'; mid = '#fef08a'; dark = '#facc15'; stroke = '#eab308'; bow = '#ffffff'; stripeColor = 'rgba(255,255,255,0.48)';
-        } else if (/暖杏|米|杏|奶油|香槟|肉/.test(s)) {
-          main = '#fff2e2'; mid = '#fed7aa'; dark = '#fdba74'; stroke = '#fb923c'; bow = '#fff7ed'; stripeColor = 'rgba(251,146,60,0.25)';
-        } else if (/紫|薰衣草|丁香/.test(s)) {
-          main = '#efe0ff'; mid = '#dfc2ff'; dark = '#c084fc'; stroke = '#a855f7'; bow = '#f472b6'; stripeColor = 'rgba(168,85,247,0.28)';
-        } else if (/灰|银/.test(s)) {
-          main = '#e2e8f0'; mid = '#cbd5e1'; dark = '#94a3b8'; stroke = '#64748b'; bow = '#f472b6'; stripeColor = 'rgba(255,255,255,0.35)';
-        } else if (/象牙|纯白|白|雪/.test(s)) {
-          main = '#fffdff'; mid = '#f4eefb'; dark = '#ddd2ed'; stroke = '#c5b1e2'; bow = /紫/.test(s) ? '#a855f7' : (/蓝/.test(s) ? '#60a5fa' : '#f472b6');
-        }
+    return { id, type: id, label: meta.label, isTights: meta.isTights, denier, gloss, dropL, dropR };
+  }
 
-        let pantyType = 'classic';
-        if (/平角|四角|安全裤|短裤/.test(s)) pantyType = 'boyshort';
-        else if (/细带|双带|T字|丁字/.test(s)) pantyType = 'string';
-        else if (/镂空|开孔|心形/.test(s)) pantyType = 'hollow';
-        else if (/侧腰蕾丝|拼接|侧镂空/.test(s)) pantyType = 'side_lace';
-        else if (/猫耳|兔耳|萌系/.test(s)) pantyType = 'cat_ear';
-        else if (/垂坠|双丝带/.test(s)) pantyType = 'ribbon_back';
-        else if (/系带|绑带/.test(s)) pantyType = 'tie';
-        else if (/荷叶边|蓬松|公主|蛋糕/.test(s)) pantyType = 'frill';
-        else if (/高叉|性感|轻奢/.test(s)) pantyType = 'highcut';
+  // 解析裙型（严格仅保留 OL修身包臀裙 与 百褶超短裙 两大精致裙系，含无下装判断）
+  function parseSkirtFromClothes(clothesText) {
+    const c = String(clothesText || '');
+    if (/无下装|赤裸下半身|未穿裙/.test(c)) return { id: 'none', kind: 'none' };
+    if (/包臀|一步裙|及膝.*裙|西装裙|铅笔裙/.test(c)) {
+      if (/酒红|红/.test(c)) return { id: 'pencil_wine', kind: 'pencil', restHemY: 312, light: '#7a243d', mid: '#59182b', dark: '#360c19', inner: '#290812', trim: '#fda4af', belt: '#4a1223' };
+      return { id: 'pencil_dark', kind: 'pencil', restHemY: 312, light: '#3b4259', mid: '#282d3f', dark: '#171a26', inner: '#131622', trim: '#64748b', belt: '#1e2333' };
+    }
+    if (/亮绿.*腰带|辣妹/.test(c)) {
+      return { id: 'jk_gyaru', kind: 'pleated', restHemY: 238, light: '#4e3152', mid: '#3b223f', dark: '#241228', inner: '#1a0d1e', trim: '#eab308', gyaruBelt: true, belt: '#3b223f' };
+    }
+    if (/藏青|海军|深蓝.*裙/.test(c)) {
+      return { id: 'jk_navy', kind: 'pleated', restHemY: 246, light: '#35497a', mid: '#26365e', dark: '#17223f', inner: '#121a30', trim: '#f8fafc', belt: '#24345a' };
+    }
+    if (/红.*裙|酒红.*裙|暗红/.test(c)) {
+      return { id: 'jk_red', kind: 'pleated', restHemY: 248, light: '#9f2b48', mid: '#7f1d38', dark: '#561024', inner: '#420b1b', trim: '#fde68a', belt: '#781b35' };
+    }
+    if (/黑.*百褶|黑.*短裙/.test(c)) {
+      return { id: 'jk_black', kind: 'pleated', restHemY: 246, light: '#383446', mid: '#262333', dark: '#171521', inner: '#12101a', trim: '#e2e8f0', belt: '#221f2e' };
+    }
+    return { id: 'jk_white', kind: 'pleated', restHemY: 246, light: '#fbfaff', mid: '#ece8f6', dark: '#d0c7e4', inner: '#bfb4d6', trim: '#4c1d95', gold: '#eab308', belt: '#eae6f5' };
+  }
 
-        let pattern = 'solid';
-        if (/条纹|横条/.test(s)) pattern = 'stripes';
-        else if (/格纹|格子|格/.test(s)) pattern = 'plaid';
-        else if (/小熊|动物/.test(s)) pattern = 'bear';
-        else if (/爱心|桃心/.test(s)) pattern = 'hearts';
-        else if (/碎花|暗纹|花纹/.test(s)) pattern = 'floral';
-        else if (/波点|圆点|印花/.test(s)) pattern = 'dots';
+  function parsePantyFromText(pantyText) {
+    const p = String(pantyText || '');
+    if (/真空|未穿胖次|没穿胖次|无胖次/.test(p)) {
+      return { pantyType: 'commando', pantyColor: 'pure_white', sheer: 0, stripped: false };
+    }
+    let pantyType = 'classic_clean';
+    if (/平角|四角|运动|安全裤/.test(p)) pantyType = 'sport_boxer';
+    else if (/细带|双带|金环|丁字|高叉/.test(p) && /环|细带|丁字|双带/.test(p)) pantyType = 'string_high';
+    else if (/系带|绑带/.test(p)) pantyType = 'side_tie';
+    else if (/荷叶|花边|波点|软萌/.test(p)) pantyType = 'frill_cute';
+    else if (/缎面|真丝|丝绸/.test(p)) pantyType = 'satin_bow';
+    else if (/蕾丝|花卉/.test(p)) pantyType = 'lace_brief';
 
-        const hasBow = /蝴蝶结|缎带结/.test(s);
-        const hasLace = /蕾丝|花边|荷叶边/.test(s);
-        const isSheer = /半透明|透明|薄纱|透视/.test(s);
-        const isSatin = /缎面|丝质|丝绸|真丝|轻奢/.test(s);
-        const hasJewel = /宝石|吊坠|挂饰|金/.test(s);
+    let pantyColor = 'pure_white';
+    if (/酒红|暗红|绯红/.test(p)) pantyColor = 'wine_red';
+    else if (/黑/.test(p)) pantyColor = 'black_noir';
+    else if (/艳粉|桃粉|玫红/.test(p)) pantyColor = 'hot_pink';
+    else if (/粉|樱/.test(p)) pantyColor = 'sakura_pink';
+    else if (/条纹|蓝/.test(p)) pantyColor = 'sky_stripe';
+    else if (/紫|丁香/.test(p)) pantyColor = 'lavender';
+    else if (/黄|柠檬/.test(p)) pantyColor = 'lemon_cream';
+    else if (/杏|桃|奶油|米/.test(p)) pantyColor = 'peach_milk';
 
-        const typeNames = {
-          classic: '经典低腰', tie: '侧边系带', frill: '蓬松荷叶边', highcut: '高叉剪裁',
-          boyshort: '平角四角', string: '极细双带', hollow: '心形镂空', ribbon_back: '垂坠丝带',
-          side_lace: '侧蕾丝拼接', cat_ear: '猫耳萌系'
-        };
-        const patNames = { solid: '纯色', stripes: '条纹', plaid: '格纹', bear: '小熊', hearts: '爱心', floral: '暗纹', dots: '波点' };
+    const sheer = /全透明|极薄透视/.test(p) ? 62 : (/半透|薄纱|透视|蕾丝/.test(p) ? 38 : 6);
+    const stripped = /褪至|褪下|滑落/.test(p);
+    return { pantyType, pantyColor, sheer, stripped };
+  }
 
-        const tags = [typeNames[pantyType], patNames[pattern]];
-        if (hasLace) tags.push('蕾丝');
-        if (hasBow) tags.push('蝴蝶结');
-        if (isSheer) tags.push('半透');
-
-        return { main, mid, dark, stroke, bow, stripeColor, pantyType, pattern, hasBow, hasLace, isSheer, isSatin, hasJewel, tags };
-      }
-
-      // ==================== 4. 精细手办/二次元CG级下半身 + 物理双腿分柱丝袜 + 精工胖次 SVG ====================
-      function buildLowerBodySvg(underwearText, clothesText, stripped) {
-        const st = parsePantyStyle(underwearText);
-        const leg = parseLegwear(clothesText, underwearText);
-        const uid = 'cg_' + Math.random().toString(36).slice(2, 7);
-        const fillOp = st.isSheer ? '0.74' : '0.98';
-        const isThighHigh = leg.type === 'thigh_high';
-
-        // 1. 胖次图案定义
-        let patternDef = '';
-        if (st.pattern === 'stripes') {
-          patternDef = `<pattern id="${uid}_pat" width="18" height="10" patternUnits="userSpaceOnUse"><rect width="18" height="4.6" fill="${st.stripeColor}"/></pattern>`;
-        } else if (st.pattern === 'plaid') {
-          patternDef = `<pattern id="${uid}_pat" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="2.2" y="6" fill="rgba(255,255,255,0.45)"/><rect width="2.2" height="16" x="6" fill="rgba(255,255,255,0.45)"/></pattern>`;
-        } else if (st.pattern === 'dots') {
-          patternDef = `<pattern id="${uid}_pat" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="2" fill="rgba(255,255,255,0.66)"/></pattern>`;
-        } else if (st.pattern === 'hearts') {
-          patternDef = `<pattern id="${uid}_pat" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M9.5 13.5 C9.5 13.5 5.2 10.6 5.2 8 C5.2 6.6 6.3 5.6 7.5 5.6 C8.4 5.6 9.1 6.1 9.5 6.8 C9.9 6.1 10.6 5.6 11.5 5.6 C12.7 5.6 13.8 6.6 13.8 8 C13.8 10.6 9.5 13.5 9.5 13.5 Z" fill="rgba(255,255,255,0.5)"/></pattern>`;
-        } else if (st.pattern === 'bear') {
-          patternDef = `<pattern id="${uid}_pat" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="8.8" cy="8.8" r="2" fill="rgba(146,84,48,0.36)"/><circle cx="15.2" cy="8.8" r="2" fill="rgba(146,84,48,0.36)"/><circle cx="12" cy="12.8" r="4.2" fill="rgba(146,84,48,0.34)"/><circle cx="12" cy="13.8" r="1.5" fill="rgba(255,255,255,0.62)"/></pattern>`;
-        } else if (st.pattern === 'floral') {
-          patternDef = `<pattern id="${uid}_pat" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="7.5" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="14.2" cy="10" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="13" cy="14" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="9" cy="14" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="7.8" cy="10" r="1.8" fill="rgba(255,255,255,0.36)"/><circle cx="11" cy="11" r="1.4" fill="rgba(253,224,71,0.54)"/></pattern>`;
-        }
-        const hasPat = st.pattern !== 'solid';
-
-        // 2. 精细手办/芭比级下半身轮廓：纤细腰窝 -> 柔和骨盆胯弧 -> 饱满修长双腿（穿长筒过膝袜时自带绝对领域微勒肉弧度！）
-        const lowerBodyPath = isThighHigh ? `
-          M122 0
-          C121 26 116 52 104 82
-          C88 118 75 152 75 190
-          C75 224 80 252 84 268
-          C85 274 87 279 90 283
-          C88 289 90 318 101 360
-          L110 400
-          L164 400
-          C166 352 170 306 173 283
-          C171 278 171.5 272 173.5 264
-          C176 254 178.4 246 180 245
-          C181.6 246 184 254 186.5 264
-          C188.5 272 189 278 187 283
-          C190 306 194 352 196 400
-          L250 400
-          L259 360
-          C270 318 272 289 270 283
-          C273 279 275 274 276 268
-          C280 252 285 224 285 190
-          C285 152 272 118 256 82
-          C244 52 239 26 238 0
-          Z
-        ` : `
-          M122 0
-          C121 26 116 52 104 82
-          C88 118 75 152 75 190
-          C75 234 84 288 100 358
-          L110 400
-          L164 400
-          C166 350 170 298 175 260
-          C177.2 249 178.6 246 180 245
-          C181.4 246 182.8 249 185 260
-          C190 298 194 350 196 400
-          L250 400
-          L260 358
-          C276 288 285 234 285 190
-          C285 152 272 118 256 82
-          C244 52 239 26 238 0
-          Z
-        `;
-
-        // 3. 连裤袜专用精准裁剪路径：顶部严格对齐腰带下缘（Q180 120），绝无一像素袜面或渔网超出胯口腰带！
-        const tightsClipPath = `M64 104 Q180 120 296 104 L296 404 L64 404 Z`;
-        const waistbandPath = `M64 96 Q180 112 296 96 L296 110 Q180 126 64 110 Z`;
-
-        // 4. 构建 12 种无缝单层基底 + 立体柔边丝袜渲染（彻底消除 y=215..245 叠层暗带、消除高光硬端点与胯口溢出）
-        function buildTightsStyle(cfg) {
-          const {
-            baseFill, edgeCol, innerEdgeCol,
-            waistFill, waistStroke, meshPatId, meshOp,
-            glossy, glossOp, sheenTint
-          } = cfg;
-          const sheenCol = sheenTint || 'rgba(255,250,255,0.22)';
-          return `
-            <g clip-path="url(#${uid}_bodyClip)">
-              <g clip-path="url(#${uid}_tightsClip)">
-                <!-- 单层均匀透肉基底（绝无上下遮罩叠加导致的横条暗带！） -->
-                <rect x="64" y="96" width="232" height="310" fill="${baseFill}"/>
-
-                <!-- 外侧胯线到小腿的顺滑连续菲涅尔暗边 -->
-                <path d="M96 100 C80 144 75 186 77 234 C80 286 90 342 104 402" fill="none" stroke="${edgeCol}" stroke-width="26" filter="url(#${uid}_blur12)"/>
-                <path d="M264 100 C280 144 285 186 283 234 C280 286 270 342 256 402" fill="none" stroke="${edgeCol}" stroke-width="26" filter="url(#${uid}_blur12)"/>
-
-                <!-- 左右腿内侧柔和立体暗边（克制通透，绝不发黑） -->
-                <path d="M174 252 C170 302 167 352 164 402" fill="none" stroke="${innerEdgeCol}" stroke-width="14" filter="url(#${uid}_blur10)"/>
-                <path d="M186 252 C190 302 193 352 196 402" fill="none" stroke="${innerEdgeCol}" stroke-width="14" filter="url(#${uid}_blur10)"/>
-
-                <!-- 极细微尼龙针织微纹理 -->
-                ${meshPatId ? `<rect x="64" y="98" width="232" height="306" fill="url(#${meshPatId})" opacity="${meshOp}"/>` : ''}
-
-                <!-- 丝袜表面三维光泽：纵向渐隐高光，从胯部平滑过渡到大腿，绝无生硬亮斑端点 -->
-                ${glossy ? `
-                  <ellipse cx="110" cy="182" rx="18" ry="38" transform="rotate(-12 110 182)" fill="rgba(255,252,255,${(glossOp * 0.28).toFixed(2)})" filter="url(#${uid}_blur12)"/>
-                  <ellipse cx="250" cy="182" rx="18" ry="38" transform="rotate(12 250 182)" fill="rgba(255,252,255,${(glossOp * 0.28).toFixed(2)})" filter="url(#${uid}_blur12)"/>
-                  <path d="M124 196 C122 258 126 330 135 402" fill="none" stroke="url(#${uid}_glossWide)" stroke-width="28" stroke-linecap="round" filter="url(#${uid}_blur12)"/>
-                  <path d="M126 208 C124 268 128 334 136 400" fill="none" stroke="url(#${uid}_glossCore)" stroke-width="8" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
-                  <path d="M127 220 C125 276 129 338 136 398" fill="none" stroke="url(#${uid}_glossEdge)" stroke-width="2" stroke-linecap="round" filter="url(#${uid}_blur1)"/>
-
-                  <path d="M236 196 C238 258 234 330 225 402" fill="none" stroke="url(#${uid}_glossWide)" stroke-width="28" stroke-linecap="round" filter="url(#${uid}_blur12)"/>
-                  <path d="M234 208 C236 268 232 334 224 400" fill="none" stroke="url(#${uid}_glossCore)" stroke-width="8" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
-                  <path d="M233 220 C235 276 231 338 224 398" fill="none" stroke="url(#${uid}_glossEdge)" stroke-width="2" stroke-linecap="round" filter="url(#${uid}_blur1)"/>
-                ` : `
-                  <ellipse cx="129" cy="316" rx="18" ry="84" transform="rotate(-5 129 316)" fill="${sheenCol}" filter="url(#${uid}_blur12)"/>
-                  <ellipse cx="231" cy="316" rx="18" ry="84" transform="rotate(5 231 316)" fill="${sheenCol}" filter="url(#${uid}_blur12)"/>
-                `}
-              </g>
-
-              <path d="M64 95 Q180 111 296 95" fill="none" stroke="rgba(148,80,72,0.22)" stroke-width="3" filter="url(#${uid}_blur3)"/>
-              <path d="${waistbandPath}" fill="${waistFill}"/>
-              <path d="M64 98 Q180 114 296 98" fill="none" stroke="${waistStroke}" stroke-width="0.9" stroke-dasharray="3 2.5" opacity="0.55"/>
-              <path d="M64 108 Q180 124 296 108" fill="none" stroke="${waistStroke}" stroke-width="0.9" stroke-dasharray="3 2.5" opacity="0.5"/>
-            </g>
-          `;
-        }
-
-        let legwearLayer = '';
-        if (leg.type === 'black_tights') {
-          legwearLayer = buildTightsStyle({
-            baseFill: 'rgba(28, 22, 38, 0.5)',
-            edgeCol: 'rgba(10, 7, 16, 0.76)',
-            innerEdgeCol: 'rgba(16, 12, 24, 0.44)',
-            waistFill: 'rgba(14, 11, 22, 0.9)',
-            waistStroke: 'rgba(255,255,255,0.45)',
-            meshPatId: `${uid}_silkMesh`,
-            meshOp: '0.12',
-            glossy: false,
-            sheenTint: 'rgba(255,244,252,0.18)'
-          });
-        } else if (leg.type === 'white_tights') {
-          legwearLayer = buildTightsStyle({
-            baseFill: 'rgba(252, 248, 255, 0.56)',
-            edgeCol: 'rgba(208, 198, 226, 0.7)',
-            innerEdgeCol: 'rgba(216, 206, 232, 0.48)',
-            waistFill: 'rgba(252, 248, 255, 0.94)',
-            waistStroke: 'rgba(186,174,204,0.65)',
-            meshPatId: `${uid}_silkMeshLight`,
-            meshOp: '0.12',
-            glossy: false,
-            sheenTint: 'rgba(255,255,255,0.42)'
-          });
-        } else if (leg.type === 'skin_tights') {
-          legwearLayer = buildTightsStyle({
-            baseFill: 'rgba(232, 184, 162, 0.16)',
-            edgeCol: 'rgba(182, 126, 104, 0.34)',
-            innerEdgeCol: 'rgba(186, 130, 108, 0.2)',
-            waistFill: 'rgba(196, 148, 126, 0.46)',
-            waistStroke: 'rgba(255,240,232,0.55)',
-            meshPatId: `${uid}_silkMesh`,
-            meshOp: '0.07',
-            glossy: false,
-            sheenTint: 'rgba(255,248,242,0.22)'
-          });
-        } else if (leg.type === 'gray_tights') {
-          const isB = !!leg.isBrown;
-          legwearLayer = buildTightsStyle({
-            baseFill: isB ? 'rgba(104, 68, 52, 0.46)' : 'rgba(84, 90, 106, 0.46)',
-            edgeCol: isB ? 'rgba(56, 32, 22, 0.72)' : 'rgba(42, 46, 60, 0.72)',
-            innerEdgeCol: isB ? 'rgba(66, 38, 28, 0.42)' : 'rgba(50, 54, 68, 0.42)',
-            waistFill: isB ? 'rgba(62, 38, 28, 0.88)' : 'rgba(46, 50, 62, 0.88)',
-            waistStroke: 'rgba(255,255,255,0.4)',
-            meshPatId: `${uid}_silkMesh`,
-            meshOp: '0.12',
-            glossy: false,
-            sheenTint: 'rgba(255,250,255,0.18)'
-          });
-        } else if (leg.type === 'oiled_black' || leg.type === 'oiled_skin' || leg.type === 'oiled_white') {
-          const isBlk = leg.type === 'oiled_black';
-          const isWht = leg.type === 'oiled_white';
-          legwearLayer = buildTightsStyle({
-            baseFill: isBlk ? 'rgba(24, 18, 34, 0.54)' : (isWht ? 'rgba(252, 248, 255, 0.54)' : 'rgba(226, 174, 150, 0.2)'),
-            edgeCol: isBlk ? 'rgba(8, 6, 14, 0.8)' : (isWht ? 'rgba(206, 196, 226, 0.74)' : 'rgba(182, 124, 102, 0.4)'),
-            innerEdgeCol: isBlk ? 'rgba(16, 12, 24, 0.42)' : (isWht ? 'rgba(214, 204, 232, 0.48)' : 'rgba(182, 124, 102, 0.24)'),
-            waistFill: isBlk ? 'rgba(10, 8, 18, 0.92)' : (isWht ? 'rgba(255, 252, 255, 0.94)' : 'rgba(202, 148, 122, 0.56)'),
-            waistStroke: isWht ? 'rgba(186,174,204,0.6)' : 'rgba(255,255,255,0.45)',
-            meshPatId: `${uid}_silkMesh`,
-            meshOp: '0.08',
-            glossy: true,
-            glossOp: isWht ? 0.76 : (isBlk ? 0.86 : 0.72)
-          });
-        } else if (leg.type === 'fishnet') {
-          const netPat = leg.whiteNet ? `url(#${uid}_fishnetWhite)` : `url(#${uid}_fishnetBlack)`;
-          const waistCol = leg.whiteNet ? 'rgba(255,252,255,0.92)' : 'rgba(16,12,24,0.92)';
-          legwearLayer = `
-            <g clip-path="url(#${uid}_bodyClip)">
-              <g clip-path="url(#${uid}_tightsClip)">
-                <rect x="64" y="100" width="232" height="304" fill="${netPat}"/>
-                <path d="M96 100 C80 144 75 186 77 234 C80 286 90 342 104 402" fill="none" stroke="rgba(18,10,24,0.26)" stroke-width="20" filter="url(#${uid}_blur10)"/>
-                <path d="M264 100 C280 144 285 186 283 234 C280 286 270 342 256 402" fill="none" stroke="rgba(18,10,24,0.26)" stroke-width="20" filter="url(#${uid}_blur10)"/>
-              </g>
-              <path d="M64 95 Q180 111 296 95" fill="none" stroke="rgba(148,80,72,0.22)" stroke-width="3" filter="url(#${uid}_blur3)"/>
-              <path d="${waistbandPath}" fill="${waistCol}"/>
-              <path d="M64 98 Q180 114 296 98" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.9" stroke-dasharray="3 2.5"/>
-            </g>
-          `;
-        } else if (leg.type === 'thigh_high') {
-          const c = leg.color;
-          const e = leg.edge;
-          const isWhite = c.toLowerCase().startsWith('#f');
-          let topDecor = '';
-          if (leg.goldTrim) {
-            topDecor = `
-              <path d="M74 286 Q128 300 177 285" fill="none" stroke="#eab308" stroke-width="3.2"/>
-              <path d="M74 293 Q128 307 177 292" fill="none" stroke="#fde047" stroke-width="1.3" opacity="0.88"/>
-              <path d="M183 285 Q232 300 286 286" fill="none" stroke="#eab308" stroke-width="3.2"/>
-              <path d="M183 292 Q232 307 286 293" fill="none" stroke="#fde047" stroke-width="1.3" opacity="0.88"/>
-            `;
-          } else if (leg.isJkStripe) {
-            topDecor = `
-              <path d="M74 287 Q128 301 177 286" fill="none" stroke="#ffffff" stroke-width="4.2"/>
-              <path d="M74 296 Q128 310 177 295" fill="none" stroke="#ffffff" stroke-width="2.1"/>
-              <path d="M74 303 Q128 317 177 302" fill="none" stroke="#ffffff" stroke-width="2.1"/>
-              <path d="M183 286 Q232 301 286 287" fill="none" stroke="#ffffff" stroke-width="4.2"/>
-              <path d="M183 295 Q232 310 286 296" fill="none" stroke="#ffffff" stroke-width="2.1"/>
-              <path d="M183 302 Q232 317 286 303" fill="none" stroke="#ffffff" stroke-width="2.1"/>
-            `;
-          } else {
-            topDecor = `
-              <path d="M74 280 Q128 294 177 279 L177 299 Q128 314 74 300 Z" fill="${e}" opacity="0.72"/>
-              <path d="M183 279 Q232 294 286 280 L286 300 Q232 314 183 299 Z" fill="${e}" opacity="0.72"/>
-              <path d="M84 283 Q94 276 104 287 Q114 280 124 290 Q134 283 144 291 Q154 283 164 288 Q170 280 176 282" fill="none" stroke="${isWhite ? '#ffffff' : 'rgba(255,255,255,0.68)'}" stroke-width="2.3" stroke-linecap="round"/>
-              <path d="M184 282 Q190 280 196 288 Q206 283 216 291 Q226 283 236 290 Q246 280 256 287 Q266 276 276 283" fill="none" stroke="${isWhite ? '#ffffff' : 'rgba(255,255,255,0.68)'}" stroke-width="2.3" stroke-linecap="round"/>
-            `;
-          }
-
-          legwearLayer = `
-            <g clip-path="url(#${uid}_bodyClip)">
-              <path d="M80 274 Q128 288 176 274" fill="none" stroke="rgba(164,84,74,0.4)" stroke-width="5" filter="url(#${uid}_blur3)"/>
-              <path d="M184 274 Q232 288 280 274" fill="none" stroke="rgba(164,84,74,0.4)" stroke-width="5" filter="url(#${uid}_blur3)"/>
-              <ellipse cx="128" cy="264" rx="26" ry="8" fill="rgba(255,250,245,0.48)" filter="url(#${uid}_blur4)"/>
-              <ellipse cx="232" cy="264" rx="26" ry="8" fill="rgba(255,250,245,0.48)" filter="url(#${uid}_blur4)"/>
-
-              <path d="M74 280 Q128 294 177 279 L177 404 L74 404 Z" fill="url(#${uid}_sockLGrad)"/>
-              <path d="M183 279 Q232 294 286 280 L286 404 L183 404 Z" fill="url(#${uid}_sockRGrad)"/>
-              <path d="M74 280 Q128 294 177 279 L177 404 L74 404 Z" fill="url(#${uid}_silkMesh)" opacity="0.18"/>
-              <path d="M183 279 Q232 294 286 280 L286 404 L183 404 Z" fill="url(#${uid}_silkMesh)" opacity="0.18"/>
-              ${topDecor}
-              <ellipse cx="130" cy="348" rx="16" ry="48" transform="rotate(-4 130 348)" fill="rgba(255,255,255,${isWhite ? '0.46' : '0.18'})" filter="url(#${uid}_blur10)"/>
-              <ellipse cx="230" cy="348" rx="16" ry="48" transform="rotate(4 230 348)" fill="rgba(255,255,255,${isWhite ? '0.46' : '0.18'})" filter="url(#${uid}_blur10)"/>
-              ${leg.hasGarter ? `
-                <g stroke="${isWhite ? '#e9d5ff' : '#1b1526'}" stroke-width="3.4" fill="none">
-                  <path d="M116 140 C115 190 118 238 121 285"/>
-                  <path d="M244 140 C245 190 242 238 239 285"/>
-                </g>
-                <g fill="#fbbf24" stroke="#78350f" stroke-width="0.8">
-                  <rect x="117" y="276" width="8" height="10" rx="2"/>
-                  <rect x="235" y="276" width="8" height="10" rx="2"/>
-                </g>
-              ` : ''}
-            </g>
-          `;
-        }
-
-        // 5. 精工胖次层（穿着态：带立体受光/松紧压痕/织物褶皱；褪下态：严格贴合双腿外廓与腿缝拉伸感！）
-        let pantyMarkup = '';
-
-        if (stripped) {
-          // 褪至大腿中段的立体缠绕褶皱胖次（严格贴合大腿轮廓，中间跨过腿缝时有自然下垂与褶皱张力）
-          const slippedPath = `
-            M92 302
-            C116 309 148 313 180 315
-            C212 313 244 309 268 302
-            C269 314 267 327 263 338
-            C238 346 210 347 180 343
-            C150 347 122 346 97 338
-            C93 327 91 314 92 302 Z
-          `;
-          pantyMarkup = `
-            <g id="panty-hit" class="panty-interactive">
-              <!-- 投射在双腿/丝袜上的立体遮蔽阴影 -->
-              <g clip-path="url(#${uid}_bodyClip)">
-                <path d="M90 307 C118 315 148 319 180 321 C212 319 242 315 270 307 L265 346 C238 354 210 355 180 351 C150 355 122 354 95 346 Z"
-                      fill="rgba(58,24,28,0.34)" filter="url(#${uid}_blur6)"/>
-              </g>
-              <!-- 主布料 -->
-              <path d="${slippedPath}" fill="url(#${uid}_fabric)" fill-opacity="${fillOp}" stroke="${st.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
-              ${hasPat ? `<path d="${slippedPath}" fill="url(#${uid}_pat)" opacity="0.86"/>` : ''}
-              <path d="${slippedPath}" fill="url(#${uid}_panty3d)"/>
-              <path d="${slippedPath}" fill="url(#${uid}_sheen)"/>
-              <!-- 松紧卷边与自然堆叠褶皱 -->
-              <path d="M94 306 C122 313 152 317 180 319 C208 317 238 313 266 306" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-linecap="round"/>
-              <path d="M95 316 C126 324 156 326 180 325 C204 326 234 324 265 316" fill="none" stroke="rgba(0,0,0,0.2)" stroke-width="1.4" stroke-linecap="round"/>
-              <path d="M97 328 C126 336 156 337 180 334 C204 337 234 336 263 328" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="1.3" stroke-linecap="round"/>
-              <!-- 腿缝处布料轻微凹陷张力折痕 -->
-              <path d="M168 314 C174 326 176 336 180 342 C184 336 186 326 192 314" fill="none" stroke="rgba(0,0,0,0.16)" stroke-width="1.3" stroke-linecap="round"/>
-              ${st.hasBow ? `
-                <g id="panty-bow" class="panty-interactive">
-                  <path d="M180 318 C168 310 162 318 169 325 C173 328 177 324 180 321 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.24)" stroke-width="0.9"/>
-                  <path d="M180 318 C192 310 198 318 191 325 C187 328 183 324 180 321 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.24)" stroke-width="0.9"/>
-                  <circle cx="180" cy="320" r="3.6" fill="${st.hasJewel ? '#fde047' : st.bow}" stroke="rgba(255,255,255,0.8)" stroke-width="1"/>
-                </g>
-              ` : ''}
-            </g>
-          `;
-        } else {
-          // 正常穿着态：精细贴合骨盆弧度 + 立体阴影与褶皱
-          let pantyPath = `M86 122 Q180 142 274 122 C273 144 260 168 238 194 C220 214 206 234 197 248 Q180 255 163 248 C154 234 140 214 122 194 C100 168 87 144 86 122 Z`;
-          let pantyExtra = '';
-          let pantyCutout = '';
-          let pantyStitches = `
-            <path d="M88 127 Q180 147 272 127" fill="none" stroke="rgba(255,255,255,0.48)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
-            <path d="M90 140 C104 168 136 210 164 246" fill="none" stroke="rgba(0,0,0,0.16)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
-            <path d="M270 140 C256 168 224 210 196 246" fill="none" stroke="rgba(0,0,0,0.16)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
-          `;
-
-          if (st.pantyType === 'boyshort') {
-            pantyPath = `M85 119 Q180 135 275 119 C282 153 284 190 282 224 Q242 234 200 228 Q188 242 180 246 Q172 242 160 228 Q118 234 78 224 C76 190 78 153 85 119 Z`;
-            pantyStitches = `
-              <path d="M85 119 Q180 135 275 119 L276 130 Q180 146 84 130 Z" fill="${st.stroke}" opacity="0.65"/>
-              <path d="M79 219 Q118 229 160 223 M281 219 Q242 229 200 223" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="2.1" stroke-dasharray="4 3"/>
-            `;
-          } else if (st.pantyType === 'string') {
-            pantyPath = `M112 134 Q180 150 248 134 C238 168 212 210 195 248 Q180 255 165 248 C148 210 122 168 112 134 Z`;
-            pantyStitches = `
-              <path d="M82 118 Q98 128 112 134 M80 130 Q96 137 111 140" fill="none" stroke="${st.stroke}" stroke-width="2.4" stroke-linecap="round"/>
-              <path d="M278 118 Q262 128 248 134 M280 130 Q264 137 249 140" fill="none" stroke="${st.stroke}" stroke-width="2.4" stroke-linecap="round"/>
-              <circle cx="112" cy="136" r="4" fill="none" stroke="#fbbf24" stroke-width="1.9"/>
-              <circle cx="248" cy="136" r="4" fill="none" stroke="#fbbf24" stroke-width="1.9"/>
-            `;
-          } else if (st.pantyType === 'hollow') {
-            pantyPath = `M86 120 Q180 140 274 120 C272 144 258 168 238 194 C220 214 206 234 197 248 Q180 255 163 248 C154 234 140 214 122 194 C102 168 88 144 86 120 Z`;
-            pantyCutout = `
-              <path d="M180 178 C180 178 165 167 165 157 C165 151 169 147 174 147 C177 147 179 149 180 151 C181 149 183 147 186 147 C191 147 195 151 195 157 C195 167 180 178 180 178 Z"
-                    fill="#fbe0d4" stroke="rgba(255,255,255,0.92)" stroke-width="1.8"/>
-              <path d="M169 154 L191 165 M191 154 L169 165" fill="none" stroke="${st.bow}" stroke-width="1.5" opacity="0.85"/>
-            `;
-            pantyExtra = `<path d="M88 122 Q180 142 272 122" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="3.2" stroke-dasharray="4 3" stroke-linecap="round"/>`;
-          } else if (st.pantyType === 'side_lace') {
-            pantyPath = `M118 126 Q180 142 242 126 C238 166 218 208 198 248 Q180 255 162 248 C142 208 122 166 118 126 Z`;
-            pantyExtra = `
-              <path d="M84 116 Q102 122 118 126 C122 160 138 196 158 242 C126 200 90 158 84 116 Z" fill="${st.main}" fill-opacity="0.34" stroke="rgba(255,255,255,0.76)" stroke-width="1.4" stroke-dasharray="3 2"/>
-              <path d="M276 116 Q258 122 242 126 C238 160 222 196 202 242 C234 200 270 158 276 116 Z" fill="${st.main}" fill-opacity="0.34" stroke="rgba(255,255,255,0.76)" stroke-width="1.4" stroke-dasharray="3 2"/>
-            `;
-          } else if (st.pantyType === 'cat_ear') {
-            pantyPath = `M86 124 Q132 136 156 136 L166 120 L176 136 L184 136 L194 120 L204 136 Q228 136 274 124 C272 148 258 170 238 194 C220 214 206 234 197 248 Q180 255 163 248 C154 234 140 214 122 194 C102 170 88 148 86 124 Z`;
-            pantyExtra = `
-              <path d="M161 132 L166 124 L171 132 Z M189 132 L194 124 L199 132 Z" fill="#fda4af" opacity="0.88"/>
-              <circle cx="171" cy="150" r="2.1" fill="rgba(90,50,40,0.65)"/>
-              <circle cx="189" cy="150" r="2.1" fill="rgba(90,50,40,0.65)"/>
-              <path d="M176 155 Q180 159 184 155" fill="none" stroke="rgba(90,50,40,0.6)" stroke-width="1.4" stroke-linecap="round"/>
-            `;
-          } else if (st.pantyType === 'highcut') {
-            pantyPath = `M84 112 Q180 140 276 112 C266 148 232 194 198 248 Q180 255 162 248 C128 194 94 148 84 112 Z`;
-            pantyExtra = `
-              <path d="M86 116 C102 154 136 198 162 248" fill="none" stroke="rgba(255,255,255,0.66)" stroke-width="2.4" stroke-dasharray="4 3"/>
-              <path d="M274 116 C258 154 224 198 198 248" fill="none" stroke="rgba(255,255,255,0.66)" stroke-width="2.4" stroke-dasharray="4 3"/>
-            `;
-          } else if (st.pantyType === 'frill') {
-            pantyExtra = `
-              <path d="M84 123 Q96 113 108 126 Q120 116 132 130 Q144 120 156 133 Q168 123 180 135 Q192 123 204 133 Q216 120 228 130 Q240 116 252 126 Q264 113 276 123"
-                    fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="5.8" stroke-linecap="round"/>
-              <path d="M90 146 C108 178 134 212 162 248" fill="none" stroke="rgba(255,255,255,0.86)" stroke-width="4.6" stroke-dasharray="7 3" stroke-linecap="round"/>
-              <path d="M270 146 C252 178 226 212 198 248" fill="none" stroke="rgba(255,255,255,0.86)" stroke-width="4.6" stroke-dasharray="7 3" stroke-linecap="round"/>
-            `;
-          } else if (st.pantyType === 'ribbon_back') {
-            pantyExtra = `
-              <path d="M87 124 Q180 144 273 124" fill="none" stroke="${st.bow}" stroke-width="3.2" opacity="0.9"/>
-              <path d="M102 134 C94 168 92 202 98 234 M258 134 C266 168 268 202 262 234" fill="none" stroke="${st.bow}" stroke-width="2.5" stroke-linecap="round"/>
-              <circle cx="102" cy="134" r="3.6" fill="${st.bow}" stroke="#fff" stroke-width="1"/>
-              <circle cx="258" cy="134" r="3.6" fill="${st.bow}" stroke="#fff" stroke-width="1"/>
-            `;
-          } else if (st.hasLace) {
-            pantyExtra = `
-              <path d="M87 122 Q99 115 111 126 Q123 119 135 130 Q147 123 159 133 Q171 126 180 135 Q189 126 201 133 Q213 123 225 130 Q237 119 249 126 Q261 115 273 122"
-                    fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="2.6" stroke-linecap="round"/>
-            `;
-          }
-
-          const sideTies = (st.pantyType === 'tie') ? `
-            <g stroke="${st.bow}" stroke-width="2.5" fill="none" stroke-linecap="round">
-              <path d="M86 126 C70 118 64 129 72 137 C78 142 84 133 86 126"/>
-              <path d="M84 131 C72 150 67 172 70 192"/>
-              <path d="M85 131 C78 154 76 172 80 187"/>
-              <path d="M274 126 C290 118 296 129 288 137 C282 142 276 133 274 126"/>
-              <path d="M276 131 C288 150 293 172 290 192"/>
-              <path d="M275 131 C282 154 284 172 280 187"/>
-            </g>
-          ` : '';
-
-          const pantyBow = st.hasBow ? `
-            <g id="panty-bow" class="panty-interactive" role="button" tabindex="0">
-              <path d="M180 139 C166 127 157 138 166 146 C172 151 177 145 180 142 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.22)" stroke-width="0.9"/>
-              <path d="M180 139 C194 127 203 138 194 146 C188 151 183 145 180 142 Z" fill="${st.bow}" stroke="rgba(0,0,0,0.22)" stroke-width="0.9"/>
-              <path d="M178 143 C174 152 170 160 167 165" fill="none" stroke="${st.bow}" stroke-width="2.4" stroke-linecap="round"/>
-              <path d="M182 143 C186 152 190 160 193 165" fill="none" stroke="${st.bow}" stroke-width="2.4" stroke-linecap="round"/>
-              <circle cx="180" cy="141" r="4.2" fill="${st.hasJewel ? '#fde047' : st.bow}" stroke="rgba(255,255,255,0.8)" stroke-width="1.1"/>
-            </g>
-          ` : '';
-
-          pantyMarkup = `
-            <g id="panty-hit" class="panty-interactive">
-              <!-- 胖次边缘压肤柔和投影 -->
-              <g clip-path="url(#${uid}_bodyClip)">
-                <path d="${pantyPath}" transform="translate(0, 3.5)" fill="rgba(116,56,52,0.26)" filter="url(#${uid}_blur4)"/>
-              </g>
-              <path d="${pantyPath}" fill="url(#${uid}_fabric)" fill-opacity="${fillOp}" stroke="${st.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
-              ${hasPat ? `<path d="${pantyPath}" fill="url(#${uid}_pat)" opacity="0.88"/>` : ''}
-              <path d="${pantyPath}" fill="url(#${uid}_panty3d)"/>
-              <path d="${pantyPath}" fill="url(#${uid}_sheen)"/>
-              <!-- 细腻布料自然张力褶皱与中缝柔光 -->
-              <path d="M138 158 Q180 171 222 158" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.3" stroke-linecap="round"/>
-              <path d="M150 184 Q180 195 210 184" fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1.2" stroke-linecap="round"/>
-              <path d="M162 214 Q180 222 198 214" fill="none" stroke="rgba(0,0,0,0.1)" stroke-width="1.1" stroke-linecap="round"/>
-              <path d="M167 224 Q180 230 193 224" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-dasharray="2.5 2.5"/>
-              ${pantyCutout}
-              ${pantyStitches}
-              ${pantyExtra}
-              ${sideTies}
-            </g>
-            ${pantyBow}
-          `;
-        }
-
-        return {
-          tags: [...st.tags, leg.label],
-          legLabel: leg.label,
-          svg: `
-            <svg viewBox="0 0 360 400" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <filter id="${uid}_blur1" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="1.2"/></filter>
-                <filter id="${uid}_blur3" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="2.8"/></filter>
-                <filter id="${uid}_blur4" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="4.2"/></filter>
-                <filter id="${uid}_blur6" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="6.5"/></filter>
-                <filter id="${uid}_blur10" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="10"/></filter>
-                <filter id="${uid}_blur12" filterUnits="userSpaceOnUse" x="0" y="0" width="360" height="400"><feGaussianBlur stdDeviation="13"/></filter>
-
-                <clipPath id="${uid}_bodyClip"><path d="${lowerBodyPath}"/></clipPath>
-                <clipPath id="${uid}_tightsClip"><path d="${tightsClipPath}"/></clipPath>
-
-                <!-- 上胯与双腿圆柱无缝柔边衔接遮罩（彻底消除横切接缝！） -->
-                <linearGradient id="${uid}_hipMaskG" x1="0" y1="212" x2="0" y2="254" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff"/>
-                  <stop offset="100%" stop-color="#000000"/>
-                </linearGradient>
-                <mask id="${uid}_hipMask">
-                  <rect x="0" y="0" width="360" height="256" fill="url(#${uid}_hipMaskG)"/>
-                </mask>
-                <linearGradient id="${uid}_legMaskG" x1="0" y1="212" x2="0" y2="254" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#000000"/>
-                  <stop offset="100%" stop-color="#ffffff"/>
-                </linearGradient>
-                <mask id="${uid}_legMask">
-                  <rect x="0" y="210" width="360" height="196" fill="url(#${uid}_legMaskG)"/>
-                </mask>
-
-                <pattern id="${uid}_silkMesh" width="5.5" height="5.5" patternUnits="userSpaceOnUse">
-                  <path d="M0 5.5 L5.5 0 M0 0 L5.5 5.5" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="0.55"/>
-                </pattern>
-                <pattern id="${uid}_silkMeshLight" width="5.5" height="5.5" patternUnits="userSpaceOnUse">
-                  <path d="M0 5.5 L5.5 0 M0 0 L5.5 5.5" fill="none" stroke="rgba(176,162,196,0.3)" stroke-width="0.55"/>
-                </pattern>
-                <pattern id="${uid}_fishnetBlack" width="13" height="13" patternUnits="userSpaceOnUse">
-                  <path d="M0 6.5 L6.5 0 L13 6.5 L6.5 13 Z" fill="none" stroke="rgba(14,10,20,0.82)" stroke-width="1.25"/>
-                </pattern>
-                <pattern id="${uid}_fishnetWhite" width="13" height="13" patternUnits="userSpaceOnUse">
-                  <path d="M0 6.5 L6.5 0 L13 6.5 L6.5 13 Z" fill="none" stroke="rgba(255,250,255,0.86)" stroke-width="1.25"/>
-                </pattern>
-
-                <!-- 精致手办/二次元CG多层次通透肌肤渐变 -->
-                <linearGradient id="${uid}_skin" x1="72" y1="0" x2="288" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#d99484"/>
-                  <stop offset="10%" stop-color="#eeb3a2"/>
-                  <stop offset="26%" stop-color="#fbd5c5"/>
-                  <stop offset="50%" stop-color="#fff3ec"/>
-                  <stop offset="74%" stop-color="#fbd5c5"/>
-                  <stop offset="90%" stop-color="#eeb3a2"/>
-                  <stop offset="100%" stop-color="#d99484"/>
-                </linearGradient>
-                <linearGradient id="${uid}_skinVert" x1="0" y1="0" x2="0" y2="400" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="rgba(164,92,84,0.16)"/>
-                  <stop offset="18%" stop-color="rgba(255,255,255,0.06)"/>
-                  <stop offset="58%" stop-color="rgba(255,255,255,0)"/>
-                  <stop offset="100%" stop-color="rgba(144,76,72,0.18)"/>
-                </linearGradient>
-                <!-- 左右大腿独立肌肤3D圆柱受光（让光腿也有精致手办般的圆润立体感！） -->
-                <linearGradient id="${uid}_skinLegL" x1="78" y1="0" x2="178" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="rgba(194,120,108,0.2)"/>
-                  <stop offset="22%" stop-color="rgba(255,244,238,0.08)"/>
-                  <stop offset="48%" stop-color="rgba(255,252,248,0.38)"/>
-                  <stop offset="78%" stop-color="rgba(220,148,136,0.12)"/>
-                  <stop offset="100%" stop-color="rgba(190,116,106,0.18)"/>
-                </linearGradient>
-                <linearGradient id="${uid}_skinLegR" x1="182" y1="0" x2="282" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="rgba(190,116,106,0.18)"/>
-                  <stop offset="22%" stop-color="rgba(220,148,136,0.12)"/>
-                  <stop offset="52%" stop-color="rgba(255,252,248,0.38)"/>
-                  <stop offset="78%" stop-color="rgba(255,244,238,0.08)"/>
-                  <stop offset="100%" stop-color="rgba(194,120,108,0.2)"/>
-                </linearGradient>
-                <radialGradient id="${uid}_blush" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#fb7185" stop-opacity="0.22"/>
-                  <stop offset="65%" stop-color="#fda4af" stop-opacity="0.08"/>
-                  <stop offset="100%" stop-color="#fb7185" stop-opacity="0"/>
-                </radialGradient>
-
-                <!-- 马油袜纵向渐隐油亮高光渐变（从胯部0透明平滑过渡到大腿，彻底消除亮斑断层） -->
-                <linearGradient id="${uid}_glossWide" x1="0" y1="194" x2="0" y2="400" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
-                  <stop offset="28%" stop-color="#fff8fc" stop-opacity="0.32"/>
-                  <stop offset="65%" stop-color="#ffffff" stop-opacity="0.28"/>
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.16"/>
-                </linearGradient>
-                <linearGradient id="${uid}_glossCore" x1="0" y1="206" x2="0" y2="400" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
-                  <stop offset="28%" stop-color="#ffffff" stop-opacity="0.58"/>
-                  <stop offset="68%" stop-color="#ffffff" stop-opacity="0.5"/>
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.28"/>
-                </linearGradient>
-                <linearGradient id="${uid}_glossEdge" x1="0" y1="218" x2="0" y2="398" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
-                  <stop offset="30%" stop-color="#ffffff" stop-opacity="0.68"/>
-                  <stop offset="72%" stop-color="#ffffff" stop-opacity="0.52"/>
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24"/>
-                </linearGradient>
-
-                <!-- 过膝大腿袜左右腿各自独立3D圆柱渐变 -->
-                <linearGradient id="${uid}_sockLGrad" x1="82" y1="0" x2="176" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="${leg.edge || '#140b1d'}"/>
-                  <stop offset="26%" stop-color="${leg.color || '#3b1f3e'}"/>
-                  <stop offset="54%" stop-color="${leg.color || '#3b1f3e'}"/>
-                  <stop offset="100%" stop-color="${leg.edge || '#140b1d'}"/>
-                </linearGradient>
-                <linearGradient id="${uid}_sockRGrad" x1="184" y1="0" x2="278" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="${leg.edge || '#140b1d'}"/>
-                  <stop offset="46%" stop-color="${leg.color || '#3b1f3e'}"/>
-                  <stop offset="74%" stop-color="${leg.color || '#3b1f3e'}"/>
-                  <stop offset="100%" stop-color="${leg.edge || '#140b1d'}"/>
-                </linearGradient>
-
-                <!-- 胖次立体受光渐变 -->
-                <linearGradient id="${uid}_fabric" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="${st.main}"/>
-                  <stop offset="52%" stop-color="${st.mid}"/>
-                  <stop offset="100%" stop-color="${st.dark}"/>
-                </linearGradient>
-                <linearGradient id="${uid}_panty3d" x1="84" y1="0" x2="276" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="rgba(0,0,0,0.22)"/>
-                  <stop offset="22%" stop-color="rgba(255,255,255,0.06)"/>
-                  <stop offset="50%" stop-color="rgba(255,255,255,0.2)"/>
-                  <stop offset="78%" stop-color="rgba(255,255,255,0.04)"/>
-                  <stop offset="100%" stop-color="rgba(0,0,0,0.22)"/>
-                </linearGradient>
-                <linearGradient id="${uid}_sheen" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="rgba(255,255,255,${st.isSatin ? '0.46' : '0.18'})"/>
-                  <stop offset="48%" stop-color="rgba(255,255,255,0.02)"/>
-                  <stop offset="100%" stop-color="rgba(0,0,0,0.22)"/>
-                </linearGradient>
-                ${patternDef}
-              </defs>
-
-              <!-- 1. 手办级无缝肌肤底层 -->
-              <path d="${lowerBodyPath}" fill="url(#${uid}_skin)"/>
-              <path d="${lowerBodyPath}" fill="url(#${uid}_skinVert)"/>
-
-              <!-- 2. 精细手办/二次元CG多层次人体光影与解剖塑形 -->
-              <g clip-path="url(#${uid}_bodyClip)">
-                <!-- 左右大腿独立圆柱立体光影（无任何横切接缝！） -->
-                <rect x="64" y="210" width="116" height="196" fill="url(#${uid}_skinLegL)" mask="url(#${uid}_legMask)"/>
-                <rect x="180" y="210" width="116" height="196" fill="url(#${uid}_skinLegR)" mask="url(#${uid}_legMask)"/>
-
-                <!-- 环境紫调边缘反光（让人物真实融入暗紫舞台光感） -->
-                <path d="${lowerBodyPath}" fill="none" stroke="rgba(216,180,254,0.28)" stroke-width="5" filter="url(#${uid}_blur4)"/>
-
-                <!-- 纤腰两侧收束柔影 + 小腹柔润饱满高光 -->
-                <ellipse cx="114" cy="36" rx="14" ry="38" transform="rotate(-12 114 36)" fill="rgba(164,88,80,0.22)" filter="url(#${uid}_blur10)"/>
-                <ellipse cx="246" cy="36" rx="14" ry="38" transform="rotate(12 246 36)" fill="rgba(164,88,80,0.22)" filter="url(#${uid}_blur10)"/>
-                <ellipse cx="180" cy="144" rx="44" ry="32" fill="rgba(255,252,248,0.34)" filter="url(#${uid}_blur12)"/>
-
-                <!-- 腹部中线（腹白线）与立体精致肚脐 -->
-                <path d="M180 4 C180 22 180 40 180 54" fill="none" stroke="rgba(166,94,86,0.22)" stroke-width="2.6" stroke-linecap="round" filter="url(#${uid}_blur3)"/>
-                <ellipse cx="180" cy="64" rx="4.6" ry="6.4" fill="rgba(162,88,78,0.24)" filter="url(#${uid}_blur3)"/>
-                <path d="M177.2 61 Q180 68.5 182.8 61" fill="none" stroke="rgba(148,74,66,0.56)" stroke-width="1.65" stroke-linecap="round"/>
-                <path d="M178.2 69.5 Q180 71.5 181.8 69.5" fill="none" stroke="rgba(255,252,248,0.7)" stroke-width="1.2" stroke-linecap="round"/>
-
-                <!-- 精致髂骨/盆骨高光 + 清透暖粉腹股沟柔线（明亮通透，绝不发黑） -->
-                <ellipse cx="109" cy="126" rx="12" ry="24" transform="rotate(-18 109 126)" fill="rgba(255,252,248,0.44)" filter="url(#${uid}_blur6)"/>
-                <ellipse cx="251" cy="126" rx="12" ry="24" transform="rotate(18 251 126)" fill="rgba(255,252,248,0.44)" filter="url(#${uid}_blur6)"/>
-                <path d="M108 134 C124 168 145 202 169 236" fill="none" stroke="rgba(196,118,108,0.16)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
-                <path d="M252 134 C236 168 215 202 191 236" fill="none" stroke="rgba(196,118,108,0.16)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
-
-                <!-- 二次元精细手办式圆润“小馒头”体积受光与柔桃红过渡（饱满柔和、克制干净） -->
-                <ellipse cx="180" cy="204" rx="26" ry="30" fill="rgba(255,251,248,0.52)" filter="url(#${uid}_blur6)"/>
-                <ellipse cx="180" cy="222" rx="17" ry="18" fill="rgba(251,146,162,0.16)" filter="url(#${uid}_blur6)"/>
-                <path d="M164 233 Q172 243 179 244 M196 233 Q188 243 181 244" fill="none" stroke="rgba(182,106,98,0.28)" stroke-width="1.4" stroke-linecap="round" filter="url(#${uid}_blur1)"/>
-
-                <!-- 胯侧与大腿前侧暖桃红次表面散射红晕（SSS通透血色感） -->
-                <ellipse cx="116" cy="202" rx="34" ry="28" fill="url(#${uid}_blush)"/>
-                <ellipse cx="244" cy="202" rx="34" ry="28" fill="url(#${uid}_blush)"/>
-                <ellipse cx="132" cy="284" rx="26" ry="40" fill="url(#${uid}_blush)" opacity="0.54"/>
-                <ellipse cx="228" cy="284" rx="26" ry="40" fill="url(#${uid}_blush)" opacity="0.54"/>
-
-                <!-- 大腿前侧股四头肌与缝匠肌柔滑雕塑高光 + 极浅肌理过渡（丰富光腿立体细节） -->
-                <ellipse cx="128" cy="316" rx="17" ry="78" transform="rotate(-5 128 316)" fill="rgba(255,253,250,0.48)" filter="url(#${uid}_blur10)"/>
-                <ellipse cx="232" cy="316" rx="17" ry="78" transform="rotate(5 232 316)" fill="rgba(255,253,250,0.48)" filter="url(#${uid}_blur10)"/>
-                <path d="M104 226 C116 266 134 316 150 378" fill="none" stroke="rgba(196,118,108,0.13)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
-                <path d="M256 226 C244 266 226 316 210 378" fill="none" stroke="rgba(196,118,108,0.13)" stroke-width="4.5" stroke-linecap="round" filter="url(#${uid}_blur6)"/>
-                <path d="M84 224 C86 276 96 334 108 394" fill="none" stroke="rgba(255,244,248,0.34)" stroke-width="3.5" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
-                <path d="M276 224 C274 276 264 334 252 394" fill="none" stroke="rgba(255,244,248,0.34)" stroke-width="3.5" stroke-linecap="round" filter="url(#${uid}_blur4)"/>
-
-                <!-- 腿缝内侧清透暖影（大幅调浅，绝不发黑！） -->
-                <path d="M173 250 C171 300 168 352 165 400" fill="none" stroke="rgba(186,112,102,0.15)" stroke-width="7.5" filter="url(#${uid}_blur6)"/>
-                <path d="M187 250 C189 300 192 352 195 400" fill="none" stroke="rgba(186,112,102,0.15)" stroke-width="7.5" filter="url(#${uid}_blur6)"/>
-              </g>
-
-              <!-- 3. 二次元暖棕细腻外轮廓线稿 -->
-              <path d="${lowerBodyPath}" fill="none" stroke="rgba(142, 74, 70, 0.5)" stroke-width="1.4"/>
-
-              <!-- 4. 物理双腿分柱丝袜层 -->
-              ${legwearLayer}
-
-              <!-- 5. 精工胖次层（穿着态 / 褪至大腿立体褶皱态） -->
-              ${pantyMarkup}
-            </svg>
-          `
-        };
-      }
-
-  function playPeekTone(type) {
+  // 修改任意角色的 MVU stat_data 变量（用于催眠度100换装写回 & 催眠窥视发现胖次写回）
+  async function mutateMvuCharRecord(charName, mutatorFn) {
+    if (!charName) return false;
+    const isFixed = FIXED_CHAR_NAMES.includes(charName);
+    let synced = false;
     try {
-      const Ctx = (uiWin && (uiWin.AudioContext || uiWin.webkitAudioContext)) || window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!peekAudioCtx) peekAudioCtx = new Ctx();
+      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
+        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
+        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
+        if (data && data.stat_data) {
+          const rec = isFixed ? data.stat_data[charName] : data.stat_data.其他角色?.[charName];
+          if (rec && typeof rec === 'object') {
+            mutatorFn(rec);
+            await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+            synced = true;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] mutateMvuCharRecord replaceMvuData 失败:', e);
+    }
+    if (!synced) {
+      try {
+        if (typeof updateVariablesWith === 'function') {
+          await updateVariablesWith(vars => {
+            if (!vars.stat_data) return vars;
+            const rec = isFixed ? vars.stat_data[charName] : vars.stat_data.其他角色?.[charName];
+            if (rec && typeof rec === 'object') mutatorFn(rec);
+            return vars;
+          }, { type: 'chat' });
+          synced = true;
+        }
+      } catch (e) {
+        console.warn('[AndroidPhone] mutateMvuCharRecord updateVariablesWith 失败:', e);
+      }
+    }
+    const localRec = getCharRecord(charName);
+    if (localRec) mutatorFn(localRec);
+    try { lastMvuSnapshot = getMvuSnapshotSafe(getStatData()); } catch {}
+    return synced;
+  }
+
+  function replaceStockingClauseInClothes(oldClothes, newStockingMvuText) {
+    const raw = String(oldClothes || '').trim();
+    if (!raw) return '白色衬衫，白色百褶短裙，双腿穿着' + newStockingMvuText;
+    const cleaned = raw.replace(/配黑色运动打底短裤/g, '');
+    const parts = cleaned.split(/([，；])/);
+    let replaced = false;
+    const legRe = /(?:连裤袜|丝袜|黑丝|白丝|肉丝|咖啡|马油|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜|光腿|短袜|船袜)/;
+    const upperOrSkirtRe = /(?:外套|西服|西装|衬衫|衬衣|背心|马甲|领带|领结|百褶|包臀|短裙)/;
+
+    for (let i = 0; i < parts.length; i += 2) {
+      const seg = parts[i];
+      if (legRe.test(seg) && !upperOrSkirtRe.test(seg)) {
+        // 若原句同时带了鞋子（如“白色运动短袜与跑鞋”），保留鞋履部分
+        const shoeMatch = seg.match(/(?:与|配|及)?([^，；与配及]*(?:皮鞋|高跟鞋|跑鞋|球鞋|靴|鞋))$/);
+        const shoeSuffix = shoeMatch ? ('，' + shoeMatch[1]) : '';
+        parts[i] = (newStockingMvuText === '白嫩光腿' ? '双腿为白嫩光腿' : ('双腿穿着' + newStockingMvuText)) + shoeSuffix;
+        replaced = true;
+        break;
+      }
+    }
+    if (replaced) return parts.join('');
+    // 原穿着未提及袜子时，插在裙子后面或末尾
+    const phrase = newStockingMvuText === '白嫩光腿' ? '双腿为白嫩光腿' : ('双腿穿着' + newStockingMvuText);
+    for (let i = 0; i < parts.length; i += 2) {
+      if (/裙/.test(parts[i])) {
+        parts[i] = parts[i] + '，' + phrase;
+        return parts.join('');
+      }
+    }
+    return cleaned + '，' + phrase;
+  }
+
+  function buildStandardPantyMvuText(typeId, colorId) {
+    if (typeId === 'commando') return '真空未穿胖次';
+    const tObj = PK_PANTY_TYPES.find(t => t.id === typeId) || PK_PANTY_TYPES[1];
+    const cObj = PK_PANTY_COLORS.find(c => c.id === colorId) || PK_PANTY_COLORS[0];
+    return cObj.label + tObj.mvuText;
+  }
+
+  async function applyPeekWardrobeCustomization(charName, { stockingId, pantyTypeId, pantyColorId }) {
+    const rec = getCharRecord(charName);
+    if (!rec) return;
+    const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
+    if (hypno < 100) return;
+
+    const curClothes = String(rec.当前穿着 || '');
+    const curPanty = String(rec.内衣 || '');
+    const traits = getCharPhysicalTraits(charName);
+    const parsedP = parsePantyFromText(curPanty && curPanty !== '未暴露' ? curPanty : traits.defaultPanty);
+
+    const nextPType = pantyTypeId || parsedP.pantyType;
+    const nextPCol = pantyColorId || parsedP.pantyColor;
+
+    await mutateMvuCharRecord(charName, target => {
+      if (stockingId) {
+        const stMeta = PK_STOCKINGS.find(s => s.id === stockingId) || PK_STOCKINGS[0];
+        target.当前穿着 = replaceStockingClauseInClothes(target.当前穿着, stMeta.mvuText);
+      }
+      if (pantyTypeId || pantyColorId) {
+        target.内衣 = buildStandardPantyMvuText(nextPType, nextPCol);
+      }
+    });
+
+    state.peekKeepLifted = true;
+    const pose = state.peekPose[charName] || (state.peekPose[charName] = {});
+    pose.skirtPinned = true;
+    if (stockingId) { pose.hoseTargetL = 0; pose.hoseTargetR = 0; }
+    if (pantyTypeId || pantyColorId) { pose.pantyTargetL = 0; pose.pantyTargetR = 0; }
+    state.peekSyncNotice = '✓ 已植入换装暗示并同步更新角色变量';
+    render();
+  }
+
+  function playPeekTone(kind) {
+    try {
+      const AC = (uiWin && (uiWin.AudioContext || uiWin.webkitAudioContext)) || window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!peekAudioCtx) peekAudioCtx = new AC();
       if (peekAudioCtx.state === 'suspended') peekAudioCtx.resume().catch(() => {});
       const now = peekAudioCtx.currentTime;
-      if (type === 'rustle') {
-        const len = Math.floor(peekAudioCtx.sampleRate * 0.055);
+      if (kind === 'silk' || kind === 'skirt') {
+        const dur = kind === 'silk' ? 0.045 : 0.065;
+        const len = Math.floor(peekAudioCtx.sampleRate * dur);
         const buf = peekAudioCtx.createBuffer(1, len, peekAudioCtx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.4));
-        const src = peekAudioCtx.createBufferSource();
-        src.buffer = buf;
-        const flt = peekAudioCtx.createBiquadFilter();
-        flt.type = 'bandpass';
-        flt.frequency.value = 1750;
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
+        const src = peekAudioCtx.createBufferSource(); src.buffer = buf;
+        const bp = peekAudioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = kind === 'silk' ? 2850 : 1500;
         const g = peekAudioCtx.createGain();
-        g.gain.setValueAtTime(0.035, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-        src.connect(flt).connect(g).connect(peekAudioCtx.destination);
+        g.gain.setValueAtTime(kind === 'silk' ? 0.02 : 0.032, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(bp).connect(g).connect(peekAudioCtx.destination);
         src.start(now);
-      } else {
-        const osc = peekAudioCtx.createOscillator();
-        const g = peekAudioCtx.createGain();
-        osc.type = type === 'deny' ? 'triangle' : 'sine';
-        const f1 = type === 'deny' ? 190 : type === 'strip' ? 390 : 520;
-        const f2 = type === 'deny' ? 135 : type === 'strip' ? 620 : 780;
-        osc.frequency.setValueAtTime(f1, now);
-        osc.frequency.exponentialRampToValueAtTime(f2, now + 0.16);
+      } else if (kind === 'snap') {
+        const osc = peekAudioCtx.createOscillator(); const g = peekAudioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(150, now + 0.09);
         g.gain.setValueAtTime(0.045, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
         osc.connect(g).connect(peekAudioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.22);
+        osc.start(now); osc.stop(now + 0.12);
       }
     } catch {}
   }
 
-  function detectSkirtPalette(clothesText) {
-    const t = String(clothesText || '');
-    if (/黑.*裙|深灰.*裙|暗.*裙/.test(t)) return { light: '#353147', mid: '#262336', shadow: '#191626', trim: '#a855f7' };
-    if (/藏青|海军|蓝.*裙/.test(t)) return { light: '#3b4a7a', mid: '#2a365e', shadow: '#1c2544', trim: '#f8fafc' };
-    if (/红.*裙|酒红.*裙/.test(t)) return { light: '#8b2948', mid: '#6e1d38', shadow: '#4c1125', trim: '#facc15' };
-    if (/格.*裙|格纹/.test(t)) return { light: '#dcd4eb', mid: '#c4b8db', shadow: '#9c8db8', trim: '#7e22ce' };
-    return { light: '#f8f6fc', mid: '#ebe6f5', shadow: '#cfc6e3', trim: '#eab308' };
+  function renderPeekApp() {
+    const dynamicNames = getOtherCharNames();
+    const allNames = [...FIXED_CHAR_NAMES, ...dynamicNames];
+    if (!state.peekCharName || !allNames.includes(state.peekCharName)) {
+      state.peekCharName = allNames[0] || '鹦川流衣';
+    }
+    const name = state.peekCharName;
+    const rec = getCharRecord(name) || {};
+    const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
+    const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
+    const clothesRaw = String(rec.当前穿着 || '').trim();
+    const underwearRaw = String(rec.内衣 || '未暴露').trim();
+    const traits = getCharPhysicalTraits(name);
+
+    const isExposedInMvu = Boolean(underwearRaw && underwearRaw !== '未暴露' && !underwearRaw.includes('未暴露') && underwearRaw !== '未知');
+    const canLiftSkirt = isExposedInMvu || depth >= 40 || hypno >= 60;
+    const canPeelHose = canLiftSkirt;
+    const canStripPanty = depth > 100 || hypno >= 100;
+    const canCustomWardrobe = hypno >= 100;
+
+    const effectivePantyText = isExposedInMvu ? underwearRaw : traits.defaultPanty;
+    const leg = parseLegwear(clothesRaw, effectivePantyText);
+    const pt = parsePantyFromText(effectivePantyText);
+    const bodyLabel = traits.bodyType === 'curvy' ? '丰腴' : traits.bodyType === 'slender' ? '纤细' : '正常';
+
+    const charStripHtml = allNames.map(cn => {
+      const r = getCharRecord(cn) || {};
+      const hy = Math.max(0, Math.min(100, Number(r.催眠度) || 0));
+      const dp = Math.max(0, Math.min(150, Number(r.催眠深度) || 0));
+      const uw = String(r.内衣 || '未暴露');
+      const exp = uw && uw !== '未暴露' && !uw.includes('未暴露') && uw !== '未知';
+      const unlocked = exp || dp >= 40 || hy >= 60;
+      const avaUrl = state.avatars?.[cn] || DEFAULT_AVATARS[cn] || '';
+      const badge = hy >= 100 ? '💜100' : unlocked ? '✨' : '🔒';
+      return `
+        <button type="button" class="pk-char-pill ${cn === name ? 'active' : ''}" data-pk-char="${esc(cn)}">
+          <div class="pk-pill-ava" style="background:${getCharColor(cn)};">
+            ${avaUrl ? `<img class="wx-avatar-img" src="${esc(avaUrl)}" alt="${esc(cn)}" onerror="this.style.display='none';this.parentElement.textContent='${esc(cn[0] || '角')}';">` : esc(cn[0] || '角')}
+          </div>
+          <span class="pk-pill-name">${esc(cn)}</span>
+          <span class="pk-pill-dot">${badge}</span>
+        </button>`;
+    }).join('');
+
+    let wardrobeHtml = '';
+    if (canCustomWardrobe) {
+      wardrobeHtml = `
+        <div class="pk-wardrobe-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:11.5px;font-weight:800;color:#BE185D;">👗 专属贴身支配（催眠度 100 已解锁）</span>
+            <button type="button" class="pk-wchip pink ${state.peekWardrobeOpen ? 'active' : ''}" data-pk-toggle-wardrobe="1">
+              ${state.peekWardrobeOpen ? '收起衣橱' : '更换丝袜/胖次'}
+            </button>
+          </div>
+          ${state.peekSyncNotice ? `<div style="font-size:10.5px;color:#059669;font-weight:700;margin-top:4px;">${esc(state.peekSyncNotice)}</div>` : ''}
+          ${state.peekWardrobeOpen ? `
+            <div style="margin-top:8px;">
+              <div style="font-size:10.5px;font-weight:700;color:#475569;">1. 指定丝袜材质（自动同步当前穿着变量）</div>
+              <div class="pk-chip-wrap">
+                ${PK_STOCKINGS.map(s => `<button type="button" class="pk-wchip ${s.id === leg.id ? 'active' : ''}" data-pk-set-stocking="${s.id}">${esc(s.label)}</button>`).join('')}
+              </div>
+              <div style="font-size:10.5px;font-weight:700;color:#475569;margin-top:8px;">2. 指定胖次剪裁（可选真空）</div>
+              <div class="pk-chip-wrap">
+                ${PK_PANTY_TYPES.map(t => `<button type="button" class="pk-wchip pink ${t.id === pt.pantyType ? 'active' : ''}" data-pk-set-panty-type="${t.id}">${esc(t.label)}</button>`).join('')}
+              </div>
+              ${pt.pantyType !== 'commando' ? `
+                <div style="font-size:10.5px;font-weight:700;color:#475569;margin-top:8px;">3. 指定胖次颜色</div>
+                <div class="pk-chip-wrap">
+                  ${PK_PANTY_COLORS.map(c => `<button type="button" class="pk-wchip ${c.id === pt.pantyColor ? 'active' : ''}" data-pk-set-panty-col="${c.id}">${esc(c.label)}</button>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>`;
+    } else {
+      wardrobeHtml = `
+        <div class="pk-info-card" style="background:#F8FAFC;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:11px;color:#64748B;font-weight:600;">🔒 催眠度达 100 可自由指定丝袜与胖次</span>
+          <span style="font-size:11px;font-weight:800;color:#7C3AED;">${hypno} / 100</span>
+        </div>`;
+    }
+
+    return `
+      <div class="pk-app">
+        <div class="pk-header">
+          <div class="ch-head-left">
+            <button class="ch-back-btn" data-open-app="home">${ICONS.back}</button>
+            <div>
+              <div class="ch-title">私密窥视</div>
+              <div class="ch-sub-lbl">${esc(name)} · ${bodyLabel}体态 · 催眠度 ${hypno}% · 深度 ${depth}</div>
+            </div>
+          </div>
+          <button class="ch-top-pill" data-refresh-mvu="1">↻ 同步</button>
+        </div>
+
+        <div class="pk-scroll">
+          <div class="pk-strip-wrap">
+            <button type="button" id="st-pk-strip-prev" class="pk-strip-nav" data-pk-strip-nav="-1" title="向左翻角色">‹</button>
+            <div id="st-pk-char-strip" class="pk-char-strip">${charStripHtml}</div>
+            <button type="button" id="st-pk-strip-next" class="pk-strip-nav" data-pk-strip-nav="1" title="向右翻角色">›</button>
+          </div>
+
+          <div class="pk-stage-card">
+            <div id="st-peek-stage" class="pk-stage-box"
+                 data-char="${esc(name)}"
+                 data-hypno="${hypno}"
+                 data-depth="${depth}"
+                 data-can-lift="${canLiftSkirt ? '1' : '0'}"
+                 data-can-hose="${canPeelHose ? '1' : '0'}"
+                 data-can-strip="${canStripPanty ? '1' : '0'}"
+                 data-exposed="${isExposedInMvu ? '1' : '0'}"
+                 data-clothes="${esc(clothesRaw)}"
+                 data-panty="${esc(effectivePantyText)}">
+              <div class="pk-hud-top">
+                <span id="st-peek-badge" class="pk-hud-tag">
+                  ${canLiftSkirt ? '▲ 按住裙摆向上掀(支持单角斜掀)' : '🔒 戒备中 · 需窥见隐私或深度≥40'}
+                </span>
+                <span id="st-peek-zone" class="pk-hud-tag accent">${esc(leg.label)}</span>
+              </div>
+              <canvas id="st-peek-canvas" class="pk-canvas"></canvas>
+            </div>
+
+            <div class="pk-quick-bar">
+              <button type="button" id="st-pk-btn-skirt" class="pk-qbtn pri" ${canLiftSkirt ? '' : 'disabled'}>
+                ${canLiftSkirt ? '掀开裙摆' : '防线未破'}
+              </button>
+              <button type="button" id="st-pk-btn-hose" class="pk-qbtn" ${leg.id !== 'bare' && canPeelHose ? '' : 'disabled'}>
+                ${leg.id === 'bare' ? '当前光腿' : canPeelHose ? '脱下丝袜' : '防线未破'}
+              </button>
+              <button type="button" id="st-pk-btn-panty" class="pk-qbtn" ${pt.pantyType !== 'commando' && canLiftSkirt ? '' : 'disabled'}>
+                ${pt.pantyType === 'commando' ? '真空未穿' : canStripPanty ? '褪下胖次' : '深度>100可褪'}
+              </button>
+            </div>
+          </div>
+
+          <div class="pk-info-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
+              <span style="font-size:11px;font-weight:800;color:#DB2777;">${isExposedInMvu ? '🔓 已记录贴身隐私' : '🔒 当前贴身状态'}</span>
+              <span id="st-peek-tags" style="font-size:10.5px;font-weight:700;color:#7C3AED;">${esc(bodyLabel + ' · ' + leg.label)}</span>
+            </div>
+            <div id="st-peek-desc" style="font-size:11.5px;color:#475569;line-height:1.45;">
+              ${isExposedInMvu
+                ? esc(underwearRaw)
+                : canLiftSkirt
+                  ? '处于催眠破防状态，向上掀起裙摆即可窥探并记录今日胖次…'
+                  : '当前意识戒备，裙摆被严密护住。在正文中设法窥见或将催眠深度推至 40 以上即可掀开。'}
+            </div>
+          </div>
+
+          ${wardrobeHtml}
+        </div>
+      </div>`;
   }
 
   function bindGarmentMiniGame() {
@@ -13655,341 +13702,1359 @@ ${KOMARO_OPENING_STORY}
     const canvas = $id('st-peek-canvas');
     if (!stage || !canvas) return;
 
-    const svgWrap = $id('st-peek-svg-wrap');
-    const toastEl = $id('st-peek-toast');
-    const badgeEl = $id('st-peek-badge');
-    const tagsEl = $id('st-peek-tags');
-    const descEl = $id('st-peek-desc');
-    const liftBtn = $id('st-peek-lift-btn');
-    const stripBtn = $id('st-peek-strip-btn');
-
-    const sealed = stage.dataset.sealed === '1';
-    const depth = Number(stage.dataset.depth) || 0;
-    const underwear = stage.dataset.underwear || '未暴露';
-    const clothes = stage.dataset.clothes || '';
-    const skirtPal = detectSkirtPalette(clothes);
-
-    let toastTimer = null;
-    const showToast = (msg, ms = 1800) => {
-      if (!toastEl) return;
-      toastEl.textContent = msg;
-      toastEl.classList.add('show');
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
-    };
-
-    // 渲染精绘下半身 + 丝袜 + 胖次 SVG（未暴露时绝不渲染底层）
-    const renderBodySvg = () => {
-      if (sealed || !svgWrap) return;
-      const stripped = state.privacyRevealed && depth > 100 && state.privacyStripped;
-      const res = buildLowerBodySvg(underwear, clothes, stripped);
-      svgWrap.innerHTML = res.svg;
-      if (tagsEl) tagsEl.textContent = res.tags.slice(0, 4).join(' · ');
-
-      const hit = svgWrap.querySelector('#panty-hit');
-      const bow = svgWrap.querySelector('#panty-bow');
-      const onPantyTap = ev => {
-        ev.stopPropagation();
-        if (!state.privacyRevealed) return;
-        playPeekTone('chime');
-        if (stripped) {
-          showToast(depth > 125 ? '「……唔，视线好烫……随你喜欢……」' : '「……已经褪下来了，不要一直盯着看……」');
-        } else {
-          showToast(depth > 100 ? '「……嗯？想再进一步的话，可以试试褪下哦……」' : '「……别乱碰那里啦……」');
+    // 顶部角色条支持 PC 滚轮横向滚动、鼠标按住拖拽滑动、以及左右箭头点击翻页
+    const charStrip = $id('st-pk-char-strip');
+    if (charStrip) {
+      charStrip.addEventListener('wheel', ev => {
+        if (Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) && ev.deltaY !== 0) {
+          ev.preventDefault();
+          charStrip.scrollLeft += ev.deltaY;
         }
+      }, { passive: false });
+
+      let stripDown = false, stripStartX = 0, stripStartScroll = 0, stripDragged = false;
+      const onStripMove = ev => {
+        if (!stripDown) return;
+        const dx = ev.clientX - stripStartX;
+        if (Math.abs(dx) > 4) stripDragged = true;
+        charStrip.scrollLeft = stripStartScroll - dx;
       };
-      if (hit) hit.addEventListener('click', onPantyTap);
-      if (bow) bow.addEventListener('click', ev => {
-        ev.stopPropagation();
-        if (!state.privacyRevealed) return;
-        playPeekTone('chime');
-        showToast('轻触了蝴蝶结，布料微微颤动了一下…');
+      const onStripUp = () => {
+        if (!stripDown) return;
+        stripDown = false;
+        charStrip.classList.remove('dragging');
+        if (uiWin) {
+          uiWin.removeEventListener('mousemove', onStripMove);
+          uiWin.removeEventListener('mouseup', onStripUp);
+        }
+        if (stripDragged) setTimeout(() => { stripDragged = false; }, 0);
+      };
+      charStrip.addEventListener('mousedown', ev => {
+        if (ev.button !== 0) return;
+        stripDown = true;
+        stripDragged = false;
+        stripStartX = ev.clientX;
+        stripStartScroll = charStrip.scrollLeft;
+        charStrip.classList.add('dragging');
+        if (uiWin) {
+          uiWin.addEventListener('mousemove', onStripMove);
+          uiWin.addEventListener('mouseup', onStripUp);
+        }
       });
-    };
+      charStrip.addEventListener('click', ev => {
+        if (stripDragged) { ev.preventDefault(); ev.stopPropagation(); stripDragged = false; }
+      }, true);
 
-    const syncControls = () => {
-      const isRev = !sealed && state.privacyRevealed;
-      const isStr = isRev && depth > 100 && state.privacyStripped;
-      if (badgeEl) {
-        badgeEl.textContent = sealed
-          ? '🔒 未暴露 · 拖不动'
-          : isStr
-            ? '已褪下胖次'
-            : isRev
-              ? '向下拉整理裙摆'
-              : '按住裙摆向上掀';
-      }
-      if (descEl) {
-        descEl.classList.toggle('muted', sealed || !isRev);
-        descEl.textContent = sealed
-          ? '当前处于未暴露状态，裙摆被牢牢压住无法掀起。'
-          : isRev
-            ? underwear
-            : '向上掀起裙摆后查看当前胖次样式描写…';
-      }
-      if (liftBtn) {
-        liftBtn.disabled = sealed;
-        liftBtn.textContent = sealed ? '尚未暴露 · 无法掀开' : isRev ? '整理放下裙摆' : '一键掀开裙摆';
-      }
-      if (stripBtn) {
-        const canStrip = !sealed && isRev && depth > 100;
-        stripBtn.disabled = !canStrip;
-        stripBtn.classList.toggle('active', isStr);
-        stripBtn.textContent = sealed ? '尚未暴露' : depth > 100 ? (isStr ? '帮她穿回胖次' : '褪下胖次') : '深度>100可褪下';
-      }
-    };
+    }
 
-    renderBodySvg();
-    syncControls();
+    const badgeEl = $id('st-peek-badge');
+    const zoneEl = $id('st-peek-zone');
+    const descEl = $id('st-peek-desc');
+    const btnSkirt = $id('st-pk-btn-skirt');
+    const btnHose = $id('st-pk-btn-hose');
+    const btnPanty = $id('st-pk-btn-panty');
 
-    // 2D 软体百褶裙物理网格
+    const charName = stage.dataset.char || '鹦川流衣';
+    const depth = Number(stage.dataset.depth) || 0;
+    const canLift = stage.dataset.canLift === '1';
+    const canHose = stage.dataset.canHose === '1';
+    const canStrip = stage.dataset.canStrip === '1';
+    let alreadyExposed = stage.dataset.exposed === '1';
+
+    const clothesRaw = stage.dataset.clothes || '';
+    const pantyRaw = stage.dataset.panty || '';
+    const traits = getCharPhysicalTraits(charName);
+    const legParsed = parseLegwear(clothesRaw, pantyRaw);
+    const skirtCfg = parseSkirtFromClothes(clothesRaw);
+    const pantyParsed = parsePantyFromText(pantyRaw);
+
+    const W = 372, H = 444, SS = 2, SW = W * SS, SH = H * SS;
     const ctx = canvas.getContext('2d');
-    const COLS = 11;
-    const ROWS = 8;
-    const rect = stage.getBoundingClientRect();
-    const width = Math.max(220, Math.round(rect.width || 292));
-    const height = Math.max(260, Math.round(rect.height || 318));
-    const dpr = Math.min((uiWin && uiWin.devicePixelRatio) || 1, 2);
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
+    const dpr = Math.min((uiWin && uiWin.devicePixelRatio) || 1, 2.5);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const restTop = 0;
-    const restBottom = height * 0.96;
-    const pts = [];
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const u = c / (COLS - 1);
-        const v = r / (ROWS - 1);
-        const x = u * width;
-        const y = restTop + v * (restBottom - restTop);
-        pts.push({ x, y, vx: 0, vy: 0, rx: x, ry: y, u, v });
+    const skinCache = uiDoc.createElement('canvas');
+    skinCache.width = SW; skinCache.height = SH;
+    const skinCacheCtx = skinCache.getContext('2d');
+
+    const hoseBaseCache = uiDoc.createElement('canvas');
+    hoseBaseCache.width = SW; hoseBaseCache.height = SH;
+    const hoseBaseCtx = hoseBaseCache.getContext('2d');
+
+    const hoseSpecCache = uiDoc.createElement('canvas');
+    hoseSpecCache.width = SW; hoseSpecCache.height = SH;
+    const hoseSpecCtx = hoseSpecCache.getContext('2d');
+
+    const texLace = uiDoc.createElement('canvas');
+    texLace.width = 22; texLace.height = 22;
+    {
+      const lc = texLace.getContext('2d');
+      lc.strokeStyle = 'rgba(255,255,255,0.28)'; lc.lineWidth = 0.75;
+      lc.beginPath(); lc.moveTo(0, 11); lc.lineTo(11, 0); lc.lineTo(22, 11); lc.lineTo(11, 22); lc.closePath(); lc.stroke();
+      lc.fillStyle = 'rgba(255,255,255,0.25)';
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        lc.beginPath(); lc.arc(11 + Math.cos(a) * 3.3, 11 + Math.sin(a) * 3.3, 1.9, 0, Math.PI * 2); lc.fill();
       }
     }
-    const idx = (r, c) => r * COLS + c;
+    const patLace = ctx.createPattern(texLace, 'repeat');
 
-    let dragging = false;
-    let activePid = null;
-    let dragX = width / 2;
-    let dragStartY = 0;
-    let dragStartLift = 0;
-    let targetLift = (!sealed && state.privacyRevealed) ? 1 : 0;
-    let currentLift = targetLift;
-    let sealedShake = 0;
-    let lastRustleAt = 0;
-    const sparkles = [];
-
-    if (currentLift > 0.5) {
-      for (const p of pts) p.y = p.ry * 0.14;
-    }
-
-    const spawnSparkles = (cx, cy, n = 12) => {
-      for (let i = 0; i < n; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 1 + Math.random() * 2.2;
-        sparkles.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 0.6, life: 1, r: 1.8 + Math.random() * 2, col: i % 2 ? '#f472b6' : '#fde68a' });
-      }
+    const cfg = {
+      bodyType: traits.bodyType,
+      skinTone: traits.skinTone,
+      hasMole: !!traits.hasMole,
+      stocking: legParsed.id,
+      denier: legParsed.denier,
+      gloss: legParsed.gloss,
+      pantyType: pantyParsed.pantyType,
+      pantyColor: pantyParsed.pantyColor,
+      sheer: pantyParsed.sheer,
+      depth,
     };
 
-    const setRevealed = next => {
-      if (sealed) return;
-      const changed = state.privacyRevealed !== next;
-      state.privacyRevealed = next;
-      if (!next) state.privacyStripped = false;
-      targetLift = next ? 1 : 0;
-      renderBodySvg();
-      syncControls();
-      if (changed) {
-        playPeekTone(next ? 'chime' : 'rustle');
-        if (next) spawnSparkles(width * 0.5, height * 0.48, 14);
-      }
+    const SKIRT_COLS = 17;
+    const savedPose = (state.peekPose && state.peekPose[charName]) || {};
+    const initOpen = skirtCfg.kind === 'none' || (canLift && (savedPose.skirtPinned !== undefined ? !!savedPose.skirtPinned : (pantyParsed.stripped || state.peekKeepLifted)));
+    const initPantyL = canStrip ? (typeof savedPose.pantyTargetL === 'number' ? savedPose.pantyTargetL : (pantyParsed.stripped ? 0.80 : 0)) : 0;
+    const initPantyR = canStrip ? (typeof savedPose.pantyTargetR === 'number' ? savedPose.pantyTargetR : (pantyParsed.stripped ? 0.80 : 0)) : 0;
+    const initHoseL = (cfg.stocking !== 'bare' && canHose && typeof savedPose.hoseTargetL === 'number') ? savedPose.hoseTargetL : legParsed.dropL;
+    const initHoseR = (cfg.stocking !== 'bare' && canHose && typeof savedPose.hoseTargetR === 'number') ? savedPose.hoseTargetR : legParsed.dropR;
+    const phys = {
+      time: 0,
+      skirtCols: new Array(SKIRT_COLS).fill(initOpen ? 0.94 : 0),
+      skirtVel: new Array(SKIRT_COLS).fill(0),
+      skirtPinned: initOpen,
+      pantyDropL: initPantyL,
+      pantyDropR: initPantyR,
+      pantyVelL: 0, pantyVelR: 0,
+      pantyTargetL: initPantyL,
+      pantyTargetR: initPantyR,
+      pantySlideX: 0, pantySlideVel: 0, pantySlideTarget: 0,
+      hoseDropL: initHoseL, hoseDropR: initHoseR,
+      hoseVelL: 0, hoseVelR: 0,
+      hoseTargetL: initHoseL, hoseTargetR: initHoseR,
+      pinchActive: false, pinchAnchorX: 0, pinchAnchorY: 0,
+      pinchDX: 0, pinchDY: 0, pinchVelX: 0, pinchVelY: 0,
+      bowSwing: 0, bowVel: 0, shySqueeze: 0, shiver: 0,
+      dragMode: null, dragStartX: 0, dragStartY: 0, dragOrigA: 0, dragOrigB: 0, movedDist: 0,
     };
 
-    if (liftBtn) {
-      liftBtn.addEventListener('click', () => {
-        if (sealed) {
-          playPeekTone('deny');
-          sealedShake = 1;
-          showToast('尚未暴露，防线未破，无法掀开…');
-          return;
+    const clampN = (v, a, b) => (v < a ? a : v > b ? b : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clampN((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    const baseRows = new Array(H + 1);
+    const liveRows = new Array(H + 1);
+    const isTH = () => ['garter_black', 'thigh_white', 'thigh_purple_gold', 'thigh_sport'].includes(cfg.stocking);
+    const isPH = () => ['black_tights', 'oiled_black', 'skin_tights', 'oiled_skin', 'white_tights', 'brown_tights', 'fishnet_black'].includes(cfg.stocking);
+    const getStTop = () => {
+      if (cfg.stocking === 'bare') return { yL: H + 50, yR: H + 50, offL: true, offR: true };
+      const baseTop = isPH() ? 86 : 292;
+      const yL = lerp(baseTop, H + 30, phys.hoseDropL);
+      const yR = lerp(baseTop, H + 30, phys.hoseDropR);
+      return { yL, yR, offL: yL >= H + 4, offR: yR >= H + 4 };
+    };
+    const getBodyParams = () => {
+      if (cfg.bodyType === 'curvy') return { waistW: 58.0, hipW: 109.0, thighScale: 1.11, squishAmp: 4.5 };
+      if (cfg.bodyType === 'slender') return { waistW: 54.0, hipW: 92.0, thighScale: 0.91, squishAmp: 0.8 };
+      return { waistW: 58.0, hipW: 99.5, thighScale: 1.00, squishAmp: 1.9 };
+    };
+
+    function computeBaseRows() {
+      const { waistW, hipW, thighScale } = getBodyParams();
+      const cx = W * 0.5, crotchY = 225;
+      for (let y = 0; y <= H; y++) {
+        let bo = waistW;
+        if (y < 54) bo = waistW + Math.cos((y / 54) * Math.PI) * 2.8;
+        else if (y < 176) bo = lerp(waistW - 2.8, hipW, Math.pow(Math.sin(((y - 54) / 122) * Math.PI * 0.5), 0.80));
+        else if (y < 394) bo = lerp(hipW, 59.5 * thighScale, smoothstep(0, 1, Math.pow((y - 176) / 218, 0.86)));
+        else bo = lerp(59.5 * thighScale, 57.5 * thighScale, (y - 394) / 50) - Math.sin(((y - 394) / 50) * Math.PI) * 1.8;
+
+        let gapHalf = 0;
+        if (y >= crotchY) {
+          const t = (y - crotchY) / (H - crotchY);
+          const plumpKiss = cfg.bodyType === 'curvy' ? Math.exp(-Math.pow((y - 254) / 26, 2)) * 3.8 : (cfg.bodyType === 'normal' ? Math.exp(-Math.pow((y - 248) / 20, 2)) * 1.5 : -1.4);
+          const kneeClose = Math.exp(-Math.pow((y - 406) / 24, 2)) * 2.5;
+          gapHalf = Math.max(0.45, 1.0 + Math.pow(t, 0.72) * (cfg.bodyType === 'slender' ? 17.5 : 13.8) - plumpKiss - kneeClose);
         }
-        setRevealed(!state.privacyRevealed);
-      });
+        baseRows[y] = { cx, crotchY, xL0: cx - bo, xL1: y < crotchY ? cx : cx - gapHalf, xR0: y < crotchY ? cx : cx + gapHalf, xR1: cx + bo, outer: bo, gapHalf };
+      }
     }
 
-    if (stripBtn) {
-      stripBtn.addEventListener('click', () => {
-        if (sealed || !state.privacyRevealed || depth <= 100) return;
-        state.privacyStripped = !state.privacyStripped;
-        playPeekTone('strip');
-        renderBodySvg();
-        syncControls();
-        if (state.privacyStripped) {
-          spawnSparkles(width * 0.5, height * 0.72, 16);
-          showToast('催眠深度已破百，胖次顺从地褪至大腿…');
-        } else {
-          showToast('已帮她重新整理穿好。');
+    function updateLiveRows() {
+      const { squishAmp } = getBodyParams();
+      const trem = phys.shiver > 0.01 ? Math.sin(phys.time * 42) * phys.shiver * 1.2 : 0;
+      const breath = Math.sin(phys.time * 2.0) * 0.35;
+      const stTop = getStTop();
+      const th = isTH(), ph = isPH();
+      const pYL = lerp(116, 348, phys.pantyDropL), pYR = lerp(116, 348, phys.pantyDropR);
+
+      for (let y = 0; y <= H; y++) {
+        const b = baseRows[y];
+        const cx = b.cx + trem;
+        let oL = b.outer - phys.shySqueeze * (y > 195 ? 1.8 : 0.4) + (y < 60 ? breath : 0);
+        let oR = oL;
+        const cuffSq = cy => (cy < 135 || cy > 385) ? 0 : (Math.exp(-Math.pow((y - (cy - 9)) / 8.5, 2)) * squishAmp * 0.90 - Math.exp(-Math.pow((y - (cy + 1.5)) / 4.8, 2)) * squishAmp * 1.02);
+        if (th) {
+          if (!stTop.offL) oL += cuffSq(stTop.yL);
+          if (!stTop.offR) oR += cuffSq(stTop.yR);
+        } else if (ph && (phys.hoseDropL > 0.14 || phys.hoseDropR > 0.14)) {
+          if (!stTop.offL) oL += cuffSq(stTop.yL) * 0.72;
+          if (!stTop.offR) oR += cuffSq(stTop.yR) * 0.72;
         }
-      });
+        if (cfg.pantyType !== 'commando') {
+          oL -= Math.exp(-Math.pow((y - (pYL + 6)) / 5.5, 2)) * (0.7 + squishAmp * 0.22);
+          oR -= Math.exp(-Math.pow((y - (pYR + 6)) / 5.5, 2)) * (0.7 + squishAmp * 0.22);
+        }
+        let gap = b.gapHalf * (1 - phys.shySqueeze * 0.52);
+        if (y >= b.crotchY && th && squishAmp > 2.2 && !stTop.offL && !stTop.offR) {
+          const avgC = (stTop.yL + stTop.yR) * 0.5;
+          gap = Math.max(0.4, gap - Math.exp(-Math.pow((y - (avgC - 8)) / 8, 2)) * 1.2 + Math.exp(-Math.pow((y - (avgC + 2)) / 4.5, 2)) * 1.0);
+        }
+        liveRows[y] = { cx, crotchY: b.crotchY, xL0: cx - oL, xL1: y < b.crotchY ? cx : cx - gap, xR0: y < b.crotchY ? cx : cx + gap, xR1: cx + oR, gapHalf: gap };
+      }
     }
 
-    const getLocalPos = ev => {
-      const br = canvas.getBoundingClientRect();
-      return {
-        x: ((ev.clientX - br.left) / (br.width || width)) * width,
-        y: ((ev.clientY - br.top) / (br.height || height)) * height
+    function traceBodySilhouette(c) {
+      c.beginPath();
+      c.moveTo(liveRows[0].xL0, 0);
+      for (let y = 2; y <= H; y += 2) c.lineTo(liveRows[y].xL0, y);
+      c.lineTo(liveRows[H].xL1, H);
+      for (let y = H; y >= 226; y -= 2) c.lineTo(liveRows[y].xL1, y);
+      const cx = liveRows[225].cx;
+      c.bezierCurveTo(cx - 8, 226.5, cx - 2.2, 227.8, cx, 224.8);
+      c.bezierCurveTo(cx + 2.2, 227.8, cx + 8, 226.5, liveRows[226].xR0, 226);
+      for (let y = 228; y <= H; y += 2) c.lineTo(liveRows[y].xR0, y);
+      c.lineTo(liveRows[H].xR1, H);
+      for (let y = H; y >= 0; y -= 2) c.lineTo(liveRows[y].xR1, y);
+      c.closePath();
+    }
+
+    function sampleNormal(x, y, row, bleed = 0) {
+      const cx = row.cx;
+      const xL0 = row.xL0 - bleed, xR1 = row.xR1 + bleed;
+      const nxP = clampN((x - (xL0 + xR1) * 0.5) / Math.max(1, (xR1 - xL0) * 0.5), -0.97, 0.97);
+      let nxL = nxP;
+      if (x <= cx) {
+        const l0 = row.xL0 - bleed, l1 = row.xL1 + bleed * 0.4;
+        nxL = clampN((x - (l0 + l1) * 0.5) / Math.max(4, (l1 - l0) * 0.5), -0.97, 0.97);
+      } else {
+        const r0 = row.xR0 - bleed * 0.4, r1 = row.xR1 + bleed;
+        nxL = clampN((x - (r0 + r1) * 0.5) / Math.max(4, (r1 - r0) * 0.5), -0.97, 0.97);
+      }
+      let nx = lerp(nxP, nxL, smoothstep(174, 226, y));
+      let ny = 0;
+
+      if (y >= 52 && y <= 220) {
+        const dx = x - cx;
+        const alba = Math.exp(-(dx * dx) / 36) * smoothstep(54, 70, y) * (1 - smoothstep(84, 96, y));
+        nx += (dx / 6) * alba * 0.14;
+        const bx = dx / 44, by = (y - 126) / 34, bd = Math.exp(-(bx * bx + by * by));
+        nx += bx * bd * 0.18; ny += by * bd * 0.22;
+        const hx = (Math.abs(dx) - 46) / 16, hy = (y - 118) / 28, hl = Math.exp(-(hx * hx + hy * hy));
+        nx -= Math.sign(dx) * hl * 0.15; ny += hy * hl * 0.10;
+        const mx = dx / 26, my = (y - 188) / 22, md = Math.exp(-(mx * mx + my * my));
+        nx += mx * md * 0.15; ny += my * md * 0.20;
+      }
+      if (y > 382 && y < 426) {
+        const legC = x <= cx ? lerp(row.xL0, row.xL1, 0.47) : lerp(row.xR0, row.xR1, 0.53);
+        const kx = (x - legC) / 17, ky = (y - 403) / 15, km = Math.exp(-(kx * kx + ky * ky));
+        nx *= (1 - km * 0.34); ny += ky * km * 0.12;
+      }
+      const nz = Math.sqrt(Math.max(0.04, 1 - nx * nx - ny * ny));
+      return { nx, ny, nz };
+    }
+
+    // 一次性预烘焙 2x Retina 肌肤与丝袜缓存 (拖拽全程 0 像素循环，手机与电脑满帧丝滑)
+    computeBaseRows();
+    {
+      const pal = PK_SKIN_TONES[cfg.skinTone] || PK_SKIN_TONES.porcelain;
+      const img = skinCacheCtx.createImageData(SW, SH);
+      const buf = new Uint32Array(img.data.buffer);
+      const blushAmt = 0.16 + clampN((cfg.depth - 50) / 180, 0, 0.16);
+      const isWet = cfg.depth > 100;
+      const BLEED = 8, lx = -0.26, ly = -0.24, lz = 0.935;
+
+      for (let sy = 0; sy < SH; sy++) {
+        const y = sy / SS, yi = clampN(Math.floor(y), 0, H - 1), yf = y - yi;
+        const r0 = baseRows[yi], r1 = baseRows[yi + 1];
+        const row = {
+          cx: r0.cx, crotchY: r0.crotchY,
+          xL0: lerp(r0.xL0, r1.xL0, yf), xL1: lerp(r0.xL1, r1.xL1, yf),
+          xR0: lerp(r0.xR0, r1.xR0, yf), xR1: lerp(r0.xR1, r1.xR1, yf),
+          gapHalf: lerp(r0.gapHalf, r1.gapHalf, yf),
+        };
+        const cx = row.cx;
+        const sx0 = Math.max(0, Math.floor((row.xL0 - BLEED) * SS));
+        const sx1 = Math.min(SW - 1, Math.ceil((row.xR1 + BLEED) * SS));
+
+        for (let sx = sx0; sx <= sx1; sx++) {
+          const x = sx / SS;
+          if (y >= row.crotchY + 6 && x > row.xL1 + 4 && x < row.xR0 - 4) continue;
+          const { nx, ny, nz } = sampleNormal(x, y, row, 4);
+          const ndotl = clampN(nx * lx + ny * ly + nz * lz, 0, 1);
+          let ao = 1.0;
+          if (y > 215) {
+            const dGap = Math.abs(x - cx) - row.gapHalf;
+            if (dGap < 18) ao -= (1 - clampN(dGap / 18, 0, 1)) * 0.19;
+          }
+          if (y > 142 && y < 216) {
+            const dx = x - cx;
+            ao -= Math.exp(-(dx * dx) / 1400 - Math.pow((y - 160) / 14, 2)) * 0.055 + Math.exp(-Math.pow((Math.abs(dx) - lerp(52, 12, (y - 142) / 74)) / 12, 2)) * 0.055;
+          }
+          const lit = clampN(ndotl * ao, 0, 1);
+          let r, g, b;
+          if (lit > 0.64) {
+            const t = Math.pow((lit - 0.64) / 0.36, 1.15);
+            r = lerp(pal.base[0], pal.lit[0], t); g = lerp(pal.base[1], pal.lit[1], t); b = lerp(pal.base[2], pal.lit[2], t);
+          } else if (lit > 0.25) {
+            const t = (lit - 0.25) / 0.39;
+            r = lerp(pal.shade[0], pal.base[0], t); g = lerp(pal.shade[1], pal.base[1], t); b = lerp(pal.shade[2], pal.base[2], t);
+          } else {
+            const t = lit / 0.25;
+            r = lerp(pal.deep[0], pal.shade[0], t); g = lerp(pal.deep[1], pal.shade[1], t); b = lerp(pal.deep[2], pal.shade[2], t);
+          }
+
+          if (y > 70 && y < 210) {
+            const w = Math.exp(-Math.pow((Math.abs(x - cx) - 66) / 26, 2) - Math.pow((y - 148) / 42, 2)) * blushAmt * 0.55 + Math.exp(-Math.pow((x - cx) / 38, 2) - Math.pow((y - 134) / 28, 2)) * blushAmt * 0.28;
+            r = lerp(r, pal.mucosal[0] + 15, w); g = lerp(g, pal.mucosal[1] + 20, w * 0.78); b = lerp(b, pal.mucosal[2] + 20, w * 0.78);
+          }
+          if (y >= 79 && y <= 96 && Math.abs(x - cx) < 9) {
+            const ndx = (x - cx) / 2.7, ndy = (y - 88) / 4.3, nd2 = ndx * ndx + ndy * ndy;
+            const rimO = Math.exp(-(ndx * ndx) / 3.2 - Math.pow((y - 87.5) / 6.2, 2)) * 0.14;
+            r = lerp(r, pal.shade[0], rimO); g = lerp(g, pal.shade[1], rimO); b = lerp(b, pal.shade[2], rimO);
+            if (nd2 < 1.25) {
+              const dep = (1 - nd2 / 1.25) * (0.22 + clampN((0.45 - ndy) * 0.85, 0, 1) * 0.52);
+              r = lerp(r, pal.deep[0] * 0.76, dep); g = lerp(g, pal.deep[1] * 0.70, dep); b = lerp(b, pal.deep[2] * 0.72, dep);
+            }
+            const lip = Math.exp(-(ndx * ndx) / 1.4 - Math.pow((y - 92.6) / 1.4, 2)) * 0.35;
+            r = lerp(r, pal.lit[0], lip); g = lerp(g, pal.lit[1], lip); b = lerp(b, pal.lit[2], lip);
+          }
+          if (y > 388 && y < 418) {
+            const legC = x < cx ? lerp(row.xL0, row.xL1, 0.47) : lerp(row.xR0, row.xR1, 0.53);
+            const kd2 = Math.pow((x - legC) / 18, 2) + Math.pow((y - 402) / 13, 2);
+            if (kd2 < 1) {
+              const kb = (1 - kd2) * blushAmt * 0.40;
+              r = lerp(r, pal.mucosal[0], kb); g = lerp(g, pal.mucosal[1], kb * 0.7); b = lerp(b, pal.mucosal[2], kb * 0.7);
+            }
+          }
+          if (y >= 186 && y <= 228 && Math.abs(x - cx) < 25) {
+            const dx = x - cx, adx = Math.abs(dx);
+            const vGlow = Math.exp(-(dx * dx) / 230 - Math.pow((y - 213) / 16, 2));
+            r = lerp(r, pal.mucosal[0] + 14, vGlow * (0.24 + blushAmt * 0.5));
+            g = lerp(g, pal.mucosal[1] + 22, vGlow * (0.20 + blushAmt * 0.4));
+            b = lerp(b, pal.mucosal[2] + 24, vGlow * (0.20 + blushAmt * 0.4));
+            if (y >= 199) {
+              const arch = Math.sin(clampN((y - 199) / 28, 0, 1) * Math.PI);
+              const cb = Math.exp(-Math.pow((adx - 4.4) / 3.3, 2)) * arch;
+              r = clampN(r + cb * 15, 0, 255); g = clampN(g + cb * 10, 0, 255); b = clampN(b + cb * 10, 0, 255);
+              const oc = Math.exp(-Math.pow((adx - 9.6) / 2.6, 2)) * arch * 0.15;
+              r = lerp(r, pal.deep[0], oc); g = lerp(g, pal.deep[1], oc); b = lerp(b, pal.deep[2], oc);
+              const hm = Math.exp(-Math.pow((y - 205.5) / 3.0, 2)) * Math.exp(-(dx * dx) / 4.5);
+              r = clampN(r + hm * 14, 0, 255); g = clampN(g + hm * 6, 0, 255); b = clampN(b + hm * 7, 0, 255);
+              const hc = Math.exp(-Math.pow((y - 204.2) / 2.2, 2)) * Math.exp(-Math.pow((adx - 1.9) / 0.9, 2)) * 0.28;
+              r = lerp(r, pal.deep[0], hc); g = lerp(g, pal.deep[1] * 0.9, hc); b = lerp(b, pal.deep[2] * 0.9, hc);
+              if (y >= 203.5) {
+                const sw = 1.05 * Math.pow(arch, 0.55);
+                if (adx < sw + 1.8) {
+                  const mt = smoothstep(sw + 1.8, sw * 0.35, adx) * arch;
+                  r = lerp(r, pal.mucosal[0] - 8, mt * 0.72); g = lerp(g, pal.mucosal[1] - 26, mt * 0.78); b = lerp(b, pal.mucosal[2] - 18, mt * 0.74);
+                  const ct = smoothstep(sw * 0.75 + 0.45, 0, adx) * smoothstep(203.5, 207, y);
+                  r = lerp(r, pal.deep[0] * 0.65, ct * 0.80); g = lerp(g, pal.deep[1] * 0.46, ct * 0.84); b = lerp(b, pal.deep[2] * 0.50, ct * 0.82);
+                  if (isWet && y > 208 && y < 222) {
+                    const wl = Math.exp(-Math.pow((dx + 0.6) / 0.52, 2)) * arch * 0.52;
+                    r = lerp(r, 255, wl); g = lerp(g, 242, wl); b = lerp(b, 246, wl);
+                  }
+                }
+              }
+            }
+          }
+          if (cfg.hasMole) {
+            const mx = lerp(row.xR0, row.xR1, 0.26), md2 = (x - mx) * (x - mx) + (y - 275) * (y - 275);
+            if (md2 < 2.4) { const mt = (1 - md2 / 2.4) * 0.8; r = lerp(r, 72, mt); g = lerp(g, 38, mt); b = lerp(b, 38, mt); }
+          }
+          const rim = Math.pow(1 - nz, 3.2) * 0.24;
+          r = clampN(r + rim * 36, 0, 255); g = clampN(g + rim * 15, 0, 255); b = clampN(b + rim * 44, 0, 255);
+          buf[sy * SW + sx] = (255 << 24) | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
+        }
+      }
+      skinCacheCtx.putImageData(img, 0, 0);
+    }
+
+    if (cfg.stocking !== 'bare') {
+      const stId = cfg.stocking, isFish = stId === 'fishnet_black', gloss = cfg.gloss / 100;
+      let fr = 20, fg = 16, fb = 26, sr = 255, sg = 240, sb = 232;
+      if (stId === 'oiled_black') { fr = 16; fg = 11; fb = 16; sr = 255; sg = 224; sb = 198; }
+      else if (stId === 'white_tights' || stId === 'thigh_white') { fr = 244; fg = 241; fb = 252; sr = 255; sg = 255; sb = 255; }
+      else if (stId === 'skin_tights' || stId === 'oiled_skin') { fr = 202; fg = 144; fb = 114; sr = 255; sg = 238; sb = 220; }
+      else if (stId === 'brown_tights') { fr = 74; fg = 42; fb = 32; sr = 255; sg = 226; sb = 206; }
+      else if (stId === 'thigh_purple_gold') { fr = 48; fg = 23; fb = 54; }
+      else if (stId === 'thigh_sport') { fr = 22; fg = 28; fb = 45; }
+
+      const effD = stId === 'oiled_black' ? Math.max(cfg.denier, 16) : cfg.denier;
+      const tau = 0.11 + Math.pow(effD / 64, 1.05) * 1.48;
+      const bImg = hoseBaseCtx.createImageData(SW, SH), b32 = new Uint32Array(bImg.data.buffer);
+      const sImg = hoseSpecCtx.createImageData(SW, SH), s32 = new Uint32Array(sImg.data.buffer);
+      const BLEED = 8;
+
+      for (let sy = Math.floor(72 * SS); sy < SH; sy++) {
+        const y = sy / SS, yi = clampN(Math.floor(y), 0, H - 1), yf = y - yi;
+        const r0 = baseRows[yi], r1 = baseRows[yi + 1];
+        const row = {
+          cx: r0.cx, crotchY: r0.crotchY,
+          xL0: lerp(r0.xL0, r1.xL0, yf), xL1: lerp(r0.xL1, r1.xL1, yf),
+          xR0: lerp(r0.xR0, r1.xR0, yf), xR1: lerp(r0.xR1, r1.xR1, yf),
+          gapHalf: lerp(r0.gapHalf, r1.gapHalf, yf),
+        };
+        const cx = row.cx;
+        const sx0 = Math.max(0, Math.floor((row.xL0 - BLEED) * SS));
+        const sx1 = Math.min(SW - 1, Math.ceil((row.xR1 + BLEED) * SS));
+
+        for (let sx = sx0; sx <= sx1; sx++) {
+          const x = sx / SS;
+          if (y >= row.crotchY + 6 && x > row.xL1 + 4 && x < row.xR0 - 4) continue;
+          const idx = sy * SW + sx;
+          const { nx, nz } = sampleNormal(x, y, row, 4);
+
+          if (isFish) {
+            const P = 11.5, uw = x + nx * 3.2;
+            const d1 = Math.abs(((uw + y) % P + P) % P - P * 0.5);
+            const d2 = Math.abs(((uw - y) % P + P) % P - P * 0.5);
+            const ab = (clampN((1.25 - Math.min(d1, d2) / (0.82 + (1 - nz) * 0.62)) * 0.86, 0, 0.94) * 255) | 0;
+            if (ab > 0) b32[idx] = (ab << 24) | (24 << 16) | (13 << 8) | 18;
+            continue;
+          }
+
+          const stThin = Math.exp(-Math.pow((y - 402) / 16, 2)) * 0.18 + Math.exp(-Math.pow((y - 280) / 50, 2)) * 0.12;
+          const grDeep = Math.exp(-Math.pow((x - cx) / 24, 2) - Math.pow((y - 216) / 22, 2)) * 0.35;
+          const T = Math.exp(-Math.max(0.04, tau * (1 - stThin) + grDeep) / Math.pow(nz, 0.96));
+          const alpha = clampN(1 - T, 0, 0.985);
+          const wv = (((sx * 3 + sy * 5) & 3) - 1.5) * 3;
+          b32[idx] = (((alpha * 255) | 0) << 24) | (clampN(fb + wv, 0, 255) << 16) | (clampN(fg + wv, 0, 255) << 8) | clampN(fr + wv, 0, 255);
+
+          if (gloss > 0.05) {
+            let si = 0;
+            if (y > 228 && y < 396) {
+              const env = smoothstep(228, 258, y) * (1 - smoothstep(368, 396, y));
+              const isL = x <= cx;
+              const lMid = isL ? (row.xL0 + row.xL1) * 0.5 : (row.xR0 + row.xR1) * 0.5;
+              const lHalf = Math.max(8, (isL ? (row.xL1 - row.xL0) : (row.xR1 - row.xR0)) * 0.5);
+              const du = Math.abs((x - lMid) / lHalf - (isL ? -0.14 : 0.10));
+              const shim = 0.88 + 0.12 * Math.sin(sy * 0.65 + sx * 0.35);
+              si += (Math.exp(-(du * du) / 0.14) * 0.22 + Math.exp(-(du * du) / 0.016) * 0.36 * shim) * env * gloss;
+            }
+            if (y > 404) {
+              const env = smoothstep(404, 420, y), isL = x <= cx;
+              const lMid = isL ? (row.xL0 + row.xL1) * 0.5 : (row.xR0 + row.xR1) * 0.5;
+              const lHalf = Math.max(8, (isL ? (row.xL1 - row.xL0) : (row.xR1 - row.xR0)) * 0.5);
+              const du = Math.abs((x - lMid) / lHalf - (isL ? -0.10 : 0.08));
+              si += (Math.exp(-(du * du) / 0.11) * 0.18 + Math.exp(-(du * du) / 0.015) * 0.28) * env * gloss;
+            }
+            if (y > 105 && y < 210) {
+              const dH = (Math.abs(x - cx) - 58) / 22;
+              si += Math.exp(-(dH * dH)) * Math.sin(clampN((y - 105) / 105, 0, 1) * Math.PI) * 0.24 * gloss;
+            }
+            if (y > 235 && gloss > 0.45) {
+              const rd = Math.abs(Math.abs(nx) - 0.80);
+              if (rd < 0.11) si += (1 - rd / 0.11) * (gloss - 0.4) * 0.18 * smoothstep(235, 265, y);
+            }
+            const sa = clampN(si, 0, 0.64);
+            if (sa > 0.004) s32[idx] = (((sa * 255) | 0) << 24) | (sb << 16) | (sg << 8) | sr;
+          }
+        }
+      }
+      hoseBaseCtx.putImageData(bImg, 0, 0);
+      hoseSpecCtx.putImageData(sImg, 0, 0);
+    }
+
+    function getPantyMetrics() {
+      const yTopL = lerp(116, 348, phys.pantyDropL), yTopR = lerp(116, 348, phys.pantyDropR);
+      const avgDrop = (phys.pantyDropL + phys.pantyDropR) * 0.5;
+      const stretchT = smoothstep(0.08, 0.55, avgDrop);
+      const rL = liveRows[clampN(Math.round(yTopL), 0, H)], rR = liveRows[clampN(Math.round(yTopR), 0, H)];
+      const xL = rL.xL0 - 1.2, xR = rR.xR1 + 1.2;
+      const slidePx = phys.pantySlideX * 23 * (1 - stretchT * 0.85);
+      const cx = rL.cx + slidePx;
+      const yMidTop = (yTopL + yTopR) * 0.5 + lerp(14, 9, stretchT);
+      const yCrotch = lerp(227.5, (yTopL + yTopR) * 0.5 + 39, stretchT);
+      const gussetHalf = lerp(cfg.pantyType === 'string_high' ? 11.5 : 16.5, (xR - xL) * 0.35, stretchT);
+      return { xL, yTopL, xR, yTopR, yMidTop, yCrotch, cx, slidePx, gussetHalf, avgDrop, stretchT };
+    }
+
+    function traceWrappedPanty(c, g) {
+      const { yTopL, yTopR, yMidTop, yCrotch, cx, gussetHalf, stretchT } = g;
+      c.beginPath();
+      if (stretchT > 0.46) {
+        const bandH = lerp(58, 35, smoothstep(0.46, 0.85, stretchT));
+        const rTL = liveRows[clampN(Math.round(yTopL), 0, H)], rTR = liveRows[clampN(Math.round(yTopR), 0, H)];
+        const rBL = liveRows[clampN(Math.round(yTopL + bandH), 0, H)], rBR = liveRows[clampN(Math.round(yTopR + bandH), 0, H)];
+        c.moveTo(rTL.xL0 - 1.5, yTopL); c.quadraticCurveTo(cx, yMidTop + 4, rTR.xR1 + 1.5, yTopR);
+        c.lineTo(rBR.xR1 + 1.5, yTopR + bandH); c.quadraticCurveTo(cx, yMidTop + bandH + 6, rBL.xL0 - 1.5, yTopL + bandH);
+        c.closePath(); return;
+      }
+      if (cfg.pantyType === 'string_high') {
+        const triL = g.xL + 30 * (1 - stretchT * 0.6), triR = g.xR - 30 * (1 - stretchT * 0.6);
+        c.moveTo(triL, yTopL + 10); c.quadraticCurveTo(cx, yMidTop + 6, triR, yTopR + 10);
+        c.bezierCurveTo(triR - 8, lerp(yTopR + 36, yCrotch, 0.45), cx + gussetHalf + 3, yCrotch - 22, cx + gussetHalf, yCrotch);
+        c.quadraticCurveTo(cx, yCrotch + 3.5, cx - gussetHalf, yCrotch);
+        c.bezierCurveTo(cx - gussetHalf - 3, yCrotch - 22, triL + 8, lerp(yTopL + 36, yCrotch, 0.45), triL, yTopL + 10);
+        c.closePath(); return;
+      }
+      const sideSpan = cfg.pantyType === 'sport_boxer' ? 92 : (cfg.pantyType === 'classic_clean' || cfg.pantyType === 'lace_brief' ? 36 : (cfg.pantyType === 'side_tie' ? 14 : 28));
+      const ySideBotL = clampN(yTopL + sideSpan, 0, H), ySideBotR = clampN(yTopR + sideSpan, 0, H);
+      const rTL = liveRows[clampN(Math.round(yTopL), 0, H)], rTR = liveRows[clampN(Math.round(yTopR), 0, H)];
+      const rBL = liveRows[clampN(Math.round(ySideBotL), 0, H)], rBR = liveRows[clampN(Math.round(ySideBotR), 0, H)];
+      c.moveTo(rTL.xL0 - 1.5, yTopL); c.quadraticCurveTo(W * 0.5 + g.slidePx * 0.3, yMidTop, rTR.xR1 + 1.5, yTopR);
+      for (let y = Math.round(yTopR) + 3; y <= Math.round(ySideBotR); y += 3) c.lineTo(liveRows[clampN(y, 0, H)].xR1 + 1.5, y);
+      c.lineTo(rBR.xR1 + 1.5, ySideBotR);
+      if (cfg.pantyType === 'sport_boxer') {
+        c.quadraticCurveTo(lerp(cx + gussetHalf, rBR.xR1, 0.55), ySideBotR - 5, cx + gussetHalf + 4, yCrotch - 3);
+        c.quadraticCurveTo(cx, yCrotch + 3, cx - gussetHalf - 4, yCrotch - 3);
+        c.quadraticCurveTo(lerp(rBL.xL0, cx - gussetHalf, 0.45), ySideBotL - 5, rBL.xL0 - 1.5, ySideBotL);
+      } else {
+        c.bezierCurveTo(rBR.xR1 - 24, lerp(ySideBotR, yCrotch, 0.30), cx + gussetHalf + 11, lerp(ySideBotR, yCrotch, 0.72), cx + gussetHalf, yCrotch);
+        c.quadraticCurveTo(cx, yCrotch + 3.5, cx - gussetHalf, yCrotch);
+        c.bezierCurveTo(cx - gussetHalf - 11, lerp(ySideBotL, yCrotch, 0.72), rBL.xL0 + 24, lerp(ySideBotL, yCrotch, 0.30), rBL.xL0 - 1.5, ySideBotL);
+      }
+      for (let y = Math.round(ySideBotL); y >= Math.round(yTopL); y -= 3) c.lineTo(liveRows[clampN(y, 0, H)].xL0 - 1.5, y);
+      c.closePath();
+    }
+
+    function drawPantiesLayer() {
+      if (cfg.pantyType === 'commando') return;
+      const col = PK_PANTY_COLORS.find(x => x.id === cfg.pantyColor) || PK_PANTY_COLORS[0];
+      const g = getPantyMetrics();
+      const baseOp = clampN(1 - (cfg.sheer / 100) * 0.70, 0.28, 0.99);
+
+      ctx.save();
+      traceBodySilhouette(ctx);
+      ctx.clip();
+      ctx.save();
+      ctx.translate(0, 2.5); traceWrappedPanty(ctx, g);
+      ctx.fillStyle = 'rgba(56, 22, 32, 0.22)'; ctx.filter = 'blur(2.5px)'; ctx.fill();
+      ctx.restore();
+
+      if (cfg.pantyType === 'string_high' && g.stretchT < 0.5) {
+        const triL = g.xL + 30 * (1 - g.stretchT * 0.6), triR = g.xR - 30 * (1 - g.stretchT * 0.6);
+        ctx.strokeStyle = col.mid; ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(g.xL, g.yTopL - 1); ctx.quadraticCurveTo((g.xL + triL) * 0.5, g.yTopL + 6, triL, g.yTopL + 10);
+        ctx.moveTo(g.xL - 1, g.yTopL + 9); ctx.quadraticCurveTo((g.xL + triL) * 0.5, g.yTopL + 13, triL + 1, g.yTopL + 14);
+        ctx.moveTo(g.xR, g.yTopR - 1); ctx.quadraticCurveTo((g.xR + triR) * 0.5, g.yTopR + 6, triR, g.yTopR + 10);
+        ctx.moveTo(g.xR + 1, g.yTopR + 9); ctx.quadraticCurveTo((g.xR + triR) * 0.5, g.yTopR + 13, triR - 1, g.yTopR + 14);
+        ctx.stroke();
+        ctx.strokeStyle = '#eab308'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(triL, g.yTopL + 11.5, 3.6, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(triR, g.yTopR + 11.5, 3.6, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      ctx.save();
+      traceWrappedPanty(ctx, g);
+      ctx.clip();
+      const minX = liveRows[176].xL0 - 16, maxX = liveRows[176].xR1 + 16, minY = Math.min(g.yTopL, g.yTopR) - 16;
+      const fabG = ctx.createLinearGradient(0, minY, 0, g.yCrotch + 30);
+      fabG.addColorStop(0, col.main); fabG.addColorStop(0.6, col.mid); fabG.addColorStop(1, col.dark);
+      ctx.globalAlpha = baseOp; ctx.fillStyle = fabG; ctx.fillRect(minX, minY, maxX - minX, 240);
+
+      if (col.stripe) {
+        ctx.strokeStyle = col.stripe; ctx.lineWidth = 4.0; ctx.globalAlpha = baseOp * 0.38;
+        for (let yy = minY; yy < g.yCrotch + 28; yy += 9.5) { ctx.beginPath(); ctx.moveTo(minX, yy - 4); ctx.quadraticCurveTo(W * 0.5, yy + 4, maxX, yy - 4); ctx.stroke(); }
+      } else if (col.dots) {
+        ctx.fillStyle = col.dots; ctx.globalAlpha = baseOp * 0.52;
+        for (let yy = minY; yy < g.yCrotch + 20; yy += 13) {
+          for (let xx = minX; xx < maxX; xx += 15) { ctx.beginPath(); ctx.arc(xx + ((yy / 13) % 2) * 7, yy, 2.0, 0, Math.PI * 2); ctx.fill(); }
+        }
+      }
+      if (cfg.pantyType === 'lace_brief' || cfg.sheer > 22) {
+        ctx.globalAlpha = clampN(0.32 + (cfg.sheer / 100) * 0.45, 0.25, 0.72);
+        ctx.fillStyle = patLace; ctx.fillRect(minX, minY, maxX - minX, 240);
+      }
+
+      ctx.globalAlpha = 1;
+      const wrap3d = ctx.createLinearGradient(minX + 12, 0, maxX - 12, 0);
+      wrap3d.addColorStop(0, 'rgba(0,0,0,0.44)'); wrap3d.addColorStop(0.14, 'rgba(0,0,0,0.14)');
+      wrap3d.addColorStop(0.32, 'rgba(255,255,255,0.06)'); wrap3d.addColorStop(0.50, cfg.pantyType === 'satin_bow' ? 'rgba(255,255,255,0.36)' : 'rgba(255,255,255,0.15)');
+      wrap3d.addColorStop(0.68, 'rgba(255,255,255,0.06)'); wrap3d.addColorStop(0.86, 'rgba(0,0,0,0.14)'); wrap3d.addColorStop(1, 'rgba(0,0,0,0.44)');
+      ctx.fillStyle = wrap3d; ctx.fillRect(minX, minY, maxX - minX, 240);
+
+      if (cfg.pantyType === 'sport_boxer' && g.stretchT < 0.45) {
+        ctx.beginPath();
+        ctx.moveTo(minX, g.yTopL - 4); ctx.quadraticCurveTo(W * 0.5, g.yMidTop - 2, maxX, g.yTopR - 4);
+        ctx.lineTo(maxX, g.yTopR + 9.5); ctx.quadraticCurveTo(W * 0.5, g.yMidTop + 10.5, minX, g.yTopL + 9.5);
+        ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill();
+      }
+
+      if (g.stretchT < 0.42) {
+        const cupLight = ctx.createRadialGradient(g.cx, g.yCrotch - 25, 2, g.cx, g.yCrotch - 25, 28);
+        cupLight.addColorStop(0, 'rgba(255,255,255,0.22)'); cupLight.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = cupLight; ctx.beginPath(); ctx.arc(g.cx, g.yCrotch - 25, 28, 0, Math.PI * 2); ctx.fill();
+        const underTuck = ctx.createLinearGradient(0, g.yCrotch - 14, 0, g.yCrotch + 4);
+        underTuck.addColorStop(0, 'rgba(0,0,0,0)'); underTuck.addColorStop(1, 'rgba(0,0,0,0.34)');
+        ctx.fillStyle = underTuck; ctx.fillRect(g.cx - 40, g.yCrotch - 14, 80, 20);
+        if (cfg.depth > 95 || cfg.sheer > 25) {
+          ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 2.0; ctx.filter = 'blur(1.6px)';
+          ctx.beginPath(); ctx.moveTo(g.cx, g.yCrotch - 17); ctx.lineTo(g.cx, g.yCrotch + 1); ctx.stroke(); ctx.restore();
+        }
+      } else {
+        ctx.strokeStyle = 'rgba(0,0,0,0.20)'; ctx.lineWidth = 1.3;
+        for (let k = 1; k <= 3; k++) {
+          const off = k * 9.5;
+          ctx.beginPath(); ctx.moveTo(minX + 10, g.yTopL + off); ctx.quadraticCurveTo(g.cx, g.yMidTop + off + 5, maxX - 10, g.yTopR + off); ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      traceWrappedPanty(ctx, g);
+      ctx.strokeStyle = 'rgba(0,0,0,0.24)'; ctx.lineWidth = 1.1; ctx.stroke();
+
+      if ((cfg.pantyType === 'lace_brief' || cfg.pantyType === 'frill_cute') && g.stretchT < 0.6) {
+        const isFr = cfg.pantyType === 'frill_cute', nS = 15;
+        ctx.strokeStyle = isFr ? '#ffffff' : col.trim; ctx.lineWidth = isFr ? 2.0 : 1.35;
+        ctx.beginPath();
+        for (let i = 0; i < nS; i++) {
+          const t0 = i / nS, t1 = (i + 1) / nS, tm = (t0 + t1) * 0.5;
+          const x0 = lerp(g.xL, g.xR, t0), x1 = lerp(g.xL, g.xR, t1), xm = lerp(g.xL, g.xR, tm);
+          const y0 = lerp(g.yTopL, g.yTopR, t0) + Math.sin(t0 * Math.PI) * (g.yMidTop - (g.yTopL + g.yTopR) * 0.5);
+          const y1 = lerp(g.yTopL, g.yTopR, t1) + Math.sin(t1 * Math.PI) * (g.yMidTop - (g.yTopL + g.yTopR) * 0.5);
+          const ym = lerp(g.yTopL, g.yTopR, tm) + Math.sin(tm * Math.PI) * (g.yMidTop - (g.yTopL + g.yTopR) * 0.5);
+          if (i === 0) ctx.moveTo(x0, y0);
+          ctx.quadraticCurveTo(xm, ym - (isFr ? 6.0 : 4.0), x1, y1);
+        }
+        ctx.stroke();
+      }
+      if (cfg.pantyType === 'satin_bow' || cfg.pantyType === 'frill_cute') {
+        const bx = W * 0.5 + g.slidePx * 0.35, by = g.yMidTop + 3.5;
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(phys.bowSwing);
+        ctx.fillStyle = col.bow; ctx.strokeStyle = col.bow; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-9, -6, -12, 3, -4, 4); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(9, -6, 12, 3, 4, 4); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-1, 1); ctx.quadraticCurveTo(-4.5, 8, -6.5, 13); ctx.moveTo(1, 1); ctx.quadraticCurveTo(4.5, 8, 6.5, 13); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0.5, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      if (cfg.pantyType === 'side_tie') {
+        const tie = (tx, ty, dir) => {
+          ctx.strokeStyle = col.bow; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tx, ty + 3); ctx.bezierCurveTo(tx + dir * 13, ty - 5, tx + dir * 16, ty + 9, tx, ty + 6);
+          ctx.moveTo(tx, ty + 6); ctx.quadraticCurveTo(tx + dir * 9, ty + 22, tx + dir * 5, ty + 36);
+          ctx.stroke();
+        };
+        tie(g.xL, g.yTopL, -1); tie(g.xR, g.yTopR, 1);
+      }
+    }
+
+    function drawStockingsLayer() {
+      if (cfg.stocking === 'bare') return;
+      const stTop = getStTop();
+      if (stTop.offL && stTop.offR) return;
+      const ph = isPH(), th = isTH(), stId = cfg.stocking, pullLen = Math.hypot(phys.pinchDX, phys.pinchDY);
+
+      ctx.save();
+      traceBodySilhouette(ctx);
+      ctx.clip();
+      ctx.beginPath();
+      if (ph) {
+        const rL = liveRows[clampN(Math.round(stTop.yL), 0, H)], rR = liveRows[clampN(Math.round(stTop.yR), 0, H)];
+        ctx.moveTo(rL.xL0 - 4, stTop.yL);
+        ctx.quadraticCurveTo(W * 0.5, (stTop.yL + stTop.yR) * 0.5 + 11, rR.xR1 + 4, stTop.yR);
+        ctx.lineTo(W, H + 10); ctx.lineTo(0, H + 10); ctx.closePath();
+      } else {
+        if (!stTop.offL) {
+          const r = liveRows[clampN(Math.round(stTop.yL), 0, H)], clipX = lerp(r.xL0, r.xL1, 0.44);
+          const pullY = (stId === 'garter_black' && phys.hoseDropL < 0.08) ? -5.5 : 0;
+          ctx.moveTo(r.xL0 - 5, stTop.yL);
+          if (pullY < 0) { ctx.quadraticCurveTo((r.xL0 + clipX) * 0.5, stTop.yL + 6, clipX, stTop.yL + 5 + pullY); ctx.quadraticCurveTo((clipX + r.xL1) * 0.5, stTop.yL + 6, r.xL1 + 5, stTop.yL + 1); }
+          else ctx.quadraticCurveTo((r.xL0 + r.xL1) * 0.5, stTop.yL + 9, r.xL1 + 5, stTop.yL + 1);
+          ctx.lineTo(r.xL1 + 14, H + 10); ctx.lineTo(r.xL0 - 14, H + 10); ctx.closePath();
+        }
+        if (!stTop.offR) {
+          const r = liveRows[clampN(Math.round(stTop.yR), 0, H)], clipX = lerp(r.xR0, r.xR1, 0.56);
+          const pullY = (stId === 'garter_black' && phys.hoseDropR < 0.08) ? -5.5 : 0;
+          ctx.moveTo(r.xR0 - 5, stTop.yR + 1);
+          if (pullY < 0) { ctx.quadraticCurveTo((r.xR0 + clipX) * 0.5, stTop.yR + 6, clipX, stTop.yR + 5 + pullY); ctx.quadraticCurveTo((clipX + r.xR1) * 0.5, stTop.yR + 6, r.xR1 + 5, stTop.yR); }
+          else ctx.quadraticCurveTo((r.xR0 + r.xR1) * 0.5, stTop.yR + 9, r.xR1 + 5, stTop.yR);
+          ctx.lineTo(r.xR1 + 14, H + 10); ctx.lineTo(r.xR0 - 14, H + 10); ctx.closePath();
+        }
+      }
+      ctx.clip();
+
+      ctx.drawImage(hoseBaseCache, 0, 0, W, H);
+      if (cfg.gloss > 5 && stId !== 'fishnet_black') {
+        ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.drawImage(hoseSpecCache, 0, 0, W, H); ctx.restore();
+      }
+
+      const bandCol = (stId === 'white_tights' || stId === 'thigh_white') ? 'rgba(242,238,250,0.92)'
+        : (stId.includes('skin') ? 'rgba(192,136,108,0.78)' : (stId === 'brown_tights' ? 'rgba(66,36,28,0.88)' : (stId === 'thigh_purple_gold' ? 'rgba(44,20,50,0.92)' : 'rgba(18,14,25,0.88)')));
+
+      if (ph) {
+        const rL = liveRows[clampN(Math.round(stTop.yL), 0, H)], rR = liveRows[clampN(Math.round(stTop.yR), 0, H)];
+        const ym = (stTop.yL + stTop.yR) * 0.5 + 11;
+        ctx.beginPath();
+        ctx.moveTo(rL.xL0 - 4, stTop.yL); ctx.quadraticCurveTo(W * 0.5, ym, rR.xR1 + 4, stTop.yR);
+        ctx.lineTo(rR.xR1 + 4, stTop.yR + 10); ctx.quadraticCurveTo(W * 0.5, ym + 10, rL.xL0 - 4, stTop.yL + 10);
+        ctx.closePath(); ctx.fillStyle = bandCol; ctx.fill();
+        if ((phys.hoseDropL + phys.hoseDropR) * 0.5 > 0.08) {
+          ctx.strokeStyle = stId === 'white_tights' ? 'rgba(180,170,205,0.45)' : 'rgba(10,7,16,0.42)';
+          for (let k = 1; k <= 3; k++) {
+            ctx.lineWidth = 3.2 - k * 0.6;
+            ctx.beginPath(); ctx.moveTo(rL.xL0 - 2, stTop.yL + 8 + k * 7); ctx.quadraticCurveTo(W * 0.5, ym + 8 + k * 7, rR.xR1 + 2, stTop.yR + 8 + k * 7); ctx.stroke();
+          }
+        }
+        if (ym < 210 && stId !== 'fishnet_black') {
+          ctx.strokeStyle = stId === 'white_tights' ? 'rgba(185,175,208,0.42)' : 'rgba(14,10,22,0.34)';
+          ctx.lineWidth = 1.05;
+          ctx.beginPath(); ctx.moveTo(liveRows[150].cx, ym + 10); ctx.lineTo(liveRows[220].cx, 222); ctx.stroke();
+        }
+      } else if (th) {
+        const drawCuff = isR => {
+          if (isR ? stTop.offR : stTop.offL) return;
+          const cy = isR ? stTop.yR : stTop.yL, r = liveRows[clampN(Math.round(cy), 0, H)];
+          const x0 = (isR ? r.xR0 : r.xL0) - 3, x1 = (isR ? r.xR1 : r.xL1) + 3, xm = (x0 + x1) * 0.5;
+          ctx.beginPath(); ctx.moveTo(x0, cy); ctx.quadraticCurveTo(xm, cy + 9, x1, cy); ctx.lineTo(x1, cy + 18); ctx.quadraticCurveTo(xm, cy + 27, x0, cy + 18); ctx.closePath();
+          ctx.fillStyle = bandCol; ctx.fill();
+          if (stId === 'thigh_purple_gold') {
+            ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x0, cy + 5.5); ctx.quadraticCurveTo(xm, cy + 14.5, x1, cy + 5.5); ctx.stroke();
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x0, cy + 11); ctx.quadraticCurveTo(xm, cy + 20, x1, cy + 11); ctx.stroke();
+          } else if (stId === 'thigh_sport') {
+            ctx.strokeStyle = '#ffffff';
+            [5.5, 11, 15.5].forEach((dy, i) => { ctx.lineWidth = i === 0 ? 2.8 : 1.6; ctx.beginPath(); ctx.moveTo(x0, cy + dy); ctx.quadraticCurveTo(xm, cy + dy + 9, x1, cy + dy); ctx.stroke(); });
+          } else {
+            ctx.strokeStyle = stId === 'thigh_white' ? '#d8cee8' : 'rgba(255,255,255,0.34)'; ctx.lineWidth = 1.2; ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const t0 = i / 8, t1 = (i + 1) / 8, tm = (t0 + t1) * 0.5;
+              if (i === 0) ctx.moveTo(lerp(x0, x1, t0), cy + Math.sin(t0 * Math.PI) * 9);
+              ctx.quadraticCurveTo(lerp(x0, x1, tm), cy + Math.sin(tm * Math.PI) * 9 - 3.5, lerp(x0, x1, t1), cy + Math.sin(t1 * Math.PI) * 9);
+            }
+            ctx.stroke();
+          }
+        };
+        drawCuff(false); drawCuff(true);
+      }
+
+      if (pullLen > 2) {
+        const ax = phys.pinchAnchorX, ay = phys.pinchAnchorY;
+        const rad = clampN(18 + pullLen * 0.65, 18, 44);
+        const pg = ctx.createRadialGradient(ax + phys.pinchDX * 0.55, ay + phys.pinchDY * 0.55, 1, ax, ay, rad);
+        const pa = clampN(pullLen / 42, 0, 0.36);
+        pg.addColorStop(0, 'rgba(255,244,238,' + pa.toFixed(3) + ')');
+        pg.addColorStop(0.55, 'rgba(255,236,228,' + (pa * 0.35).toFixed(3) + ')');
+        pg.addColorStop(1, 'rgba(255,240,235,0)');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(ax, ay, rad, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      if (pullLen > 3) {
+        const ax = phys.pinchAnchorX, ay = phys.pinchAnchorY;
+        const rMid = liveRows[clampN(Math.round(ay), 0, H)], isR = ax > rMid.cx;
+        const edgeX = isR ? rMid.xR1 : rMid.xL0, tipX = ax + phys.pinchDX, tipY = ay + phys.pinchDY;
+        const outDist = isR ? (tipX - edgeX) : (edgeX - tipX);
+        if (outDist > 1.5) {
+          const spanY = clampN(20 + outDist * 0.75, 20, 42);
+          const yTop = clampN(Math.round(ay - spanY), 0, H), yBot = clampN(Math.round(ay + spanY), 0, H);
+          const xTop = isR ? liveRows[yTop].xR1 - 1 : liveRows[yTop].xL0 + 1;
+          const xBot = isR ? liveRows[yBot].xR1 - 1 : liveRows[yBot].xL0 + 1;
+          const cTipX = edgeX + (isR ? 1 : -1) * Math.min(outDist, 26);
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(xTop, yTop);
+          ctx.bezierCurveTo(xTop, lerp(yTop, tipY, 0.55), cTipX, tipY - spanY * 0.22, cTipX, tipY);
+          ctx.bezierCurveTo(cTipX, tipY + spanY * 0.22, xBot, lerp(yBot, tipY, 0.55), xBot, yBot);
+          ctx.closePath();
+          const isW = stId === 'white_tights' || stId === 'thigh_white';
+          const cBase = isW ? '242,238,250' : (stId.includes('skin') ? '204,148,120' : (stId === 'brown_tights' ? '74,42,32' : '22,17,30'));
+          const op0 = clampN(0.26 + (cfg.denier / 100) * 0.45, 0.24, 0.68);
+          const tg = ctx.createLinearGradient(edgeX, tipY, cTipX, tipY);
+          tg.addColorStop(0, 'rgba(' + cBase + ',' + op0.toFixed(2) + ')');
+          tg.addColorStop(0.7, 'rgba(' + cBase + ',' + (op0 * 0.58).toFixed(2) + ')');
+          tg.addColorStop(1, 'rgba(' + cBase + ',' + (op0 * 0.82).toFixed(2) + ')');
+          ctx.fillStyle = tg; ctx.fill();
+          ctx.strokeStyle = 'rgba(' + cBase + ',' + (op0 * 0.9).toFixed(2) + ')'; ctx.lineWidth = 1.0; ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (stId === 'garter_black') {
+        ctx.save(); traceBodySilhouette(ctx); ctx.clip();
+        const drawStrap = isR => {
+          if (isR ? stTop.offR : stTop.offL) return;
+          const cy = isR ? stTop.yR : stTop.yL;
+          if (cy > 350) return;
+          const r = liveRows[clampN(Math.round(cy), 0, H)];
+          const clipX = lerp(isR ? r.xR0 : r.xL0, isR ? r.xR1 : r.xL1, isR ? 0.56 : 0.44);
+          const topX = isR ? r.cx + 56 : r.cx - 56;
+          ctx.strokeStyle = '#181322'; ctx.lineWidth = 3.6;
+          ctx.beginPath(); ctx.moveTo(topX, 88); ctx.quadraticCurveTo((topX + clipX) * 0.5, (88 + cy) * 0.5, clipX, cy + 2); ctx.stroke();
+          ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 0.9;
+          ctx.fillRect(clipX - 3, cy - 3, 6, 8.5); ctx.strokeRect(clipX - 3, cy - 3, 6, 8.5);
+        };
+        drawStrap(false); drawStrap(true);
+        const rg = liveRows[88];
+        ctx.strokeStyle = '#181322'; ctx.lineWidth = 4.8;
+        ctx.beginPath(); ctx.moveTo(rg.xL0 - 2, 86); ctx.quadraticCurveTo(rg.cx, 97, rg.xR1 + 2, 86); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function getSkirtEnvelope(y, liftAmt) {
+      const yc = clampN(Math.round(y), 0, H), r = liveRows[yc], waistY = 56;
+      const t = clampN((y - waistY) / Math.max(1, (skirtCfg.restHemY || 246) - waistY), 0, 1.15);
+      if (skirtCfg.kind === 'pencil') {
+        const hipMaxL = liveRows[176].xL0 - 4.5, hipMaxR = liveRows[176].xR1 + 4.5;
+        if (y <= 180) return { xL: r.xL0 - 4.5, xR: r.xR1 + 4.5 };
+        const kt = clampN((y - 180) / (skirtCfg.restHemY - 180), 0, 1);
+        return {
+          xL: Math.min(r.xL0 - 4.2, lerp(hipMaxL, liveRows[skirtCfg.restHemY].xL0 - 5.0, Math.pow(kt, 0.85))),
+          xR: Math.max(r.xR1 + 4.2, lerp(hipMaxR, liveRows[skirtCfg.restHemY].xR1 + 5.0, Math.pow(kt, 0.85))),
+        };
+      }
+      const pad = 4.5 + Math.pow(t, 0.82) * 21 + liftAmt * 14;
+      return { xL: r.xL0 - pad, xR: r.xR1 + pad };
+    }
+
+    function getSkirtMesh() {
+      const waistY = 56;
+      const avgLift = phys.skirtCols.reduce((a, b) => a + b, 0) / SKIRT_COLS;
+      const topEnv = getSkirtEnvelope(waistY, 0);
+      const cols = [];
+      for (let c = 0; c < SKIRT_COLS; c++) {
+        const u = c / (SKIRT_COLS - 1), lift = clampN(phys.skirtCols[c], 0, 1);
+        const restY = (skirtCfg.restHemY || 246) + Math.sin(u * Math.PI) * 8;
+        const liftedY = (waistY + 24) - Math.sin(u * Math.PI) * 26 + Math.sin(u * Math.PI * 7) * 3.5 * lift;
+        const hemY = lerp(restY, liftedY, lift);
+        const hemEnv = getSkirtEnvelope(clampN(hemY, waistY, H), lift);
+        const fl = Math.sin(lift * Math.PI * 0.72) * 14;
+        cols.push({
+          u, lift,
+          topX: lerp(topEnv.xL, topEnv.xR, u),
+          topY: waistY + Math.sin(u * Math.PI) * 5.5,
+          x: lerp(hemEnv.xL - fl, hemEnv.xR + fl, u),
+          y: hemY,
+        });
+      }
+      return { cols, avgLift, waistY };
+    }
+
+    function drawShirtAndSkirt() {
+      // 上衣衬衫下摆
+      ctx.save();
+      const r0 = liveRows[0], r36 = liveRows[36];
+      ctx.beginPath();
+      ctx.moveTo(r0.xL0 - 13, 0); ctx.lineTo(r0.xR1 + 13, 0);
+      ctx.lineTo(r36.xR1 + 6, 34); ctx.quadraticCurveTo(r36.cx, 41, r36.xL0 - 6, 34);
+      ctx.closePath();
+      const sg = ctx.createLinearGradient(r0.xL0 - 12, 0, r0.xR1 + 12, 0);
+      sg.addColorStop(0, '#cfd6e4'); sg.addColorStop(0.22, '#f3f6fa'); sg.addColorStop(0.5, '#ffffff'); sg.addColorStop(0.78, '#f3f6fa'); sg.addColorStop(1, '#cfd6e4');
+      ctx.fillStyle = sg; ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(148,163,184,0.42)';
+      ctx.beginPath(); ctx.moveTo(r0.cx - 5.5, 0); ctx.lineTo(r36.cx - 5, 38); ctx.moveTo(r0.cx + 5.5, 0); ctx.lineTo(r36.cx + 5, 38); ctx.stroke();
+      ctx.restore();
+
+      if (skirtCfg.kind === 'none') return;
+      const { cols, avgLift, waistY } = getSkirtMesh();
+
+      ctx.save(); traceBodySilhouette(ctx); ctx.clip();
+      ctx.beginPath(); ctx.moveTo(cols[0].topX - 30, cols[0].topY);
+      for (let c = 0; c < SKIRT_COLS; c++) ctx.lineTo(cols[c].x, cols[c].y + 11 + (1 - cols[c].lift) * 5);
+      ctx.lineTo(cols[SKIRT_COLS - 1].topX + 30, cols[SKIRT_COLS - 1].topY); ctx.closePath();
+      ctx.fillStyle = 'rgba(20,12,34,0.22)'; ctx.filter = 'blur(5.5px)'; ctx.fill();
+      ctx.restore();
+
+      if (avgLift > 0.08) {
+        ctx.save(); ctx.beginPath(); ctx.moveTo(cols[0].x, cols[0].y);
+        for (let c = 1; c < SKIRT_COLS; c++) {
+          const p0 = cols[c - 1], p1 = cols[c];
+          ctx.quadraticCurveTo((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, p1.x, p1.y);
+        }
+        for (let c = SKIRT_COLS - 1; c >= 0; c--) {
+          const cl = cols[c];
+          ctx.lineTo(cl.x, cl.y + (3.5 + Math.sin(c * 1.6) * 2.2) * cl.lift);
+        }
+        ctx.closePath(); ctx.fillStyle = skirtCfg.inner; ctx.fill(); ctx.restore();
+      }
+
+      if (skirtCfg.kind === 'pencil') {
+        const leftC = cols[0], rightC = cols[SKIRT_COLS - 1], steps = 20;
+        ctx.save(); ctx.beginPath();
+        ctx.moveTo(leftC.topX, leftC.topY);
+        for (let c = 1; c < SKIRT_COLS; c++) ctx.lineTo(cols[c].topX, cols[c].topY);
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps, yy = lerp(rightC.topY, rightC.y, t);
+          const env = getSkirtEnvelope(clampN(yy, waistY, H), rightC.lift);
+          ctx.lineTo(env.xR + Math.sin(rightC.lift * Math.PI * 0.72) * 14 * t, yy);
+        }
+        for (let c = SKIRT_COLS - 1; c >= 0; c--) ctx.lineTo(cols[c].x, cols[c].y);
+        for (let s = steps - 1; s >= 0; s--) {
+          const t = s / steps, yy = lerp(leftC.topY, leftC.y, t);
+          const env = getSkirtEnvelope(clampN(yy, waistY, H), leftC.lift);
+          ctx.lineTo(env.xL - Math.sin(leftC.lift * Math.PI * 0.72) * 14 * t, yy);
+        }
+        ctx.closePath();
+        const wSpan = getSkirtEnvelope(176, avgLift);
+        const pg = ctx.createLinearGradient(wSpan.xL, 0, wSpan.xR, 0);
+        pg.addColorStop(0, skirtCfg.dark); pg.addColorStop(0.18, skirtCfg.mid); pg.addColorStop(0.46, skirtCfg.light); pg.addColorStop(0.80, skirtCfg.mid); pg.addColorStop(1, skirtCfg.dark);
+        ctx.fillStyle = pg; ctx.fill();
+        if (avgLift > 0.08) {
+          ctx.save(); ctx.clip();
+          for (let f = 0.30; f <= 0.80; f += 0.25) {
+            ctx.beginPath();
+            for (let c = 0; c < SKIRT_COLS; c++) {
+              const cl = cols[c], fx = lerp(cl.topX, cl.x, f), fy = lerp(cl.topY, cl.y, f);
+              if (c === 0) ctx.moveTo(fx - 14, fy); else ctx.lineTo(fx, fy);
+            }
+            ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 2.0 * avgLift; ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.0; ctx.stroke();
+          }
+          ctx.restore();
+        }
+        ctx.strokeStyle = 'rgba(15,23,42,0.28)'; ctx.lineWidth = 1.1; ctx.stroke();
+        ctx.restore();
+      } else {
+        for (let c = 0; c < SKIRT_COLS - 1; c++) {
+          const a = cols[c], b = cols[c + 1];
+          const samplePt = (uV, vR, lV) => {
+            const topY = waistY + Math.sin(uV * Math.PI) * 5.5;
+            const hemY = lerp(a.y, b.y, (uV - a.u) / Math.max(0.001, b.u - a.u));
+            const yy = lerp(topY, hemY, vR);
+            const env = getSkirtEnvelope(clampN(yy, waistY, H), lV);
+            const fl = Math.sin(lV * Math.PI * 0.72) * 14 * vR;
+            return { x: lerp(env.xL - fl, env.xR + fl, uV), y: yy };
+          };
+          const uS = lerp(a.u, b.u, 0.78), lM = (a.lift + b.lift) * 0.5;
+          const a1 = samplePt(a.u, 0.36, a.lift), a2 = samplePt(a.u, 0.70, a.lift);
+          const s0 = samplePt(uS, 0, lM), s1 = samplePt(uS, 0.36, lM), s2 = samplePt(uS, 0.70, lM), s3 = samplePt(uS, 1, lM);
+          const b1 = samplePt(b.u, 0.36, b.lift), b2 = samplePt(b.u, 0.70, b.lift);
+          const stOut = 2.2 * (1 - lM * 0.4);
+
+          ctx.beginPath();
+          ctx.moveTo(a.topX, a.topY); ctx.lineTo(s0.x, s0.y);
+          ctx.bezierCurveTo(s1.x, s1.y, s2.x, s2.y, s3.x, s3.y + stOut);
+          ctx.lineTo(a.x, a.y); ctx.bezierCurveTo(a2.x, a2.y, a1.x, a1.y, a.topX, a.topY);
+          ctx.closePath();
+          const fg = ctx.createLinearGradient(a.x, a.y, s3.x, s3.y);
+          fg.addColorStop(0, skirtCfg.mid); fg.addColorStop(0.38, skirtCfg.light); fg.addColorStop(1, skirtCfg.mid);
+          ctx.fillStyle = fg; ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(s0.x, s0.y); ctx.lineTo(b.topX, b.topY);
+          ctx.bezierCurveTo(b1.x, b1.y, b2.x, b2.y, b.x, b.y - stOut * 0.6);
+          ctx.lineTo(s3.x, s3.y + stOut); ctx.bezierCurveTo(s2.x, s2.y, s1.x, s1.y, s0.x, s0.y);
+          ctx.closePath(); ctx.fillStyle = skirtCfg.dark; ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255,255,255,0.36)'; ctx.lineWidth = 0.85;
+          ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.bezierCurveTo(s1.x, s1.y, s2.x, s2.y, s3.x, s3.y + stOut); ctx.stroke();
+        }
+      }
+
+      const drawTrim = (upPx, col, lw) => {
+        ctx.beginPath();
+        for (let c = 0; c < SKIRT_COLS; c++) {
+          const cl = cols[c], vy = cl.y - upPx * (1 - cl.lift * 0.45);
+          if (c === 0) ctx.moveTo(cl.x, vy); else ctx.lineTo(cl.x, vy);
+        }
+        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke();
       };
+      drawTrim(5.5, skirtCfg.trim, 2.3);
+      if (skirtCfg.gold) drawTrim(10.5, skirtCfg.gold, 1.35);
+
+      const rW = liveRows[waistY];
+      ctx.save();
+      ctx.globalAlpha = clampN(1 - (avgLift - 0.72) * 1.4, 0.35, 1);
+      ctx.beginPath();
+      ctx.moveTo(rW.xL0 - 4.5, waistY - 5); ctx.quadraticCurveTo(rW.cx, waistY + 3.5, rW.xR1 + 4.5, waistY - 5);
+      ctx.lineTo(rW.xR1 + 5.5, waistY + 8.5); ctx.quadraticCurveTo(rW.cx, waistY + 17, rW.xL0 - 5.5, waistY + 8.5);
+      ctx.closePath();
+      ctx.fillStyle = skirtCfg.gyaruBelt ? '#22c55e' : skirtCfg.belt; ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.24)'; ctx.lineWidth = 1.05; ctx.stroke();
+      if (skirtCfg.gyaruBelt) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.6; ctx.strokeRect(rW.cx - 8, waistY - 1, 16, 13); }
+      ctx.restore();
+    }
+
+    function detectHitZone(mx, my) {
+      if (skirtCfg.kind !== 'none') {
+        const { cols } = getSkirtMesh();
+        const xMin = cols[0].x, xMax = cols[SKIRT_COLS - 1].x;
+        if (mx >= xMin - 18 && mx <= xMax + 18) {
+          const u = clampN((mx - xMin) / Math.max(1, xMax - xMin), 0, 1);
+          const fi = u * (SKIRT_COLS - 1), i0 = Math.floor(fi), i1 = Math.min(SKIRT_COLS - 1, i0 + 1);
+          const hemY = lerp(cols[i0].y, cols[i1].y, fi - i0), topY = lerp(cols[i0].topY, cols[i1].topY, fi - i0);
+          if (my >= Math.min(topY - 10, hemY - 16) && my <= Math.max(topY + 14, hemY + 18)) return { zone: 'skirt' };
+        }
+      }
+      const stTop = getStTop(), ph = isPH(), th = isTH();
+      const row = liveRows[clampN(Math.round(my), 0, H)];
+      const onL = mx >= row.xL0 - 8 && mx <= row.xL1 + 6, onR = mx >= row.xR0 - 6 && mx <= row.xR1 + 8;
+
+      if (ph && (!stTop.offL || !stTop.offR)) {
+        const u = clampN((mx - row.xL0) / Math.max(1, row.xR1 - row.xL0), 0, 1);
+        const hTop = lerp(stTop.yL, stTop.yR, u) + Math.sin(u * Math.PI) * 11;
+        if ((onL || onR) && Math.abs(my - hTop) <= 18) return { zone: 'hoseWaist' };
+      }
+      if (th) {
+        if (!stTop.offL && onL && Math.abs(my - (stTop.yL + 8)) <= 20) return { zone: 'hoseCuffL' };
+        if (!stTop.offR && onR && Math.abs(my - (stTop.yR + 8)) <= 20) return { zone: 'hoseCuffR' };
+      }
+
+      if (cfg.pantyType !== 'commando') {
+        const g = getPantyMetrics();
+        const hoseCov = ph && ((stTop.yL + stTop.yR) * 0.5 < g.yMidTop + 26);
+        if (!hoseCov) {
+          if (Math.hypot(mx - (g.xL + 15), my - (g.yTopL + 10)) <= 23) return { zone: 'pantyL' };
+          if (Math.hypot(mx - (g.xR - 15), my - (g.yTopR + 10)) <= 23) return { zone: 'pantyR' };
+          if (Math.abs(mx - (W * 0.5 + g.slidePx * 0.35)) <= 34 && Math.abs(my - (g.yMidTop + 4)) <= 20) return { zone: 'pantyBoth' };
+          if (g.stretchT < 0.45 && Math.abs(mx - g.cx) <= g.gussetHalf + 18 && my >= g.yMidTop + 20 && my <= g.yCrotch + 12) return { zone: 'pantyAside' };
+        }
+      }
+
+      if (my >= 65 && (onL || onR)) {
+        const side = onR ? 'R' : 'L';
+        const legTop = side === 'R' ? stTop.yR : stTop.yL;
+        if (cfg.stocking !== 'bare' && my >= legTop + 14) return { zone: 'hosePinch', side };
+        return { zone: 'skinTouch', side };
+      }
+      return { zone: 'none' };
+    }
+
+    function savePose() {
+      if (!state.peekPose) state.peekPose = {};
+      state.peekPose[charName] = {
+        skirtPinned: !!phys.skirtPinned,
+        hoseTargetL: phys.hoseTargetL,
+        hoseTargetR: phys.hoseTargetR,
+        pantyTargetL: phys.pantyTargetL,
+        pantyTargetR: phys.pantyTargetR,
+      };
+      state.peekKeepLifted = !!phys.skirtPinned;
+    }
+
+    // 当趁催眠第一次掀开未暴露角色的裙摆时，自动记录发现的胖次并写回 MVU 内衣变量！
+    function revealDiscoveryIfNeeded() {
+      if (!alreadyExposed && canLift) {
+        alreadyExposed = true;
+        savePose();
+        if (descEl) descEl.textContent = pantyRaw;
+        mutateMvuCharRecord(charName, target => {
+          if (!target.内衣 || target.内衣 === '未暴露' || target.内衣 === '未知') {
+            target.内衣 = pantyRaw;
+          }
+        });
+      }
+    }
+
+    function syncControlsUI() {
+      const hoseOff = cfg.stocking === 'bare' || (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95);
+      const hoseHalf = !hoseOff && (phys.hoseTargetL > 0.12 || phys.hoseTargetR > 0.12);
+      const pantyOff = (phys.pantyTargetL + phys.pantyTargetR) * 0.5 > 0.45;
+
+      if (btnSkirt) {
+        if (skirtCfg.kind === 'none') { btnSkirt.textContent = '当前无裙'; btnSkirt.disabled = true; }
+        else if (!canLift) { btnSkirt.textContent = '防线未破'; btnSkirt.disabled = true; }
+        else { btnSkirt.textContent = phys.skirtPinned ? '放下裙摆' : '掀开裙摆'; btnSkirt.disabled = false; }
+      }
+      if (btnHose) {
+        if (cfg.stocking === 'bare') { btnHose.textContent = '当前光腿'; btnHose.disabled = true; }
+        else if (!canHose) { btnHose.textContent = '防线未破'; btnHose.disabled = true; }
+        else {
+          btnHose.disabled = false;
+          btnHose.textContent = hoseOff ? '穿回丝袜' : (hoseHalf ? '彻底脱袜' : '褪下丝袜');
+          btnHose.classList.toggle('on', hoseOff || hoseHalf);
+        }
+      }
+      if (btnPanty) {
+        if (cfg.pantyType === 'commando') { btnPanty.textContent = '真空未穿'; btnPanty.disabled = true; }
+        else if (!canLift) { btnPanty.textContent = '防线未破'; btnPanty.disabled = true; }
+        else if (!canStrip) { btnPanty.textContent = '深度>100可褪'; btnPanty.disabled = false; btnPanty.classList.remove('on'); }
+        else {
+          btnPanty.disabled = false;
+          btnPanty.textContent = pantyOff ? '穿回胖次' : '褪下胖次';
+          btnPanty.classList.toggle('on', pantyOff);
+        }
+      }
+      if (badgeEl) {
+        if (!canLift) badgeEl.textContent = '🔒 戒备中 · 需窥见隐私或深度≥40';
+        else if (!phys.skirtPinned && skirtCfg.kind !== 'none') badgeEl.textContent = '▲ 按住裙摆向上掀(支持单角斜掀)';
+        else if (isPH() && !hoseHalf && !hoseOff) badgeEl.textContent = '🧦 连裤袜包在外面 · 下拉腰头脱袜';
+        else if (pantyOff) badgeEl.textContent = '💗 已褪至大腿 · 可拉回穿好';
+        else badgeEl.textContent = '✨ 可轻扯/脱丝袜 · 斜拉/拨开胖次';
+      }
+    }
+
+    const ZONE_TIPS = {
+      none: legParsed.label,
+      skirt: canLift ? '👗 向上掀裙摆' : '🔒 裙摆护住',
+      hoseWaist: canHose ? '🧦 下拉脱连裤袜' : '🔒 防线未破',
+      hoseCuffL: canHose ? '🧦 下拉单脱左袜' : '🔒 防线未破',
+      hoseCuffR: canHose ? '🧦 下拉单脱右袜' : '🔒 防线未破',
+      hosePinch: '🤏 轻扯弹性丝袜',
+      pantyL: '🩲 左腰斜拉',
+      pantyR: '🩲 右腰斜拉',
+      pantyBoth: '🩲 正中褪下/穿回',
+      pantyAside: '↔ 左右拨开边缘',
+      skinTouch: '✨ 肌肤轻触',
     };
 
+    const getPos = ev => {
+      const r = canvas.getBoundingClientRect();
+      return { x: ((ev.clientX - r.left) / (r.width || W)) * W, y: ((ev.clientY - r.top) / (r.height || H)) * H };
+    };
+
+    let lastSfx = 0;
     canvas.addEventListener('pointerdown', ev => {
       if (ev.button && ev.button !== 0) return;
-      const pos = getLocalPos(ev);
-      if (!sealed && state.privacyRevealed && pos.y > height * 0.24) {
-        const hit = svgWrap && svgWrap.querySelector('#panty-hit');
-        if (hit) hit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        return;
-      }
+      const pos = getPos(ev);
+      const hit = detectHitZone(pos.x, pos.y);
+      if (hit.zone === 'none') return;
       ev.preventDefault();
-      if (sealed) {
-        // 未暴露：完全拖不动，仅触发微弱紧绷震颤与提示
-        sealedShake = 1;
-        playPeekTone('deny');
-        showToast('防线未破，裙摆牢牢压住完全拖不动…');
+      try { canvas.setPointerCapture(ev.pointerId); } catch {}
+
+      if (hit.zone === 'skirt' && !canLift) {
+        phys.shiver = 0.95; phys.shySqueeze = 0.85;
+        for (let c = 0; c < SKIRT_COLS; c++) phys.skirtVel[c] += 0.055;
+        playPeekTone('snap');
         return;
       }
-      dragging = true;
-      activePid = ev.pointerId;
-      dragX = pos.x;
-      dragStartY = pos.y;
-      dragStartLift = currentLift;
-      try { canvas.setPointerCapture(activePid); } catch {}
+
+      phys.dragMode = hit.zone;
+      phys.dragStartX = pos.x; phys.dragStartY = pos.y; phys.movedDist = 0;
+      if (hit.zone === 'pantyL' || hit.zone === 'pantyR' || hit.zone === 'pantyBoth') {
+        phys.dragOrigA = phys.pantyTargetL; phys.dragOrigB = phys.pantyTargetR;
+      } else if (hit.zone === 'hoseWaist' || hit.zone === 'hoseCuffL' || hit.zone === 'hoseCuffR') {
+        phys.dragOrigA = phys.hoseTargetL; phys.dragOrigB = phys.hoseTargetR;
+      } else if (hit.zone === 'hosePinch') {
+        phys.pinchActive = true; phys.pinchAnchorX = pos.x; phys.pinchAnchorY = pos.y;
+        phys.pinchDX = 0; phys.pinchDY = 0;
+        playPeekTone('silk');
+      } else if (hit.zone === 'skinTouch') {
+        phys.shySqueeze = Math.max(phys.shySqueeze, 0.42);
+      }
     });
 
     canvas.addEventListener('pointermove', ev => {
-      if (!dragging || ev.pointerId !== activePid || sealed) return;
-      const pos = getLocalPos(ev);
-      dragX = pos.x;
-      const dy = dragStartY - pos.y;
-      const nextLift = clamp(dragStartLift + dy / (height * 0.62), 0, 1);
-      if (Math.abs(nextLift - targetLift) > 0.08 && Date.now() - lastRustleAt > 120) {
-        lastRustleAt = Date.now();
-        playPeekTone('rustle');
+      const pos = getPos(ev);
+      if (!phys.dragMode) {
+        const hit = detectHitZone(pos.x, pos.y);
+        if (zoneEl) zoneEl.textContent = ZONE_TIPS[hit.zone] || legParsed.label;
+        canvas.style.cursor = hit.zone === 'none' ? 'default' : (hit.zone === 'pantyAside' ? 'ew-resize' : 'grab');
+        return;
       }
-      targetLift = nextLift;
+      const dx = pos.x - phys.dragStartX, dy = pos.y - phys.dragStartY;
+      phys.movedDist = Math.max(phys.movedDist, Math.hypot(dx, dy));
+
+      if (phys.dragMode === 'skirt') {
+        const restY = skirtCfg.restHemY || 246;
+        const targetLift = clampN((restY - pos.y) / (restY - 56), 0, 1.0);
+        const centerU = clampN(pos.x / W, 0, 1);
+        const baseHold = phys.skirtPinned ? 0.94 : 0;
+        for (let c = 0; c < SKIRT_COLS; c++) {
+          const u = c / (SKIRT_COLS - 1);
+          const inf = Math.exp(-Math.pow((u - centerU) / 0.48, 2));
+          phys.skirtVel[c] += (lerp(baseHold, targetLift, inf * 0.92 + 0.08) - phys.skirtCols[c]) * 0.36;
+        }
+        if (targetLift > 0.52) revealDiscoveryIfNeeded();
+        if (Date.now() - lastSfx > 115 && phys.movedDist > 8) { lastSfx = Date.now(); playPeekTone('skirt'); }
+      } else if (phys.dragMode === 'hoseWaist') {
+        const lim = canHose ? 1.06 : 0.09;
+        const delta = dy / 330;
+        phys.hoseTargetL = clampN(phys.dragOrigA + delta, 0, lim);
+        phys.hoseTargetR = clampN(phys.dragOrigB + delta, 0, lim);
+        if (Date.now() - lastSfx > 115 && phys.movedDist > 8) { lastSfx = Date.now(); playPeekTone('silk'); }
+      } else if (phys.dragMode === 'hoseCuffL') {
+        phys.hoseTargetL = clampN(phys.dragOrigA + dy / 155, 0, canHose ? 1.06 : 0.10);
+        if (Date.now() - lastSfx > 115 && phys.movedDist > 8) { lastSfx = Date.now(); playPeekTone('silk'); }
+      } else if (phys.dragMode === 'hoseCuffR') {
+        phys.hoseTargetR = clampN(phys.dragOrigB + dy / 155, 0, canHose ? 1.06 : 0.10);
+        if (Date.now() - lastSfx > 115 && phys.movedDist > 8) { lastSfx = Date.now(); playPeekTone('silk'); }
+      } else if (phys.dragMode === 'hosePinch') {
+        const dist = Math.hypot(dx, dy), sc = dist > 34 ? 34 / dist : 1;
+        phys.pinchDX = dx * sc; phys.pinchDY = dy * sc;
+      } else if (phys.dragMode === 'pantyL' || phys.dragMode === 'pantyR' || phys.dragMode === 'pantyBoth') {
+        const maxLim = canStrip ? 0.86 : 0.10;
+        const delta = dy / 230;
+        if (phys.dragMode === 'pantyL') {
+          phys.pantyTargetL = clampN(phys.dragOrigA + delta, 0, maxLim);
+          if (phys.pantyTargetL - phys.pantyTargetR > 0.35) phys.pantyTargetR = phys.pantyTargetL - 0.35;
+        } else if (phys.dragMode === 'pantyR') {
+          phys.pantyTargetR = clampN(phys.dragOrigB + delta, 0, maxLim);
+          if (phys.pantyTargetR - phys.pantyTargetL > 0.35) phys.pantyTargetL = phys.pantyTargetR - 0.35;
+        } else {
+          phys.pantyTargetL = clampN(phys.dragOrigA + delta, 0, maxLim);
+          phys.pantyTargetR = clampN(phys.dragOrigB + delta, 0, maxLim);
+        }
+        if (Date.now() - lastSfx > 120 && phys.movedDist > 8) { lastSfx = Date.now(); playPeekTone('silk'); }
+      } else if (phys.dragMode === 'pantyAside') {
+        const lim = canStrip ? 1.0 : 0.20;
+        phys.pantySlideTarget = clampN(dx / 25, -lim, lim);
+        phys.shySqueeze = 0.55;
+      }
     });
 
-    const endDrag = ev => {
-      if (!dragging || ev.pointerId !== activePid) return;
-      dragging = false;
-      try { canvas.releasePointerCapture(activePid); } catch {}
-      activePid = null;
-      if (targetLift >= 0.45) {
-        setRevealed(true);
-      } else {
-        setRevealed(false);
-      }
-    };
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointercancel', endDrag);
+    const onRelease = () => {
+      if (!phys.dragMode) return;
+      const mode = phys.dragMode;
+      phys.dragMode = null;
 
-    const roundRect = (x, y, w, h, r) => {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
+      if (mode === 'skirt') {
+        const avg = phys.skirtCols.reduce((a, b) => a + b, 0) / SKIRT_COLS;
+        phys.skirtPinned = avg >= 0.50;
+        state.peekKeepLifted = phys.skirtPinned;
+        if (phys.skirtPinned) revealDiscoveryIfNeeded();
+        else phys.pantySlideTarget = 0;
+      } else if (mode === 'hosePinch') {
+        const pulled = Math.hypot(phys.pinchDX, phys.pinchDY);
+        phys.pinchActive = false;
+        if (pulled > 8) { playPeekTone('snap'); phys.shiver = clampN(pulled / 36, 0.25, 0.75); phys.shySqueeze = 0.45; }
+      } else if (mode === 'hoseWaist' || mode === 'hoseCuffL' || mode === 'hoseCuffR') {
+        if (!canHose) {
+          phys.hoseTargetL = 0; phys.hoseTargetR = 0; phys.shiver = 0.7; phys.shySqueeze = 0.7; playPeekTone('snap');
+        } else {
+          // 脱到哪就卡在哪个位置；仅在极接近穿好(<0.04)或极接近脱完(>0.92)时轻微吸附
+          if (phys.hoseTargetL > 0.92) phys.hoseTargetL = 1.06; else if (phys.hoseTargetL < 0.04) phys.hoseTargetL = 0;
+          if (phys.hoseTargetR > 0.92) phys.hoseTargetR = 1.06; else if (phys.hoseTargetR < 0.04) phys.hoseTargetR = 0;
+        }
+      } else if (mode === 'pantyL' || mode === 'pantyR' || mode === 'pantyBoth') {
+        if (!canStrip) {
+          phys.pantyTargetL = 0; phys.pantyTargetR = 0; phys.shiver = 0.75; phys.shySqueeze = 0.75; playPeekTone('snap');
+        } else {
+          const avg = (phys.pantyTargetL + phys.pantyTargetR) * 0.5, mx = Math.max(phys.pantyTargetL, phys.pantyTargetR);
+          if (avg < 0.14 && mx < 0.24) {
+            phys.pantyTargetL = 0; phys.pantyTargetR = 0; phys.bowVel = 0.28; phys.shiver = 0.5; playPeekTone('snap');
+          } else if (avg > 0.68) {
+            phys.pantyTargetL = 0.80; phys.pantyTargetR = 0.80;
+          }
+        }
+      } else if (mode === 'pantyAside') {
+        setTimeout(() => { if (phys.dragMode !== 'pantyAside') phys.pantySlideTarget = 0; }, 1050);
+      }
+      savePose();
+      syncControlsUI();
     };
+    canvas.addEventListener('pointerup', onRelease);
+    canvas.addEventListener('pointercancel', onRelease);
+
+    if (btnSkirt) {
+      btnSkirt.addEventListener('click', () => {
+        if (!canLift || skirtCfg.kind === 'none') return;
+        phys.skirtPinned = !phys.skirtPinned;
+        savePose();
+        if (phys.skirtPinned) revealDiscoveryIfNeeded();
+        playPeekTone('skirt'); syncControlsUI();
+      });
+    }
+    if (btnHose) {
+      btnHose.addEventListener('click', () => {
+        if (cfg.stocking === 'bare' || !canHose) return;
+        if (skirtCfg.kind !== 'none' && canLift) phys.skirtPinned = true;
+        if (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95) { phys.hoseTargetL = 0; phys.hoseTargetR = 0; }
+        else if (phys.hoseTargetL < 0.45) { phys.hoseTargetL = 0.56; phys.hoseTargetR = 0.56; }
+        else { phys.hoseTargetL = 1.06; phys.hoseTargetR = 1.06; }
+        savePose();
+        if (phys.skirtPinned) revealDiscoveryIfNeeded();
+        playPeekTone('silk'); syncControlsUI();
+      });
+    }
+    if (btnPanty) {
+      btnPanty.addEventListener('click', () => {
+        if (cfg.pantyType === 'commando' || !canLift) return;
+        if (skirtCfg.kind !== 'none') phys.skirtPinned = true;
+        if (!canStrip) {
+          phys.shiver = 0.8; phys.shySqueeze = 0.75;
+          savePose();
+          if (phys.skirtPinned) revealDiscoveryIfNeeded();
+          playPeekTone('snap');
+          syncControlsUI();
+          if (badgeEl) badgeEl.textContent = '🔒 催眠深度>100或催眠度100才可褪下胖次';
+          return;
+        }
+        const off = (phys.pantyTargetL + phys.pantyTargetR) * 0.5 > 0.45;
+        if (!off) {
+          if (isPH() && canHose && phys.hoseTargetL < 0.5) { phys.hoseTargetL = 0.64; phys.hoseTargetR = 0.64; }
+          phys.pantyTargetL = 0.80; phys.pantyTargetR = 0.80;
+        } else {
+          phys.pantyTargetL = 0; phys.pantyTargetR = 0;
+        }
+        savePose();
+        if (phys.skirtPinned) revealDiscoveryIfNeeded();
+        playPeekTone('silk'); syncControlsUI();
+      });
+    }
+
+    syncControlsUI();
 
     const tick = () => {
       if (!stage.isConnected) { peekAnimRaf = 0; return; }
-      currentLift += (targetLift - currentLift) * (dragging ? 0.34 : 0.16);
-      if (sealedShake > 0.01) sealedShake *= 0.84;
-      else sealedShake = 0;
+      phys.time += 0.016;
+      if (phys.dragMode !== 'skirt') {
+        const goal = phys.skirtPinned ? 0.94 : 0;
+        for (let c = 0; c < SKIRT_COLS; c++) {
+          const sway = phys.skirtPinned ? Math.sin(phys.time * 2.0 + c * 0.4) * 0.008 : 0;
+          phys.skirtVel[c] += (goal + sway - phys.skirtCols[c]) * 0.16;
+        }
+      }
+      for (let c = 0; c < SKIRT_COLS; c++) {
+        if (c > 0) phys.skirtVel[c] += (phys.skirtCols[c - 1] - phys.skirtCols[c]) * 0.18;
+        if (c < SKIRT_COLS - 1) phys.skirtVel[c] += (phys.skirtCols[c + 1] - phys.skirtCols[c]) * 0.18;
+        phys.skirtVel[c] *= 0.72;
+        phys.skirtCols[c] = clampN(phys.skirtCols[c] + phys.skirtVel[c], 0, 1.02);
+      }
 
-      const shakeX = sealed ? Math.sin(Date.now() * 0.08) * sealedShake * 2.8 : 0;
+      phys.pantyVelL = (phys.pantyVelL + (phys.pantyTargetL - phys.pantyDropL) * 0.24) * 0.72;
+      phys.pantyVelR = (phys.pantyVelR + (phys.pantyTargetR - phys.pantyDropR) * 0.24) * 0.72;
+      phys.pantyDropL += phys.pantyVelL; phys.pantyDropR += phys.pantyVelR;
 
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const p = pts[idx(r, c)];
-          const distU = Math.abs(p.u - dragX / width);
-          const localBoost = dragging ? Math.max(0, 1 - distU * 1.45) * 0.16 : 0;
-          const effLift = sealed ? 0 : clamp(currentLift + localBoost * currentLift, 0, 1);
-          const goalY = p.ry * (1 - effLift * 0.86);
-          const goalX = p.rx + shakeX * p.v + Math.sin(p.u * Math.PI * 2) * effLift * 3.5;
-          p.vy = (p.vy + (goalY - p.y) * 0.24) * 0.72;
-          p.vx = (p.vx + (goalX - p.x) * 0.24) * 0.72;
-          p.y += p.vy;
-          p.x += p.vx;
+      phys.pantySlideVel = (phys.pantySlideVel + (phys.pantySlideTarget - phys.pantySlideX) * 0.24) * 0.72;
+      phys.pantySlideX += phys.pantySlideVel;
+
+      phys.hoseVelL = (phys.hoseVelL + (phys.hoseTargetL - phys.hoseDropL) * 0.24) * 0.74;
+      phys.hoseVelR = (phys.hoseVelR + (phys.hoseTargetR - phys.hoseDropR) * 0.24) * 0.74;
+      phys.hoseDropL += phys.hoseVelL; phys.hoseDropR += phys.hoseVelR;
+
+      if (!phys.pinchActive) {
+        phys.pinchVelX = (phys.pinchVelX - phys.pinchDX * 0.38) * 0.60;
+        phys.pinchVelY = (phys.pinchVelY - phys.pinchDY * 0.38) * 0.60;
+        phys.pinchDX += phys.pinchVelX; phys.pinchDY += phys.pinchVelY;
+      }
+
+      phys.bowVel = (phys.bowVel - phys.bowSwing * 0.18) * 0.85;
+      phys.bowSwing += phys.bowVel + (phys.pantyVelL - phys.pantyVelR) * 0.45;
+      if (phys.dragMode !== 'skinTouch' && phys.dragMode !== 'pantyAside') phys.shySqueeze *= 0.94;
+      phys.shiver *= 0.89;
+
+      updateLiveRows();
+      ctx.clearRect(0, 0, W, H);
+
+      // 0. 胖次后腰圈（腿后景深）
+      if (cfg.pantyType !== 'commando') {
+        const g = getPantyMetrics();
+        if (g.avgDrop > 0.13) {
+          const col = PK_PANTY_COLORS.find(c => c.id === cfg.pantyColor) || PK_PANTY_COLORS[0];
+          ctx.save(); ctx.beginPath();
+          ctx.moveTo(g.xL + 2, g.yTopL + 1); ctx.quadraticCurveTo(W * 0.5, (g.yTopL + g.yTopR) * 0.5 - 8, g.xR - 2, g.yTopR + 1);
+          ctx.lineTo(g.xR - 2, g.yTopR + 20); ctx.quadraticCurveTo(W * 0.5, (g.yTopL + g.yTopR) * 0.5 + 11, g.xL + 2, g.yTopL + 20);
+          ctx.closePath(); ctx.fillStyle = col.dark; ctx.fill(); ctx.fillStyle = 'rgba(8,5,16,0.38)'; ctx.fill(); ctx.restore();
         }
       }
 
-      ctx.clearRect(0, 0, width, height);
+      // 1. 2x Retina 肌肤层
+      ctx.save(); traceBodySilhouette(ctx); ctx.clip(); ctx.drawImage(skinCache, 0, 0, W, H); ctx.restore();
+      const pal = PK_SKIN_TONES[cfg.skinTone] || PK_SKIN_TONES.porcelain;
+      ctx.save(); traceBodySilhouette(ctx); ctx.strokeStyle = 'rgba(' + pal.deep[0] + ',' + pal.deep[1] + ',' + pal.deep[2] + ',0.62)'; ctx.lineWidth = 1.15; ctx.stroke(); ctx.restore();
 
-      for (let c = 0; c < COLS - 1; c++) {
-        const p0 = pts[idx(0, c)];
-        const p1 = pts[idx(0, c + 1)];
-        const grad = ctx.createLinearGradient(p0.x, 0, p1.x, 0);
-        grad.addColorStop(0, skirtPal.shadow);
-        grad.addColorStop(0.28, skirtPal.light);
-        grad.addColorStop(0.66, skirtPal.mid);
-        grad.addColorStop(1, skirtPal.shadow);
+      // 2. 内层全包裹胖次
+      drawPantiesLayer();
 
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        for (let r = 1; r < ROWS; r++) ctx.lineTo(pts[idx(r, c)].x, pts[idx(r, c)].y);
-        for (let r = ROWS - 1; r >= 0; r--) ctx.lineTo(pts[idx(r, c + 1)].x, pts[idx(r, c + 1)].y);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
-      }
+      // 3. 外层无锯齿丝袜/马油袜合成层
+      drawStockingsLayer();
 
-      ctx.beginPath();
-      for (let c = 0; c < COLS; c++) {
-        const p = pts[idx(ROWS - 1, c)];
-        if (c === 0) ctx.moveTo(p.x, p.y - 3);
-        else ctx.lineTo(p.x, p.y - 3);
-      }
-      ctx.strokeStyle = skirtPal.trim;
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-
-      if (currentLift < 0.25) {
-        const midBot = pts[idx(ROWS - 1, Math.floor(COLS / 2))];
-        const cx = width * 0.5 + shakeX;
-        const cy = Math.min(height - 26, midBot.y - 24);
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, 1 - currentLift * 4);
-        ctx.fillStyle = 'rgba(18, 9, 32, 0.84)';
-        ctx.strokeStyle = sealed ? 'rgba(255, 255, 255, 0.28)' : 'rgba(244, 114, 182, 0.58)';
-        ctx.lineWidth = 1.2;
-        roundRect(cx - 66, cy - 14, 132, 28, 14);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = sealed ? 'rgba(255, 255, 255, 0.72)' : '#fdf2f8';
-        ctx.font = '600 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(sealed ? '🔒 尚未暴露 · 拖不动' : '▲ 抓起裙摆向上掀', cx, cy);
-        ctx.restore();
-      }
-
-      for (let i = sparkles.length - 1; i >= 0; i--) {
-        const sp = sparkles[i];
-        sp.x += sp.vx;
-        sp.y += sp.vy;
-        sp.vy += 0.05;
-        sp.life -= 0.028;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, sp.life);
-        ctx.fillStyle = sp.col;
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        if (sp.life <= 0) sparkles.splice(i, 1);
-      }
+      // 4. 上衣与双裙系（OL包臀裙 / 百褶超短裙）
+      drawShirtAndSkirt();
 
       peekAnimRaf = requestAnimationFrame(tick);
     };
@@ -14040,6 +15105,7 @@ ${KOMARO_OPENING_STORY}
       case 'wish': bodyHtml = renderWish(); break;
       case 'jobs': bodyHtml = renderJobs(); break;
       case 'darknet': bodyHtml = renderDarknet(); break;
+      case 'peek': bodyHtml = renderPeekApp(); break;
       case 'characters': bodyHtml = renderCharacters(); break;
       case 'timetable': bodyHtml = renderTimetable(parsed); break;
       case 'map': bodyHtml = renderMap(); break;
@@ -14058,7 +15124,7 @@ ${KOMARO_OPENING_STORY}
     const isDarknet = state.activeApp === 'darknet';
     const isWish = state.activeApp === 'wish';
     const isQuests = state.activeApp === 'quests';
-    const isChars = state.activeApp === 'characters';
+    const isChars = state.activeApp === 'characters' || state.activeApp === 'peek';
     const isRealLight = state.activeApp === 'settings' || state.activeApp === 'calendar' || state.activeApp === 'timetable' || state.activeApp === 'map' || state.activeApp === 'visitor';
     const pfThemeNow = (state.config.profileTheme === 'neon' || state.config.profileTheme === 'journal') ? state.config.profileTheme : 'glass';
     const pfScreenCls = pfThemeNow === 'neon' ? 'quests-modern-mode' : pfThemeNow === 'journal' ? 'profile-cel-mode' : 'profile-glass-mode';
@@ -14082,6 +15148,8 @@ ${KOMARO_OPENING_STORY}
       wishScroll: $q('.wish-scroll')?.scrollTop || 0,
       sqScroll: $q('.sq-scroll')?.scrollTop || 0,
       chScroll: $q('.ch-scroll')?.scrollTop || 0,
+      pkScroll: $q('.pk-scroll')?.scrollTop || 0,
+      pkStripScroll: $q('.pk-char-strip')?.scrollLeft || 0,
       realScroll: $q('.real-app-scroll')?.scrollTop || 0,
     };
 
@@ -14176,6 +15244,19 @@ ${KOMARO_OPENING_STORY}
       if (sqs && prevScroll.sqScroll > 0) sqs.scrollTop = prevScroll.sqScroll;
       const chs = $q('.ch-scroll');
       if (chs && prevScroll.chScroll > 0) chs.scrollTop = prevScroll.chScroll;
+      const pks = $q('.pk-scroll');
+      if (pks && prevScroll.pkScroll > 0) pks.scrollTop = prevScroll.pkScroll;
+      const pkStrip = $q('.pk-char-strip');
+      if (pkStrip) {
+        if (prevScroll.pkStripScroll > 0) {
+          pkStrip.scrollLeft = prevScroll.pkStripScroll;
+        } else {
+          const actPill = pkStrip.querySelector('.pk-char-pill.active');
+          if (actPill && typeof actPill.scrollIntoView === 'function') {
+            actPill.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+          }
+        }
+      }
       const ras = $q('.real-app-scroll');
       if (ras && prevScroll.realScroll > 0) ras.scrollTop = prevScroll.realScroll;
       if (prevWbTab === `${state.weiboBottomTab}_${state.weiboTab}`) {
@@ -14670,7 +15751,7 @@ ${KOMARO_OPENING_STORY}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
+        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-toggle-stk],[data-stk-pack],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -14824,10 +15905,50 @@ ${KOMARO_OPENING_STORY}
         saveJSON(STORAGE_KEY_PINNED_CHARS, state.pinnedChars);
         render(); return;
       }
-      if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
-      if (target.dataset.backCharlist) { state.selectedChar = null; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
-      if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; state.privacyRevealed = false; state.privacyStripped = false; render(); return; }
+      if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; render(); return; }
+      if (target.dataset.backCharlist) { state.selectedChar = null; render(); return; }
+      if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; render(); return; }
       if (target.dataset.refreshMvu) { syncFromMvu(); render(); return; }
+      if (target.dataset.jumpPeek) {
+        state.peekCharName = target.dataset.jumpPeek;
+        state.peekWardrobeOpen = false;
+        state.peekKeepLifted = false;
+        state.peekSyncNotice = '';
+        state.activeApp = 'peek';
+        render(); return;
+      }
+      if (target.dataset.pkStripNav) {
+        const dir = Number(target.dataset.pkStripNav) || 1;
+        const strip = $id('st-pk-char-strip') || $q('.pk-char-strip');
+        if (strip) {
+          const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+          const step = Math.max(140, Math.round(strip.clientWidth * 0.72));
+          strip.scrollLeft = Math.max(0, Math.min(maxScroll, strip.scrollLeft + dir * step));
+        }
+        return;
+      }
+      if (target.dataset.pkChar) {
+        state.peekCharName = target.dataset.pkChar;
+        state.peekKeepLifted = false;
+        state.peekSyncNotice = '';
+        render(); return;
+      }
+      if (target.dataset.pkToggleWardrobe) {
+        state.peekWardrobeOpen = !state.peekWardrobeOpen;
+        render(); return;
+      }
+      if (target.dataset.pkSetStocking) {
+        await applyPeekWardrobeCustomization(state.peekCharName, { stockingId: target.dataset.pkSetStocking });
+        return;
+      }
+      if (target.dataset.pkSetPantyType) {
+        await applyPeekWardrobeCustomization(state.peekCharName, { pantyTypeId: target.dataset.pkSetPantyType });
+        return;
+      }
+      if (target.dataset.pkSetPantyCol) {
+        await applyPeekWardrobeCustomization(state.peekCharName, { pantyColorId: target.dataset.pkSetPantyCol });
+        return;
+      }
 
       // 系统任务中心 App 事件
       if (target.dataset.sqTab) {
@@ -15425,17 +16546,27 @@ ${KOMARO_OPENING_STORY}
 
       // 异界来客
       if (target.dataset.visitorTrigger) {
-        await triggerVisitorKomaro(target.dataset.visitorTrigger === 'force');
+        const whoTrigger = target.dataset.visitorTrigger;
+        if (whoTrigger === 'rikka') {
+          await triggerVisitorRikka(false);
+        } else {
+          await triggerVisitorKomaro(whoTrigger === 'force');
+        }
         return;
       }
       if (target.dataset.visitorStory !== undefined) {
-        state.visitorStoryOpen = target.dataset.visitorStory === '1';
+        const key = target.dataset.visitorStory;
+        state.visitorStoryOpen = (state.visitorStoryOpen === key) ? '' : key;
         render(); return;
       }
       if (target.dataset.charJumpWx) {
         ensureDynamicContacts();
         const who = target.dataset.charJumpWx;
-        const sess = state.chatData.contacts.find(c => c.type === 'single' && (c.name === who || (who === '陆奥小麻吕' && c.name === '小麻吕')));
+        const sess = state.chatData.contacts.find(c => c.type === 'single' && (
+          c.name === who ||
+          (who === '陆奥小麻吕' && c.name === '小麻吕') ||
+          ((who === '小鸟游六花' || who === '六花') && (c.name === '小鸟游六花' || c.name === '六花'))
+        ));
         state.activeApp = 'chat';
         if (sess) {
           sess.hiddenInChatList = false;
@@ -15448,7 +16579,11 @@ ${KOMARO_OPENING_STORY}
       }
       if (target.dataset.visitorChat) {
         ensureDynamicContacts();
-        const sess = state.chatData.contacts.find(c => c.type === 'single' && c.name === target.dataset.visitorChat);
+        const who = target.dataset.visitorChat;
+        const sess = state.chatData.contacts.find(c => c.type === 'single' && (
+          c.name === who ||
+          ((who === '小鸟游六花' || who === '六花') && (c.name === '小鸟游六花' || c.name === '六花'))
+        ));
         if (sess) {
           sess.hiddenInChatList = false;
           sess.unread = 0;
