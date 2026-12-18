@@ -1151,6 +1151,7 @@ _%>
     peekWardrobeOpen: false,
     peekKeepLifted: false,
     peekSyncNotice: '',
+    peekPose: {},
   };
 
   // ==================== 2.5 PC 输入焦点护盾（Focus Lock Shield）状态 ====================
@@ -4410,11 +4411,26 @@ ${KOMARO_OPENING_STORY}
       flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px 16px;
       scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
     }
-    .pk-char-strip {
-      display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 8px;
-      scrollbar-width: none; -ms-overflow-style: none;
+    .pk-strip-wrap {
+      display: flex; align-items: center; gap: 4px; margin-bottom: 6px;
     }
-    .pk-char-strip::-webkit-scrollbar { display: none; }
+    .pk-strip-nav {
+      width: 24px; height: 34px; flex-shrink: 0; border-radius: 10px;
+      border: 1px solid #E2E8F0; background: #FFFFFF; color: #475569;
+      font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); transition: all 0.14s ease;
+    }
+    .pk-strip-nav:hover { border-color: #EC4899; color: #DB2777; background: #FDF2F8; }
+    .pk-strip-nav:active { transform: scale(0.92); }
+    .pk-char-strip {
+      flex: 1; min-width: 0; display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 5px;
+      cursor: grab; scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+    }
+    .pk-char-strip.dragging { cursor: grabbing; user-select: none; }
+    .pk-char-strip::-webkit-scrollbar { height: 4px; }
+    .pk-char-strip::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    .pk-char-strip::-webkit-scrollbar-track { background: transparent; }
     .pk-char-pill {
       display: flex; align-items: center; gap: 6px; padding: 4px 9px 4px 4px;
       border-radius: 999px; background: #FFFFFF; border: 1.5px solid #E2E8F0;
@@ -13062,6 +13078,10 @@ ${KOMARO_OPENING_STORY}
     });
 
     state.peekKeepLifted = true;
+    const pose = state.peekPose[charName] || (state.peekPose[charName] = {});
+    pose.skirtPinned = true;
+    if (stockingId) { pose.hoseTargetL = 0; pose.hoseTargetR = 0; }
+    if (pantyTypeId || pantyColorId) { pose.pantyTargetL = 0; pose.pantyTargetR = 0; }
     state.peekSyncNotice = '✓ 已植入换装暗示并同步更新角色变量';
     render();
   }
@@ -13115,7 +13135,7 @@ ${KOMARO_OPENING_STORY}
 
     const isExposedInMvu = Boolean(underwearRaw && underwearRaw !== '未暴露' && !underwearRaw.includes('未暴露') && underwearRaw !== '未知');
     const canLiftSkirt = isExposedInMvu || depth >= 40 || hypno >= 60;
-    const canPeelHose = depth >= 65 || hypno >= 70;
+    const canPeelHose = canLiftSkirt;
     const canStripPanty = depth > 100 || hypno >= 100;
     const canCustomWardrobe = hypno >= 100;
 
@@ -13195,7 +13215,11 @@ ${KOMARO_OPENING_STORY}
         </div>
 
         <div class="pk-scroll">
-          <div class="pk-char-strip">${charStripHtml}</div>
+          <div class="pk-strip-wrap">
+            <button type="button" id="st-pk-strip-prev" class="pk-strip-nav" title="向左翻角色">‹</button>
+            <div id="st-pk-char-strip" class="pk-char-strip">${charStripHtml}</div>
+            <button type="button" id="st-pk-strip-next" class="pk-strip-nav" title="向右翻角色">›</button>
+          </div>
 
           <div class="pk-stage-card">
             <div id="st-peek-stage" class="pk-stage-box"
@@ -13222,9 +13246,9 @@ ${KOMARO_OPENING_STORY}
                 ${canLiftSkirt ? '掀开裙摆' : '防线未破'}
               </button>
               <button type="button" id="st-pk-btn-hose" class="pk-qbtn" ${leg.id !== 'bare' && canPeelHose ? '' : 'disabled'}>
-                ${leg.id === 'bare' ? '当前光腿' : canPeelHose ? '脱下丝袜' : '深度≥65脱袜'}
+                ${leg.id === 'bare' ? '当前光腿' : canPeelHose ? '脱下丝袜' : '防线未破'}
               </button>
-              <button type="button" id="st-pk-btn-panty" class="pk-qbtn" ${pt.pantyType !== 'commando' && canLiftSkirt && canStripPanty ? '' : 'disabled'}>
+              <button type="button" id="st-pk-btn-panty" class="pk-qbtn" ${pt.pantyType !== 'commando' && canLiftSkirt ? '' : 'disabled'}>
                 ${pt.pantyType === 'commando' ? '真空未穿' : canStripPanty ? '褪下胖次' : '深度>100可褪'}
               </button>
             </div>
@@ -13254,6 +13278,54 @@ ${KOMARO_OPENING_STORY}
     const stage = $id('st-peek-stage');
     const canvas = $id('st-peek-canvas');
     if (!stage || !canvas) return;
+
+    // 顶部角色条支持 PC 滚轮横向滚动、鼠标按住拖拽滑动、以及左右箭头点击翻页
+    const charStrip = $id('st-pk-char-strip');
+    const stripPrev = $id('st-pk-strip-prev');
+    const stripNext = $id('st-pk-strip-next');
+    if (charStrip) {
+      charStrip.addEventListener('wheel', ev => {
+        if (Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) && ev.deltaY !== 0) {
+          ev.preventDefault();
+          charStrip.scrollLeft += ev.deltaY;
+        }
+      }, { passive: false });
+
+      let stripDown = false, stripStartX = 0, stripStartScroll = 0, stripDragged = false;
+      const onStripMove = ev => {
+        if (!stripDown) return;
+        const dx = ev.clientX - stripStartX;
+        if (Math.abs(dx) > 4) stripDragged = true;
+        charStrip.scrollLeft = stripStartScroll - dx;
+      };
+      const onStripUp = () => {
+        if (!stripDown) return;
+        stripDown = false;
+        charStrip.classList.remove('dragging');
+        if (uiWin) {
+          uiWin.removeEventListener('mousemove', onStripMove);
+          uiWin.removeEventListener('mouseup', onStripUp);
+        }
+        if (stripDragged) setTimeout(() => { stripDragged = false; }, 0);
+      };
+      charStrip.addEventListener('mousedown', ev => {
+        if (ev.button !== 0) return;
+        stripDown = true;
+        stripDragged = false;
+        stripStartX = ev.clientX;
+        stripStartScroll = charStrip.scrollLeft;
+        charStrip.classList.add('dragging');
+        if (uiWin) {
+          uiWin.addEventListener('mousemove', onStripMove);
+          uiWin.addEventListener('mouseup', onStripUp);
+        }
+      });
+      charStrip.addEventListener('click', ev => {
+        if (stripDragged) { ev.preventDefault(); ev.stopPropagation(); stripDragged = false; }
+      }, true);
+      if (stripPrev) stripPrev.addEventListener('click', () => { charStrip.scrollBy({ left: -170, behavior: 'smooth' }); });
+      if (stripNext) stripNext.addEventListener('click', () => { charStrip.scrollBy({ left: 170, behavior: 'smooth' }); });
+    }
 
     const badgeEl = $id('st-peek-badge');
     const zoneEl = $id('st-peek-zone');
@@ -13323,21 +13395,26 @@ ${KOMARO_OPENING_STORY}
     };
 
     const SKIRT_COLS = 17;
-    const initOpen = skirtCfg.kind === 'none' || (canLift && (pantyParsed.stripped || state.peekKeepLifted));
+    const savedPose = (state.peekPose && state.peekPose[charName]) || {};
+    const initOpen = skirtCfg.kind === 'none' || (canLift && (savedPose.skirtPinned !== undefined ? !!savedPose.skirtPinned : (pantyParsed.stripped || state.peekKeepLifted)));
+    const initPantyL = canStrip ? (typeof savedPose.pantyTargetL === 'number' ? savedPose.pantyTargetL : (pantyParsed.stripped ? 0.80 : 0)) : 0;
+    const initPantyR = canStrip ? (typeof savedPose.pantyTargetR === 'number' ? savedPose.pantyTargetR : (pantyParsed.stripped ? 0.80 : 0)) : 0;
+    const initHoseL = (cfg.stocking !== 'bare' && canHose && typeof savedPose.hoseTargetL === 'number') ? savedPose.hoseTargetL : legParsed.dropL;
+    const initHoseR = (cfg.stocking !== 'bare' && canHose && typeof savedPose.hoseTargetR === 'number') ? savedPose.hoseTargetR : legParsed.dropR;
     const phys = {
       time: 0,
       skirtCols: new Array(SKIRT_COLS).fill(initOpen ? 0.94 : 0),
       skirtVel: new Array(SKIRT_COLS).fill(0),
       skirtPinned: initOpen,
-      pantyDropL: (canStrip && pantyParsed.stripped) ? 0.80 : 0,
-      pantyDropR: (canStrip && pantyParsed.stripped) ? 0.80 : 0,
+      pantyDropL: initPantyL,
+      pantyDropR: initPantyR,
       pantyVelL: 0, pantyVelR: 0,
-      pantyTargetL: (canStrip && pantyParsed.stripped) ? 0.80 : 0,
-      pantyTargetR: (canStrip && pantyParsed.stripped) ? 0.80 : 0,
+      pantyTargetL: initPantyL,
+      pantyTargetR: initPantyR,
       pantySlideX: 0, pantySlideVel: 0, pantySlideTarget: 0,
-      hoseDropL: legParsed.dropL, hoseDropR: legParsed.dropR,
+      hoseDropL: initHoseL, hoseDropR: initHoseR,
       hoseVelL: 0, hoseVelR: 0,
-      hoseTargetL: legParsed.dropL, hoseTargetR: legParsed.dropR,
+      hoseTargetL: initHoseL, hoseTargetR: initHoseR,
       pinchActive: false, pinchAnchorX: 0, pinchAnchorY: 0,
       pinchDX: 0, pinchDY: 0, pinchVelX: 0, pinchVelY: 0,
       bowSwing: 0, bowVel: 0, shySqueeze: 0, shiver: 0,
@@ -14226,11 +14303,23 @@ ${KOMARO_OPENING_STORY}
       return { zone: 'none' };
     }
 
+    function savePose() {
+      if (!state.peekPose) state.peekPose = {};
+      state.peekPose[charName] = {
+        skirtPinned: !!phys.skirtPinned,
+        hoseTargetL: phys.hoseTargetL,
+        hoseTargetR: phys.hoseTargetR,
+        pantyTargetL: phys.pantyTargetL,
+        pantyTargetR: phys.pantyTargetR,
+      };
+      state.peekKeepLifted = !!phys.skirtPinned;
+    }
+
     // 当趁催眠第一次掀开未暴露角色的裙摆时，自动记录发现的胖次并写回 MVU 内衣变量！
     function revealDiscoveryIfNeeded() {
       if (!alreadyExposed && canLift) {
         alreadyExposed = true;
-        state.peekKeepLifted = true;
+        savePose();
         if (descEl) descEl.textContent = pantyRaw;
         mutateMvuCharRecord(charName, target => {
           if (!target.内衣 || target.内衣 === '未暴露' || target.内衣 === '未知') {
@@ -14242,7 +14331,7 @@ ${KOMARO_OPENING_STORY}
 
     function syncControlsUI() {
       const hoseOff = cfg.stocking === 'bare' || (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95);
-      const hoseHalf = !hoseOff && (phys.hoseTargetL > 0.25 || phys.hoseTargetR > 0.25);
+      const hoseHalf = !hoseOff && (phys.hoseTargetL > 0.12 || phys.hoseTargetR > 0.12);
       const pantyOff = (phys.pantyTargetL + phys.pantyTargetR) * 0.5 > 0.45;
 
       if (btnSkirt) {
@@ -14252,7 +14341,7 @@ ${KOMARO_OPENING_STORY}
       }
       if (btnHose) {
         if (cfg.stocking === 'bare') { btnHose.textContent = '当前光腿'; btnHose.disabled = true; }
-        else if (!canHose) { btnHose.textContent = '深度≥65脱袜'; btnHose.disabled = true; }
+        else if (!canHose) { btnHose.textContent = '防线未破'; btnHose.disabled = true; }
         else {
           btnHose.disabled = false;
           btnHose.textContent = hoseOff ? '穿回丝袜' : (hoseHalf ? '彻底脱袜' : '褪下丝袜');
@@ -14261,7 +14350,8 @@ ${KOMARO_OPENING_STORY}
       }
       if (btnPanty) {
         if (cfg.pantyType === 'commando') { btnPanty.textContent = '真空未穿'; btnPanty.disabled = true; }
-        else if (!canLift || !canStrip) { btnPanty.textContent = '深度>100可褪'; btnPanty.disabled = true; }
+        else if (!canLift) { btnPanty.textContent = '防线未破'; btnPanty.disabled = true; }
+        else if (!canStrip) { btnPanty.textContent = '深度>100可褪'; btnPanty.disabled = false; btnPanty.classList.remove('on'); }
         else {
           btnPanty.disabled = false;
           btnPanty.textContent = pantyOff ? '穿回胖次' : '褪下胖次';
@@ -14271,7 +14361,7 @@ ${KOMARO_OPENING_STORY}
       if (badgeEl) {
         if (!canLift) badgeEl.textContent = '🔒 戒备中 · 需窥见隐私或深度≥40';
         else if (!phys.skirtPinned && skirtCfg.kind !== 'none') badgeEl.textContent = '▲ 按住裙摆向上掀(支持单角斜掀)';
-        else if (isPH() && !hoseHalf && !hoseOff) badgeEl.textContent = canHose ? '🧦 连裤袜包在外面 · 下拉腰头脱袜' : '🧦 连裤袜紧裹 · 深度≥65可褪袜';
+        else if (isPH() && !hoseHalf && !hoseOff) badgeEl.textContent = '🧦 连裤袜包在外面 · 下拉腰头脱袜';
         else if (pantyOff) badgeEl.textContent = '💗 已褪至大腿 · 可拉回穿好';
         else badgeEl.textContent = '✨ 可轻扯/脱丝袜 · 斜拉/拨开胖次';
       }
@@ -14280,9 +14370,9 @@ ${KOMARO_OPENING_STORY}
     const ZONE_TIPS = {
       none: legParsed.label,
       skirt: canLift ? '👗 向上掀裙摆' : '🔒 裙摆护住',
-      hoseWaist: canHose ? '🧦 下拉脱连裤袜' : '🔒 深度≥65脱袜',
-      hoseCuffL: canHose ? '🧦 下拉单脱左袜' : '🔒 深度≥65脱袜',
-      hoseCuffR: canHose ? '🧦 下拉单脱右袜' : '🔒 深度≥65脱袜',
+      hoseWaist: canHose ? '🧦 下拉脱连裤袜' : '🔒 防线未破',
+      hoseCuffL: canHose ? '🧦 下拉单脱左袜' : '🔒 防线未破',
+      hoseCuffR: canHose ? '🧦 下拉单脱右袜' : '🔒 防线未破',
       hosePinch: '🤏 轻扯弹性丝袜',
       pantyL: '🩲 左腰斜拉',
       pantyR: '🩲 右腰斜拉',
@@ -14405,23 +14495,25 @@ ${KOMARO_OPENING_STORY}
         if (!canHose) {
           phys.hoseTargetL = 0; phys.hoseTargetR = 0; phys.shiver = 0.7; phys.shySqueeze = 0.7; playPeekTone('snap');
         } else {
-          if (phys.hoseTargetL > 0.82) phys.hoseTargetL = 1.06; else if (phys.hoseTargetL < 0.08) phys.hoseTargetL = 0;
-          if (phys.hoseTargetR > 0.82) phys.hoseTargetR = 1.06; else if (phys.hoseTargetR < 0.08) phys.hoseTargetR = 0;
+          // 脱到哪就卡在哪个位置；仅在极接近穿好(<0.04)或极接近脱完(>0.92)时轻微吸附
+          if (phys.hoseTargetL > 0.92) phys.hoseTargetL = 1.06; else if (phys.hoseTargetL < 0.04) phys.hoseTargetL = 0;
+          if (phys.hoseTargetR > 0.92) phys.hoseTargetR = 1.06; else if (phys.hoseTargetR < 0.04) phys.hoseTargetR = 0;
         }
       } else if (mode === 'pantyL' || mode === 'pantyR' || mode === 'pantyBoth') {
         if (!canStrip) {
           phys.pantyTargetL = 0; phys.pantyTargetR = 0; phys.shiver = 0.75; phys.shySqueeze = 0.75; playPeekTone('snap');
         } else {
           const avg = (phys.pantyTargetL + phys.pantyTargetR) * 0.5, mx = Math.max(phys.pantyTargetL, phys.pantyTargetR);
-          if (avg < 0.20 && mx < 0.32) {
+          if (avg < 0.14 && mx < 0.24) {
             phys.pantyTargetL = 0; phys.pantyTargetR = 0; phys.bowVel = 0.28; phys.shiver = 0.5; playPeekTone('snap');
-          } else if (avg > 0.58) {
+          } else if (avg > 0.68) {
             phys.pantyTargetL = 0.80; phys.pantyTargetR = 0.80;
           }
         }
       } else if (mode === 'pantyAside') {
         setTimeout(() => { if (phys.dragMode !== 'pantyAside') phys.pantySlideTarget = 0; }, 1050);
       }
+      savePose();
       syncControlsUI();
     };
     canvas.addEventListener('pointerup', onRelease);
@@ -14431,7 +14523,7 @@ ${KOMARO_OPENING_STORY}
       btnSkirt.addEventListener('click', () => {
         if (!canLift || skirtCfg.kind === 'none') return;
         phys.skirtPinned = !phys.skirtPinned;
-        state.peekKeepLifted = phys.skirtPinned;
+        savePose();
         if (phys.skirtPinned) revealDiscoveryIfNeeded();
         playPeekTone('skirt'); syncControlsUI();
       });
@@ -14439,17 +14531,28 @@ ${KOMARO_OPENING_STORY}
     if (btnHose) {
       btnHose.addEventListener('click', () => {
         if (cfg.stocking === 'bare' || !canHose) return;
-        if (skirtCfg.kind !== 'none' && canLift) { phys.skirtPinned = true; revealDiscoveryIfNeeded(); }
+        if (skirtCfg.kind !== 'none' && canLift) phys.skirtPinned = true;
         if (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95) { phys.hoseTargetL = 0; phys.hoseTargetR = 0; }
         else if (phys.hoseTargetL < 0.45) { phys.hoseTargetL = 0.56; phys.hoseTargetR = 0.56; }
         else { phys.hoseTargetL = 1.06; phys.hoseTargetR = 1.06; }
+        savePose();
+        if (phys.skirtPinned) revealDiscoveryIfNeeded();
         playPeekTone('silk'); syncControlsUI();
       });
     }
     if (btnPanty) {
       btnPanty.addEventListener('click', () => {
-        if (cfg.pantyType === 'commando' || !canLift || !canStrip) return;
-        if (skirtCfg.kind !== 'none') { phys.skirtPinned = true; revealDiscoveryIfNeeded(); }
+        if (cfg.pantyType === 'commando' || !canLift) return;
+        if (skirtCfg.kind !== 'none') phys.skirtPinned = true;
+        if (!canStrip) {
+          phys.shiver = 0.8; phys.shySqueeze = 0.75;
+          savePose();
+          if (phys.skirtPinned) revealDiscoveryIfNeeded();
+          playPeekTone('snap');
+          syncControlsUI();
+          if (badgeEl) badgeEl.textContent = '🔒 催眠深度>100或催眠度100才可褪下胖次';
+          return;
+        }
         const off = (phys.pantyTargetL + phys.pantyTargetR) * 0.5 > 0.45;
         if (!off) {
           if (isPH() && canHose && phys.hoseTargetL < 0.5) { phys.hoseTargetL = 0.64; phys.hoseTargetR = 0.64; }
@@ -14457,6 +14560,8 @@ ${KOMARO_OPENING_STORY}
         } else {
           phys.pantyTargetL = 0; phys.pantyTargetR = 0;
         }
+        savePose();
+        if (phys.skirtPinned) revealDiscoveryIfNeeded();
         playPeekTone('silk'); syncControlsUI();
       });
     }
@@ -14624,6 +14729,7 @@ ${KOMARO_OPENING_STORY}
       sqScroll: $q('.sq-scroll')?.scrollTop || 0,
       chScroll: $q('.ch-scroll')?.scrollTop || 0,
       pkScroll: $q('.pk-scroll')?.scrollTop || 0,
+      pkStripScroll: $q('.pk-char-strip')?.scrollLeft || 0,
       realScroll: $q('.real-app-scroll')?.scrollTop || 0,
     };
 
@@ -14720,6 +14826,17 @@ ${KOMARO_OPENING_STORY}
       if (chs && prevScroll.chScroll > 0) chs.scrollTop = prevScroll.chScroll;
       const pks = $q('.pk-scroll');
       if (pks && prevScroll.pkScroll > 0) pks.scrollTop = prevScroll.pkScroll;
+      const pkStrip = $q('.pk-char-strip');
+      if (pkStrip) {
+        if (prevScroll.pkStripScroll > 0) {
+          pkStrip.scrollLeft = prevScroll.pkStripScroll;
+        } else {
+          const actPill = pkStrip.querySelector('.pk-char-pill.active');
+          if (actPill && typeof actPill.scrollIntoView === 'function') {
+            actPill.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+          }
+        }
+      }
       const ras = $q('.real-app-scroll');
       if (ras && prevScroll.realScroll > 0) ras.scrollTop = prevScroll.realScroll;
       if (prevWbTab === `${state.weiboBottomTab}_${state.weiboTab}`) {
