@@ -2178,11 +2178,257 @@ _%>
     return [res.personaCtx, res.memoryCtx].filter(Boolean).join('\n\n');
   }
 
+  function getTavernApi(name) {
+    try {
+      if (typeof globalThis !== 'undefined' && typeof globalThis[name] === 'function') return globalThis[name];
+    } catch {}
+    try {
+      if (typeof window !== 'undefined' && typeof window[name] === 'function') return window[name];
+      if (typeof window !== 'undefined' && window.TavernHelper && typeof window.TavernHelper[name] === 'function') return window.TavernHelper[name];
+    } catch {}
+    try {
+      if (typeof topWin !== 'undefined' && topWin && typeof topWin[name] === 'function') return topWin[name];
+      if (typeof topWin !== 'undefined' && topWin && topWin.TavernHelper && typeof topWin.TavernHelper[name] === 'function') return topWin.TavernHelper[name];
+    } catch {}
+    return null;
+  }
+
+  function getLoreEntryTitle(entry) {
+    return String(entry?.comment ?? entry?.name ?? entry?.title ?? '').trim();
+  }
+
+  function getLoreEntryKeys(entry) {
+    const raw = Array.isArray(entry?.strategy?.keys)
+      ? entry.strategy.keys
+      : (Array.isArray(entry?.keys) ? entry.keys : (Array.isArray(entry?.key) ? entry.key : []));
+    return Array.from(new Set(raw.map(k => (k instanceof RegExp ? k : String(k || '').trim())).filter(Boolean)));
+  }
+
+  async function getPrimaryLorebookName() {
+    let fallbackAdditional = '';
+    const getCharWb = getTavernApi('getCharWorldbookNames');
+    if (getCharWb) {
+      try {
+        const wb = await getCharWb('current');
+        if (wb?.primary) return wb.primary;
+        if (Array.isArray(wb?.additional) && wb.additional.length) {
+          fallbackAdditional = wb.additional.find(Boolean) || '';
+        }
+      } catch {}
+    }
+    const getPrimaryLegacy = getTavernApi('getCurrentCharPrimaryLorebook');
+    if (getPrimaryLegacy) {
+      try {
+        const primary = await getPrimaryLegacy();
+        if (primary) return primary;
+      } catch {}
+    }
+    if (fallbackAdditional) return fallbackAdditional;
+    const getChatWb = getTavernApi('getChatWorldbookName');
+    if (getChatWb) {
+      try {
+        const chatWb = await getChatWb('current');
+        if (chatWb) return chatWb;
+      } catch {}
+    }
+    return '';
+  }
+
+  async function readLorebookEntries(bookName) {
+    if (!bookName) return [];
+    const getWb = getTavernApi('getWorldbook');
+    if (getWb) {
+      try {
+        const list = await getWb(bookName);
+        if (Array.isArray(list)) return list;
+      } catch {}
+    }
+    const getLegacy = getTavernApi('getLorebookEntries');
+    if (getLegacy) {
+      try {
+        const list = await getLegacy(bookName);
+        if (Array.isArray(list)) return list;
+      } catch {}
+    }
+    return [];
+  }
+
+  async function upsertLorebookEntry(bookName, {
+    matchFn,
+    title,
+    keys = [],
+    content = '',
+    appendContent = '',
+    order = 100,
+    position = 'before_character_definition',
+    maxKeys = 0,
+  }) {
+    const cleanKeys = Array.from(new Set((Array.isArray(keys) ? keys : []).map(k => String(k || '').trim()).filter(Boolean)));
+    const mergeKeys = existing => {
+      const merged = Array.from(new Set([...getLoreEntryKeys(existing), ...cleanKeys]));
+      return maxKeys > 0 ? merged.slice(0, maxKeys) : merged;
+    };
+
+    const getWb = getTavernApi('getWorldbook');
+    const updateWbWith = getTavernApi('updateWorldbookWith');
+    const createWbEntries = getTavernApi('createWorldbookEntries');
+    const replaceWb = getTavernApi('replaceWorldbook');
+
+    // 优先使用新版酒馆助手 Worldbook API（避免 strategy.keys 被覆盖为空）
+    if (getWb && (updateWbWith || createWbEntries || replaceWb)) {
+      const entries = (await getWb(bookName)) || [];
+      const existing = entries.find(matchFn);
+      if (existing) {
+        const mergedKeys = mergeKeys(existing);
+        const nextContent = appendContent ? `${existing.content || ''}\n${appendContent}` : content;
+        const applyModernUpdate = target => {
+          target.name = title;
+          target.enabled = true;
+          target.content = nextContent;
+          target.strategy = {
+            ...(target.strategy && typeof target.strategy === 'object' ? target.strategy : {}),
+            type: 'selective',
+            keys: mergedKeys,
+          };
+          if (typeof target.probability !== 'number' || target.probability <= 0) target.probability = 100;
+        };
+        if (updateWbWith) {
+          await updateWbWith(bookName, list => {
+            const target = list.find(matchFn);
+            if (target) applyModernUpdate(target);
+            return list;
+          });
+          return { ok: true, action: 'updated' };
+        }
+        if (replaceWb) {
+          applyModernUpdate(existing);
+          await replaceWb(bookName, entries);
+          return { ok: true, action: 'updated' };
+        }
+      } else {
+        const newModernEntry = {
+          name: title,
+          enabled: true,
+          strategy: {
+            type: 'selective',
+            keys: cleanKeys,
+            keys_secondary: { logic: 'and_any', keys: [] },
+            scan_depth: 'same_as_global',
+          },
+          position: {
+            type: position,
+            role: 'system',
+            depth: 4,
+            order,
+          },
+          content,
+          probability: 100,
+        };
+        if (createWbEntries) {
+          await createWbEntries(bookName, [newModernEntry]);
+          return { ok: true, action: 'created' };
+        }
+        if (updateWbWith) {
+          await updateWbWith(bookName, list => [...list, newModernEntry]);
+          return { ok: true, action: 'created' };
+        }
+      }
+    }
+
+    // 兼容旧版酒馆助手 Lorebook API
+    const getLegacy = getTavernApi('getLorebookEntries');
+    const setLegacy = getTavernApi('setLorebookEntries');
+    const replaceLegacy = getTavernApi('replaceLorebookEntries');
+    const createLegacy = getTavernApi('createLorebookEntries');
+    if (getLegacy && (setLegacy || replaceLegacy || createLegacy)) {
+      const entries = (await getLegacy(bookName)) || [];
+      const existing = entries.find(matchFn);
+      if (existing) {
+        const mergedKeys = mergeKeys(existing);
+        const nextContent = appendContent ? `${existing.content || ''}\n${appendContent}` : content;
+        existing.comment = title;
+        existing.keys = mergedKeys;
+        existing.content = nextContent;
+        existing.enabled = true;
+        existing.disable = false;
+        existing.type = 'selective';
+        existing.constant = false;
+        existing.selective = true;
+        if (existing.strategy && typeof existing.strategy === 'object') {
+          existing.strategy = { ...existing.strategy, type: 'selective', keys: mergedKeys };
+        }
+        if (typeof existing.probability !== 'number' || existing.probability <= 0) existing.probability = 100;
+        if (setLegacy) await setLegacy(bookName, [existing]);
+        else if (replaceLegacy) await replaceLegacy(bookName, entries);
+        else return { ok: false, msg: '当前酒馆助手版本不支持更新世界书条目' };
+        return { ok: true, action: 'updated' };
+      }
+      if (createLegacy) {
+        await createLegacy(bookName, [{
+          comment: title,
+          keys: cleanKeys,
+          content,
+          enabled: true,
+          disable: false,
+          type: 'selective',
+          constant: false,
+          selective: true,
+          position,
+          order,
+          probability: 100,
+        }]);
+        return { ok: true, action: 'created' };
+      }
+    }
+
+    return { ok: false, msg: '当前酒馆助手版本不支持写入世界书条目' };
+  }
+
+  async function deleteMatchingLorebookEntries(bookName, predicateFn) {
+    const entries = await readLorebookEntries(bookName);
+    const toDelete = entries.filter(predicateFn);
+    if (!toDelete.length) return { ok: true, count: 0 };
+
+    const deleteWb = getTavernApi('deleteWorldbookEntries');
+    const updateWbWith = getTavernApi('updateWorldbookWith');
+    const replaceWb = getTavernApi('replaceWorldbook');
+    const deleteLegacy = getTavernApi('deleteLorebookEntries');
+    const replaceLegacy = getTavernApi('replaceLorebookEntries');
+    const setLegacy = getTavernApi('setLorebookEntries');
+
+    if (deleteWb) {
+      await deleteWb(bookName, predicateFn);
+      return { ok: true, count: toDelete.length };
+    }
+    if (updateWbWith) {
+      await updateWbWith(bookName, list => list.filter(e => !predicateFn(e)));
+      return { ok: true, count: toDelete.length };
+    }
+    if (replaceWb) {
+      await replaceWb(bookName, entries.filter(e => !predicateFn(e)));
+      return { ok: true, count: toDelete.length };
+    }
+    const uids = toDelete.map(e => e.uid).filter(u => u !== undefined && u !== null);
+    if (deleteLegacy && uids.length) {
+      await deleteLegacy(bookName, uids);
+      return { ok: true, count: toDelete.length };
+    }
+    if (replaceLegacy) {
+      await replaceLegacy(bookName, entries.filter(e => !predicateFn(e)));
+      return { ok: true, count: toDelete.length };
+    }
+    if (setLegacy) {
+      toDelete.forEach(e => { e.enabled = false; e.disable = true; });
+      await setLegacy(bookName, toDelete);
+      return { ok: true, count: toDelete.length };
+    }
+    return { ok: false, count: 0, msg: '当前酒馆助手版本不支持删除世界书条目' };
+  }
+
   async function saveChatToLorebook(session, transcriptLine) {
     try {
-      if (typeof getCurrentCharPrimaryLorebook !== 'function') return { ok: false, msg: '未检测到酒馆助手世界书 API' };
-      const bookName = await getCurrentCharPrimaryLorebook();
-      if (!bookName) return { ok: false, msg: '当前角色卡未绑定主世界书' };
+      const bookName = await getPrimaryLorebookName();
+      if (!bookName) return { ok: false, msg: '未检测到绑定主世界书或酒馆助手世界书 API' };
 
       const sessionTitle = typeof session === 'string' ? session : session.name;
       const members = typeof session === 'object' && Array.isArray(session.members) ? session.members : [sessionTitle];
@@ -2194,42 +2440,38 @@ _%>
         sessionTitle, ...members, dateStr, `${parsed.month}月${parsed.day}日`, world.当前地点 || '', '聊天记录', '微信',
       ]).slice(0, 16);
 
-      const entries = (await getLorebookEntries(bookName)) || [];
-      const existing = entries.find(e => (e.comment || '') === entryTitle);
       const cleanTranscript = sanitizePromptText(transcriptLine);
+      const header = [
+        `# ${entryTitle}`,
+        `时间：${world.当前时间 || `${dateStr} ${parsed.timeStr}`}`,
+        `地点：${world.当前地点 || '未知'}`,
+        `参与人：我、${members.join('、')}`,
+        '',
+        cleanTranscript,
+      ].join('\n');
 
-      if (existing) {
-        existing.content = `${existing.content || ''}\n${cleanTranscript}`;
-        existing.keys = Array.from(new Set([...(existing.keys || []), ...autoKeys])).slice(0, 20);
-        if (typeof setLorebookEntries === 'function') await setLorebookEntries(bookName, [existing]);
-        else if (typeof replaceLorebookEntries === 'function') await replaceLorebookEntries(bookName, entries);
-        return { ok: true, title: entryTitle, msg: `已更新「${entryTitle}」` };
-      } else if (typeof createLorebookEntries === 'function') {
-        const header = [
-          `# ${entryTitle}`,
-          `时间：${world.当前时间 || `${dateStr} ${parsed.timeStr}`}`,
-          `地点：${world.当前地点 || '未知'}`,
-          `参与人：我、${members.join('、')}`,
-          '',
-          cleanTranscript,
-        ].join('\n');
-        await createLorebookEntries(bookName, [{
-          comment: entryTitle,
-          keys: autoKeys,
-          content: header,
-          enabled: true,
-          strategy: { type: 'selective' },
-        }]);
-        return { ok: true, title: entryTitle, msg: `已新建「${entryTitle}」` };
-      }
-      return { ok: false, msg: '当前酒馆助手版本不支持写入世界书条目' };
+      const res = await upsertLorebookEntry(bookName, {
+        matchFn: e => getLoreEntryTitle(e) === entryTitle,
+        title: entryTitle,
+        keys: autoKeys,
+        content: header,
+        appendContent: cleanTranscript,
+        order: 100,
+        maxKeys: 20,
+      });
+      if (!res.ok) return { ok: false, msg: res.msg || '写入世界书失败' };
+      return {
+        ok: true,
+        title: entryTitle,
+        msg: res.action === 'updated' ? `已更新「${entryTitle}」` : `已新建「${entryTitle}」`,
+      };
     } catch (e) {
       return { ok: false, msg: '写入世界书异常: ' + e.message };
     }
   }
 
   function isArchivedChatLorebookEntry(entry) {
-    const title = String(entry?.comment || '').trim();
+    const title = getLoreEntryTitle(entry);
     if (!title) return false;
     const suffix = String(state.config.lorebookEntryName || '聊天记录').trim() || '聊天记录';
     if (title === suffix || title === '聊天记录') return true;
@@ -2239,24 +2481,12 @@ _%>
 
   async function clearArchivedChatLorebookEntries() {
     try {
-      if (typeof getCurrentCharPrimaryLorebook !== 'function') return { ok: false, count: 0, msg: '未检测到酒馆助手世界书 API' };
-      const bookName = await getCurrentCharPrimaryLorebook();
+      const bookName = await getPrimaryLorebookName();
       if (!bookName) return { ok: false, count: 0, msg: '当前角色卡未绑定主世界书' };
-      if (typeof getLorebookEntries !== 'function') return { ok: false, count: 0, msg: '当前环境不支持读取世界书条目' };
-      const entries = (await getLorebookEntries(bookName)) || [];
-      const toDelete = entries.filter(isArchivedChatLorebookEntry);
-      if (!toDelete.length) return { ok: true, count: 0, msg: '主世界书中没有旧的私聊记录条目' };
-      const uids = toDelete.map(e => e.uid).filter(u => u !== undefined && u !== null);
-      if (typeof deleteLorebookEntries === 'function' && uids.length) {
-        await deleteLorebookEntries(bookName, uids);
-      } else if (typeof replaceLorebookEntries === 'function') {
-        await replaceLorebookEntries(bookName, entries.filter(e => !isArchivedChatLorebookEntry(e)));
-      } else if (typeof deleteWorldbookEntries === 'function') {
-        await deleteWorldbookEntries(bookName, isArchivedChatLorebookEntry);
-      } else {
-        return { ok: false, count: 0, msg: '当前酒馆助手版本不支持删除世界书条目' };
-      }
-      return { ok: true, count: toDelete.length, msg: `已清理 ${toDelete.length} 条旧世界书私聊条目` };
+      const res = await deleteMatchingLorebookEntries(bookName, isArchivedChatLorebookEntry);
+      if (!res.ok) return res;
+      if (!res.count) return { ok: true, count: 0, msg: '主世界书中没有旧的私聊记录条目' };
+      return { ok: true, count: res.count, msg: `已清理 ${res.count} 条旧世界书私聊条目` };
     } catch (e) {
       return { ok: false, count: 0, msg: '清理旧世界书私聊条目异常: ' + e.message };
     }
@@ -2264,16 +2494,13 @@ _%>
 
   async function recoverChatsFromLorebook({ mergeExisting = false } = {}) {
     try {
-      if (typeof getCurrentCharPrimaryLorebook !== 'function' || typeof getLorebookEntries !== 'function') {
-        return { ok: false, sessions: 0, messages: 0, msg: '当前环境不支持读取世界书' };
-      }
-      const bookName = await getCurrentCharPrimaryLorebook();
+      const bookName = await getPrimaryLorebookName();
       if (!bookName) return { ok: false, sessions: 0, messages: 0, msg: '当前角色卡未绑定主世界书' };
-      const entries = (await getLorebookEntries(bookName)) || [];
+      const entries = await readLorebookEntries(bookName);
       const chatEntries = entries
         .filter(isArchivedChatLorebookEntry)
         .map(e => {
-          const title = String(e.comment || '').trim();
+          const title = getLoreEntryTitle(e);
           const tm = title.match(/(\d{4})年(\d{1,2})月(\d{1,2})日(\d{1,2})点(\d{1,2})分的.+?[（(](.+?)[）)]/);
           const sortKey = tm
             ? Number(tm[1]) * 1e8 + Number(tm[2]) * 1e6 + Number(tm[3]) * 1e4 + Number(tm[4]) * 100 + Number(tm[5])
@@ -2376,6 +2603,10 @@ _%>
   }
 
   async function syncSaveScopedState(forceResetCurrent = false) {
+    try {
+      const freshSd = getStatData();
+      if (freshSd) state.statData = freshSd;
+    } catch {}
     const saveKey = getCurrentSaveKey();
     const chatKey = STORAGE_KEY_CHAT_PREFIX + saveKey;
     const weiboKey = STORAGE_KEY_WEIBO_PREFIX + saveKey;
@@ -3817,48 +4048,37 @@ ${modeRule}
     return { unlocked, maxAff, maxHyp, affGoal, hypGoal, eligible };
   }
 
+  function isKomaroLorebookEntry(e) {
+    const c = getLoreEntryTitle(e);
+    return c === KOMARO_LORE_ENTRY_NAME || c === '陆奥小麻吕_角色设定';
+  }
+
   async function ensureKomaroLorebookEntry() {
     try {
-      if (typeof getCurrentCharPrimaryLorebook !== 'function') return { ok: false, msg: '未检测到酒馆助手世界书 API' };
-      const bookName = await getCurrentCharPrimaryLorebook();
+      const bookName = await getPrimaryLorebookName();
       if (!bookName) return { ok: false, msg: '当前角色卡未绑定主世界书' };
-      const entries = (await getLorebookEntries(bookName)) || [];
-      const existing = entries.find(e => (e.comment || '') === KOMARO_LORE_ENTRY_NAME || (e.comment || '') === '陆奥小麻吕_角色设定');
-      if (existing) {
-        existing.comment = KOMARO_LORE_ENTRY_NAME;
-        existing.keys = Array.from(new Set([...(existing.keys || []), ...KOMARO_LORE_KEYS]));
-        existing.content = KOMARO_LORE_CONTENT;
-        existing.enabled = true;
-        existing.constant = false;
-        existing.strategy = { type: 'selective' };
-        if (typeof setLorebookEntries === 'function') await setLorebookEntries(bookName, [existing]);
-        else if (typeof replaceLorebookEntries === 'function') await replaceLorebookEntries(bookName, entries);
-        return { ok: true, msg: `已更新绿灯人设「${KOMARO_LORE_ENTRY_NAME}」` };
-      }
-      if (typeof createLorebookEntries === 'function') {
-        await createLorebookEntries(bookName, [{
-          comment: KOMARO_LORE_ENTRY_NAME,
-          keys: KOMARO_LORE_KEYS,
-          content: KOMARO_LORE_CONTENT,
-          enabled: true,
-          constant: false,
-          strategy: { type: 'selective' },
-        }]);
-        return { ok: true, msg: `已写入绿灯人设「${KOMARO_LORE_ENTRY_NAME}」` };
-      }
-      return { ok: false, msg: '当前酒馆助手版本不支持创建世界书条目' };
+      const res = await upsertLorebookEntry(bookName, {
+        matchFn: isKomaroLorebookEntry,
+        title: KOMARO_LORE_ENTRY_NAME,
+        keys: KOMARO_LORE_KEYS,
+        content: KOMARO_LORE_CONTENT,
+        order: 120,
+      });
+      if (!res.ok) return { ok: false, msg: res.msg || '世界书写入失败' };
+      return {
+        ok: true,
+        msg: res.action === 'updated'
+          ? `已更新绿灯人设「${KOMARO_LORE_ENTRY_NAME}」`
+          : `已写入绿灯人设「${KOMARO_LORE_ENTRY_NAME}」`,
+      };
     } catch (e) {
       return { ok: false, msg: '世界书写入异常：' + e.message };
     }
   }
-  function isKomaroLorebookEntry(e) {
-    const c = String(e?.comment || '');
-    return c === KOMARO_LORE_ENTRY_NAME || c === '陆奥小麻吕_角色设定';
-  }
 
   function isKomaroUnlockedInCurrentSave() {
     try {
-      const sd = getStatData();
+      const sd = getStatData() || state.statData;
       const others = sd && sd['其他角色'];
       if (others && typeof others === 'object') {
         if (others['陆奥小麻吕'] || others['小麻吕']) return true;
@@ -3876,24 +4096,11 @@ ${modeRule}
 
   async function removeKomaroLorebookEntry() {
     try {
-      if (typeof getCurrentCharPrimaryLorebook !== 'function') return { ok: false, msg: '未检测到酒馆助手世界书 API' };
-      const bookName = await getCurrentCharPrimaryLorebook();
+      const bookName = await getPrimaryLorebookName();
       if (!bookName) return { ok: false, msg: '当前角色卡未绑定主世界书' };
-      if (typeof getLorebookEntries !== 'function') return { ok: false, msg: '当前环境不支持读取世界书条目' };
-      const entries = (await getLorebookEntries(bookName)) || [];
-      const toDelete = entries.filter(isKomaroLorebookEntry);
-      if (!toDelete.length) return { ok: true, msg: '世界书中无小麻吕条目' };
-      const uids = toDelete.map(e => e.uid).filter(u => u !== undefined && u !== null);
-      if (typeof deleteLorebookEntries === 'function' && uids.length) {
-        await deleteLorebookEntries(bookName, uids);
-      } else if (typeof replaceLorebookEntries === 'function') {
-        await replaceLorebookEntries(bookName, entries.filter(e => !isKomaroLorebookEntry(e)));
-      } else if (typeof deleteWorldbookEntries === 'function') {
-        await deleteWorldbookEntries(bookName, isKomaroLorebookEntry);
-      } else if (typeof setLorebookEntries === 'function') {
-        toDelete.forEach(e => { e.enabled = false; });
-        await setLorebookEntries(bookName, toDelete);
-      }
+      const res = await deleteMatchingLorebookEntries(bookName, isKomaroLorebookEntry);
+      if (!res.ok) return { ok: false, msg: res.msg || '移除小麻吕世界书失败' };
+      if (!res.count) return { ok: true, msg: '世界书中无小麻吕条目' };
       return { ok: true, msg: `已从当前新档移除「${KOMARO_LORE_ENTRY_NAME}」` };
     } catch (e) {
       return { ok: false, msg: '移除小麻吕世界书异常：' + e.message };
@@ -4074,79 +4281,61 @@ ${KOMARO_OPENING_STORY}
     return { unlocked, eligible, money, moneyGoal };
   }
 
+  function isRikkaLorebookEntry(e) {
+    const c = getLoreEntryTitle(e);
+    return c === RIKKA_LORE_ENTRY_NAME || c === '小鸟游六花_角色设定';
+  }
+
   async function ensureRikkaLorebookEntry() {
     try {
       const bookName = await getPrimaryLorebookName();
       if (!bookName) return { ok: false, msg: '未找到角色主世界书，请确认当前角色已绑定世界书' };
-      const entries = await readLorebookEntries(bookName);
-      const existing = entries.find(e => (e.comment || '') === RIKKA_LORE_ENTRY_NAME || (e.comment || '') === '小鸟游六花_角色设定');
-      if (existing) {
-        existing.comment = RIKKA_LORE_ENTRY_NAME;
-        existing.keys = Array.from(new Set([...(existing.keys || []), ...RIKKA_LORE_KEYS]));
-        existing.content = RIKKA_LORE_CONTENT;
-        existing.enabled = true;
-        existing.disable = false;
-        existing.type = 'selective';
-        existing.constant = false;
-        existing.selective = true;
-        await replaceLorebookEntries(bookName, entries);
-        return { ok: true, msg: `已更新绿灯人设「${RIKKA_LORE_ENTRY_NAME}」` };
-      }
-      if (typeof createLorebookEntry === 'function') {
-        await createLorebookEntry(bookName, {
-          comment: RIKKA_LORE_ENTRY_NAME,
-          keys: RIKKA_LORE_KEYS,
-          content: RIKKA_LORE_CONTENT,
-          enabled: true,
-          type: 'selective',
-          position: 'before_character_definition',
-          order: 121,
-        });
-        return { ok: true, msg: `已写入绿灯人设「${RIKKA_LORE_ENTRY_NAME}」` };
-      }
-      return { ok: false, msg: '当前酒馆助手版本不支持 createLorebookEntry' };
+      const res = await upsertLorebookEntry(bookName, {
+        matchFn: isRikkaLorebookEntry,
+        title: RIKKA_LORE_ENTRY_NAME,
+        keys: RIKKA_LORE_KEYS,
+        content: RIKKA_LORE_CONTENT,
+        order: 121,
+      });
+      if (!res.ok) return { ok: false, msg: res.msg || '写入世界书失败' };
+      return {
+        ok: true,
+        msg: res.action === 'updated'
+          ? `已更新绿灯人设「${RIKKA_LORE_ENTRY_NAME}」`
+          : `已写入绿灯人设「${RIKKA_LORE_ENTRY_NAME}」`,
+      };
     } catch (e) {
       return { ok: false, msg: '写入世界书异常：' + e.message };
     }
   }
 
-  function isRikkaLorebookEntry(e) {
-    const c = String(e?.comment || '').trim();
-    return c === RIKKA_LORE_ENTRY_NAME || c === '小鸟游六花_角色设定';
-  }
-
   function isRikkaUnlockedInCurrentSave() {
-    const sd = state.statData;
-    if (sd && typeof sd === 'object') {
-      const others = sd.其他角色;
-      if (others && typeof others === 'object') {
-        if (others['小鸟游六花'] || others['六花']) return true;
+    try {
+      const sd = getStatData() || state.statData;
+      if (sd && typeof sd === 'object') {
+        const others = sd['其他角色'];
+        if (others && typeof others === 'object') {
+          if (others['小鸟游六花'] || others['六花']) return true;
+        }
       }
-    }
-    const contacts = state.chatData?.contacts || [];
-    return contacts.some(c => {
-      if (c.type !== 'single' || c.hiddenInChatList) return false;
-      const n = String(c.name || '');
-      return n.includes('六花');
-    });
+    } catch {}
+    try {
+      const contacts = state.chatData && Array.isArray(state.chatData.contacts) ? state.chatData.contacts : [];
+      if (contacts.some(c => {
+        const n = String(c?.name || c?.id || '');
+        return n.includes('六花');
+      })) return true;
+    } catch {}
+    return false;
   }
 
   async function removeRikkaLorebookEntry() {
     try {
       const bookName = await getPrimaryLorebookName();
       if (!bookName) return { ok: false, msg: '未找到角色主世界书' };
-      const entries = await readLorebookEntries(bookName);
-      if (!Array.isArray(entries) || !entries.length) return { ok: true, msg: '世界书为空' };
-      const toDelete = entries.filter(isRikkaLorebookEntry);
-      if (!toDelete.length) return { ok: true, msg: '世界书中无六花条目' };
-      const kept = entries.filter(e => !isRikkaLorebookEntry(e));
-      if (typeof replaceLorebookEntries === 'function') {
-        await replaceLorebookEntries(bookName, kept);
-      } else if (typeof deleteWorldbookEntries === 'function') {
-        await deleteWorldbookEntries(bookName, isRikkaLorebookEntry);
-      } else if (typeof deleteLorebookEntries === 'function') {
-        await deleteLorebookEntries(bookName, toDelete.map(e => e.uid).filter(u => u != null));
-      }
+      const res = await deleteMatchingLorebookEntries(bookName, isRikkaLorebookEntry);
+      if (!res.ok) return { ok: false, msg: res.msg || '移除六花世界书失败' };
+      if (!res.count) return { ok: true, msg: '世界书中无六花条目' };
       return { ok: true, msg: `已从当前新档移除「${RIKKA_LORE_ENTRY_NAME}」` };
     } catch (e) {
       return { ok: false, msg: '移除六花世界书异常：' + e.message };
