@@ -14537,7 +14537,6 @@ ${RIKKA_OPENING_STORY}
                 <span id="st-peek-badge" class="pk-hud-tag">
                   ${canLiftSkirt ? '▲ 按住裙摆向上掀(支持单角斜掀)' : '🔒 戒备中 · 需窥见隐私或深度≥40'}
                 </span>
-                <span id="st-peek-zone" class="pk-hud-tag accent">${esc(leg.label)}</span>
               </div>
               <canvas id="st-peek-canvas" class="pk-canvas"></canvas>
             </div>
@@ -14789,6 +14788,30 @@ ${RIKKA_OPENING_STORY}
       const yR = lerp(baseTop, H + 30, phys.hoseDropR);
       return { yL, yR, offL: yL >= H + 4, offR: yR >= H + 4 };
     };
+
+    function evalPchip(pts, y) {
+      const n = pts.length;
+      if (y <= pts[0][0]) return pts[0][1];
+      if (y >= pts[n - 1][0]) return pts[n - 1][1];
+      const d = new Array(n - 1);
+      for (let i = 0; i < n - 1; i++) d[i] = (pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]);
+      const m = new Array(n);
+      m[0] = d[0];
+      m[n - 1] = d[n - 2];
+      for (let i = 1; i < n - 1; i++) {
+        if (d[i - 1] * d[i] <= 0) m[i] = 0;
+        else {
+          const h0 = pts[i][0] - pts[i - 1][0], h1 = pts[i + 1][0] - pts[i][0];
+          const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+          m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+        }
+      }
+      let i = 0;
+      while (i < n - 2 && y > pts[i + 1][0]) i++;
+      const h = pts[i + 1][0] - pts[i][0];
+      const t = (y - pts[i][0]) / h, t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * pts[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * pts[i + 1][1] + (t3 - t2) * h * m[i + 1];
+    }
 
     function computeBaseRows() {
       const bp = getBodyParams();
