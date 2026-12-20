@@ -1685,13 +1685,57 @@ _%>
     return null;
   }
 
+  function collectChatBubbleElements() {
+    const out = [];
+    const seenDocs = new Set();
+    const seenEls = new Set();
+
+    const scanDoc = doc => {
+      if (!doc || seenDocs.has(doc)) return;
+      seenDocs.add(doc);
+      try {
+        doc.querySelectorAll('.cg-m3').forEach(el => {
+          if (!seenEls.has(el)) {
+            seenEls.add(el);
+            out.push(el);
+          }
+        });
+      } catch {}
+      // 同时穿透酒馆助手前端渲染生成的同源消息 iframe（如 iframe.TH-render / #chat iframe）
+      try {
+        const frames = doc.querySelectorAll('iframe');
+        frames.forEach(fr => {
+          if (!fr || fr.id === HOST_ID) return;
+          try {
+            const subDoc = fr.contentDocument || fr.contentWindow?.document;
+            if (subDoc && !seenDocs.has(subDoc)) scanDoc(subDoc);
+          } catch {}
+        });
+      } catch {}
+    };
+
+    scanDoc(parentDoc);
+    try {
+      if (topWin && topWin.document && topWin.document !== parentDoc) scanDoc(topWin.document);
+    } catch {}
+    try {
+      if (document && document !== parentDoc) scanDoc(document);
+    } catch {}
+    return out;
+  }
+
   function syncChatBubbleAvatars() {
     try {
-      const bubbles = parentDoc.querySelectorAll('.cg-m3');
+      const bubbles = collectChatBubbleElements();
       if (!bubbles.length) return;
-      const avatarMap = getValidPhoneAvatars();
+      const avatarMap = Object.assign({}, DEFAULT_AVATARS, getValidPhoneAvatars());
       bubbles.forEach(el => {
-        const charName = el.getAttribute('data-char') || '';
+        // 兼容 SillyTavern DOMPurify 可能过滤 data-char 的情况，兜底读取 .cg-m3-nm 名称文本
+        const charName = (
+          el.getAttribute('data-char') ||
+          el.querySelector('.cg-m3-nm')?.textContent ||
+          ''
+        ).trim();
         const hit = resolveBubbleAvatar(charName, avatarMap);
         const url = hit ? hit.url : '';
         const accent = hit ? getBubbleAccentColor(hit.key || charName) : '#64748b';
@@ -1701,13 +1745,15 @@ _%>
 
         const ava = el.querySelector('.cg-m3-ava');
         if (hit && ava) {
-          ava.style.backgroundImage = `url(${JSON.stringify(url)})`;
-          ava.style.backgroundColor = '#ffffff';
-          el.style.setProperty('--ac', accent);
+          ava.style.setProperty('background-image', `url(${JSON.stringify(url)})`, 'important');
+          ava.style.setProperty('background-color', '#ffffff', 'important');
+          ava.style.setProperty('background-size', 'cover', 'important');
+          ava.style.setProperty('background-position', 'center', 'important');
+          el.style.setProperty('--ac', accent, 'important');
           el.setAttribute('data-has-ava', '1');
         } else if (ava) {
-          ava.style.backgroundImage = '';
-          ava.style.backgroundColor = '';
+          ava.style.removeProperty('background-image');
+          ava.style.removeProperty('background-color');
           el.style.setProperty('--ac', '#64748b');
           el.removeAttribute('data-has-ava');
         }
@@ -1731,12 +1777,32 @@ _%>
       }, 60);
     };
 
-    let observer = null;
-    try {
-      const targetRoot = parentDoc.querySelector('#chat') || parentDoc.body;
-      const MO = parentWin.MutationObserver || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
-      if (MO && targetRoot) {
-        observer = new MO(mutations => {
+    const bindFrameLoad = node => {
+      if (!node || node.nodeType !== 1) return;
+      if (node.tagName === 'IFRAME' && node.id !== HOST_ID) {
+        if (!node.dataset.cgM3Bound) {
+          node.dataset.cgM3Bound = '1';
+          node.addEventListener('load', scheduleSync);
+        }
+        return;
+      }
+      try {
+        node.querySelectorAll?.('iframe').forEach(fr => {
+          if (fr.id !== HOST_ID && !fr.dataset.cgM3Bound) {
+            fr.dataset.cgM3Bound = '1';
+            fr.addEventListener('load', scheduleSync);
+          }
+        });
+      } catch {}
+    };
+
+    const observers = [];
+    const observeDoc = doc => {
+      try {
+        const targetRoot = doc?.body || doc?.documentElement;
+        const MO = parentWin.MutationObserver || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
+        if (!MO || !targetRoot) return;
+        const obs = new MO(mutations => {
           for (const m of mutations) {
             if (m.type === 'attributes' && m.attributeName === 'data-char') {
               scheduleSync();
@@ -1744,7 +1810,15 @@ _%>
             }
             if (m.addedNodes && m.addedNodes.length) {
               for (const node of m.addedNodes) {
-                if (node.nodeType === 1 && (node.classList?.contains('cg-m3') || node.querySelector?.('.cg-m3'))) {
+                if (node.nodeType !== 1) continue;
+                bindFrameLoad(node);
+                if (
+                  node.tagName === 'IFRAME' ||
+                  node.classList?.contains('cg-m3') ||
+                  node.classList?.contains('mes') ||
+                  node.classList?.contains('mes_text') ||
+                  node.querySelector?.('.cg-m3, iframe')
+                ) {
                   scheduleSync();
                   return;
                 }
@@ -1752,39 +1826,37 @@ _%>
             }
           }
         });
-        observer.observe(targetRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-char'] });
+        obs.observe(targetRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-char'] });
+        observers.push(obs);
+      } catch (e) {
+        console.warn('[AndroidPhone] 聊天气泡监听器初始化失败:', e);
       }
-    } catch (e) {
-      console.warn('[AndroidPhone] 聊天气泡监听器初始化失败:', e);
-    }
-
-    // 监听小手机头像变化（含自定义上传/删除与异步恢复）
-    let lastAvatarHash = '';
-    const checkAvatarChange = () => {
-      try {
-        const map = getValidPhoneAvatars();
-        const h = Object.keys(map).sort().map(k => `${k}:${map[k].length}:${map[k].slice(-16)}`).join('|');
-        if (h !== lastAvatarHash) {
-          lastAvatarHash = h;
-          syncChatBubbleAvatars();
-        }
-      } catch {}
     };
-    const pollTimer = parentWin.setInterval(checkAvatarChange, 1200);
+
+    observeDoc(parentDoc);
+    try {
+      if (topWin && topWin.document && topWin.document !== parentDoc) observeDoc(topWin.document);
+    } catch {}
+
+    // 定期扫描新出现的聊天气泡、延迟加载的同源消息 iframe 以及小手机头像变更（有 sig 缓存，未变化时零 DOM 写入）
+    const pollTimer = parentWin.setInterval(() => {
+      syncChatBubbleAvatars();
+    }, 900);
     const onStorage = e => {
       if (!e || e.key === STORAGE_KEY_AVATARS) scheduleSync();
     };
     try { parentWin.addEventListener('storage', onStorage); } catch {}
 
     parentWin.__ST_CG_M3_BUBBLE_CLEANUP__ = () => {
-      try { if (observer) observer.disconnect(); } catch {}
+      observers.forEach(obs => { try { obs.disconnect(); } catch {} });
+      observers.length = 0;
       try { parentWin.clearInterval(pollTimer); } catch {}
       try { if (rafTimer) parentWin.clearTimeout(rafTimer); } catch {}
       try { parentWin.removeEventListener('storage', onStorage); } catch {}
     };
 
     syncChatBubbleAvatars();
-    parentWin.setTimeout(checkAvatarChange, 800);
+    parentWin.setTimeout(syncChatBubbleAvatars, 500);
   }
   try { initChatBubbleAvatarSync(); } catch (e) { console.warn('[AndroidPhone] 聊天气泡头像同步初始化异常:', e); }
 
