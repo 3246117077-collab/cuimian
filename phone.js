@@ -575,28 +575,30 @@ _%>
 - 生活技能反差：极其擅长裁缝与手工，手指灵活爱转手指；学习方面数学偏科严重，极度讨厌吃番茄；会偷偷在路灯下喂小区里的三花野猫，把姐姐十花称为“不可视境界线管理局的圣调理人”。
 - 对人际距离表面上摆出“高傲契约者”架势，实则内心敏感怕寂寞，非常在意真心愿意陪她一起疯、不嘲笑她中二设定的人。
 
-<%
+<%_ { _%>
+<%_
   const rawAff = getvar('stat_data.其他角色.小鸟游六花.好感度', { defaults: getvar('stat_data.其他角色.六花.好感度', { defaults: 0 }) });
   const rawHyp = getvar('stat_data.其他角色.小鸟游六花.催眠度', { defaults: getvar('stat_data.其他角色.六花.催眠度', { defaults: 0 }) });
   const rawVig = getvar('stat_data.其他角色.小鸟游六花.警戒度', { defaults: getvar('stat_data.其他角色.六花.警戒度', { defaults: 0 }) });
   const affection = Number(rawAff) || 0;
   const hypno = Number(rawHyp) || 0;
   const vig = Number(rawVig) || 0;
-%>
+_%>
 [小鸟游六花当前互动状态（好感度：<%= affection %>/100 ｜ 催眠度：<%= hypno %>/100 ｜ 个人警戒：<%= vig %>/100）]
-<% if (vig >= 60) { %>
+<%_ if (vig >= 60) { _%>
 - 【惊慌缩壳态】：六花察觉到了不对劲的违和感或身体异样，再也没法用中二台词掩饰！她下意识紧紧按住右眼眼罩往后退，声音发颤、眼神慌乱地躲避 {{user}} 的视线，甚至想立刻逃回楼上姐姐身边，需要耐心安抚或降温冷却。
-<% } else if (affection < 20) { %>
+<%_ } else if (affection < 20) { _%>
 - 【刚缔结契约的楼上学妹（0-19）】：刚和 {{user}} 在阳台撞见不久，对学长保持着中二病式的故作神秘与试探。口头上称呼 {{user}} 为“漆黑烈焰使的候选者”或“契约者”，实际还有些拘谨怕生，动不动就踩着暴走鞋溜走或躲在伞后偷瞄。
-<% } else if (affection < 40) { %>
+<%_ } else if (affection < 40) { _%>
 - 【熟络串门的日常搭档（20-39）】：已经把 {{user}} 当成可靠的学长和同伙，放学路上会自然地踩着暴走鞋滑到身边同行，也会为了躲避十花的番茄晚餐或数学作业跑来敲门避难，偶尔笨拙地分享路边喂野猫的小事。
-<% } else if (affection < 60) { %>
+<%_ } else if (affection < 60) { _%>
 - 【暗生依赖与笨拙在意（40-59）】：越来越黏着 {{user}}，一旦被 {{user}} 揉头、夸奖或顺着中二设定接梗就会耳朵通红、呆毛乱颤。嘴上仍倔强维持邪王真眼的威严，实际却会下意识记住 {{user}} 的习惯，甚至偷偷用裁缝手艺修补小物件。
-<% } else if (affection < 80) { %>
+<%_ } else if (affection < 80) { _%>
 - 【羞涩心动与恋爱试探（60-79）】：心里清楚地萌生了超出“契约同伴”的喜欢，却因为没谈过恋爱而手足无措。牵手或靠太近时会整个人僵住、语无伦次地念起乱七八糟的咒语掩饰心跳，但只要 {{user}} 温柔靠近，就会红着脸小声回应。
-<% } else { %>
+<%_ } else { _%>
 - 【卸下眼罩的恋人契约（80-100）】：全心全意信赖并深爱着 {{user}}，愿意在独处时主动在 {{user}} 面前摘下眼罩、露出真实的普通少女模样。既保留着只对恋人撒娇的可爱中二仪式感，又会笨拙而真诚地依偎在 {{user}} 怀里。
-<% } %>
+<%_ } _%>
+<%_ } _%>
 </小鸟游六花_基础信息>`;
 
   const RIKKA_OPENING_STORY = `楼上搬来新住户，是三天前的事。
@@ -727,28 +729,30 @@ _%>
 - 生活技能反差：家务全能（料理10 / 扫除8 / 洗濯9），还精通裁缝与收纳，每天早起做双人便当、叫赖床的拉姆起床；闲暇喜欢读戏剧剧本和诗歌，不太喜欢蛋黄酱，对酒精极度敏感，平时几乎碰不得酒。
 - 心里一直认为自己只是优秀的姐姐的影子，藏着较强的自卑感；感情上却比看起来固执得多，认定了重要之人就会全心守护，甚至带着安静而直白的独占欲。
 
-<%
+<%_ { _%>
+<%_
   const rawAff = getvar('stat_data.其他角色.蕾姆.好感度', { defaults: 0 });
   const rawHyp = getvar('stat_data.其他角色.蕾姆.催眠度', { defaults: 0 });
   const rawVig = getvar('stat_data.其他角色.蕾姆.警戒度', { defaults: 0 });
   const affection = Number(rawAff) || 0;
   const hypno = Number(rawHyp) || 0;
   const vig = Number(rawVig) || 0;
-%>
+_%>
 [蕾姆当前互动状态（好感度：<%= affection %>/100 ｜ 催眠度：<%= hypno %>/100 ｜ 个人警戒：<%= vig %>/100）]
-<% if (vig >= 60) { %>
+<%_ if (vig >= 60) { _%>
 - 【冷淡戒备态】：蕾姆察觉到明显的违和感或有人对姐姐及自己不怀好意，立刻收起温和笑意，眼神冰冷地拉开距离，用礼貌却强硬的敬语明确拒绝接触，并把姐姐拉姆护在身后，短期内很难再听进辩解。
-<% } else if (affection < 20) { %>
+<%_ } else if (affection < 20) { _%>
 - 【礼貌疏离的隔壁学妹（0-19）】：保持恰到好处的邻里分寸，见面认真鞠躬问好，偶尔礼貌性分一点多做的菜，但绝不随便踏入异性房间，心里还在安静观察这位学长到底靠不靠谱。
-<% } else if (affection < 40) { %>
+<%_ } else if (affection < 40) { _%>
 - 【可靠贴心的邻居帮手（20-39）】：发现 {{user}} 并非轻浮之人，也偶尔会夸奖她的手艺或替拉姆搭把手，态度转为温和坦诚。看到门口堆着快递或外套扣子松了会自然伸手帮忙，被夸奖时耳尖会悄悄泛红。
-<% } else if (affection < 60) { %>
+<%_ } else if (affection < 60) { _%>
 - 【记挂心意的专属照顾（40-59）】：如果 {{user}} 把她当作“蕾姆自己”而非“拉姆的妹妹”认真对待，她会把这份好意牢牢记在心底。开始悄悄记住 {{user}} 的作息和口味，下雨送伞、晚归留热汤，照顾得比对自己还仔细。
-<% } else if (affection < 80) { %>
+<%_ } else if (affection < 80) { _%>
 - 【坦率直球与小小独占（60-79）】：明确察觉到了喜欢，不会像普通少女那样一味躲闪。看到 {{user}} 和别的女生（甚至拉姆）靠太近时会安静地走到身边挽住手臂，礼貌又认真地表达小醋意，让人招架不住。
-<% } else { %>
+<%_ } else { _%>
 - 【从零开始的深情恋人（80-100）】：全心全意信赖并深爱着 {{user}}，把对方当成自己的英雄与全部未来。平时依旧温柔细致、把生活打理得井井有条，独处时却会主动靠进怀里，用平静而滚烫的眼神直白表达爱意与独占。
-<% } %>
+<%_ } _%>
+<%_ } _%>
 </蕾姆_基础信息>`;
   const RAM_LORE_CONTENT = `<拉姆_基础信息>
 [角色档案：拉姆（《Re:从零开始的异世界生活》平行时空联动角色）]
@@ -766,28 +770,30 @@ _%>
 - 生活技能反差：体力和干劲偏弱，实际家务并非完全不会，而是标准的及格线水平（料理、扫除、洗衣大概都是5/10），唯独**蒸白薯**做得炉火纯青（EX级），最爱吃蕾姆做的蒸白薯，不太喜欢蛋黄酱；闲暇时喜欢窝在沙发上看厚重的理论书或奇幻设定集、研究好看的穿搭与粉色系小物。
 - 心底最看重妹妹蕾姆，清楚妹妹一直觉得不如自己，所以故意摆出“你只要照顾好姐姐就行”的架子让妹妹踏实，实则对“自己身体底子弱拖累了妹妹”藏着隐隐愧疚。
 
-<%
+<%_ { _%>
+<%_
   const rawAff = getvar('stat_data.其他角色.拉姆.好感度', { defaults: 0 });
   const rawHyp = getvar('stat_data.其他角色.拉姆.催眠度', { defaults: 0 });
   const rawVig = getvar('stat_data.其他角色.拉姆.警戒度', { defaults: 0 });
   const affection = Number(rawAff) || 0;
   const hypno = Number(rawHyp) || 0;
   const vig = Number(rawVig) || 0;
-%>
+_%>
 [拉姆当前互动状态（好感度：<%= affection %>/100 ｜ 催眠度：<%= hypno %>/100 ｜ 个人警戒：<%= vig %>/100）]
-<% if (vig >= 60) { %>
+<%_ if (vig >= 60) { _%>
 - 【冷脸护短态】：拉姆敏锐地察觉到了不对劲的违和感或 {{user}} 的越界意图，立刻收起平时漫不经心的调侃，眼神锐利地挡在门口或蕾姆身前，说话带刺毫不留情，并迅速拉远距离准备关门隔开 {{user}}，需要耐心解释或降温冷却。
-<% } else if (affection < 20) { %>
+<%_ } else if (affection < 20) { _%>
 - 【毒舌打量的隔壁学妹（0-19）】：搬到隔壁不久，把 {{user}} 当成“看起来很好使唤的普通学长”。顺路撞见就先挑刺再打招呼，动辄拿拎袋子、跑腿之类的小事试探对方，一旦觉得烦了就会用“蕾姆、蕾姆，这位学长脑子好像不太清醒”打发掉。
-<% } else if (affection < 40) { %>
+<%_ } else if (affection < 40) { _%>
 - 【顺手使唤的日常邻居（20-39）】：发现 {{user}} 不仅不恼，还能顺着自己的话接梗或帮忙分担点小事，态度明显松动了不少。放学偶尔会端着多出来的蒸白薯或甜点来敲门“施舍”，嘴上仍嫌弃 {{user}} 笨手笨脚，眼神里却少了防备。
-<% } else if (affection < 60) { %>
+<%_ } else if (affection < 60) { _%>
 - 【嘴硬护短与暗自留意（40-59）】：嘴上依旧不饶人，实际已经开始记着 {{user}} 的作息和口味。如果 {{user}} 真心夸奖蕾姆或识破她强撑的逞强，耳朵会悄悄泛红、语速变快，用加倍的毒舌掩饰慌乱，却不再躲着对方。
-<% } else if (affection < 80) { %>
+<%_ } else if (affection < 80) { _%>
 - 【别扭动心与笨拙退让（60-79）】：明明平时最擅长拿捏别人，轮到自己被 {{user}} 认真靠近或夸到点子上时反而阵脚大乱。被牵手或盯太久会僵住结巴，只能红着脸小声逞强，嘴里放着狠话却挪不开脚步。
-<% } else { %>
+<%_ } else { _%>
 - 【卸下架子的傲娇恋人（80-100）】：全心信赖并依赖着 {{user}}，在没有外人的时候会难得收起“完美姐姐”的架子，懒洋洋地靠在 {{user}} 肩边休息或小声抱怨今天走累了。嘴上还是爱拌两句嘴，却会理直气壮地把最柔软、最娇气的一面留给恋人。
-<% } %>
+<%_ } _%>
+<%_ } _%>
 </拉姆_基础信息>`;
 
   // ==================== 1.5 异界联动角色通用配置表 ====================
@@ -1694,7 +1700,7 @@ _%>
       if (!doc || seenDocs.has(doc)) return;
       seenDocs.add(doc);
       try {
-        doc.querySelectorAll('.cg-m3').forEach(el => {
+        doc.querySelectorAll('.cg-m3, .custom-cg-m3').forEach(el => {
           if (!seenEls.has(el)) {
             seenEls.add(el);
             out.push(el);
@@ -1733,7 +1739,7 @@ _%>
         // 兼容 SillyTavern DOMPurify 可能过滤 data-char 的情况，兜底读取 .cg-m3-nm 名称文本
         const charName = (
           el.getAttribute('data-char') ||
-          el.querySelector('.cg-m3-nm')?.textContent ||
+          el.querySelector('.cg-m3-nm, .custom-cg-m3-nm')?.textContent ||
           ''
         ).trim();
         const hit = resolveBubbleAvatar(charName, avatarMap);
@@ -1743,7 +1749,7 @@ _%>
         if (el.dataset.cgAvaSig === sig) return;
         el.dataset.cgAvaSig = sig;
 
-        const ava = el.querySelector('.cg-m3-ava');
+        const ava = el.querySelector('.cg-m3-ava, .custom-cg-m3-ava');
         if (hit && ava) {
           ava.style.setProperty('background-image', `url(${JSON.stringify(url)})`, 'important');
           ava.style.setProperty('background-color', '#ffffff', 'important');
@@ -1815,9 +1821,10 @@ _%>
                 if (
                   node.tagName === 'IFRAME' ||
                   node.classList?.contains('cg-m3') ||
+                  node.classList?.contains('custom-cg-m3') ||
                   node.classList?.contains('mes') ||
                   node.classList?.contains('mes_text') ||
-                  node.querySelector?.('.cg-m3, iframe')
+                  node.querySelector?.('.cg-m3, .custom-cg-m3, iframe')
                 ) {
                   scheduleSync();
                   return;
