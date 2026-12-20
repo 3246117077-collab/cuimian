@@ -1731,46 +1731,53 @@ _%>
       }, 60);
     };
 
-    const targetRoot = parentDoc.querySelector('#chat') || parentDoc.body;
-    const MO = parentWin.MutationObserver || MutationObserver;
-    const observer = new MO(mutations => {
-      for (const m of mutations) {
-        if (m.type === 'attributes' && m.attributeName === 'data-char') {
-          scheduleSync();
-          return;
-        }
-        if (m.addedNodes && m.addedNodes.length) {
-          for (const node of m.addedNodes) {
-            if (node.nodeType === 1 && (node.classList?.contains('cg-m3') || node.querySelector?.('.cg-m3'))) {
+    let observer = null;
+    try {
+      const targetRoot = parentDoc.querySelector('#chat') || parentDoc.body;
+      const MO = parentWin.MutationObserver || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
+      if (MO && targetRoot) {
+        observer = new MO(mutations => {
+          for (const m of mutations) {
+            if (m.type === 'attributes' && m.attributeName === 'data-char') {
               scheduleSync();
               return;
             }
+            if (m.addedNodes && m.addedNodes.length) {
+              for (const node of m.addedNodes) {
+                if (node.nodeType === 1 && (node.classList?.contains('cg-m3') || node.querySelector?.('.cg-m3'))) {
+                  scheduleSync();
+                  return;
+                }
+              }
+            }
           }
-        }
+        });
+        observer.observe(targetRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-char'] });
       }
-    });
-    if (targetRoot) {
-      observer.observe(targetRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-char'] });
+    } catch (e) {
+      console.warn('[AndroidPhone] 聊天气泡监听器初始化失败:', e);
     }
 
     // 监听小手机头像变化（含自定义上传/删除与异步恢复）
     let lastAvatarHash = '';
     const checkAvatarChange = () => {
-      const map = getValidPhoneAvatars();
-      const h = Object.keys(map).sort().map(k => `${k}:${map[k].length}:${map[k].slice(-16)}`).join('|');
-      if (h !== lastAvatarHash) {
-        lastAvatarHash = h;
-        syncChatBubbleAvatars();
-      }
+      try {
+        const map = getValidPhoneAvatars();
+        const h = Object.keys(map).sort().map(k => `${k}:${map[k].length}:${map[k].slice(-16)}`).join('|');
+        if (h !== lastAvatarHash) {
+          lastAvatarHash = h;
+          syncChatBubbleAvatars();
+        }
+      } catch {}
     };
     const pollTimer = parentWin.setInterval(checkAvatarChange, 1200);
     const onStorage = e => {
       if (!e || e.key === STORAGE_KEY_AVATARS) scheduleSync();
     };
-    parentWin.addEventListener('storage', onStorage);
+    try { parentWin.addEventListener('storage', onStorage); } catch {}
 
     parentWin.__ST_CG_M3_BUBBLE_CLEANUP__ = () => {
-      try { observer.disconnect(); } catch {}
+      try { if (observer) observer.disconnect(); } catch {}
       try { parentWin.clearInterval(pollTimer); } catch {}
       try { if (rafTimer) parentWin.clearTimeout(rafTimer); } catch {}
       try { parentWin.removeEventListener('storage', onStorage); } catch {}
@@ -1779,7 +1786,7 @@ _%>
     syncChatBubbleAvatars();
     parentWin.setTimeout(checkAvatarChange, 800);
   }
-  initChatBubbleAvatarSync();
+  try { initChatBubbleAvatarSync(); } catch (e) { console.warn('[AndroidPhone] 聊天气泡头像同步初始化异常:', e); }
 
   // ==================== 2.5 PC 输入焦点护盾（Focus Lock Shield）状态 ====================
   const focusShield = {
@@ -8671,9 +8678,8 @@ ${raw}
   host.tabIndex = -1;
   host.setAttribute('frameborder', '0');
   host.setAttribute('allowtransparency', 'true');
-  host.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:48px;border:none;background:transparent;z-index:99999;margin:0;padding:0;overflow:hidden;color-scheme:normal;';
-  host.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style id="${STYLE_ID}">${CSS}</style></head><body><div id="st-phone-root"></div></body></html>`;
-  parentDoc.body.appendChild(host);
+  host.style.cssText = 'position:fixed !important;display:block !important;visibility:visible !important;opacity:1 !important;pointer-events:auto !important;left:0;top:0;width:160px;height:48px;border:none;background:transparent;z-index:2147483000;margin:0;padding:0;overflow:hidden;color-scheme:normal;';
+  const HOST_SRCDOC_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><style id="${STYLE_ID}">${CSS}</style></head><body><div id="st-phone-root"></div></body></html>`;
 
   let uiWin = null;
   let uiDoc = null;
@@ -10216,9 +10222,9 @@ ${raw}
       p.金钱 = (Number(p.金钱) || 0) + job.pay;
       p.催眠术经验 = (Number(p.催眠术经验) || 0) + job.exp;
       const lv = Number(p.催眠术等级) || 1;
-      if (lv === 1 && p.催眠术经验 >= 100) {
+      if (lv === 1 && p.催眠术经验 >= 80) {
         p.催眠术等级 = 2;
-        p.催眠术经验 -= 100;
+        p.催眠术经验 -= 80;
         leveledUp = true;
       }
       if (p.进行中任务 && typeof p.进行中任务 === 'object') {
@@ -13943,14 +13949,18 @@ ${raw}
   }
 
   function applyHostPos(w, h, xKey, yKey, defaultXFn, defaultYFn) {
-    const vw = parentWin.innerWidth || 390;
-    const vh = parentWin.innerHeight || 800;
+    const vw = Math.max(320, Number(parentWin.innerWidth) || Number(parentDoc.documentElement?.clientWidth) || 390);
+    const vh = Math.max(480, Number(parentWin.innerHeight) || Number(parentDoc.documentElement?.clientHeight) || 800);
     let x = state.pos[xKey];
     let y = state.pos[yKey];
-    if (typeof x !== 'number' || Number.isNaN(x)) x = defaultXFn(vw, w);
-    if (typeof y !== 'number' || Number.isNaN(y)) y = defaultYFn(vh, h);
+    if (typeof x !== 'number' || !Number.isFinite(x)) x = defaultXFn(vw, w);
+    if (typeof y !== 'number' || !Number.isFinite(y)) y = defaultYFn(vh, h);
     x = clamp(x, 6, Math.max(6, vw - w - 6));
     y = clamp(y, 6, Math.max(6, vh - h - 6));
+    host.style.display = 'block';
+    host.style.visibility = 'visible';
+    host.style.opacity = '1';
+    host.style.pointerEvents = 'auto';
     host.style.width = `${w}px`;
     host.style.height = `${h}px`;
     host.style.left = `${x}px`;
@@ -16967,6 +16977,9 @@ ${raw}
         </div>`;
       applyHostFrameLayout();
       makeDraggable($id('st-fab-drag'), 'fabX', 'fabY');
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => { if (!cleanedUp && !state.isOpen && uiMounted) applyHostFrameLayout(); });
+      }
       return;
     }
 
@@ -18824,12 +18837,45 @@ ${raw}
     startMvuWatch();
   }
 
+  let cleanedUp = false;
+  let frameObserver = null;
+  let frameWatchTimer = null;
+  let mvuWatchTimer = null;
+  let mountRetryTimer = null;
+  let lastMvuSnapshot = '';
+
+  function ensureIframeRootReady(doc) {
+    if (!doc) return null;
+    let root = doc.getElementById('st-phone-root');
+    if (root) return root;
+    // 若个别浏览器/环境下 srcdoc 被忽略而停留在空白文档，自动兜底注入样式与根节点
+    if (doc.readyState === 'complete' && doc.body) {
+      try {
+        if (!doc.getElementById(STYLE_ID)) {
+          const st = doc.createElement('style');
+          st.id = STYLE_ID;
+          st.textContent = CSS;
+          (doc.head || doc.documentElement || doc.body).appendChild(st);
+        }
+        root = doc.createElement('div');
+        root.id = 'st-phone-root';
+        doc.body.appendChild(root);
+        return root;
+      } catch {}
+    }
+    return null;
+  }
+
   function mountUiInsideIframe() {
-    if (uiMounted) return;
+    if (uiMounted || cleanedUp) return;
     const win = host.contentWindow;
     const doc = host.contentDocument || win?.document;
-    const root = doc?.getElementById('st-phone-root');
+    const root = ensureIframeRootReady(doc);
     if (!win || !doc || !root) return;
+    if (mountRetryTimer) {
+      try { parentWin.clearInterval(mountRetryTimer); } catch {}
+      mountRetryTimer = null;
+    }
     uiWin = win;
     uiDoc = doc;
     rootEl = root;
@@ -18840,15 +18886,28 @@ ${raw}
     void boot();
   }
 
-  host.addEventListener('load', mountUiInsideIframe, { once: true });
-  // 兼容某些环境下 srcdoc 已同步就绪的情况
-  setTimeout(mountUiInsideIframe, 0);
-
-  let cleanedUp = false;
-  let frameObserver = null;
-  let frameWatchTimer = null;
-  let mvuWatchTimer = null;
-  let lastMvuSnapshot = '';
+  function attachAndMountHost() {
+    if (cleanedUp) return;
+    if (!parentDoc.body) {
+      parentDoc.addEventListener('DOMContentLoaded', attachAndMountHost, { once: true });
+      return;
+    }
+    host.addEventListener('load', mountUiInsideIframe);
+    host.srcdoc = HOST_SRCDOC_HTML;
+    if (!host.isConnected) parentDoc.body.appendChild(host);
+    // 兜底轮询，彻底避免 srcdoc 加载时机竞态导致悬浮按钮不显示
+    setTimeout(mountUiInsideIframe, 0);
+    let attempts = 0;
+    mountRetryTimer = parentWin.setInterval(() => {
+      if (uiMounted || cleanedUp || ++attempts > 60) {
+        try { parentWin.clearInterval(mountRetryTimer); } catch {}
+        mountRetryTimer = null;
+        return;
+      }
+      mountUiInsideIframe();
+    }, 100);
+  }
+  attachAndMountHost();
 
   function getMvuSnapshotSafe(sd) {
     try {
@@ -18905,6 +18964,7 @@ ${raw}
     try { if (frameObserver) { frameObserver.disconnect(); frameObserver = null; } } catch {}
     try { if (frameWatchTimer) { parentWin.clearInterval(frameWatchTimer); frameWatchTimer = null; } } catch {}
     try { if (mvuWatchTimer) { parentWin.clearInterval(mvuWatchTimer); mvuWatchTimer = null; } } catch {}
+    try { if (mountRetryTimer) { parentWin.clearInterval(mountRetryTimer); mountRetryTimer = null; } } catch {}
     try { parentDoc.removeEventListener('pointerdown', onParentPointerDown, true); } catch {}
     try { parentDoc.removeEventListener('mousedown', onParentPointerDown, true); } catch {}
     try { parentDoc.removeEventListener('focusin', onParentFocusSteal, true); } catch {}
