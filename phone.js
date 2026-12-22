@@ -207,8 +207,8 @@
     return { gridOrder, dockOrder };
   }
 
-  // GitHub / jsDelivr 资源根路径（发布新 Release 后可将 @main 改为 @1.1 等版本号以锁定缓存）
-  const GH_REPO_BASE = 'https://testingcf.jsdelivr.net/gh/3246117077-collab/cuimian@v2/';
+  // 自动继承当前 phone.js 自身的加载路径（无论用提交号 @e03bb89、Release @2.0 还是 testingcf 镜像都会自动对齐，永不 404）
+  const GH_REPO_BASE = new URL('./', import.meta.url).href;
   const GH_AVATAR_BASE = GH_REPO_BASE + 'chra/';
   const GH_MAP_BASE = GH_REPO_BASE + 'map/';
   const DEFAULT_AVATARS = {
