@@ -424,7 +424,14 @@
       console.warn('[st-phone] sticker_store.json 加载失败，使用内置兜底清单:', e);
       STICKER_STORE_CATALOG = buildFallbackStoreCatalog();
     }
-    if (state.isOpen && state.activeApp === 'chat' && state.chatModal === 'sticker_store' && typeof render === 'function') render();
+    if (state.isOpen && state.activeApp === 'chat' && state.chatModal === 'sticker_store') {
+      const listEl = $q('#st-wx-store-list-body');
+      if (listEl && !state.stickerStoreDetailId && state.stickerStoreTab === 'discover') {
+        listEl.innerHTML = buildWxStickerStoreListHtml();
+      } else if (typeof render === 'function') {
+        render();
+      }
+    }
     return STICKER_STORE_CATALOG;
   }
 
@@ -7140,28 +7147,24 @@ ${raw}
       const isDownloading = state.stickerStoreDownloadingId === pack.id;
       const coverUrl = resolveStickerAssetUrl(pack.cover || '') || items[0]?.url || '';
       const countText = items.length ? `${items.length} 张` : (pack.count ? `${pack.count} 张` : '点击预览');
-      const previews = items.slice(0, 4);
       return `
         <div class="wx-store-card">
           <div class="wx-store-card-top">
             ${coverUrl
-              ? `<img class="wx-store-cover" src="${esc(coverUrl)}" alt="${esc(pack.name)}" data-stk-store-detail="${esc(pack.id)}">`
+              ? `<img class="wx-store-cover" loading="lazy" decoding="async" src="${esc(coverUrl)}" alt="${esc(pack.name)}" data-stk-store-detail="${esc(pack.id)}">`
               : `<div class="wx-store-cover-ph" data-stk-store-detail="${esc(pack.id)}">☺</div>`}
             <div class="wx-store-meta" data-stk-store-detail="${esc(pack.id)}">
               <div class="wx-store-name-row">
                 <span class="wx-store-name">${esc(pack.name)}</span>
                 ${pack.tag ? `<span class="wx-store-tag">${esc(pack.tag)}</span>` : ''}
               </div>
-              <div class="wx-store-sub">${esc(pack.author || '社区投稿')} · ${esc(countText)}</div>
+              <div class="wx-store-sub">${esc(pack.author || '社区投稿')} · ${esc(countText)} · 点此预览 ›</div>
               ${pack.desc ? `<div class="wx-store-desc">${esc(pack.desc)}</div>` : ''}
             </div>
             ${installed
               ? `<button class="wx-store-dl-btn installed" data-stk-store-detail="${esc(pack.id)}">已添加</button>`
               : `<button class="wx-store-dl-btn" data-stk-store-download="${esc(pack.id)}" ${isDownloading ? 'disabled' : ''}>${isDownloading ? '下载中...' : '下载'}</button>`}
           </div>
-          ${previews.length
-            ? `<div class="wx-store-previews" data-stk-store-detail="${esc(pack.id)}">${previews.map(it => `<div class="wx-store-prev-item"><img src="${esc(it.url)}" alt="${esc(it.note)}"><span>${esc(it.note)}</span></div>`).join('')}</div>`
-            : ''}
         </div>`;
     }).join('');
   }
@@ -7189,7 +7192,7 @@ ${raw}
             <div class="wx-scroll-gray">
               <div class="wx-store-detail-hero">
                 ${coverUrl
-                  ? `<img class="wx-store-cover" style="width:62px;height:62px;" src="${esc(coverUrl)}" alt="${esc(pack.name)}">`
+                  ? `<img class="wx-store-cover" loading="lazy" decoding="async" style="width:62px;height:62px;" src="${esc(coverUrl)}" alt="${esc(pack.name)}">`
                   : `<div class="wx-store-cover-ph" style="width:62px;height:62px;">☺</div>`}
                 <div style="flex:1;min-width:0;">
                   <div class="wx-store-name-row">
@@ -7213,7 +7216,7 @@ ${raw}
                   : `<button class="wx-primary-btn" data-stk-store-download="${esc(pack.id)}" ${isDownloading ? 'disabled' : ''}>${isDownloading ? '正在下载表情包...' : '免费下载并启用'}</button>`}
               </div>
               ${items.length
-                ? `<div class="wx-store-detail-grid">${items.map(it => `<div class="wx-store-prev-item" style="padding:6px 4px;"><img src="${esc(it.url)}" alt="${esc(it.note)}" style="width:52px;height:52px;"><span>${esc(it.note)}</span></div>`).join('')}</div>`
+                ? `<div class="wx-store-detail-grid">${items.map(it => `<div class="wx-store-prev-item" style="padding:6px 4px;"><img loading="lazy" decoding="async" src="${esc(it.url)}" alt="${esc(it.note)}" style="width:52px;height:52px;"><span>${esc(it.note)}</span></div>`).join('')}</div>`
                 : `<div style="text-align:center;color:#999;font-size:12.5px;padding:30px 16px;">正在加载套系预览或暂无图片...</div>`}
             </div>
             ${toastHtml}
@@ -7249,7 +7252,7 @@ ${raw}
                   const on = isStickerPackEnabled(pk.name);
                   return `
                     <div class="wx-store-mine-row">
-                      ${pk.cover ? `<img class="wx-store-cover" style="width:42px;height:42px;" src="${esc(pk.cover)}" alt="${esc(pk.name)}">` : `<div class="wx-store-cover-ph" style="width:42px;height:42px;">☺</div>`}
+                      ${pk.cover ? `<img class="wx-store-cover" loading="lazy" decoding="async" style="width:42px;height:42px;" src="${esc(pk.cover)}" alt="${esc(pk.name)}">` : `<div class="wx-store-cover-ph" style="width:42px;height:42px;">☺</div>`}
                       <div style="flex:1;min-width:0;">
                         <div class="wx-store-name" style="font-size:13.5px;">${esc(pk.name)}</div>
                         <div class="wx-store-sub">${pk.count} 张 · ${on ? '已开启' : '已关闭'}</div>
@@ -7506,7 +7509,7 @@ ${raw}
               ${
                 filteredStickers.length
                   ? filteredStickers
-                      .map(s => `<button class="wx-stk-pick" data-send-sticker="${esc(s.id)}" title="${esc(s.note)}"><img src="${esc(s.url)}" alt="${esc(s.note)}"><span>${esc(s.note)}</span></button>`)
+                      .map(s => `<button class="wx-stk-pick" data-send-sticker="${esc(s.id)}" title="${esc(s.note)}"><img loading="lazy" decoding="async" src="${esc(s.url)}" alt="${esc(s.note)}"><span>${esc(s.note)}</span></button>`)
                       .join('')
                   : `<div style="grid-column:1/-1;text-align:center;font-size:12px;color:#888;padding:18px 8px;">当前没有开启的表情包<br><button class="wx-send-btn" style="margin-top:8px;height:28px;font-size:12px;" data-open-sticker-store="1">打开「表情商店」下载或开启</button></div>`
               }
