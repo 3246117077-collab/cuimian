@@ -4489,7 +4489,43 @@ ${raw}
   host.setAttribute('frameborder', '0');
   host.setAttribute('allowtransparency', 'true');
   host.style.cssText = 'position:fixed !important;display:block !important;visibility:visible !important;opacity:1 !important;pointer-events:auto !important;border:none !important;background:transparent !important;z-index:2147483000 !important;';
-  const HOST_SRCDOC_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${GH_REPO_BASE}phone.css"><style id="${STYLE_ID}">${CSS}</style></head><body><div id="st-phone-root"></div></body></html>`;
+  const HOST_SRCDOC_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><style id="${STYLE_ID}">${CSS}</style></head><body><div id="st-phone-root"></div></body></html>`;
+
+  let _extCssText = '';
+  let _extCssPromise = null;
+  function injectExternalCssIntoDoc(doc) {
+    if (!doc || !_extCssText) return;
+    try {
+      let el = doc.getElementById('st-phone-ext-css');
+      if (!el) {
+        el = doc.createElement('style');
+        el.id = 'st-phone-ext-css';
+        (doc.head || doc.documentElement || doc.body).appendChild(el);
+      }
+      if (el.textContent !== _extCssText) el.textContent = _extCssText;
+    } catch {}
+  }
+  async function loadExternalCss() {
+    if (_extCssText) { injectExternalCssIntoDoc(uiDoc); return _extCssText; }
+    if (_extCssPromise) return _extCssPromise;
+    _extCssPromise = fetch(GH_REPO_BASE + 'phone.css')
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(cssText => {
+        _extCssText = cssText;
+        injectExternalCssIntoDoc(uiDoc);
+        if (typeof applyHostFrameLayout === 'function' && uiMounted) {
+          applyHostFrameLayout();
+          requestAnimationFrame(() => { if (!cleanedUp && uiMounted) applyHostFrameLayout(); });
+        }
+        return cssText;
+      })
+      .catch(e => {
+        _extCssPromise = null;
+        console.warn('[st-phone] phone.css 加载失败:', e);
+        return '';
+      });
+    return _extCssPromise;
+  }
 
   let uiWin = null;
   let uiDoc = null;
@@ -9544,6 +9580,8 @@ ${raw}
     uiDoc = doc;
     rootEl = root;
     uiMounted = true;
+    injectExternalCssIntoDoc(uiDoc);
+    void loadExternalCss();
     bindUiDocumentEvents();
     render();
     if (!booted) {
@@ -9564,7 +9602,7 @@ ${raw}
       return;
     }
     host.addEventListener('load', onHostLoad);
-    loadExternalStickers(); loadCampusData(); loadVisitorsData();
+    loadExternalCss(); loadExternalStickers(); loadCampusData(); loadVisitorsData();
     host.srcdoc = HOST_SRCDOC_HTML;
     if (!host.isConnected) parentDoc.body.appendChild(host);
     // 兼容某些环境下 srcdoc 已同步就绪的情况（不启用 about:blank 兜底）
