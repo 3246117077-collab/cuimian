@@ -86,7 +86,7 @@ const {
   }
 
   function saveWishData() {
-    saveJSON(STORAGE_KEY_WISH_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), ensureWishData());
+    ensureWishData();
     syncPhoneToChatMetadata();
   }
 

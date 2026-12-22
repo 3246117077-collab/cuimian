@@ -24,6 +24,7 @@
   const STORAGE_KEY_WEIBO_PREFIX = 'st_android_phone_weibo_v2::';
   const STORAGE_KEY_POS = 'st_android_phone_pos_v2';
   const STORAGE_KEY_STICKERS = 'st_android_phone_stickers_v1';
+  const STORAGE_KEY_STICKER_PREFS = 'st_android_phone_sticker_prefs_v1';
   const STORAGE_KEY_AVATARS = 'st_android_phone_avatars_v1';
   const STORAGE_KEY_PINNED_CHARS = 'st_android_phone_pinned_chars_v1';
   const STORAGE_KEY_PROFILE_PREFIX = 'st_android_phone_profile_v1::';
@@ -348,6 +349,213 @@
     }
     try { localStorage.setItem(STORAGE_KEY_STICKERS_SEEDED, '1'); } catch {}
     return toPrepend.length ? [...toPrepend, ...cur] : cur;
+  }
+
+  // ==================== 1.4 微信表情商店与开关管理（data/sticker_store.json） ====================
+  let STICKER_STORE_CATALOG = [];
+  let _stickerStoreLoaded = false;
+  const _stickerPackCache = {};
+
+  function resolveStickerAssetUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^(data:|https?:\/\/|blob:|\/)/i.test(s)) return s;
+    return GH_REPO_BASE + encodeURI(s.replace(/^\.\//, ''));
+  }
+
+  function loadStickerPrefs() {
+    const raw = loadJSON(STORAGE_KEY_STICKER_PREFS, null);
+    return {
+      aiEnabled: raw && typeof raw.aiEnabled === 'boolean' ? raw.aiEnabled : true,
+      disabledPacks: Array.isArray(raw?.disabledPacks) ? raw.disabledPacks.map(String) : [],
+    };
+  }
+
+  function saveStickerPrefs() {
+    saveJSON(STORAGE_KEY_STICKER_PREFS, {
+      aiEnabled: state.stickerPrefs?.aiEnabled !== false,
+      disabledPacks: Array.isArray(state.stickerPrefs?.disabledPacks) ? state.stickerPrefs.disabledPacks : [],
+    });
+  }
+
+  function isStickerPackEnabled(packName) {
+    const key = String(packName || '自定义');
+    const disabled = state.stickerPrefs?.disabledPacks || [];
+    return !disabled.includes(key);
+  }
+
+  function getActiveStickers() {
+    const list = Array.isArray(state.stickers) ? state.stickers : [];
+    return list.filter(s => isStickerPackEnabled(s?.pack || '自定义'));
+  }
+
+  function buildFallbackStoreCatalog() {
+    const map = new Map();
+    (DEFAULT_STICKERS || []).forEach((s, idx) => {
+      const name = s?.pack || '默认表情';
+      if (!map.has(name)) {
+        map.set(name, {
+          id: 'builtin_pack_' + idx,
+          name,
+          author: '官方内置',
+          desc: '内置精选表情套系',
+          tag: '官方',
+          source: 'builtin',
+        });
+      }
+    });
+    return Array.from(map.values());
+  }
+
+  async function loadStickerStoreCatalog(force = false) {
+    if (_stickerStoreLoaded && !force && STICKER_STORE_CATALOG.length) return STICKER_STORE_CATALOG;
+    try {
+      await loadExternalStickers();
+      const resp = await fetch(GH_REPO_BASE + 'data/sticker_store.json');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const arr = await resp.json();
+      if (Array.isArray(arr) && arr.length) {
+        STICKER_STORE_CATALOG = arr;
+        _stickerStoreLoaded = true;
+      } else {
+        STICKER_STORE_CATALOG = buildFallbackStoreCatalog();
+      }
+    } catch (e) {
+      console.warn('[st-phone] sticker_store.json 加载失败，使用内置兜底清单:', e);
+      STICKER_STORE_CATALOG = buildFallbackStoreCatalog();
+    }
+    if (state.isOpen && state.activeApp === 'chat' && state.chatModal === 'sticker_store' && typeof render === 'function') render();
+    return STICKER_STORE_CATALOG;
+  }
+
+  function normalizeStoreItems(pack, rawItems) {
+    if (!Array.isArray(rawItems)) return [];
+    return rawItems
+      .map((it, idx) => {
+        const url = resolveStickerAssetUrl(it?.url || it?.file || '');
+        if (!url) return null;
+        return {
+          id: it?.id || `store_${pack.id}_${idx + 1}`,
+          pack: pack.name,
+          note: String(it?.note || it?.name || `${pack.name}${idx + 1}`).trim(),
+          url,
+          builtin: pack.source === 'builtin',
+          storePackId: pack.id,
+        };
+      })
+      .filter(Boolean);
+  }
+
+  function getStorePackItemsSync(pack) {
+    if (!pack) return [];
+    if (_stickerPackCache[pack.id]) return _stickerPackCache[pack.id];
+    if (pack.source === 'builtin' || (!pack.items && !pack.manifest)) {
+      return (DEFAULT_STICKERS || []).filter(s => s && s.pack === pack.name);
+    }
+    if (Array.isArray(pack.items)) {
+      const list = normalizeStoreItems(pack, pack.items);
+      _stickerPackCache[pack.id] = list;
+      return list;
+    }
+    return [];
+  }
+
+  async function fetchStorePackItems(pack) {
+    if (!pack) return [];
+    const cached = getStorePackItemsSync(pack);
+    if (cached.length) return cached;
+    if (pack.manifest) {
+      const url = resolveStickerAssetUrl(pack.manifest);
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      const rawList = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+      const list = normalizeStoreItems(pack, rawList);
+      _stickerPackCache[pack.id] = list;
+      return list;
+    }
+    return [];
+  }
+
+  function isStickerPackInstalled(packName) {
+    return (state.stickers || []).some(s => (s?.pack || '自定义') === packName);
+  }
+
+  function showStickerStoreToast(msg) {
+    state.stickerStoreToast = msg;
+    if (state.stickerStoreToastTimer) clearTimeout(state.stickerStoreToastTimer);
+    render();
+    state.stickerStoreToastTimer = setTimeout(() => {
+      state.stickerStoreToast = '';
+      state.stickerStoreToastTimer = null;
+      if (state.chatModal === 'sticker_store') render();
+    }, 2200);
+  }
+
+  async function downloadStickerPack(packId) {
+    const pack = (STICKER_STORE_CATALOG || []).find(p => p.id === packId);
+    if (!pack) return;
+    state.stickerStoreDownloadingId = packId;
+    render();
+    try {
+      const items = await fetchStorePackItems(pack);
+      if (!items.length) {
+        showStickerStoreToast('该套系暂无可下载的表情图片');
+        return;
+      }
+      const existingIds = new Set((state.stickers || []).map(s => s && s.id));
+      let added = 0;
+      const toAdd = [];
+      for (const it of items) {
+        if (!existingIds.has(it.id)) {
+          toAdd.push(Object.assign({}, it));
+          added++;
+        }
+      }
+      if (toAdd.length) {
+        state.stickers = [...state.stickers, ...toAdd];
+        await saveStickersToStorage();
+      }
+      state.stickerPrefs.disabledPacks = (state.stickerPrefs.disabledPacks || []).filter(p => p !== pack.name);
+      saveStickerPrefs();
+      state.chatStickerPack = pack.name;
+      showStickerStoreToast(added > 0 ? `✓ 已下载「${pack.name}」（共 ${items.length} 张）` : `✓ 已启用「${pack.name}」`);
+    } catch (e) {
+      showStickerStoreToast('下载失败：' + (e?.message || '请稍后重试'));
+    } finally {
+      state.stickerStoreDownloadingId = '';
+      render();
+    }
+  }
+
+  async function uninstallStickerPack(packName) {
+    const key = String(packName || '自定义');
+    const before = state.stickers.length;
+    state.stickers = state.stickers.filter(s => (s?.pack || '自定义') !== key);
+    state.stickerPrefs.disabledPacks = (state.stickerPrefs.disabledPacks || []).filter(p => p !== key);
+    saveStickerPrefs();
+    if (state.stickers.length !== before) {
+      await saveStickersToStorage();
+    }
+    showStickerStoreToast(`已移除「${key}」，可随时在商店重新下载`);
+  }
+
+  function toggleStickerPackEnabled(packName) {
+    const key = String(packName || '自定义');
+    const set = new Set(state.stickerPrefs?.disabledPacks || []);
+    const willEnable = set.has(key);
+    if (willEnable) set.delete(key);
+    else set.add(key);
+    state.stickerPrefs.disabledPacks = Array.from(set);
+    saveStickerPrefs();
+    showStickerStoreToast(willEnable ? `已开启「${key}」` : `已关闭「${key}」`);
+  }
+
+  function toggleStickerAiEnabled() {
+    const next = state.stickerPrefs?.aiEnabled === false;
+    state.stickerPrefs.aiEnabled = next;
+    saveStickerPrefs();
+    showStickerStoreToast(next ? '已开启：角色聊天时可自然使用表情包' : '已关闭：角色将不再发送表情包');
   }
 
   // ==================== 1.5 异界联动角色通用配置表（已拆至 GitHub data/visitors/） ====================
@@ -763,6 +971,13 @@
     chatDraft: '',
     chatStickerOpen: false,
     chatStickerPack: '线条小猫贴贴',
+    stickerPrefs: loadStickerPrefs(),
+    stickerStoreTab: 'discover',
+    stickerStoreSearch: '',
+    stickerStoreDetailId: null,
+    stickerStoreDownloadingId: '',
+    stickerStoreToast: '',
+    stickerStoreToastTimer: null,
     chatSettingsOpen: false,
     wxPromptOpen: false,
     wxPromptTab: 'prompt',
@@ -1156,7 +1371,6 @@
   let phonePersistTimer = null;
   function buildPhonePersistPayload() {
     return JSON.parse(JSON.stringify({
-      saveKey: state.currentSaveKey || getCurrentSaveKey(),
       chatData: state.chatData,
       weiboData: state.weiboData,
       questsData: state.questsData,
@@ -1176,12 +1390,7 @@
     }
     const payload = buildPhonePersistPayload();
 
-    // 1) IndexedDB 大容量本地持久化（不受 5MB 限制）
-    if (saveKey && saveKey !== 'default') {
-      idbSet('phone_save_v3::' + saveKey, payload).catch(() => {});
-    }
-
-    // 2) SillyTavern chatMetadata 同步
+    // 1) SillyTavern chatMetadata 同步（随当前 .jsonl 存档文件保存，不绑 saveKey）
     try {
       const ctx = getStContextSafe();
       if (ctx && ctx.chatMetadata && typeof ctx.chatMetadata === 'object') {
@@ -1211,43 +1420,59 @@
     }, 180);
   }
 
-  function loadPhoneFromChatMetadata() {
+  function loadAllPhoneChatMetadataBags() {
+    const bags = [];
     try {
       if (typeof getVariables === 'function') {
         const chatVars = getVariables({ type: 'chat' });
         const vBag = chatVars && chatVars._phone_save_v3;
         if (vBag && typeof vBag === 'object' && vBag.chatData) {
-          return JSON.parse(JSON.stringify(vBag));
+          bags.push(JSON.parse(JSON.stringify(vBag)));
         }
       }
     } catch {}
     try {
       const ctx = getStContextSafe();
       const bag = ctx?.chatMetadata?.android_phone_v1;
-      if (bag && typeof bag === 'object' && bag.chatData && bag.weiboData) {
-        return JSON.parse(JSON.stringify(bag));
+      if (bag && typeof bag === 'object' && bag.chatData) {
+        bags.push(JSON.parse(JSON.stringify(bag)));
       }
     } catch {}
-    return null;
+    return bags;
+  }
+
+  function loadPhoneFromChatMetadata() {
+    const bags = loadAllPhoneChatMetadataBags();
+    if (!bags.length) return null;
+    bags.sort((a, b) => {
+      const ma = countBagChatMessages(a);
+      const mb = countBagChatMessages(b);
+      if (ma !== mb) return mb - ma;
+      return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
+    });
+    return bags[0];
   }
 
   async function loadBestPhoneBackupAsync(saveKey) {
-    const candidates = [];
-    const syncBag = loadPhoneFromChatMetadata();
-    if (syncBag && (!syncBag.saveKey || syncBag.saveKey === saveKey || saveKey === 'default')) {
-      candidates.push(syncBag);
+    // 唯一主数据源：直接读取当前酒馆 .jsonl 存档里的 _phone_save_v3 / chatMetadata.android_phone_v1
+    const metaBag = loadPhoneFromChatMetadata();
+    if (metaBag && metaBag.chatData) {
+      return JSON.parse(JSON.stringify(metaBag));
     }
+
+    // 仅当当前 .jsonl 存档里还没有手机数据时，做一次旧版浏览器缓存（IndexedDB / localStorage）兜底迁移
+    const legacyCandidates = [];
     if (saveKey && saveKey !== 'default') {
       try {
         const idbBag = await idbGet('phone_save_v3::' + saveKey);
-        if (idbBag && typeof idbBag === 'object' && idbBag.chatData) candidates.push(idbBag);
+        if (idbBag && typeof idbBag === 'object' && idbBag.chatData) legacyCandidates.push(idbBag);
       } catch {}
     }
     if (hasLocalKey(STORAGE_KEY_CHAT_PREFIX + saveKey)) {
       const lsChat = loadJSON(STORAGE_KEY_CHAT_PREFIX + saveKey, null);
       const lsWeibo = loadJSON(STORAGE_KEY_WEIBO_PREFIX + saveKey, null);
       if (lsChat && Array.isArray(lsChat.contacts)) {
-        candidates.push({
+        legacyCandidates.push({
           chatData: lsChat,
           weiboData: lsWeibo || cloneDefaultWeibo(),
           profileSkillUsage: loadJSON(STORAGE_KEY_PROFILE_PREFIX + saveKey, null),
@@ -1259,15 +1484,14 @@
         });
       }
     }
-    if (!candidates.length) return null;
-    // 优先挑选聊天消息数最多、其次更新时间最新的备份，彻底杜绝空档覆盖有记录的档！
-    candidates.sort((a, b) => {
+    if (!legacyCandidates.length) return null;
+    legacyCandidates.sort((a, b) => {
       const ma = countBagChatMessages(a);
       const mb = countBagChatMessages(b);
       if (ma !== mb) return mb - ma;
       return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
     });
-    return JSON.parse(JSON.stringify(candidates[0]));
+    return JSON.parse(JSON.stringify(legacyCandidates[0]));
   }
 
   function listLocalPhoneSaves() {
@@ -1293,12 +1517,10 @@
   }
 
   function saveChatData() {
-    saveJSON(STORAGE_KEY_CHAT_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), state.chatData);
     syncPhoneToChatMetadata();
   }
 
   function saveWeiboData() {
-    saveJSON(STORAGE_KEY_WEIBO_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), state.weiboData);
     syncPhoneToChatMetadata();
   }
 
@@ -2436,8 +2658,6 @@
       if (freshSd) state.statData = freshSd;
     } catch {}
     const saveKey = getCurrentSaveKey();
-    const chatKey = STORAGE_KEY_CHAT_PREFIX + saveKey;
-    const weiboKey = STORAGE_KEY_WEIBO_PREFIX + saveKey;
     const msgCount = getCurrentChatMessageCount();
 
     state.currentSaveKey = saveKey;
@@ -2464,27 +2684,22 @@
       state.weiboComposeOpen = false;
       state.selectedChar = null;
       ensureDynamicContacts();
-      if (saveKey && saveKey !== 'default') {
-        idbSet('phone_save_v3::' + saveKey, buildPhonePersistPayload()).catch(() => {});
-      }
-      saveChatData();
-      saveWeiboData();
+      syncPhoneToChatMetadata();
       const res = await clearArchivedChatLorebookEntries();
       await removeAllVisitorsFromMvuVariables();
       await syncAllVisitorsLorebookForCurrentSave(true);
       return res;
     }
 
-    // 综合从 [酒馆聊天变量 _phone_save_v3 / chatMetadata / IndexedDB / topWin.localStorage] 挑选最完整的数据源
+    // 优先直接读取当前酒馆 .jsonl 存档自带的手机数据（无数据时才兜底迁移旧版浏览器缓存）
     const bestBackup = await loadBestPhoneBackupAsync(saveKey);
 
-    state.profileSkillUsage = loadJSON(STORAGE_KEY_PROFILE_PREFIX + saveKey, null) || bestBackup?.profileSkillUsage || {};
-    if (!state.profileSkillUsage || typeof state.profileSkillUsage !== 'object') state.profileSkillUsage = {};
-    state.jobsData = loadJSON(STORAGE_KEY_JOBS_PREFIX + saveKey, null) || bestBackup?.jobsData || null;
-    state.darknetData = loadJSON(STORAGE_KEY_DARKNET_PREFIX + saveKey, null) || bestBackup?.darknetData || null;
-    state.wishData = loadJSON(STORAGE_KEY_WISH_PREFIX + saveKey, null) || bestBackup?.wishData || null;
+    state.profileSkillUsage = bestBackup?.profileSkillUsage && typeof bestBackup.profileSkillUsage === 'object' ? bestBackup.profileSkillUsage : {};
+    state.jobsData = bestBackup?.jobsData || null;
+    state.darknetData = bestBackup?.darknetData || null;
+    state.wishData = bestBackup?.wishData || null;
     syncWishAiBooksToCatalog();
-    state.questsData = loadJSON(STORAGE_KEY_QUESTS_PREFIX + saveKey, null) || bestBackup?.questsData || null;
+    state.questsData = bestBackup?.questsData || null;
 
     if (bestBackup && bestBackup.chatData) {
       state.chatData = bestBackup.chatData;
@@ -3004,14 +3219,19 @@
 
   function findStickerByNote(noteQuery) {
     const q = String(noteQuery || '').trim();
-    if (!q || !state.stickers.length) return null;
-    return state.stickers.find(s => s.note.trim() === q) || state.stickers.find(s => s.note.includes(q) || q.includes(s.note)) || null;
+    if (!q) return null;
+    const active = getActiveStickers();
+    const hitActive = active.find(s => s.note.trim() === q) || active.find(s => s.note.includes(q) || q.includes(s.note));
+    if (hitActive) return hitActive;
+    const allPool = [...(state.stickers || []), ...(DEFAULT_STICKERS || [])];
+    return allPool.find(s => s && s.note && s.note.trim() === q) || allPool.find(s => s && s.note && (s.note.includes(q) || q.includes(s.note))) || null;
   }
 
   function resolveStickerUrl(msg) {
     if (!msg) return '';
+    const allPool = [...(state.stickers || []), ...(DEFAULT_STICKERS || [])];
     if (msg.stickerId) {
-      const byId = state.stickers.find(s => s.id === msg.stickerId);
+      const byId = allPool.find(s => s && s.id === msg.stickerId);
       if (byId?.url) return byId.url;
     }
     if (msg.stickerNote) {
@@ -3206,8 +3426,9 @@
       const komaroChatRule = hasKomaro
         ? `\n\n【陆奥小麻吕专属手机聊天语感（最高优先级！）】\n小麻吕是《学生会也有洞！》里低气压、慢半拍、天然呆又对用户距离感坏掉的小动物系少女：\n- 私聊单次请发 1～3 条简短、轻软、慢吞吞又有温度的小短句（严禁连发七八条刷屏，也严禁只蹦一个冷漠单字把天聊死！）。\n- 先乖乖应一声或慢半拍接话（善用“……”表现呆萌停顿），再朴实分享眼前正在吃红豆面包/喝牛奶/刚平地摔了一跤的小事，或毫无自觉地打出一句想坐用户腿上、想见用户的“火球直球”。基本不用花哨表情包。`
         : '';
-      const stickerGuide = state.stickers.length
-        ? `\n\n【微信表情包纪律（严格按性格与当下心境克制使用，严禁滥发！）】\n可用表情清单：\n${state.stickers.map(s => `- [表情:${s.note}]`).join('\n')}\n⚠️ 使用铁律：\n1. 只有活泼现充/辣妹型角色（如静内萤火、丰乡沙流）在轻松日常闲聊时才会自然穿插表情包；成年教师（鹦川流衣）、清冷优等生（日高舞夜）、厌世冷淡（富川紫云）平时极少发表情包！\n2. 当角色此刻处于【做贼心虚、羞耻慌乱、负罪内疚、严肃谈事、高度警戒怀疑、或催眠恍惚】时，**严禁发送任何卖萌或搞笑表情包**！真人这种时候手都在抖，绝不可能有闲心斗图！严禁编造清单外的表情。`
+      const aiStickers = state.stickerPrefs?.aiEnabled === false ? [] : getActiveStickers();
+      const stickerGuide = aiStickers.length
+        ? `\n\n【微信表情包纪律（严格按性格与当下心境克制使用，严禁滥发！）】\n可用表情清单：\n${aiStickers.map(s => `- [表情:${s.note}]`).join('\n')}\n⚠️ 使用铁律：\n1. 只有活泼现充/辣妹型角色（如静内萤火、丰乡沙流）在轻松日常闲聊时才会自然穿插表情包；成年教师（鹦川流衣）、清冷优等生（日高舞夜）、厌世冷淡（富川紫云）平时极少发表情包！\n2. 当角色此刻处于【做贼心虚、羞耻慌乱、负罪内疚、严肃谈事、高度警戒怀疑、或催眠恍惚】时，**严禁发送任何卖萌或搞笑表情包**！真人这种时候手都在抖，绝不可能有闲心斗图！严禁编造清单外的表情。`
         : '';
       const voiceGuide = `\n\n【微信语音条（按需点睛）】\n当角色不方便打字、在私密处压低声音求饶/撒娇、催眠微醺呼吸滚烫、或情绪激动微喘时，可发 1 条短语音，严格使用格式：[语音:秒数|语音转文字内容]。在办公室/教室怕旁人听见时则只打字不发语音。`;
       const singleFormatGuard = isGroup
@@ -3576,8 +3797,9 @@
     ]);
     const memberStates = activeMembers.map(name => formatRichCharStateForSocial(name, '群成员')).join('\n');
     const recentChat = (groupSess.messages || []).slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
-    const stickerHint = state.stickers.length
-      ? `\n可用表情包（仅限活泼现充角色在轻松气氛下偶尔穿插，格式 [表情:备注]）：${state.stickers.slice(0, 18).map(s => s.note).join('、')}`
+    const aiGroupStickers = state.stickerPrefs?.aiEnabled === false ? [] : getActiveStickers();
+    const stickerHint = aiGroupStickers.length
+      ? `\n可用表情包（仅限活泼现充角色在轻松气氛下偶尔穿插，格式 [表情:备注]）：${aiGroupStickers.slice(0, 18).map(s => s.note).join('、')}`
       : '';
 
     const rollMode = Math.random();
@@ -5222,7 +5444,6 @@ ${raw}
   }
 
   function saveProfileSkillUsage() {
-    saveJSON(STORAGE_KEY_PROFILE_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), state.profileSkillUsage || {});
     syncPhoneToChatMetadata();
   }
 
@@ -6173,7 +6394,7 @@ ${raw}
   }
   function saveJobsData() {
     if (EXT_APPS.jobs?.saveJobsData) return EXT_APPS.jobs.saveJobsData();
-    saveJSON(STORAGE_KEY_JOBS_PREFIX + getCurrentSaveKey(), ensureJobsData());
+    ensureJobsData();
     syncPhoneToChatMetadata();
   }
   function applyDailyJob(id) { return EXT_APPS.jobs?.applyDailyJob?.(id); }
@@ -6190,7 +6411,7 @@ ${raw}
   }
   function saveDarknetData() {
     if (EXT_APPS.darknet?.saveDarknetData) return EXT_APPS.darknet.saveDarknetData();
-    saveJSON(STORAGE_KEY_DARKNET_PREFIX + getCurrentSaveKey(), ensureDarknetData());
+    ensureDarknetData();
     syncPhoneToChatMetadata();
   }
   function showDarknetToast(msg) { return EXT_APPS.darknet?.showDarknetToast?.(msg); }
@@ -6212,7 +6433,7 @@ ${raw}
   }
   function saveWishData() {
     if (EXT_APPS.wish?.saveWishData) return EXT_APPS.wish.saveWishData();
-    saveJSON(STORAGE_KEY_WISH_PREFIX + getCurrentSaveKey(), ensureWishData());
+    ensureWishData();
     syncPhoneToChatMetadata();
   }
   function syncWishAiBooksToCatalog() {
@@ -6240,7 +6461,7 @@ ${raw}
   }
   function saveQuestsData() {
     if (EXT_APPS.quests?.saveQuestsData) return EXT_APPS.quests.saveQuestsData();
-    saveJSON(STORAGE_KEY_QUESTS_PREFIX + getCurrentSaveKey(), ensureQuestsData());
+    ensureQuestsData();
     syncPhoneToChatMetadata();
   }
   function syncActiveTasksFromMvu() { return EXT_APPS.quests?.syncActiveTasksFromMvu?.(); }
@@ -6904,9 +7125,186 @@ ${raw}
       </div>`;
   }
 
+  function buildWxStickerStoreListHtml() {
+    const catalog = STICKER_STORE_CATALOG.length ? STICKER_STORE_CATALOG : buildFallbackStoreCatalog();
+    const q = String(state.stickerStoreSearch || '').trim().toLowerCase();
+    const filtered = q
+      ? catalog.filter(p => `${p.name || ''} ${p.author || ''} ${p.desc || ''} ${p.tag || ''}`.toLowerCase().includes(q))
+      : catalog;
+    if (!filtered.length) {
+      return `<div style="text-align:center;color:#999;font-size:12.5px;padding:38px 16px;">没有找到匹配的表情包套系</div>`;
+    }
+    return filtered.map(pack => {
+      const items = getStorePackItemsSync(pack);
+      const installed = isStickerPackInstalled(pack.name);
+      const isDownloading = state.stickerStoreDownloadingId === pack.id;
+      const coverUrl = resolveStickerAssetUrl(pack.cover || '') || items[0]?.url || '';
+      const countText = items.length ? `${items.length} 张` : (pack.count ? `${pack.count} 张` : '点击预览');
+      const previews = items.slice(0, 4);
+      return `
+        <div class="wx-store-card">
+          <div class="wx-store-card-top">
+            ${coverUrl
+              ? `<img class="wx-store-cover" src="${esc(coverUrl)}" alt="${esc(pack.name)}" data-stk-store-detail="${esc(pack.id)}">`
+              : `<div class="wx-store-cover-ph" data-stk-store-detail="${esc(pack.id)}">☺</div>`}
+            <div class="wx-store-meta" data-stk-store-detail="${esc(pack.id)}">
+              <div class="wx-store-name-row">
+                <span class="wx-store-name">${esc(pack.name)}</span>
+                ${pack.tag ? `<span class="wx-store-tag">${esc(pack.tag)}</span>` : ''}
+              </div>
+              <div class="wx-store-sub">${esc(pack.author || '社区投稿')} · ${esc(countText)}</div>
+              ${pack.desc ? `<div class="wx-store-desc">${esc(pack.desc)}</div>` : ''}
+            </div>
+            ${installed
+              ? `<button class="wx-store-dl-btn installed" data-stk-store-detail="${esc(pack.id)}">已添加</button>`
+              : `<button class="wx-store-dl-btn" data-stk-store-download="${esc(pack.id)}" ${isDownloading ? 'disabled' : ''}>${isDownloading ? '下载中...' : '下载'}</button>`}
+          </div>
+          ${previews.length
+            ? `<div class="wx-store-previews" data-stk-store-detail="${esc(pack.id)}">${previews.map(it => `<div class="wx-store-prev-item"><img src="${esc(it.url)}" alt="${esc(it.note)}"><span>${esc(it.note)}</span></div>`).join('')}</div>`
+            : ''}
+        </div>`;
+    }).join('');
+  }
+
+  function renderWxStickerStore() {
+    const toastHtml = state.stickerStoreToast ? `<div class="wx-store-toast">${esc(state.stickerStoreToast)}</div>` : '';
+    const catalog = STICKER_STORE_CATALOG.length ? STICKER_STORE_CATALOG : buildFallbackStoreCatalog();
+
+    // 套系详情页
+    if (state.stickerStoreDetailId) {
+      const pack = catalog.find(p => p.id === state.stickerStoreDetailId);
+      if (pack) {
+        const items = getStorePackItemsSync(pack);
+        const installed = isStickerPackInstalled(pack.name);
+        const enabled = isStickerPackEnabled(pack.name);
+        const isDownloading = state.stickerStoreDownloadingId === pack.id;
+        const coverUrl = resolveStickerAssetUrl(pack.cover || '') || items[0]?.url || '';
+        return `
+          <div class="wx-app">
+            <div class="wx-header">
+              <button class="wx-icon-btn" data-stk-store-detail="">${ICONS.back}</button>
+              <div class="wx-header-title">表情专辑</div>
+              <div style="width:32px;"></div>
+            </div>
+            <div class="wx-scroll-gray">
+              <div class="wx-store-detail-hero">
+                ${coverUrl
+                  ? `<img class="wx-store-cover" style="width:62px;height:62px;" src="${esc(coverUrl)}" alt="${esc(pack.name)}">`
+                  : `<div class="wx-store-cover-ph" style="width:62px;height:62px;">☺</div>`}
+                <div style="flex:1;min-width:0;">
+                  <div class="wx-store-name-row">
+                    <span class="wx-store-name" style="font-size:16px;">${esc(pack.name)}</span>
+                    ${pack.tag ? `<span class="wx-store-tag">${esc(pack.tag)}</span>` : ''}
+                  </div>
+                  <div class="wx-store-sub">${esc(pack.author || '社区投稿')} · ${items.length ? `${items.length} 张表情` : '加载中...'}</div>
+                  ${pack.desc ? `<div class="wx-store-desc" style="-webkit-line-clamp:3;">${esc(pack.desc)}</div>` : ''}
+                </div>
+              </div>
+              <div style="padding:0 12px 10px;display:flex;gap:8px;align-items:center;">
+                ${installed
+                  ? `<div class="wx-store-mine-row" style="flex:1;padding:9px 12px;">
+                       <div style="flex:1;">
+                         <div style="font-size:13px;font-weight:600;color:#191919;">${enabled ? '当前已开启使用' : '当前已暂停使用'}</div>
+                         <div style="font-size:11px;color:#888;">关闭后将从聊天表情栏与 AI 候选池隐藏</div>
+                       </div>
+                       <button class="wx-switch ${enabled ? 'on' : ''}" data-stk-store-toggle-pack="${esc(pack.name)}" title="开关该套系"></button>
+                       <button class="wx-store-del-btn" data-stk-store-uninstall="${esc(pack.name)}">移除</button>
+                     </div>`
+                  : `<button class="wx-primary-btn" data-stk-store-download="${esc(pack.id)}" ${isDownloading ? 'disabled' : ''}>${isDownloading ? '正在下载表情包...' : '免费下载并启用'}</button>`}
+              </div>
+              ${items.length
+                ? `<div class="wx-store-detail-grid">${items.map(it => `<div class="wx-store-prev-item" style="padding:6px 4px;"><img src="${esc(it.url)}" alt="${esc(it.note)}" style="width:52px;height:52px;"><span>${esc(it.note)}</span></div>`).join('')}</div>`
+                : `<div style="text-align:center;color:#999;font-size:12.5px;padding:30px 16px;">正在加载套系预览或暂无图片...</div>`}
+            </div>
+            ${toastHtml}
+          </div>`;
+      }
+      state.stickerStoreDetailId = null;
+    }
+
+    // 我的表情（开关管理）
+    let bodyHtml = '';
+    if (state.stickerStoreTab === 'mine') {
+      const packMap = new Map();
+      (state.stickers || []).forEach(s => {
+        const key = s?.pack || '自定义';
+        if (!packMap.has(key)) packMap.set(key, { name: key, count: 0, cover: s?.url || '' });
+        packMap.get(key).count++;
+      });
+      const myPacks = Array.from(packMap.values());
+      const aiOn = state.stickerPrefs?.aiEnabled !== false;
+      bodyHtml = `
+        <div class="wx-scroll-gray">
+          <div class="wx-store-list" style="padding-top:10px;">
+            <div class="wx-store-mine-row">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:13.5px;font-weight:700;color:#191919;">允许角色(AI)发送表情包</div>
+                <div style="font-size:11px;color:#888;margin-top:2px;">关闭后角色聊天只发文字与语音，你仍可手动发表情</div>
+              </div>
+              <button class="wx-switch ${aiOn ? 'on' : ''}" data-stk-store-toggle-ai="1" title="开关 AI 表情包"></button>
+            </div>
+            <div style="font-size:11.5px;color:#888;padding:4px 2px 0;">已下载 / 已收录的表情套系（共 ${myPacks.length} 套 · ${state.stickers.length} 张）</div>
+            ${myPacks.length
+              ? myPacks.map(pk => {
+                  const on = isStickerPackEnabled(pk.name);
+                  return `
+                    <div class="wx-store-mine-row">
+                      ${pk.cover ? `<img class="wx-store-cover" style="width:42px;height:42px;" src="${esc(pk.cover)}" alt="${esc(pk.name)}">` : `<div class="wx-store-cover-ph" style="width:42px;height:42px;">☺</div>`}
+                      <div style="flex:1;min-width:0;">
+                        <div class="wx-store-name" style="font-size:13.5px;">${esc(pk.name)}</div>
+                        <div class="wx-store-sub">${pk.count} 张 · ${on ? '已开启' : '已关闭'}</div>
+                      </div>
+                      <button class="wx-switch ${on ? 'on' : ''}" data-stk-store-toggle-pack="${esc(pk.name)}" title="开关「${esc(pk.name)}」"></button>
+                      <button class="wx-store-del-btn" data-stk-store-uninstall="${esc(pk.name)}">移除</button>
+                    </div>`;
+                }).join('')
+              : `<div style="text-align:center;color:#999;font-size:12.5px;padding:32px 12px;">还没有添加任何表情套系，去「精选商店」下载吧</div>`}
+            <button class="wx-primary-btn" style="background:#FFFFFF;color:#07C160;border:1px solid #07C160;margin-top:4px;" data-open-stickers-cfg="1">＋ 上传自定义表情（设置 → 表情包库）</button>
+          </div>
+        </div>`;
+    } else {
+      // 精选商店
+      bodyHtml = `
+        <div class="wx-search-wrap">
+          <div class="wx-search-box">
+            ${ICONS.search}
+            <input id="st-wx-store-search" class="wx-search-input" value="${esc(state.stickerStoreSearch)}" placeholder="搜索表情包套系、标签或作者">
+          </div>
+        </div>
+        <div class="wx-scroll-gray">
+          <div class="wx-store-banner">
+            <div>
+              <div class="wx-store-banner-title">微信表情商店</div>
+              <div class="wx-store-banner-sub">一键下载喜欢的表情套系，或在「我的表情」自由开关</div>
+            </div>
+            <div style="font-size:26px;line-height:1;">☺</div>
+          </div>
+          <div id="st-wx-store-list-body" class="wx-store-list">${buildWxStickerStoreListHtml()}</div>
+        </div>`;
+    }
+
+    return `
+      <div class="wx-app">
+        <div class="wx-header">
+          <button class="wx-icon-btn" data-chat-modal="">${ICONS.back}</button>
+          <div class="wx-store-seg">
+            <button class="wx-store-seg-btn ${state.stickerStoreTab === 'discover' ? 'active' : ''}" data-stk-store-tab="discover">精选商店</button>
+            <button class="wx-store-seg-btn ${state.stickerStoreTab === 'mine' ? 'active' : ''}" data-stk-store-tab="mine">我的表情</button>
+          </div>
+          <div style="width:32px;"></div>
+        </div>
+        ${bodyHtml}
+        ${toastHtml}
+      </div>`;
+  }
+
   function renderChat() {
     ensureDynamicContacts();
     const parsed = parseGameTime();
+
+    if (state.chatModal === 'sticker_store') {
+      return renderWxStickerStore();
+    }
 
     if (state.chatModal === 'add_friend') {
       return `
@@ -7085,28 +7483,32 @@ ${raw}
 
       const drawerHtml = (() => {
         if (!state.chatStickerOpen) return '';
+        const activeStickers = getActiveStickers();
         const packNames = [];
-        const hasCustom = state.stickers.some(s => !s.pack);
-        for (const s of state.stickers) {
+        const hasCustom = activeStickers.some(s => !s.pack);
+        for (const s of activeStickers) {
           if (s.pack && !packNames.includes(s.pack)) packNames.push(s.pack);
         }
         if (hasCustom) packNames.push('自定义');
-        packNames.push('全部');
+        if (activeStickers.length) packNames.push('全部');
         const activePack = packNames.includes(state.chatStickerPack) ? state.chatStickerPack : (packNames[0] || '全部');
         const filteredStickers = activePack === '全部'
-          ? state.stickers
+          ? activeStickers
           : activePack === '自定义'
-            ? state.stickers.filter(s => !s.pack)
-            : state.stickers.filter(s => s.pack === activePack);
+            ? activeStickers.filter(s => !s.pack)
+            : activeStickers.filter(s => s.pack === activePack);
         return `<div class="wx-sticker-drawer-wrap">
-            ${state.stickers.length ? `<div class="wx-stk-tabs">${packNames.map(p => `<button class="wx-stk-tab ${p === activePack ? 'active' : ''}" data-stk-pack="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}
+            <div class="wx-stk-tabs">
+              <button class="wx-stk-store-btn" data-open-sticker-store="1" title="表情商店与开关管理">+</button>
+              ${packNames.map(p => `<button class="wx-stk-tab ${p === activePack ? 'active' : ''}" data-stk-pack="${esc(p)}">${esc(p)}</button>`).join('')}
+            </div>
             <div class="wx-sticker-drawer">
               ${
                 filteredStickers.length
                   ? filteredStickers
                       .map(s => `<button class="wx-stk-pick" data-send-sticker="${esc(s.id)}" title="${esc(s.note)}"><img src="${esc(s.url)}" alt="${esc(s.note)}"><span>${esc(s.note)}</span></button>`)
                       .join('')
-                  : `<div style="grid-column:1/-1;text-align:center;font-size:12px;color:#888;padding:18px 8px;">暂无表情包<br><button class="wx-send-btn" style="margin-top:8px;height:28px;font-size:12px;" data-open-stickers-cfg="1">去「设置 → 表情包库」添加</button></div>`
+                  : `<div style="grid-column:1/-1;text-align:center;font-size:12px;color:#888;padding:18px 8px;">当前没有开启的表情包<br><button class="wx-send-btn" style="margin-top:8px;height:28px;font-size:12px;" data-open-sticker-store="1">打开「表情商店」下载或开启</button></div>`
               }
             </div>
           </div>`;
@@ -7139,6 +7541,7 @@ ${raw}
       ? `<div class="wx-popover" style="width:154px;">
           <button class="wx-popover-item" data-chat-modal="create_group">发起群聊</button>
           <button class="wx-popover-item" data-chat-modal="add_friend">添加朋友</button>
+          <button class="wx-popover-item" data-open-sticker-store="1">☺ 表情商店</button>
           <button class="wx-popover-item" data-wx-open-prompt="prompt">⚙ 聊天提示词</button>
           <button class="wx-popover-item" data-wx-open-prompt="proactive">⏰ 主动发消息</button>
           <button class="wx-popover-item" data-wx-prune-locked="1">清理未解锁空好友</button>
@@ -8443,6 +8846,21 @@ ${raw}
       wxSearch.addEventListener('compositionend', e => updateWxList(e.target.value));
     }
 
+    // 微信表情商店搜索框：局部更新套系列表，不打断 IME
+    const wxStoreSearch = $id('st-wx-store-search');
+    if (wxStoreSearch) {
+      const updateStoreList = val => {
+        state.stickerStoreSearch = val;
+        const listEl = $id('st-wx-store-list-body');
+        if (listEl) listEl.innerHTML = buildWxStickerStoreListHtml();
+      };
+      wxStoreSearch.addEventListener('input', e => {
+        if (e.isComposing || focusShield.isComposing) return;
+        updateStoreList(e.target.value);
+      });
+      wxStoreSearch.addEventListener('compositionend', e => updateStoreList(e.target.value));
+    }
+
     // 微博搜索框：局部更新信息流容器，绝不销毁输入框、绝不打断 IME 拼音候选词
     const wbSearch = $id('st-wb-search');
     if (wbSearch) {
@@ -8634,6 +9052,52 @@ ${raw}
         render();
         return;
       }
+      if (target.dataset.openStickerStore) {
+        releaseInputLock();
+        state.chatMenuOpen = false;
+        state.chatModal = 'sticker_store';
+        state.stickerStoreDetailId = null;
+        state.stickerStoreTab = 'discover';
+        render();
+        void loadStickerStoreCatalog();
+        return;
+      }
+      if (target.dataset.stkStoreTab) {
+        state.stickerStoreTab = target.dataset.stkStoreTab;
+        state.stickerStoreDetailId = null;
+        render();
+        return;
+      }
+      if (target.dataset.stkStoreDetail !== undefined) {
+        const detailId = target.dataset.stkStoreDetail || null;
+        state.stickerStoreDetailId = detailId;
+        render();
+        if (detailId) {
+          const pack = (STICKER_STORE_CATALOG || []).find(p => p.id === detailId);
+          if (pack && pack.manifest && !_stickerPackCache[pack.id]) {
+            fetchStorePackItems(pack).then(() => {
+              if (state.chatModal === 'sticker_store' && state.stickerStoreDetailId === detailId) render();
+            }).catch(() => {});
+          }
+        }
+        return;
+      }
+      if (target.dataset.stkStoreDownload) {
+        void downloadStickerPack(target.dataset.stkStoreDownload);
+        return;
+      }
+      if (target.dataset.stkStoreUninstall) {
+        void uninstallStickerPack(target.dataset.stkStoreUninstall);
+        return;
+      }
+      if (target.dataset.stkStoreTogglePack) {
+        toggleStickerPackEnabled(target.dataset.stkStoreTogglePack);
+        return;
+      }
+      if (target.dataset.stkStoreToggleAi) {
+        toggleStickerAiEnabled();
+        return;
+      }
       if (target.dataset.restoreStickers) {
         state.stickers = mergeDefaultStickers(state.stickers, true);
         state.apiTestStatus = `✓ 已恢复默认表情包（当前共 ${state.stickers.length} 张）`;
@@ -8645,6 +9109,7 @@ ${raw}
         releaseInputLock();
         state.activeApp = 'settings';
         state.settingsTab = 'stickers';
+        state.chatModal = null;
         state.chatStickerOpen = false;
         render();
         return;

@@ -231,7 +231,7 @@ const {
   }
 
   function saveDarknetData() {
-    saveJSON(STORAGE_KEY_DARKNET_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), ensureDarknetData());
+    ensureDarknetData();
     syncPhoneToChatMetadata();
   }
 

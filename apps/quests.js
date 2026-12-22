@@ -47,7 +47,7 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
   }
 
   function saveQuestsData() {
-    saveJSON(STORAGE_KEY_QUESTS_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), ensureQuestsData());
+    ensureQuestsData();
     syncPhoneToChatMetadata();
   }
 

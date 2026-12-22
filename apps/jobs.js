@@ -114,7 +114,7 @@ const {
   }
 
   function saveJobsData() {
-    saveJSON(STORAGE_KEY_JOBS_PREFIX + (state.currentSaveKey || getCurrentSaveKey()), ensureJobsData());
+    ensureJobsData();
     syncPhoneToChatMetadata();
   }
 

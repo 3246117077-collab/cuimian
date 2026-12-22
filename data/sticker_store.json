@@ -1,0 +1,254 @@
+[
+  {
+    "id": "builtin_cat_love",
+    "name": "线条小猫贴贴",
+    "author": "官方精选",
+    "desc": "贴贴抱抱、亲亲、比心、害羞脸红，日常甜蜜互动必备",
+    "tag": "热门",
+    "source": "builtin"
+  },
+  {
+    "id": "builtin_cat_roast",
+    "name": "线条小猫吐槽",
+    "author": "官方精选",
+    "desc": "无语翻白眼、震惊、吃瓜看戏，朋友互怼和群聊水群神器",
+    "tag": "官方",
+    "source": "builtin"
+  },
+  {
+    "id": "builtin_komaro",
+    "name": "小麻吕专享",
+    "author": "樱川学园",
+    "desc": "陆奥小麻吕呆萌日常专属表情包，低气压慢半拍的可爱暴击",
+    "tag": "角色限定",
+    "source": "builtin"
+  },
+  {
+    "id": "maltese_vol8",
+    "name": "线条小狗第8弹",
+    "author": "线条小狗Maltese",
+    "desc": "超萌马尔济斯与小金毛动态表情包，贴贴、扔心心、欢呼、呜呜全都有",
+    "tag": "动图",
+    "cover": "stickers/线条小狗第8弹/贴贴.gif",
+    "items": [
+      {
+        "note": "好耶",
+        "file": "stickers/线条小狗第8弹/好耶.gif"
+      },
+      {
+        "note": "扔心心",
+        "file": "stickers/线条小狗第8弹/扔心心.gif"
+      },
+      {
+        "note": "接收心心",
+        "file": "stickers/线条小狗第8弹/接收心心.gif"
+      },
+      {
+        "note": "开心",
+        "file": "stickers/线条小狗第8弹/开心.gif"
+      },
+      {
+        "note": "礼物",
+        "file": "stickers/线条小狗第8弹/礼物.gif"
+      },
+      {
+        "note": "贴贴",
+        "file": "stickers/线条小狗第8弹/贴贴.gif"
+      },
+      {
+        "note": "疑问",
+        "file": "stickers/线条小狗第8弹/疑问.gif"
+      },
+      {
+        "note": "嘿嘿",
+        "file": "stickers/线条小狗第8弹/嘿嘿.gif"
+      },
+      {
+        "note": "投降",
+        "file": "stickers/线条小狗第8弹/投降.gif"
+      },
+      {
+        "note": "郁闷",
+        "file": "stickers/线条小狗第8弹/郁闷.gif"
+      },
+      {
+        "note": "惊讶",
+        "file": "stickers/线条小狗第8弹/惊讶.gif"
+      },
+      {
+        "note": "啦啦啦",
+        "file": "stickers/线条小狗第8弹/啦啦啦.gif"
+      },
+      {
+        "note": "欢呼",
+        "file": "stickers/线条小狗第8弹/欢呼.gif"
+      },
+      {
+        "note": "呜呜",
+        "file": "stickers/线条小狗第8弹/呜呜.gif"
+      },
+      {
+        "note": "盯",
+        "file": "stickers/线条小狗第8弹/盯.gif"
+      },
+      {
+        "note": "伤心",
+        "file": "stickers/线条小狗第8弹/伤心.gif"
+      },
+      {
+        "note": "害怕",
+        "file": "stickers/线条小狗第8弹/害怕.gif"
+      },
+      {
+        "note": "无聊",
+        "file": "stickers/线条小狗第8弹/无聊.gif"
+      }
+    ]
+  },
+  {
+    "id": "elegant_penguin_2",
+    "name": "高雅人士②",
+    "author": "鹅是高雅人士",
+    "desc": "墨镜礼帽高雅企鹅动态表情包，送花、喝咖啡辛苦了、车里爆哭一应俱全",
+    "tag": "动图",
+    "cover": "stickers/高雅人士/你好.gif",
+    "items": [
+      {
+        "note": "送花",
+        "file": "stickers/高雅人士/送花.gif"
+      },
+      {
+        "note": "问号",
+        "file": "stickers/高雅人士/问号.gif"
+      },
+      {
+        "note": "哭",
+        "file": "stickers/高雅人士/哭.gif"
+      },
+      {
+        "note": "打",
+        "file": "stickers/高雅人士/打.gif"
+      },
+      {
+        "note": "送心",
+        "file": "stickers/高雅人士/送心.gif"
+      },
+      {
+        "note": "呜呜",
+        "file": "stickers/高雅人士/呜呜.gif"
+      },
+      {
+        "note": "辛苦了",
+        "file": "stickers/高雅人士/辛苦了.gif"
+      },
+      {
+        "note": "你好",
+        "file": "stickers/高雅人士/你好.gif"
+      },
+      {
+        "note": "谢谢",
+        "file": "stickers/高雅人士/谢谢.gif"
+      },
+      {
+        "note": "笑",
+        "file": "stickers/高雅人士/笑.gif"
+      }
+    ]
+  },
+  {
+    "id": "daimao_batiao_6",
+    "name": "呆猫八条6",
+    "author": "小妩的账号",
+    "desc": "大眼呆萌灰猫日常静态表情包，缩角落、得逞、虚汗、气鼓鼓超好用",
+    "tag": "萌宠",
+    "cover": "stickers/呆猫八条6/小心心.png",
+    "items": [
+      {
+        "note": "缩角落",
+        "file": "stickers/呆猫八条6/缩角落.png"
+      },
+      {
+        "note": "得逞",
+        "file": "stickers/呆猫八条6/得逞.png"
+      },
+      {
+        "note": "虚汗",
+        "file": "stickers/呆猫八条6/虚汗.png"
+      },
+      {
+        "note": "搓手",
+        "file": "stickers/呆猫八条6/搓手.png"
+      },
+      {
+        "note": "小心心",
+        "file": "stickers/呆猫八条6/小心心.png"
+      },
+      {
+        "note": "不高兴",
+        "file": "stickers/呆猫八条6/不高兴.png"
+      },
+      {
+        "note": "没头脑",
+        "file": "stickers/呆猫八条6/没头脑.png"
+      },
+      {
+        "note": "呜呜",
+        "file": "stickers/呆猫八条6/呜呜.png"
+      },
+      {
+        "note": "刀",
+        "file": "stickers/呆猫八条6/刀.png"
+      },
+      {
+        "note": "吐舌头",
+        "file": "stickers/呆猫八条6/吐舌头.png"
+      },
+      {
+        "note": "跺脚",
+        "file": "stickers/呆猫八条6/跺脚.png"
+      },
+      {
+        "note": "气鼓鼓",
+        "file": "stickers/呆猫八条6/气鼓鼓.png"
+      },
+      {
+        "note": "感动",
+        "file": "stickers/呆猫八条6/感动.png"
+      }
+    ]
+  },
+  {
+    "id": "naiwa_memes",
+    "name": "奶蛙整活梗图",
+    "author": "网友精选",
+    "desc": "抽象又魔性的奶蛙梗图合集，惊鸿一瞥、捧腹大笑、温柔模式、小美眉在吗全安排上",
+    "tag": "梗图",
+    "cover": "stickers/奶蛙/惊鸿一瞥.png",
+    "items": [
+      {
+        "note": "惊鸿一瞥",
+        "file": "stickers/奶蛙/惊鸿一瞥.png"
+      },
+      {
+        "note": "结印施法",
+        "file": "stickers/奶蛙/结印施法.png"
+      },
+      {
+        "note": "捧腹大笑",
+        "file": "stickers/奶蛙/捧腹大笑.gif"
+      },
+      {
+        "note": "温柔模式",
+        "file": "stickers/奶蛙/温柔模式.png"
+      },
+      {
+        "note": "小美眉在吗",
+        "file": "stickers/奶蛙/小美眉在吗.jpg"
+      },
+      {
+        "note": "好好调教",
+        "file": "stickers/奶蛙/好好调教.jpg"
+      }
+    ]
+  }
+]
