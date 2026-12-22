@@ -5500,9 +5500,174 @@ ${raw}
     showProfileToast(filled ? `已将「${item.name}」使用标记填入输入框` : `「${item.name}」可在剧情中拿出或赠送`);
   }
 
+  const _tavernUserAvatarCache = {
+    name: '',
+    url: '',
+    fallbackUrl: '',
+    fetching: false,
+    fetchedAt: 0,
+  };
+
+  function resolveTavernAbsUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '#' || /(^|\/)(transparent|blank)\.(png|gif|webp|svg)(\?|$)/i.test(s)) return '';
+    if (/^(https?:|data:|blob:)/i.test(s)) return s;
+    try {
+      const baseHref = (parentWin.location && parentWin.location.href && !/^about:/i.test(parentWin.location.href))
+        ? parentWin.location.href
+        : '';
+      if (baseHref) return new URL(s, baseHref).href;
+    } catch {}
+    const origin = (parentWin.location && parentWin.location.origin && parentWin.location.origin !== 'null')
+      ? parentWin.location.origin
+      : '';
+    if (!origin) return s;
+    return s.startsWith('/') ? `${origin}${s}` : `${origin}/${s}`;
+  }
+
+  function buildPersonaAvatarUrls(fileOrUrl, ctx) {
+    const s = String(fileOrUrl || '').trim();
+    if (!s || s === '#') return { url: '', fallbackUrl: '' };
+    if (/^(https?:|data:|blob:|\/|thumbnail\?|User(%20| )Avatars\/)/i.test(s)) {
+      const url = resolveTavernAbsUrl(s);
+      let fallbackUrl = '';
+      const thumbMatch = s.match(/[?&]type=persona&file=([^&#]+)/i) || s.match(/[?&]file=([^&#]+)&type=persona/i);
+      const rawMatch = s.match(/User(?:%20| )Avatars\/([^?#]+)/i);
+      if (thumbMatch && thumbMatch[1]) {
+        try { fallbackUrl = resolveTavernAbsUrl(`User Avatars/${encodeURIComponent(decodeURIComponent(thumbMatch[1]))}`); } catch {}
+      } else if (rawMatch && rawMatch[1]) {
+        try { fallbackUrl = resolveTavernAbsUrl(`thumbnail?type=persona&file=${encodeURIComponent(decodeURIComponent(rawMatch[1]))}`); } catch {}
+      }
+      if (fallbackUrl === url) fallbackUrl = '';
+      return { url, fallbackUrl };
+    }
+    let primary = '';
+    try {
+      if (ctx && typeof ctx.getThumbnailUrl === 'function') {
+        primary = resolveTavernAbsUrl(ctx.getThumbnailUrl('persona', s));
+      }
+    } catch {}
+    if (!primary) primary = resolveTavernAbsUrl(`thumbnail?type=persona&file=${encodeURIComponent(s)}`);
+    let fallbackUrl = resolveTavernAbsUrl(`User Avatars/${encodeURIComponent(s)}`);
+    if (fallbackUrl === primary) fallbackUrl = '';
+    return { url: primary, fallbackUrl };
+  }
+
+  function resolvePersonaFileFromContext(ctx, userName) {
+    if (!ctx || typeof ctx !== 'object') return '';
+    const pu = ctx.powerUserSettings || {};
+    const personas = (pu.personas && typeof pu.personas === 'object') ? pu.personas : null;
+    const descs = (pu.persona_descriptions && typeof pu.persona_descriptions === 'object') ? pu.persona_descriptions : null;
+    const curCharAvatar = (Array.isArray(ctx.characters) && ctx.characterId !== undefined && ctx.characters[ctx.characterId])
+      ? String(ctx.characters[ctx.characterId].avatar || '').trim()
+      : '';
+    const curGroupId = ctx.groupId ? String(ctx.groupId).trim() : '';
+
+    const isBoundToCurrent = file => {
+      const conns = descs && descs[file] && Array.isArray(descs[file].connections) ? descs[file].connections : null;
+      if (!conns) return false;
+      return conns.some(c =>
+        (curCharAvatar && c && c.type === 'character' && String(c.id || '').trim() === curCharAvatar) ||
+        (curGroupId && c && c.type === 'group' && String(c.id || '').trim() === curGroupId)
+      );
+    };
+
+    // 1. 当前聊天锁定的人设头像
+    if (ctx.chatMetadata && typeof ctx.chatMetadata.persona === 'string' && ctx.chatMetadata.persona.trim()) {
+      return ctx.chatMetadata.persona.trim();
+    }
+    // 2. 酒馆上下文直接暴露的 user_avatar
+    if (typeof ctx.user_avatar === 'string' && ctx.user_avatar.trim()) {
+      return ctx.user_avatar.trim();
+    }
+    // 3. 通过当前用户名（name1）在 powerUserSettings.personas 映射表中精确反查头像文件名
+    const targetName = String(userName || '').trim();
+    if (personas && targetName) {
+      const matches = Object.keys(personas).filter(k => String(personas[k] || '').trim() === targetName);
+      if (matches.length === 1) return matches[0];
+      if (matches.length > 1) {
+        const bound = matches.find(isBoundToCurrent);
+        if (bound) return bound;
+        const activeDesc = typeof pu.persona_description === 'string' ? pu.persona_description.trim() : '';
+        if (activeDesc && descs) {
+          const byDesc = matches.find(k => descs[k] && String(descs[k].description || '').trim() === activeDesc);
+          if (byDesc) return byDesc;
+        }
+        if (pu.default_persona && matches.includes(pu.default_persona)) return pu.default_persona;
+        return matches[0];
+      }
+    }
+    // 4. 绑定到当前角色卡或群聊的人设
+    if (descs) {
+      const boundFile = Object.keys(descs).find(isBoundToCurrent);
+      if (boundFile) return boundFile;
+    }
+    // 5. 聊天记录中最近一条用户消息携带的 force_avatar
+    if (Array.isArray(ctx.chat)) {
+      for (let i = ctx.chat.length - 1; i >= 0; i--) {
+        const m = ctx.chat[i];
+        if (m && m.is_user && !m.is_system && typeof m.force_avatar === 'string' && m.force_avatar.trim()) {
+          return m.force_avatar.trim();
+        }
+      }
+    }
+    // 6. 默认人设或扩展字段
+    if (typeof pu.default_persona === 'string' && pu.default_persona.trim()) {
+      return pu.default_persona.trim();
+    }
+    if (typeof pu.persona_selected === 'string' && pu.persona_selected.trim()) {
+      return pu.persona_selected.trim();
+    }
+    return '';
+  }
+
+  function ensureTavernUserAvatarAsync(userName, ctx) {
+    const now = Date.now();
+    if (_tavernUserAvatarCache.fetching || (now - _tavernUserAvatarCache.fetchedAt < 10000)) return;
+    _tavernUserAvatarCache.fetching = true;
+    _tavernUserAvatarCache.fetchedAt = now;
+    (async () => {
+      try {
+        const fetcher = typeof parentWin.fetch === 'function' ? parentWin.fetch.bind(parentWin) : fetch;
+        const resp = await fetcher('/api/settings/get', {
+          method: 'POST',
+          headers: getTavernRequestHeaders(),
+          body: JSON.stringify({}),
+        });
+        if (!resp || !resp.ok) return;
+        const data = await resp.json();
+        let settingsObj = data && data.settings;
+        if (typeof settingsObj === 'string') { try { settingsObj = JSON.parse(settingsObj); } catch { settingsObj = null; } }
+        let file = (settingsObj && typeof settingsObj.user_avatar === 'string' && settingsObj.user_avatar.trim()) || '';
+        if (!file && settingsObj && settingsObj.power_user) {
+          const pu = settingsObj.power_user;
+          const targetName = String(userName || '').trim();
+          if (pu.personas && targetName) {
+            file = Object.keys(pu.personas).find(k => String(pu.personas[k] || '').trim() === targetName) || '';
+          }
+          if (!file && typeof pu.default_persona === 'string') file = pu.default_persona.trim();
+        }
+        if (file) {
+          const built = buildPersonaAvatarUrls(file, ctx);
+          if (built.url) {
+            _tavernUserAvatarCache.name = String(userName || '').trim();
+            _tavernUserAvatarCache.url = built.url;
+            _tavernUserAvatarCache.fallbackUrl = built.fallbackUrl;
+            if (!cleanedUp && uiMounted && state.isOpen && (state.activeApp === 'profile' || state.activeApp === 'settings')) {
+              render();
+            }
+          }
+        }
+      } catch {} finally {
+        _tavernUserAvatarCache.fetching = false;
+      }
+    })();
+  }
+
   function getTavernUserIdentity() {
     let name = '';
     let avatarUrl = '';
+    let fallbackAvatarUrl = '';
     try {
       const ctx =
         (parentWin.SillyTavern && typeof parentWin.SillyTavern.getContext === 'function' && parentWin.SillyTavern.getContext()) ||
@@ -5522,37 +5687,64 @@ ${raw}
         if (selName && selName.textContent) name = selName.textContent.trim();
       }
 
-      // 优先从酒馆 DOM 索引当前选中的用户头像或最近一条用户消息头像
-      const domImg =
-        parentDoc.querySelector('#user_avatar_block .avatar-container.selected img') ||
-        parentDoc.querySelector('#persona_controls .avatar img') ||
-        parentDoc.querySelector('.mes[is_user="true"] .avatar img');
-      if (domImg && domImg.getAttribute('src')) {
-        avatarUrl = domImg.src || domImg.getAttribute('src') || '';
+      const applyCandidate = raw => {
+        if (avatarUrl || !raw) return;
+        const built = buildPersonaAvatarUrls(raw, ctx);
+        if (built.url) {
+          avatarUrl = built.url;
+          fallbackAvatarUrl = built.fallbackUrl;
+        }
+      };
+
+      // 1. 若笑脸面板（人设管理）已展开加载，优先读取选中项
+      const selBlock = parentDoc.querySelector('#user_avatar_block .avatar-container.selected');
+      if (selBlock) {
+        const selImg = selBlock.querySelector('img');
+        const selSrc = selImg && selImg.getAttribute('src') ? (selImg.src || selImg.getAttribute('src')) : '';
+        applyCandidate(selSrc || selBlock.getAttribute('imgfile') || '');
       }
-      // 回退：从 SillyTavern 上下文拼接 /User Avatars/ 路径
       if (!avatarUrl) {
-        const rawAva =
-          (ctx && (ctx.user_avatar || (ctx.powerUserSettings && ctx.powerUserSettings.persona_selected))) ||
-          parentWin.user_avatar ||
-          window.user_avatar ||
-          '';
-        if (rawAva && typeof rawAva === 'string') {
-          const s = rawAva.trim();
-          if (/^(https?:|data:|blob:|\/)/i.test(s)) {
-            avatarUrl = s;
-          } else {
-            const origin = (parentWin.location && parentWin.location.origin && parentWin.location.origin !== 'null')
-              ? parentWin.location.origin
-              : '';
-            avatarUrl = `${origin}/User%20Avatars/${encodeURIComponent(s)}`;
+        const ctrlImg = parentDoc.querySelector('#persona_controls .avatar img');
+        if (ctrlImg && ctrlImg.getAttribute('src')) {
+          applyCandidate(ctrlImg.src || ctrlImg.getAttribute('src'));
+        }
+      }
+
+      // 2. 无需点开笑脸：直接从 SillyTavern 上下文（chatMetadata / powerUserSettings.personas / 角色绑定 / chat / default_persona）反查
+      if (!avatarUrl) {
+        const ctxFile = resolvePersonaFileFromContext(ctx, name) || parentWin.user_avatar || window.user_avatar || '';
+        applyCandidate(ctxFile);
+      }
+
+      // 3. 回退：取聊天区最近一条用户消息的头像（从后往前，避免取到切换人设前的旧消息）
+      if (!avatarUrl) {
+        const userImgs = parentDoc.querySelectorAll('.mes[is_user="true"] .avatar img');
+        for (let i = userImgs.length - 1; i >= 0; i--) {
+          const img = userImgs[i];
+          if (img && img.getAttribute('src')) {
+            applyCandidate(img.src || img.getAttribute('src'));
+            if (avatarUrl) break;
           }
         }
+      }
+
+      // 4. 命中异步缓存，或静默向酒馆 /api/settings/get 兜底拉取一次并自动刷新
+      const cleanName = String(name || '').trim();
+      if (avatarUrl) {
+        _tavernUserAvatarCache.name = cleanName;
+        _tavernUserAvatarCache.url = avatarUrl;
+        _tavernUserAvatarCache.fallbackUrl = fallbackAvatarUrl;
+      } else if (_tavernUserAvatarCache.url && (!_tavernUserAvatarCache.name || _tavernUserAvatarCache.name === cleanName)) {
+        avatarUrl = _tavernUserAvatarCache.url;
+        fallbackAvatarUrl = _tavernUserAvatarCache.fallbackUrl;
+      } else {
+        ensureTavernUserAvatarAsync(cleanName, ctx);
       }
     } catch {}
     return {
       name: String(name || '主角').trim() || '主角',
       avatarUrl: String(avatarUrl || '').trim(),
+      fallbackAvatarUrl: String(fallbackAvatarUrl || '').trim(),
     };
   }
 
@@ -5768,7 +5960,7 @@ ${raw}
             <div class="pf-bandaid">${PF_SVGS.bandaid}</div>
             <div class="pf-polaroid">
               ${userId.avatarUrl
-                ? `<img class="pf-polaroid-img" src="${esc(userId.avatarUrl)}" alt="${esc(userId.name)}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" /><div class="pf-polaroid-fallback" style="display:none;">${PF_SVGS.avatarCrest}</div>`
+                ? `<img class="pf-polaroid-img" src="${esc(userId.avatarUrl)}" data-fb="${esc(userId.fallbackAvatarUrl || '')}" alt="${esc(userId.name)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb='';return;}this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" /><div class="pf-polaroid-fallback" style="display:none;">${PF_SVGS.avatarCrest}</div>`
                 : PF_SVGS.avatarCrest}
               <div class="pf-polaroid-lv">LV.${prof.level}</div>
             </div>
@@ -7472,7 +7664,7 @@ ${raw}
           <div class="ios-id-card">
             <div class="ios-id-ava">
               ${userIdSet.avatarUrl
-                ? `<img src="${esc(userIdSet.avatarUrl)}" alt="${esc(userIdSet.name)}" onerror="this.style.display='none';this.parentElement.textContent='${esc((userIdSet.name || '我')[0])}';">`
+                ? `<img src="${esc(userIdSet.avatarUrl)}" data-fb="${esc(userIdSet.fallbackAvatarUrl || '')}" alt="${esc(userIdSet.name)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb='';return;}this.style.display='none';this.parentElement.textContent='${esc((userIdSet.name || '我')[0])}';">`
                 : esc((userIdSet.name || '我')[0])}
             </div>
             <div style="flex:1;min-width:0;">
