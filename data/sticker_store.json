@@ -1,29 +1,5 @@
 [
   {
-    "id": "builtin_cat_love",
-    "name": "线条小猫贴贴",
-    "author": "官方精选",
-    "desc": "贴贴抱抱、亲亲、比心、害羞脸红，日常甜蜜互动必备",
-    "tag": "热门",
-    "source": "builtin"
-  },
-  {
-    "id": "builtin_cat_roast",
-    "name": "线条小猫吐槽",
-    "author": "官方精选",
-    "desc": "无语翻白眼、震惊、吃瓜看戏，朋友互怼和群聊水群神器",
-    "tag": "官方",
-    "source": "builtin"
-  },
-  {
-    "id": "builtin_komaro",
-    "name": "小麻吕专享",
-    "author": "樱川学园",
-    "desc": "陆奥小麻吕呆萌日常专属表情包，低气压慢半拍的可爱暴击",
-    "tag": "角色限定",
-    "source": "builtin"
-  },
-  {
     "id": "maltese_vol8",
     "name": "线条小狗第8弹",
     "author": "线条小狗Maltese",

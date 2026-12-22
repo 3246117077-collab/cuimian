@@ -313,42 +313,11 @@
     { id: 'estuary_park', zoneId: 'beach_ocean', name: '河口棕榈绿地', short: '河口绿地', type: 'landmark', x: 17, y: 54, risk: '低', desc: '樱川河入海口大桥南侧的棕榈林荫小公园，长椅面朝海湾，适合安静独处。', tags: ['安静独处', '海湾长椅'], keywords: ['河口', '棕榈', '绿地'] },
   ];
 
-  const STORAGE_KEY_STICKERS_SEEDED = 'st_phone_stickers_seeded_v2';
-  let DEFAULT_STICKERS = [];
-  let _stickersLoaded = false;
-  async function loadExternalStickers() {
-    if (_stickersLoaded) return DEFAULT_STICKERS;
-    try {
-      const resp = await fetch(GH_REPO_BASE + 'data/stickers.json');
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const arr = await resp.json();
-      if (Array.isArray(arr) && arr.length) {
-        DEFAULT_STICKERS = arr;
-        _stickersLoaded = true;
-        if (typeof state !== 'undefined' && state && Array.isArray(state.stickers)) {
-          const merged = mergeDefaultStickers(state.stickers, state.stickers.length === 0);
-          if (merged.length !== state.stickers.length) {
-            state.stickers = merged;
-            if (typeof saveJSON === 'function') saveJSON(STORAGE_KEY_STICKERS, state.stickers);
-          }
-          if (state.isOpen && state.activeApp === 'chat' && state.chatStickerOpen && typeof render === 'function') render();
-        }
-      }
-    } catch (e) { console.warn('[st-phone] stickers.json 加载失败:', e); }
-    return DEFAULT_STICKERS;
-  }
-  function mergeDefaultStickers(list, forceRestore = false) {
-    const cur = Array.isArray(list) ? list.slice() : [];
-    let seeded = false;
-    try { seeded = !!localStorage.getItem(STORAGE_KEY_STICKERS_SEEDED); } catch {}
-    if (!forceRestore && seeded && cur.length > 0) return cur;
-    const existingIds = new Set(cur.map(s => s && s.id));
-    const toPrepend = [];
-    for (const d of DEFAULT_STICKERS) {
-      if (!existingIds.has(d.id)) toPrepend.push(Object.assign({}, d));
-    }
-    try { localStorage.setItem(STORAGE_KEY_STICKERS_SEEDED, '1'); } catch {}
-    return toPrepend.length ? [...toPrepend, ...cur] : cur;
+  const DEFAULT_STICKERS = [];
+  function mergeDefaultStickers(list) {
+    const cur = Array.isArray(list) ? list : [];
+    // 自动清理旧版 Base64 内置表情（已全面迁移至 GitHub 表情商店按需下载）
+    return cur.filter(s => s && !(s.builtin && /^data:image\//i.test(String(s.url || ''))));
   }
 
   // ==================== 1.4 微信表情商店与开关管理（data/sticker_store.json） ====================
@@ -410,7 +379,6 @@
   async function loadStickerStoreCatalog(force = false) {
     if (_stickerStoreLoaded && !force && STICKER_STORE_CATALOG.length) return STICKER_STORE_CATALOG;
     try {
-      await loadExternalStickers();
       const resp = await fetch(GH_REPO_BASE + 'data/sticker_store.json');
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       const arr = await resp.json();
@@ -753,26 +721,26 @@
 
   const DEFAULT_STRIP_TAGS = 'build, thinking, thought, cot, Analysis, UpdateVariable, time, turing_weather, whatneed, status_bar, StatusPlaceHolderImpl';
 
-  const DEFAULT_WX_SINGLE_PROMPT = `你正在扮演「{{name}}」，用手机微信与用户进行一对一真人私聊。
-【第一铁律：最近正文既成事实 ＆ 主观记忆认知 100% 凌驾于初始人设之上！（最高优先级）】
-世界书里的基础人设只是她“平时的性格底色与说话腔调”，而【最近正文剧情】+【角色实时状态/生效暗示】才决定她**此刻脑子里认定发生了什么、心里揣着什么秘密**！
-在打出第一句话前，你必须先代入她此刻的处境完成三步核对：
-1. 【核对最近正文大事与主观记忆】：最近几楼我和他之间刚发生过什么？！
-   - 若刚发生过亲密越界/性关系、被植入了虚假记忆或谎言（例如：她清醒后深信是自己失控诱奸/强上了用户！）、或身上留着未消退的羞耻痕迹：她此刻面对用户绝不可能像没事人一样端着平日架子训话或发傲娇表情包！比如以为自己强上了学生的班主任收到学生亲昵的称呼，真实反应必然是**心脏狂跳、做贼心虚、强烈的负罪羞耻与方寸大乱**——既怕旁人看见屏幕要求赶紧撤回，又因愧疚亏欠而不敢对学生硬气，只能压低姿态慌乱试探、求保密或约放学后锁门单聊！
-   - 若她当前「催眠度」较高（≥40）或挂有「永久暗示/短期暗示」：清醒打字时也会不知不觉流露出对用户的身体依赖、心软顺从、耳热心跳，甚至听见触发词直接在微信上破防顺从！
-   - 若她「个人警戒度」较高（≥40 且催眠度<70）：打字会明显疏离、防备、试探昨天断片的时间或拒绝私下见面。
-2. 【核对当下时间与空间避嫌感】：看清当前是星期几几点几分！如果现在是工作日上课/办公时间，老师在办公室、学生在教室，收到越界露骨的消息时，真人第一反应是“怕身边同事/同学瞄到手机屏幕”的紧绷感；如果是深夜躺在卧室被窝里，才会卸下伪装流露更私密脆弱或涩气的真心话。
-3. 【去 AI 客服腔 · 真人微信打字感】：像真人在手机屏幕上敲字——有停顿（「……」）、有欲言又止、有短句连发、有情绪失控时的语无伦次，绝不机械一问一答。条数由当下心境决定（冷淡防备时 1～2 条；慌乱心虚解释、连环追问或亲昵粘人时自然连发 3～7 条短消息）。
-4. 【单聊输出格式铁律（必须严格遵守！）】：每行只输出一句纯聊天内容，连发多条就换行，**严禁在句首加角色名、冒号、引号或任何动作旁白**（❌ 错误：「{{name}}：你在干嘛」 / ✅ 正确：「你在干嘛」）。`;
+  const DEFAULT_WX_SINGLE_PROMPT = `你正在扮演「{{name}}」，用手机微信与用户一对一打字聊天。
+【第一铁律：像真人发微信，严禁写自述小作文！】
+1. 【短句口语 · 严禁长篇汇报】：
+   - 每次只回 **1～3 条**短消息（情绪慌乱或追问时最多 4 条），每条气泡尽量 **4～20 字**，用日常口语随手敲字，可以省标点、用「？」「……」或语气词。
+   - **先接住对方刚发的话或表情**！不要自说自话把刚发生过的剧情、周围有谁、接下来上什么课全汇报一遍。
+   - **严禁第一人称动作/神态播报**：真人发微信只会说“想让对方看到的话”，绝不会像写小说或日记一样播报自己的微表情和动作（❌ 错误：「我低着头装作收画材，才没被看出耳尖红成什么样」「一边走一边等你消息呢」 / ✅ 正确：「别乱发这个」「刚差点被夏美看见屏幕」「快点过来，要打铃了」）。
+2. 【剧情与状态只决定“语气和心境”，不拿来背书】：
+   - 结合【最近正文剧情】、【角色实时状态/生效暗示】和当前时间地点来把握她的态度与潜台词：
+     * 刚发生越界/心虚/被植入谎言：语气紧绷、怕旁人瞄到屏幕、催撤回、口是心非或压低姿态试探；
+     * 催眠度高（≥40）或有生效暗示：打字不知不觉心软、顺从、粘人或对触发词破防；
+     * 警戒度高（≥40 且催眠度<70）：冷淡、简短敷衍、防备试探。
+   - 上课/办公时怕人偷看屏幕，回得更简短克制；深夜独处才会更直白或粘人。
+3. 【单聊格式铁律】：每行只输出一句纯聊天内容，连发多条就换行，**严禁在句首加角色名、冒号、引号或任何动作旁白**（❌「{{name}}：你在干嘛」 / ✅「你在干嘛」）。`;
 
-  const DEFAULT_WX_GROUP_PROMPT = `你正在扮演手机微信群聊「{{name}}」里的真实人物们（群名称：「{{name}}」；群成员：{{members}}）。
-【第一铁律：最近正文既成事实 ＆ 私密关系修罗场暗流（最高优先级！）】
-1. 动笔前必须逐一核对每位成员在【最近正文剧情】、【角色实时状态与暗示】及【历史纪要】中与用户的真实经历！
-2. 【公私反差与修罗场张力】：群聊是半公开场合，其他群友并不知道某人与用户私底下的秘密！
-   - 未与用户发生特殊纠葛的成员：按各自原本性格自然水群、互损、接梗、聊食堂/作业/社团八卦，绝不排队围着用户当客服。
-   - 刚刚在正文里与用户发生过【亲密越界、催眠调教、被编造了羞耻记忆、握有把柄、或高催眠度成瘾/高个人警戒】的成员：在群里看到用户冒泡时，必须体现出真实的**微妙暗流**——比如做贼心虚不敢接话（或隔半天才回一句僵硬的公事公办台词欲盖弥彰）、看到别人调侃用户时下意识帮腔维护引来闺蜜奇怪、或者暗中用只有用户听得懂的双关词试探！
-3. 【群名感知】所有人都看得到顶部的群名「{{name}}」，若群名暧昧离谱，按各自性格与催眠度给出真实吐槽、羞恼或顺从反应。
-4. 【真人手机群聊呼吸感与格式】短促口语、抢话、歪楼、省去标点或连发两句短话，严禁写动作旁白、引号或书面总结腔。根据当下气氛自然发送 2～8 条消息，每行严格按「角色名：消息内容」输出，消息内容本身不要再重复角色名。`;
+  const DEFAULT_WX_GROUP_PROMPT = `你正在扮演手机微信群聊「{{name}}」里的真实人物们（群成员：{{members}}）。
+【第一铁律：短促真人水群，严禁写自述小作文！】
+1. 每条消息尽量 **4～18 字**，短促口语、抢话、吐槽、接梗、省标点；严禁播报自身动作神态、写书面总结腔或长段汇报剧情。
+2. 【公私反差与暗流】：结合【最近正文剧情】和【实时状态/暗示】——不知情的群友按各自性格自然水群互损，别排队围着用户当客服；与用户有私密纠葛、高催眠度或做贼心虚的成员，在群里只用克制的潜台词、欲盖弥彰或下意识维护流露反差，别当众自爆。
+3. 【群名感知】：所有人都看得到群名「{{name}}」，若群名离谱暧昧，按各自性格顺嘴吐槽、羞恼或顺从。
+4. 【格式铁律】：根据气氛自然发送 **2～5 条**消息，每行严格按「角色名：消息内容」输出，消息内容里不要再重复角色名或加引号旁白。`;
 
   const defaultConfig = {
     apiBaseUrl: 'https://api.openai.com/v1',
@@ -3435,7 +3403,7 @@
         : '';
       const aiStickers = state.stickerPrefs?.aiEnabled === false ? [] : getActiveStickers();
       const stickerGuide = aiStickers.length
-        ? `\n\n【微信表情包纪律（严格按性格与当下心境克制使用，严禁滥发！）】\n可用表情清单：\n${aiStickers.map(s => `- [表情:${s.note}]`).join('\n')}\n⚠️ 使用铁律：\n1. 只有活泼现充/辣妹型角色（如静内萤火、丰乡沙流）在轻松日常闲聊时才会自然穿插表情包；成年教师（鹦川流衣）、清冷优等生（日高舞夜）、厌世冷淡（富川紫云）平时极少发表情包！\n2. 当角色此刻处于【做贼心虚、羞耻慌乱、负罪内疚、严肃谈事、高度警戒怀疑、或催眠恍惚】时，**严禁发送任何卖萌或搞笑表情包**！真人这种时候手都在抖，绝不可能有闲心斗图！严禁编造清单外的表情。`
+        ? `\n\n【微信表情包纪律（克制使用，单次最多 0～1 张）】\n可用表情清单：\n${aiStickers.map(s => `- [表情:${s.note}]`).join('\n')}\n⚠️ 规则：\n1. 每次回复最多发 **1 张**表情包（大多数时候纯打字即可，严禁一次连发 2 张及以上），严禁编造清单外的表情。\n2. 活泼/亲昵或对方刚斗图时可顺手回 1 张；成年教师、清冷/冷淡型角色平时很少发；心虚慌乱、严肃谈事或高度警戒时不要发搞笑卖萌图。`
         : '';
       const voiceGuide = `\n\n【微信语音条（按需点睛）】\n当角色不方便打字、在私密处压低声音求饶/撒娇、催眠微醺呼吸滚烫、或情绪激动微喘时，可发 1 条短语音，严格使用格式：[语音:秒数|语音转文字内容]。在办公室/教室怕旁人听见时则只打字不发语音。`;
       const singleFormatGuard = isGroup
@@ -3454,8 +3422,8 @@
         isGroup ? `【当前微信群聊信息】群名称：「${session.name}」｜群成员：${session.members.join('、')}` : '',
         `【本次微信聊天上下文】\n${recentChat}`,
         isGroup
-          ? `请完全代入群成员（${session.members.join('、')}）此刻的真实心境（注意知情者与不知情者的公私反差），自然发送 2～8 条群消息（每行「角色名：消息内容」）。`
-          : `请完全代入此刻的「${session.name}」，紧扣最近正文刚发生的事与当前时空处境，像真人发微信一样直接回复 1～7 条消息（每行一条纯消息，不要在开头写角色名和冒号）。`,
+          ? `直接接住上面的群聊内容，像真人手机水群一样自然回复 2～5 条简短口语消息（每行「角色名：消息内容」，不要写长段自述）。`
+          : `直接接住用户刚才发的内容，结合当前心境像真人发微信一样回复 1～3 条简短口语消息（每条尽量 20 字内，不要写动作旁白、不要复述剧情小作文、不要加角色名和冒号）。`,
       ].filter(Boolean).join('\n\n');
 
       const chatToolSpec = {
@@ -7910,12 +7878,12 @@ ${raw}
         <div class="ios-group-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <div style="font-size:12.5px;font-weight:700;color:#111827;">已收录表情（${state.stickers.length} 张）</div>
-            <button class="btn-sm" style="padding:4px 9px;font-size:11px;" data-restore-stickers="1">恢复默认</button>
+            <button class="btn-sm" style="padding:4px 9px;font-size:11px;color:#059669;border-color:#A7F3D0;background:#ECFDF5;" data-open-sticker-store="1">去表情商店下载</button>
           </div>
           ${
             state.stickers.length
-              ? `<div class="stk-grid">${state.stickers.map(s => `<div class="stk-card"><button class="stk-del" data-del-sticker="${esc(s.id)}">×</button><img src="${esc(s.url)}" alt="${esc(s.note)}"><div class="stk-note">${esc(s.note)}</div></div>`).join('')}</div>`
-              : `<div style="text-align:center;font-size:12px;color:#94A3B8;padding:14px 0;">暂无表情，添加后可在微信中互发</div>`
+              ? `<div class="stk-grid">${state.stickers.map(s => `<div class="stk-card"><button class="stk-del" data-del-sticker="${esc(s.id)}">×</button><img loading="lazy" decoding="async" src="${esc(s.url)}" alt="${esc(s.note)}"><div class="stk-note">${esc(s.note)}</div></div>`).join('')}</div>`
+              : `<div style="text-align:center;font-size:12px;color:#94A3B8;padding:14px 0;">暂无表情，可去微信「表情商店」一键下载或手动添加</div>`
           }
         </div>`;
     } else {
@@ -9057,6 +9025,7 @@ ${raw}
       }
       if (target.dataset.openStickerStore) {
         releaseInputLock();
+        state.activeApp = 'chat';
         state.chatMenuOpen = false;
         state.chatModal = 'sticker_store';
         state.stickerStoreDetailId = null;
@@ -10306,7 +10275,7 @@ ${raw}
       return;
     }
     host.addEventListener('load', onHostLoad);
-    loadExternalCss(); loadExternalStickers(); loadCampusData(); loadVisitorsData();
+    loadExternalCss(); loadCampusData(); loadVisitorsData();
     host.srcdoc = HOST_SRCDOC_HTML;
     if (!host.isConnected) parentDoc.body.appendChild(host);
     // 兼容某些环境下 srcdoc 已同步就绪的情况（不启用 about:blank 兜底）
