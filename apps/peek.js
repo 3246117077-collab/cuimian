@@ -891,7 +891,7 @@ const {
     sport_coffee: { lit: [222, 178, 143], base: [202, 151, 115], shade: [168, 113, 81],  deep: [132, 81, 55],   mucosal: [198, 102, 105] },
   };
 
-  // 严格三种体型分配：仅鹦川流衣与西园寺爱丽莎为丰腴(curvy)，小麻吕与小鸟游六花为娇小(petite)，其余均为正常(normal)
+  // 严格三种体型分配：鹦川流衣、西园寺爱丽莎与宇崎花为丰腴(curvy)，小麻吕、小鸟游六花与拉姆为娇小(petite)，古见硝子及其余均为正常(normal)
   const PK_CHAR_PROFILES = {
     '鹦川流衣': { bodyType: 'curvy', skinTone: 'porcelain', hasMole: true, defaultPanty: '魅夜纯黑半透花卉蕾丝低腰三角胖次（无蝴蝶结）' },
     '西园寺爱丽莎': { bodyType: 'curvy', skinTone: 'cream', hasMole: false, defaultPanty: '樱花粉荷叶花边胖次（配小蝴蝶结）' },
@@ -909,6 +909,10 @@ const {
     '小鸟游六花': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质小蕾丝边胖次' },
     '蕾姆': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '浅水蓝纯棉荷叶边胖次（配白色小蝴蝶结）' },
     '拉姆': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '淡桃粉真丝蕾丝边低腰胖次（配粉色细丝带）' },
+    '古见': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（配细丝带小蝴蝶结）' },
+    '古见硝子': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（配细丝带小蝴蝶结）' },
+    '宇崎': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）' },
+    '宇崎花': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）' },
   };
 
   function getCharPhysicalTraits(name) {

@@ -13,5 +13,15 @@
     "id": "ram_rem",
     "name": "拉姆 & 蕾姆",
     "file": "ram_rem.json"
+  },
+  {
+    "id": "komi",
+    "name": "古见硝子",
+    "file": "komi.json"
+  },
+  {
+    "id": "uzaki",
+    "name": "宇崎花",
+    "file": "uzaki.json"
   }
 ]

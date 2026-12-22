@@ -228,6 +228,10 @@
     '夏美': GH_AVATAR_BASE + encodeURIComponent('夏美q.jpeg'),
     '拉姆': GH_AVATAR_BASE + encodeURIComponent('拉姆q.jpeg'),
     '蕾姆': GH_AVATAR_BASE + encodeURIComponent('蕾姆q.jpeg'),
+    '古见': GH_AVATAR_BASE + encodeURIComponent('古见q.jpeg'),
+    '古见硝子': GH_AVATAR_BASE + encodeURIComponent('古见q.jpeg'),
+    '宇崎': GH_AVATAR_BASE + encodeURIComponent('宇崎q.jpeg'),
+    '宇崎花': GH_AVATAR_BASE + encodeURIComponent('宇崎q.jpeg'),
   };
 
   const CITY_MAP_ZONES = [
@@ -4049,6 +4053,11 @@ ${modeRule}
       const levelGoal = Number(cfg.levelGoal) || 2;
       return { type: 'hypnoLevel', unlocked, level, levelGoal, eligible: unlocked || level >= levelGoal };
     }
+    if (cfg.type === 'tokens') {
+      const tokens = Math.max(0, Number(state.statData?.主角?.系统代币) || 0);
+      const tokenGoal = Number(cfg.tokenGoal) || 50;
+      return { type: 'tokens', unlocked, tokens, tokenGoal, eligible: unlocked || tokens > tokenGoal };
+    }
     return { type: 'none', unlocked, eligible: true };
   }
 
@@ -7335,6 +7344,18 @@ ${raw}
             <div class="vis-cond-item" style="font-size:11.5px;">
               <span style="color:#64748B;font-weight:600;">催眠术等级 ≥ Lv.${prog.levelGoal}</span>
               <span style="color:${prog.level >= prog.levelGoal ? '#059669' : (v.accent || '#EC4899')};font-weight:800;">Lv.${prog.level} / Lv.${prog.levelGoal}</span>
+            </div>
+            <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${pct}%;background:${barBg};"></div></div>
+          </div>`;
+      }
+      if (prog.type === 'tokens') {
+        const pct = Math.min(100, Math.round((prog.tokens / (prog.tokenGoal + 1)) * 100));
+        return `
+          <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
+            <div style="font-size:11.5px;font-weight:800;color:#334155;">${esc(cfg.title || '邂逅条件')}</div>
+            <div class="vis-cond-item" style="font-size:11.5px;">
+              <span style="color:#64748B;font-weight:600;">持有系统代币 &gt; ${prog.tokenGoal}</span>
+              <span style="color:${prog.tokens > prog.tokenGoal ? '#059669' : (v.accent || '#4F46E5')};font-weight:800;">✦${prog.tokens.toLocaleString()} / &gt;${prog.tokenGoal.toLocaleString()}</span>
             </div>
             <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${pct}%;background:${barBg};"></div></div>
           </div>`;
