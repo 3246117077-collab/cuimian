@@ -1,9 +1,10 @@
 'use strict';
+const _bridge = ctx;
 const {
   FIXED_CHAR_NAMES, DEFAULT_AVATARS, state, getStatData, getCharRecord,
   getOtherCharNames, ICONS, esc, getCharColor, render, getMvuSnapshotSafe,
   $id, $q, $qa
-} = ctx;
+} = _bridge;
 
   // ==================== V4 Retina 零锯齿私密窥视独立 App & MVU 变量双向联动引擎（模块化衣橱版） ====================
   const PeekPantiesModule = (() => {
@@ -1358,7 +1359,7 @@ const {
   }
 
   function bindGarmentMiniGame() {
-    if (ctx.peekAnimRaf) { cancelAnimationFrame(ctx.peekAnimRaf); ctx.peekAnimRaf = 0; }
+    if (_bridge.peekAnimRaf) { cancelAnimationFrame(_bridge.peekAnimRaf); _bridge.peekAnimRaf = 0; }
     const stage = $id('st-peek-stage');
     const canvas = $id('st-peek-canvas');
     if (!stage || !canvas) return;
@@ -1384,9 +1385,9 @@ const {
         if (!stripDown) return;
         stripDown = false;
         charStrip.classList.remove('dragging');
-        if (ctx.uiWin) {
-          ctx.uiWin.removeEventListener('mousemove', onStripMove);
-          ctx.uiWin.removeEventListener('mouseup', onStripUp);
+        if (_bridge.uiWin) {
+          _bridge.uiWin.removeEventListener('mousemove', onStripMove);
+          _bridge.uiWin.removeEventListener('mouseup', onStripUp);
         }
         if (stripDragged) setTimeout(() => { stripDragged = false; }, 0);
       };
@@ -1397,9 +1398,9 @@ const {
         stripStartX = ev.clientX;
         stripStartScroll = charStrip.scrollLeft;
         charStrip.classList.add('dragging');
-        if (ctx.uiWin) {
-          ctx.uiWin.addEventListener('mousemove', onStripMove);
-          ctx.uiWin.addEventListener('mouseup', onStripUp);
+        if (_bridge.uiWin) {
+          _bridge.uiWin.addEventListener('mousemove', onStripMove);
+          _bridge.uiWin.addEventListener('mouseup', onStripUp);
         }
       });
       charStrip.addEventListener('click', ev => {
@@ -1431,25 +1432,25 @@ const {
 
     const W = 372, H = 444, SS = 2, SW = W * SS, SH = H * SS;
     const ctx = canvas.getContext('2d');
-    const dpr = Math.min((ctx.uiWin && ctx.uiWin.devicePixelRatio) || 1, 2.5);
+    const dpr = Math.min((_bridge.uiWin && _bridge.uiWin.devicePixelRatio) || 1, 2.5);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const skinCache = ctx.uiDoc.createElement('canvas');
+    const skinCache = _bridge.uiDoc.createElement('canvas');
     skinCache.width = SW; skinCache.height = SH;
     const skinCacheCtx = skinCache.getContext('2d');
 
-    const hoseBaseCache = ctx.uiDoc.createElement('canvas');
+    const hoseBaseCache = _bridge.uiDoc.createElement('canvas');
     hoseBaseCache.width = SW; hoseBaseCache.height = SH;
     const hoseBaseCtx = hoseBaseCache.getContext('2d');
 
-    const hoseSpecCache = ctx.uiDoc.createElement('canvas');
+    const hoseSpecCache = _bridge.uiDoc.createElement('canvas');
     hoseSpecCache.width = SW; hoseSpecCache.height = SH;
     const hoseSpecCtx = hoseSpecCache.getContext('2d');
 
     function makeLacePattern(strokeCol, fillCol) {
-      const t = ctx.uiDoc.createElement('canvas');
+      const t = _bridge.uiDoc.createElement('canvas');
       t.width = 22; t.height = 22;
       const lc = t.getContext('2d');
       lc.strokeStyle = strokeCol; lc.lineWidth = 0.85;
@@ -2838,7 +2839,7 @@ const {
     syncControlsUI();
 
     const tick = () => {
-      if (!stage.isConnected) { ctx.peekAnimRaf = 0; return; }
+      if (!stage.isConnected) { _bridge.peekAnimRaf = 0; return; }
       phys.time += 0.016;
       if (phys.dragMode !== 'skirt') {
         const goal = phys.skirtPinned ? 0.94 : 0;
@@ -2909,10 +2910,10 @@ const {
       // 4. 上衣与双裙系（OL包臀裙 / 百褶超短裙）
       drawShirtAndSkirt();
 
-      ctx.peekAnimRaf = requestAnimationFrame(tick);
+      _bridge.peekAnimRaf = requestAnimationFrame(tick);
     };
 
-    ctx.peekAnimRaf = requestAnimationFrame(tick);
+    _bridge.peekAnimRaf = requestAnimationFrame(tick);
   }
 
 
