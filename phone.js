@@ -208,7 +208,7 @@
   }
 
   // GitHub / jsDelivr 资源根路径（发布新 Release 后可将 @main 改为 @1.1 等版本号以锁定缓存）
-  const GH_REPO_BASE = 'https://cdn.jsdelivr.net/gh/3246117077-collab/cuimian@v2/';
+  const GH_REPO_BASE = 'https://testingcf.jsdelivr.net/gh/3246117077-collab/cuimian@v2/';
   const GH_AVATAR_BASE = GH_REPO_BASE + 'chra/';
   const GH_MAP_BASE = GH_REPO_BASE + 'map/';
   const DEFAULT_AVATARS = {
