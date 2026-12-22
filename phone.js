@@ -5508,9 +5508,26 @@ ${raw}
     fetchedAt: 0,
   };
 
+  function isBlankPlaceholderSrc(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '#' || /^about:/i.test(s)) return true;
+    if (/^data:image\/gif;base64,R0lGODlhAQAB/i.test(s)) return true;
+    if (/(^|\/)(transparent|blank|spacer|pixel)\.(png|gif|webp|svg)(\?|$)/i.test(s)) return true;
+    return false;
+  }
+
+  function isLoadedRealImg(img) {
+    if (!img) return false;
+    const raw = img.getAttribute('src') || '';
+    const resolved = img.currentSrc || img.src || raw;
+    if (isBlankPlaceholderSrc(raw) || isBlankPlaceholderSrc(resolved)) return false;
+    if (img.complete && (img.naturalWidth <= 2 || img.naturalHeight <= 2)) return false;
+    return true;
+  }
+
   function resolveTavernAbsUrl(raw) {
     const s = String(raw || '').trim();
-    if (!s || s === '#' || /(^|\/)(transparent|blank)\.(png|gif|webp|svg)(\?|$)/i.test(s)) return '';
+    if (isBlankPlaceholderSrc(s)) return '';
     if (/^(https?:|data:|blob:)/i.test(s)) return s;
     try {
       const baseHref = (parentWin.location && parentWin.location.href && !/^about:/i.test(parentWin.location.href))
@@ -5527,7 +5544,7 @@ ${raw}
 
   function buildPersonaAvatarUrls(fileOrUrl, ctx) {
     const s = String(fileOrUrl || '').trim();
-    if (!s || s === '#') return { url: '', fallbackUrl: '' };
+    if (isBlankPlaceholderSrc(s)) return { url: '', fallbackUrl: '' };
     if (/^(https?:|data:|blob:|\/|thumbnail\?|User(%20| )Avatars\/)/i.test(s)) {
       const url = resolveTavernAbsUrl(s);
       let fallbackUrl = '';
@@ -5572,15 +5589,12 @@ ${raw}
       );
     };
 
-    // 1. 当前聊天锁定的人设头像
     if (ctx.chatMetadata && typeof ctx.chatMetadata.persona === 'string' && ctx.chatMetadata.persona.trim()) {
       return ctx.chatMetadata.persona.trim();
     }
-    // 2. 酒馆上下文直接暴露的 user_avatar
     if (typeof ctx.user_avatar === 'string' && ctx.user_avatar.trim()) {
       return ctx.user_avatar.trim();
     }
-    // 3. 通过当前用户名（name1）在 powerUserSettings.personas 映射表中精确反查头像文件名
     const targetName = String(userName || '').trim();
     if (personas && targetName) {
       const matches = Object.keys(personas).filter(k => String(personas[k] || '').trim() === targetName);
@@ -5597,12 +5611,10 @@ ${raw}
         return matches[0];
       }
     }
-    // 4. 绑定到当前角色卡或群聊的人设
     if (descs) {
       const boundFile = Object.keys(descs).find(isBoundToCurrent);
       if (boundFile) return boundFile;
     }
-    // 5. 聊天记录中最近一条用户消息携带的 force_avatar
     if (Array.isArray(ctx.chat)) {
       for (let i = ctx.chat.length - 1; i >= 0; i--) {
         const m = ctx.chat[i];
@@ -5611,7 +5623,6 @@ ${raw}
         }
       }
     }
-    // 6. 默认人设或扩展字段
     if (typeof pu.default_persona === 'string' && pu.default_persona.trim()) {
       return pu.default_persona.trim();
     }
@@ -5696,39 +5707,50 @@ ${raw}
         }
       };
 
-      // 1. 若笑脸面板（人设管理）已展开加载，优先读取选中项
-      const selBlock = parentDoc.querySelector('#user_avatar_block .avatar-container.selected');
-      if (selBlock) {
-        const selImg = selBlock.querySelector('img');
-        const selSrc = selImg && selImg.getAttribute('src') ? (selImg.src || selImg.getAttribute('src')) : '';
-        applyCandidate(selSrc || selBlock.getAttribute('imgfile') || '');
+      // 1. 最优先：直接索引聊天记录里玩家最近一条消息的真实头像（跳过空白/1x1占位图）
+      const userImgs = parentDoc.querySelectorAll('#chat .mes[is_user="true"] .avatar img, .mes[is_user="true"] .avatar img');
+      for (let i = userImgs.length - 1; i >= 0; i--) {
+        const img = userImgs[i];
+        if (isLoadedRealImg(img)) {
+          applyCandidate(img.currentSrc || img.src || img.getAttribute('src'));
+          if (avatarUrl) break;
+        }
       }
+      // 兼容用 CSS background-image 渲染玩家头像的主题
       if (!avatarUrl) {
-        const ctrlImg = parentDoc.querySelector('#persona_controls .avatar img');
-        if (ctrlImg && ctrlImg.getAttribute('src')) {
-          applyCandidate(ctrlImg.src || ctrlImg.getAttribute('src'));
+        const userAvas = parentDoc.querySelectorAll('#chat .mes[is_user="true"] .avatar, .mes[is_user="true"] .avatar');
+        for (let i = userAvas.length - 1; i >= 0; i--) {
+          try {
+            const bg = parentWin.getComputedStyle ? parentWin.getComputedStyle(userAvas[i]).backgroundImage : '';
+            const m = bg && bg.match(/url\(["']?([^"')]+)["']?\)/i);
+            if (m && m[1]) {
+              applyCandidate(m[1]);
+              if (avatarUrl) break;
+            }
+          } catch {}
         }
       }
 
-      // 2. 无需点开笑脸：直接从 SillyTavern 上下文（chatMetadata / powerUserSettings.personas / 角色绑定 / chat / default_persona）反查
+      // 2. 聊天里还没有玩家消息时，从酒馆上下文反查人设文件名
       if (!avatarUrl) {
         const ctxFile = resolvePersonaFileFromContext(ctx, name) || parentWin.user_avatar || window.user_avatar || '';
         applyCandidate(ctxFile);
       }
 
-      // 3. 回退：取聊天区最近一条用户消息的头像（从后往前，避免取到切换人设前的旧消息）
+      // 3. 兜底：若笑脸面板已实际加载出真实头像，再读取选中项（绝不读取未加载的占位图）
       if (!avatarUrl) {
-        const userImgs = parentDoc.querySelectorAll('.mes[is_user="true"] .avatar img');
-        for (let i = userImgs.length - 1; i >= 0; i--) {
-          const img = userImgs[i];
-          if (img && img.getAttribute('src')) {
-            applyCandidate(img.src || img.getAttribute('src'));
-            if (avatarUrl) break;
+        const selBlock = parentDoc.querySelector('#user_avatar_block .avatar-container.selected');
+        if (selBlock) {
+          const selImg = selBlock.querySelector('img');
+          if (isLoadedRealImg(selImg)) {
+            applyCandidate(selImg.currentSrc || selImg.src || selImg.getAttribute('src'));
+          } else if (selBlock.getAttribute('imgfile')) {
+            applyCandidate(selBlock.getAttribute('imgfile'));
           }
         }
       }
 
-      // 4. 命中异步缓存，或静默向酒馆 /api/settings/get 兜底拉取一次并自动刷新
+      // 4. 命中缓存，或静默向 /api/settings/get 拉取一次并自动刷新
       const cleanName = String(name || '').trim();
       if (avatarUrl) {
         _tavernUserAvatarCache.name = cleanName;
