@@ -2,7 +2,7 @@
 const {
   STORAGE_KEY_WISH_PREFIX, saveJSON, getCurrentSaveKey, state, syncPhoneToChatMetadata,
   tryParseJsonSafe, callSubApi, esc, TOKEN_EXCHANGE_PACKS, PF_SKILL_CATALOG,
-  getProfileDataFromMvu, mutateMvuPlayer, render
+  getProfileDataFromMvu, mutateMvuPlayer, render, $id, $q, $qa
 } = ctx;
 
   // =========================================================

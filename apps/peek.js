@@ -1,7 +1,8 @@
 'use strict';
 const {
   FIXED_CHAR_NAMES, DEFAULT_AVATARS, state, getStatData, getCharRecord,
-  getOtherCharNames, ICONS, esc, getCharColor, render, getMvuSnapshotSafe
+  getOtherCharNames, ICONS, esc, getCharColor, render, getMvuSnapshotSafe,
+  $id, $q, $qa
 } = ctx;
 
   // ==================== V4 Retina 零锯齿私密窥视独立 App & MVU 变量双向联动引擎（模块化衣橱版） ====================

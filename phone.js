@@ -5885,6 +5885,7 @@ ${raw}
       getRecentStoryContext, loadAllCharLorebookEntries, retrieveBrainMemories,
       getVisitorMembers, esc, getCharColor, getGameDateKey, appendToTavernInput,
       getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted, render, getMvuSnapshotSafe,
+      $id, $q, $qa,
       ensureJobsData, saveJobsData, ensureDarknetData, saveDarknetData,
       get CROSSOVER_VISITORS() { return CROSSOVER_VISITORS; },
       get DAILY_JOBS_LIST() { return EXT_APPS.jobs?.DAILY_JOBS_LIST || []; },
