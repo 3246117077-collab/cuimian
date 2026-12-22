@@ -1,0 +1,17 @@
+[
+  {
+    "id": "komaro",
+    "name": "陆奥小麻吕",
+    "file": "komaro.json"
+  },
+  {
+    "id": "rikka",
+    "name": "小鸟游六花",
+    "file": "rikka.json"
+  },
+  {
+    "id": "ram_rem",
+    "name": "拉姆 & 蕾姆",
+    "file": "ram_rem.json"
+  }
+]
