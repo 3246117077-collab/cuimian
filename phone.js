@@ -538,6 +538,7 @@
   // ==================== 1.5 异界联动角色通用配置表（已拆至 GitHub data/visitors/） ====================
   let CROSSOVER_VISITORS = [];
   let _visitorsLoaded = false;
+  let _visitorsFailedFiles = [];
   function syncCrossoverNameRegistry() {
     const seen = new Set(CROSSOVER_CHAR_NAMES);
     CROSSOVER_VISITORS.forEach(v => {
@@ -552,21 +553,37 @@
       });
     });
   }
-  async function loadVisitorsData() {
-    if (_visitorsLoaded) return CROSSOVER_VISITORS;
+  async function fetchJsonWithRetry(relPath) {
+    const urls = [GH_REPO_BASE + relPath];
+    if (GH_REPO_BASE.includes('testingcf.jsdelivr.net')) {
+      urls.push(GH_REPO_BASE.replace('testingcf.jsdelivr.net', 'fastly.jsdelivr.net') + relPath);
+    }
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const resp = await fetch(urls[i], i > 0 ? { cache: 'no-store' } : undefined);
+        if (resp.ok) return await resp.json();
+      } catch {}
+    }
+    return null;
+  }
+  async function loadVisitorsData(forceReload = false) {
+    if (_visitorsLoaded && !forceReload) return CROSSOVER_VISITORS;
     try {
-      const idxResp = await fetch(GH_REPO_BASE + 'data/visitors/index.json');
-      if (!idxResp.ok) throw new Error('HTTP ' + idxResp.status);
-      const idx = await idxResp.json();
+      const idx = await fetchJsonWithRetry('data/visitors/index.json');
+      if (!Array.isArray(idx)) throw new Error('index.json 格式无效或加载失败');
+      const failed = [];
       const loaded = await Promise.all(
-        (Array.isArray(idx) ? idx : []).map(item =>
-          fetch(GH_REPO_BASE + 'data/visitors/' + item.file).then(r => r.ok ? r.json() : null).catch(() => null)
-        )
+        idx.map(async item => {
+          const data = await fetchJsonWithRetry('data/visitors/' + item.file);
+          if (!data) failed.push(item.name || item.file);
+          return data;
+        })
       );
       const valid = loaded.filter(Boolean);
+      _visitorsFailedFiles = failed;
       if (valid.length) {
         CROSSOVER_VISITORS = valid;
-        _visitorsLoaded = true;
+        _visitorsLoaded = (failed.length === 0);
         syncCrossoverNameRegistry();
         if (typeof state !== 'undefined' && state && state.isOpen && (state.activeApp === 'visitor' || state.activeApp === 'characters') && typeof render === 'function') {
           render();
@@ -994,6 +1011,8 @@
     visitorBusy: false,
     visitorStatus: '',
     visitorStoryOpen: '',
+    visitorSearch: '',
+    visitorPage: 1,
     // 城市地图状态
     mapZoneId: null,
     mapSelectedPlaceId: null,
@@ -7686,15 +7705,31 @@ ${raw}
       </div>`;
   }
 
-  function renderVisitor() {
+  const VISITOR_PAGE_SIZE = 5;
+
+  function buildVisitorListInnerHtml() {
     const openStory = state.visitorStoryOpen === true ? 'komaro' : String(state.visitorStoryOpen || '');
-    const items = CROSSOVER_VISITORS.map(v => ({
+    const kw = String(state.visitorSearch || '').trim().toLowerCase();
+    const allItems = CROSSOVER_VISITORS.map(v => ({
       v,
       members: getVisitorMembers(v),
       prog: getVisitorUnlockProgress(v),
     }));
-    const unlockedCount = items.filter(it => it.prog.unlocked).length;
-    const totalCount = items.length;
+    const filtered = kw
+      ? allItems.filter(({ v, members }) => {
+          const hay = [
+            v.name, v.id, v.subtitle, v.quote, v.unlock?.title,
+            ...members.flatMap(m => [m.name, m.mvuKey, ...(m.aliases || [])]),
+          ].filter(Boolean).join(' ').toLowerCase();
+          return hay.includes(kw);
+        })
+      : allItems;
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / VISITOR_PAGE_SIZE));
+    const page = Math.max(1, Math.min(totalPages, Number(state.visitorPage) || 1));
+    state.visitorPage = page;
+    const start = (page - 1) * VISITOR_PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + VISITOR_PAGE_SIZE);
 
     const renderCondBlock = (v, prog) => {
       const cfg = v.unlock || { type: 'none' };
@@ -7756,49 +7791,81 @@ ${raw}
       return '';
     };
 
-    const cardsHtml = items.map(({ v, members, prog }, idx) => {
-      const btnBg = v.btnGradient || 'linear-gradient(135deg,#EC4899,#8B5CF6)';
-      const avaHtml = members.length >= 2
-        ? `<div class="vis-ava-duo ${prog.unlocked ? '' : 'locked'}">
-             ${members.slice(0, 2).map(m => {
-               const u = getVisitorMemberAvatar(m);
-               return `<div class="vis-ava-mini" style="border-color:${v.borderColor || '#fff'};">${u ? `<img src="${esc(u)}" alt="${esc(m.name)}">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;background:${m.color};">${esc(m.avatarChar)}</div>`}</div>`;
-             }).join('')}
-           </div>`
-        : (() => {
-            const m = members[0];
-            const u = getVisitorMemberAvatar(m);
-            return `<div class="vis-ava ${prog.unlocked ? '' : 'locked'}" style="border-color:${v.borderColor || '#EDE9FE'};box-shadow:0 6px 16px ${v.shadowColor || 'rgba(139,92,246,0.18)'};">
-              ${u ? `<img src="${esc(u)}" alt="${esc(v.name)}">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;background:${m?.color || '#8b5cf6'};">${esc(m?.avatarChar || v.name.slice(0, 1))}</div>`}
-            </div>`;
-          })();
+    const cardsHtml = pageItems.length
+      ? pageItems.map(({ v, members, prog }, idx) => {
+          const btnBg = v.btnGradient || 'linear-gradient(135deg,#EC4899,#8B5CF6)';
+          const avaHtml = members.length >= 2
+            ? `<div class="vis-ava-duo ${prog.unlocked ? '' : 'locked'}">
+                 ${members.slice(0, 2).map(m => {
+                   const u = getVisitorMemberAvatar(m);
+                   return `<div class="vis-ava-mini" style="border-color:${v.borderColor || '#fff'};">${u ? `<img src="${esc(u)}" alt="${esc(m.name)}">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;background:${m.color};">${esc(m.avatarChar)}</div>`}</div>`;
+                 }).join('')}
+               </div>`
+            : (() => {
+                const m = members[0];
+                const u = getVisitorMemberAvatar(m);
+                return `<div class="vis-ava ${prog.unlocked ? '' : 'locked'}" style="border-color:${v.borderColor || '#EDE9FE'};box-shadow:0 6px 16px ${v.shadowColor || 'rgba(139,92,246,0.18)'};">
+                  ${u ? `<img src="${esc(u)}" alt="${esc(v.name)}">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;background:${m?.color || '#8b5cf6'};">${esc(m?.avatarChar || v.name.slice(0, 1))}</div>`}
+                </div>`;
+              })();
 
-      const actionsHtml = prog.unlocked
-        ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-             <button class="vis-cta" style="margin-top:0;flex:1;min-width:110px;background:${btnBg};" data-visitor-story="${esc(v.id)}">${openStory === v.id ? '收起初遇记录' : '📖 重温初遇剧情'}</button>
-             ${members.map(m => `<button class="vis-cta" style="margin-top:0;flex:1;min-width:86px;background:linear-gradient(135deg,#10B981,#059669);box-shadow:0 6px 16px rgba(16,185,129,0.28);" data-visitor-chat="${esc(m.mvuKey)}">💬 ${members.length > 1 ? `找${esc(m.name)}` : '微信找她'}</button>`).join('')}
-           </div>`
-        : `<button class="vis-cta" style="background:${btnBg};" data-visitor-trigger="${esc(v.id)}" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? esc(v.unlock?.ctaBusy || '正在载入联动剧情...') : prog.eligible ? esc(v.unlock?.ctaReady || `✨ 触发「${v.name}」初遇剧情`) : esc(v.unlock?.ctaLocked || '条件未达成')}</button>`;
+          const actionsHtml = prog.unlocked
+            ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                 <button class="vis-cta" style="margin-top:0;flex:1;min-width:110px;background:${btnBg};" data-visitor-story="${esc(v.id)}">${openStory === v.id ? '收起初遇记录' : '📖 重温初遇剧情'}</button>
+                 ${members.map(m => `<button class="vis-cta" style="margin-top:0;flex:1;min-width:86px;background:linear-gradient(135deg,#10B981,#059669);box-shadow:0 6px 16px rgba(16,185,129,0.28);" data-visitor-chat="${esc(m.mvuKey)}">💬 ${members.length > 1 ? `找${esc(m.name)}` : '微信找她'}</button>`).join('')}
+               </div>`
+            : `<button class="vis-cta" style="background:${btnBg};" data-visitor-trigger="${esc(v.id)}" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? esc(v.unlock?.ctaBusy || '正在载入联动剧情...') : prog.eligible ? esc(v.unlock?.ctaReady || `✨ 触发「${v.name}」初遇剧情`) : esc(v.unlock?.ctaLocked || '条件未达成')}</button>`;
 
-      return `
-        <div class="vis-pass-card" ${idx > 0 ? 'style="margin-top:12px;"' : ''}>
-          <div class="vis-row">
-            ${avaHtml}
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:16px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span>${esc(v.name)}</span>
-                <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;${prog.unlocked ? 'background:#DCFCE7;color:#15803D;' : 'background:#F1F5F9;color:#64748B;'}">${prog.unlocked ? '已加入日常' : '尚未相遇'}</span>
+          return `
+            <div class="vis-pass-card" ${idx > 0 ? 'style="margin-top:12px;"' : ''}>
+              <div class="vis-row">
+                ${avaHtml}
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:16px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span>${esc(v.name)}</span>
+                    <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;${prog.unlocked ? 'background:#DCFCE7;color:#15803D;' : 'background:#F1F5F9;color:#64748B;'}">${prog.unlocked ? '已加入日常' : '尚未相遇'}</span>
+                  </div>
+                  ${v.subtitle ? `<div style="font-size:11.5px;color:${v.accent || '#6D28D9'};font-weight:700;margin-top:3px;">${esc(v.subtitle)}</div>` : ''}
+                  ${v.quote ? `<div style="font-size:11.5px;color:#64748B;margin-top:4px;line-height:1.45;">${esc(v.quote)}</div>` : ''}
+                </div>
               </div>
-              ${v.subtitle ? `<div style="font-size:11.5px;color:${v.accent || '#6D28D9'};font-weight:700;margin-top:3px;">${esc(v.subtitle)}</div>` : ''}
-              ${v.quote ? `<div style="font-size:11.5px;color:#64748B;margin-top:4px;line-height:1.45;">${esc(v.quote)}</div>` : ''}
+              ${renderCondBlock(v, prog)}
+              ${actionsHtml}
             </div>
-          </div>
-          ${renderCondBlock(v, prog)}
-          ${actionsHtml}
-        </div>
-        ${openStory === v.id ? `<div class="vis-reader-card" style="margin-bottom:12px;">${esc(formatVisitorStoryForReader(v.openingStory))}</div>` : ''}
-      `;
-    }).join('');
+            ${openStory === v.id ? `<div class="vis-reader-card" style="margin-bottom:12px;">${esc(formatVisitorStoryForReader(v.openingStory))}</div>` : ''}
+          `;
+        }).join('')
+      : `<div class="ios-group-card" style="text-align:center;padding:28px 16px;color:#64748B;font-size:12.5px;">
+           <div style="font-weight:700;color:#334155;margin-bottom:4px;">${kw ? `没有找到包含「${esc(state.visitorSearch)}」的来客` : '暂无可显示的异界来客'}</div>
+           <div style="font-size:11.5px;">${kw ? '试试换个角色名、作品关键词或清空搜索' : '可以点击上方重新加载来客数据'}</div>
+         </div>`;
+
+    const pagerHtml = filtered.length > 0
+      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:8px 10px;border-radius:14px;background:#F8FAFC;border:1px solid #E2E8F0;">
+           <button data-visitor-page="prev" ${page <= 1 ? 'disabled' : ''} style="display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px;border-radius:10px;border:1px solid ${page <= 1 ? '#E2E8F0' : '#CBD5E1'};background:${page <= 1 ? '#F1F5F9' : '#FFFFFF'};color:${page <= 1 ? '#94A3B8' : '#0F172A'};font-size:12px;font-weight:700;cursor:${page <= 1 ? 'default' : 'pointer'};">◀ 上一页</button>
+           <div style="font-size:12px;font-weight:700;color:#475569;text-align:center;">第 <span style="color:#4F46E5;font-weight:800;">${page}</span> / ${totalPages} 页<span style="color:#94A3B8;font-weight:600;"> · 共 ${filtered.length} 位</span></div>
+           <button data-visitor-page="next" ${page >= totalPages ? 'disabled' : ''} style="display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px;border-radius:10px;border:1px solid ${page >= totalPages ? '#E2E8F0' : '#CBD5E1'};background:${page >= totalPages ? '#F1F5F9' : '#FFFFFF'};color:${page >= totalPages ? '#94A3B8' : '#0F172A'};font-size:12px;font-weight:700;cursor:${page >= totalPages ? 'default' : 'pointer'};">下一页 ▶</button>
+         </div>`
+      : '';
+
+    const failedBanner = _visitorsFailedFiles.length
+      ? `<div style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#B45309;background:#FFFBEB;border:1px solid #FDE68A;padding:8px 10px;border-radius:10px;">
+           <span>部分来客拉取失败：${esc(_visitorsFailedFiles.join('、'))}</span>
+           <button data-visitor-reload="1" style="flex-shrink:0;padding:3px 9px;border-radius:8px;border:1px solid #F59E0B;background:#FFFFFF;color:#B45309;font-size:11px;font-weight:700;cursor:pointer;">重试</button>
+         </div>`
+      : '';
+
+    return `${failedBanner}${cardsHtml}${pagerHtml}`;
+  }
+
+  function renderVisitor() {
+    const items = CROSSOVER_VISITORS.map(v => ({
+      v,
+      prog: getVisitorUnlockProgress(v),
+    }));
+    const unlockedCount = items.filter(it => it.prog.unlocked).length;
+    const totalCount = items.length;
+    const hasSearch = Boolean(String(state.visitorSearch || '').trim());
 
     return `
       <div class="real-app-wrap white-bg">
@@ -7809,9 +7876,16 @@ ${raw}
           </div>
           <span class="real-action-pill" style="${unlockedCount > 0 ? 'background:#DCFCE7;color:#15803D;' : ''}">${unlockedCount > 0 ? `✓ 已邂逅 ${unlockedCount}/${totalCount}` : `待解锁 0/${totalCount}`}</span>
         </div>
-        <div class="real-app-scroll">
+        <div style="padding:8px 14px;background:#FFFFFF;border-bottom:1px solid #F1F5F9;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:8px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:12px;padding:6px 10px;">
+            <span style="display:inline-flex;color:#94A3B8;flex-shrink:0;">${ICONS.search}</span>
+            <input id="st-visitor-search" type="text" value="${esc(state.visitorSearch || '')}" placeholder="搜索来客名字、作品或关键词…" style="flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:12.5px;color:#0F172A;">
+            ${hasSearch ? `<button data-visitor-clear-search="1" title="清空搜索" style="border:none;background:#CBD5E1;color:#FFFFFF;width:18px;height:18px;border-radius:999px;font-size:11px;line-height:18px;padding:0;cursor:pointer;flex-shrink:0;">×</button>` : ''}
+          </div>
+        </div>
+        <div id="st-visitor-scroll" class="real-app-scroll">
           ${state.visitorStatus ? `<div style="margin-bottom:10px;font-size:11.5px;line-height:1.5;color:#4F46E5;background:#EEF2FF;border:1px solid #C7D2FE;padding:8px 10px;border-radius:10px;font-weight:600;">${esc(state.visitorStatus)}</div>` : ''}
-          ${cardsHtml}
+          <div id="st-visitor-list-body">${buildVisitorListInnerHtml()}</div>
           <div class="ios-group-card" style="font-size:12px;line-height:1.7;color:#475569;margin-top:12px;">
             <div style="font-weight:800;color:#0F172A;margin-bottom:5px;">📋 解锁通行证说明</div>
             <div>1. 自动向当前世界书写入对应角色的绿灯（关键词触发）人设条目</div>
@@ -8885,6 +8959,22 @@ ${raw}
       wbSearch.addEventListener('compositionend', e => updateWbList(e.target.value));
     }
 
+    // 异界来客搜索框：局部无损更新列表与分页，不丢焦点、不打断 IME 拼音候选词
+    const visSearch = $id('st-visitor-search');
+    if (visSearch) {
+      const updateVisitorList = val => {
+        state.visitorSearch = val;
+        state.visitorPage = 1;
+        const listEl = $id('st-visitor-list-body');
+        if (listEl) listEl.innerHTML = buildVisitorListInnerHtml();
+      };
+      visSearch.addEventListener('input', e => {
+        if (e.isComposing || focusShield.isComposing) return;
+        updateVisitorList(e.target.value);
+      });
+      visSearch.addEventListener('compositionend', e => updateVisitorList(e.target.value));
+    }
+
     const wpFile = $id('cfg-wp-file');
     if (wpFile) {
       wpFile.addEventListener('change', async e => {
@@ -9008,7 +9098,7 @@ ${raw}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-gh-open-ddz],[data-gh-open-ww],[data-gh-nav],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-retry-api],[data-gh-open-prompt],[data-gh-close-prompt],[data-gh-reset-prompt],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-ww-board-size],[data-ww-toggle-friend],[data-ww-start],[data-ww-back-lobby],[data-ww-open-prompt],[data-ww-close-prompt],[data-ww-reset-prompt],[data-ww-toggle-sfx],[data-ww-toggle-log],[data-ww-log-tab],[data-ww-god-view],[data-ww-my-card],[data-ww-flip-card],[data-ww-close-role],[data-ww-confirm-role],[data-ww-seat],[data-ww-confirm-wolf],[data-ww-confirm-seer],[data-ww-witch-save],[data-ww-witch-poison],[data-ww-witch-skip],[data-ww-hunter-fire],[data-ww-hunter-hold],[data-ww-begin-speak],[data-ww-submit-speech],[data-ww-next-speaker],[data-ww-cast-vote],[data-ww-abstain-vote],[data-ww-submit-lw],[data-ww-next-night],[data-ww-spec-next],[data-ww-retry-api],[data-ww-send-chat],[data-ww-rematch],[data-ww-open-end],[data-ww-close-end],[data-ww-export-input],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
+        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-gh-open-ddz],[data-gh-open-ww],[data-gh-nav],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-retry-api],[data-gh-open-prompt],[data-gh-close-prompt],[data-gh-reset-prompt],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-ww-board-size],[data-ww-toggle-friend],[data-ww-start],[data-ww-back-lobby],[data-ww-open-prompt],[data-ww-close-prompt],[data-ww-reset-prompt],[data-ww-toggle-sfx],[data-ww-toggle-log],[data-ww-log-tab],[data-ww-god-view],[data-ww-my-card],[data-ww-flip-card],[data-ww-close-role],[data-ww-confirm-role],[data-ww-seat],[data-ww-confirm-wolf],[data-ww-confirm-seer],[data-ww-witch-save],[data-ww-witch-poison],[data-ww-witch-skip],[data-ww-hunter-fire],[data-ww-hunter-hold],[data-ww-begin-speak],[data-ww-submit-speech],[data-ww-next-speaker],[data-ww-cast-vote],[data-ww-abstain-vote],[data-ww-submit-lw],[data-ww-next-night],[data-ww-spec-next],[data-ww-retry-api],[data-ww-send-chat],[data-ww-rematch],[data-ww-open-end],[data-ww-close-end],[data-ww-export-input],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-visitor-page],[data-visitor-clear-search],[data-visitor-reload],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -9897,6 +9987,28 @@ ${raw}
       }
 
       // 异界来客
+      if (target.dataset.visitorPage) {
+        const dir = target.dataset.visitorPage;
+        const cur = Number(state.visitorPage) || 1;
+        state.visitorPage = dir === 'prev' ? Math.max(1, cur - 1) : cur + 1;
+        const listEl = $id('st-visitor-list-body');
+        if (listEl) listEl.innerHTML = buildVisitorListInnerHtml();
+        const scrollEl = $id('st-visitor-scroll');
+        if (scrollEl) scrollEl.scrollTop = 0;
+        return;
+      }
+      if (target.dataset.visitorClearSearch) {
+        state.visitorSearch = '';
+        state.visitorPage = 1;
+        render(); return;
+      }
+      if (target.dataset.visitorReload) {
+        state.visitorStatus = '正在重新加载异界来客数据…';
+        render();
+        await loadVisitorsData(true);
+        state.visitorStatus = _visitorsFailedFiles.length ? '' : '已重新加载全部异界来客';
+        render(); return;
+      }
       if (target.dataset.visitorTrigger) {
         await triggerVisitorUnlock(target.dataset.visitorTrigger, false);
         return;
