@@ -1,14 +1,50 @@
 'use strict';
 
 const {
-  state, ICONS, esc, getCharColor, DEFAULT_AVATARS,
+  GH_REPO_BASE,
+  state, saveJSON, STORAGE_KEY_CFG, ICONS, esc, getCharColor, DEFAULT_AVATARS,
   FIXED_CHAR_NAMES, getOtherCharNames, isCharWechatUnlocked,
   getCharRecord, formatRichCharStateForSocial, getTavernUserIdentity,
-  getRecentStoryContext, retrieveBrainMemories, retrieveAcuSummaries,
+  getRecentStoryContext, loadAllCharLorebookEntries, sanitizePromptText,
+  retrieveBrainMemories, retrieveAcuSummaries,
   callSubApi, tryParseJsonSafe,
   appendToTavernInput, getProfileDataFromMvu, mutateMvuPlayer,
   render, $id, uiWin,
 } = ctx;
+
+// -------------------- 按需加载独立小游戏模块（狼人杀） --------------------
+let wwModule = null;
+let wwLoadingPromise = null;
+function ensureWerewolfModule() {
+  if (wwModule) return Promise.resolve(wwModule);
+  if (wwLoadingPromise) return wwLoadingPromise;
+  const url = `${GH_REPO_BASE || './'}apps/werewolf.js?v=${Date.now()}`;
+  wwLoadingPromise = fetch(url, { cache: 'no-store' })
+    .then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    })
+    .then(code => {
+      const host = {
+        ensureGhState,
+        showGhToast,
+        renderFsBtnHtml,
+        getPlayerDisplayName,
+        getUnlockedWechatFriends,
+        renderAvatarHtml,
+      };
+      wwModule = new Function('ctx', 'host', code)(ctx, host);
+      wwLoadingPromise = null;
+      if (state.activeApp === 'gamehall') render();
+      return wwModule;
+    })
+    .catch(err => {
+      wwLoadingPromise = null;
+      showGhToast(`加载狼人杀模块失败：${err?.message || err}`);
+      return null;
+    });
+  return wwLoadingPromise;
+}
 
 // =========================================================================
 // 模块：小游戏大厅（含 斗地主：小牌坊人机挣钱场 + 微信好友现实约局）
@@ -886,10 +922,28 @@ async function ensureFriendContextCache(g) {
   let storyCtx = g.contextCache?.storyCtx || '';
   const perCharBrain = g.contextCache?.perCharBrain || {};
   let acu = g.contextCache?.acu || { text: '', codes: [] };
+  let hypnosisEjsCtx = g.contextCache?.hypnosisEjsCtx || '';
 
   if (!storyCtx) {
     try {
       storyCtx = await getRecentStoryContext(floorsToRead, 4000);
+    } catch {}
+  }
+
+  if (!g.contextCache && typeof loadAllCharLorebookEntries === 'function') {
+    try {
+      const rows = await loadAllCharLorebookEntries();
+      const hypRow = (rows || []).find(({ entry }) => {
+        if (!entry || entry.enabled === false) return false;
+        const c = String(entry.comment || '').trim().toLowerCase();
+        return c === '催眠度ejs' || c.includes('催眠度ejs');
+      });
+      if (hypRow?.entry?.content) {
+        const rawHyp = String(hypRow.entry.content);
+        hypnosisEjsCtx = typeof sanitizePromptText === 'function'
+          ? String(sanitizePromptText(rawHyp) || '').trim()
+          : rawHyp.trim();
+      }
     } catch {}
   }
 
@@ -939,8 +993,36 @@ async function ensureFriendContextCache(g) {
     if (aRes) acu = aRes;
   } catch {}
 
-  g.contextCache = { storyCtx: String(storyCtx || ''), perCharBrain, acu, chatSig };
+  g.contextCache = { storyCtx: String(storyCtx || ''), perCharBrain, acu, hypnosisEjsCtx, chatSig };
   return g.contextCache;
+}
+
+const DEFAULT_GH_DDZ_PROMPT = [
+  `你是「{{name}}」，此刻正和「{{user}}」以及「{{other}}」在现实里围坐同一张桌面对面打斗地主。`,
+  `【角色扮演与出牌要求】`,
+  `1. 贴合「{{name}}」的性格、身份、口癖与当下情绪，自然地边打牌边聊天。`,
+  `2. 称呼「{{user}}」和「{{other}}」时按人设、彼此身份与熟悉程度自然叫法即可（平时怎么叫就怎么叫，不必生硬喊“地主”，关系熟络叫得亲昵些也很自然）。`,
+  `{{attitude}}`,
+  `4. 严禁播报员式套话（严禁“单张X吗……那我用这张Y顶一下”“顶得挺好，地主请”这类模板句），要像真人坐在对面边出牌边自然接话、调侃或回应刚聊的话题。`,
+  `5. speech 为角色直接说出口的现实口语（10~45字），不要带括号动作描写、不要带微信表情/语音标签。`,
+].join('\n');
+
+const GH_DDZ_JSON_GUARD = [
+  `【出牌与输出格式硬性要求】`,
+  `出的牌必须严格来自你当前手牌且符合斗地主规则。只输出一个纯 JSON 对象：`,
+  `{"action":"play"或"pass","cards":["牌面1","牌面2"],"speech":"你的角色口语台词"}`,
+  `牌面仅使用：3,4,5,6,7,8,9,10,J,Q,K,A,2,小王,大王。若不出则 action 为 "pass" 且 cards 为 []。`,
+].join('\n');
+
+function resolveGhDdzSystemPrompt({ name, user, other, attitude }) {
+  const custom = state.config?.ghDdzPrompt && String(state.config.ghDdzPrompt).trim();
+  const tpl = custom || DEFAULT_GH_DDZ_PROMPT;
+  const body = tpl
+    .replace(/\{\{name\}\}/g, name)
+    .replace(/\{\{user\}\}/g, user)
+    .replace(/\{\{other\}\}/g, other || '另一位牌友')
+    .replace(/\{\{attitude\}\}/g, attitude);
+  return `${body}\n${GH_DDZ_JSON_GUARD}`;
 }
 
 function buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback = '') {
@@ -1004,24 +1086,23 @@ function buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback = '') {
       ? `3. 你当前未被催眠（催眠度 0、无生效暗示），但对「${playerName}」好感度较高（${affVal}），可以按人设自然流露熟络、调侃或轻微偏心，整体仍像正常熟人打牌。`
       : `3. 你当前对「${playerName}」好感度仅为 ${affVal}、催眠度为 0、没有任何生效暗示。请完全按普通/初识或防备心态认真打牌！如果对方在牌桌上突然自来熟直呼你的名字、态度越界，或莫名其妙命令你“别出牌/放水”，你必须按「${me.name}」的真实性格感到怪异、困惑、尴尬、警觉或直接怼回去，绝不要无缘无故顺从或放水！`;
 
-  const systemPrompt = [
-    `你是「${me.name}」，此刻正和「${playerName}」以及「${otherName || '另一位熟人'}」在现实里围坐同一张桌面对面打斗地主。`,
-    `【角色扮演与出牌要求】`,
-    `1. 贴合「${me.name}」的性格、身份、口癖与当下情绪，自然地边打牌边聊天。`,
-    `2. 称呼「${playerName}」和「${otherName || '另一位牌友'}」时按人设、彼此身份与熟悉程度自然叫法即可（平时怎么叫就怎么叫，不必生硬喊“地主”，关系熟络叫得亲昵些也很自然）。`,
-    attitudeRule,
-    `4. 严禁播报员式套话（严禁“单张X吗……那我用这张Y顶一下”“顶得挺好，地主请”这类模板句），要像真人坐在对面边出牌边自然接话、调侃或回应刚聊的话题。`,
-    `5. speech 为角色直接说出口的现实口语（10~45字），不要带括号动作描写、不要带微信表情/语音标签。`,
-    `6. 出的牌必须严格来自你当前手牌且符合斗地主规则。只输出一个纯 JSON 对象：`,
-    `{"action":"play"或"pass","cards":["牌面1","牌面2"],"speech":"你的角色口语台词"}`,
-    `牌面仅使用：3,4,5,6,7,8,9,10,J,Q,K,A,2,小王,大王。若不出则 action 为 "pass" 且 cards 为 []。`,
-  ].join('\n');
+  const systemPrompt = resolveGhDdzSystemPrompt({
+    name: me.name,
+    user: playerName,
+    other: otherName || '另一位牌友',
+    attitude: attitudeRule,
+  });
 
   const userParts = [
     `【你的当前状态、好感度、催眠度与生效暗示（最高优先级）】`,
     richState,
   ];
 
+  const hypnosisEjsTxt = String(ctxData.hypnosisEjsCtx || '').trim();
+  if (hypnosisEjsTxt) {
+    if (!loadedTags.includes('催眠度ejs')) loadedTags.push('催眠度ejs');
+    userParts.push('', '【催眠度判定参考（世界书：催眠度ejs）】', hypnosisEjsTxt);
+  }
   if (myPersonaTxt) userParts.push('', `【${me.name} 的角色基础人设（若与最新剧情或当前暗示冲突，以最新剧情和当前暗示为准）】`, myPersonaTxt);
   if (myMemoryTxt) userParts.push('', `【${me.name} 的往期聊天记录与关联记忆】`, myMemoryTxt);
   if (otherName && (otherPersonaBrief || otherRichState)) {
@@ -1448,19 +1529,68 @@ function sendTableChat() {
 }
 
 // -------------------- 视图渲染 --------------------
+function renderPromptModal(gh) {
+  if (!gh.promptModalOpen) return '';
+  const cfg = state.config || {};
+  const curPrompt = (cfg.ghDdzPrompt && String(cfg.ghDdzPrompt).trim()) ? String(cfg.ghDdzPrompt) : DEFAULT_GH_DDZ_PROMPT;
+  return `
+    <div class="gh-modal-wrap">
+      <div class="gh-modal-backdrop" data-gh-close-prompt="1"></div>
+      <div class="gh-modal-sheet">
+        <div class="gh-modal-head">
+          <div class="gh-modal-title">⚙ 好友局出牌提示词</div>
+          <button type="button" class="gh-modal-close" data-gh-close-prompt="1">×</button>
+        </div>
+        <div class="gh-modal-body">
+          <div class="gh-prompt-hint">
+            修改后实时自动保存。支持占位符：<strong>{{name}}</strong>（当前出牌角色）、<strong>{{user}}</strong>（你的名字）、<strong>{{other}}</strong>（另一位同桌角色）、<strong>{{attitude}}</strong>（根据好感/催眠/暗示自动生成的态度规则）。<br>系统会在末尾自动追加 JSON 出牌格式约束，自定义内容不会破坏出牌解析。
+          </div>
+          <div class="gh-prompt-bar">
+            <span class="gh-prompt-lbl">好友私房局系统提示词</span>
+            <button type="button" class="gh-prompt-reset" data-gh-reset-prompt="1">恢复默认</button>
+          </div>
+          <textarea id="st-gh-ddz-prompt" class="gh-prompt-ta">${esc(curPrompt)}</textarea>
+          <div class="gh-modal-foot">
+            <button type="button" class="gh-btn primary sm" data-gh-close-prompt="1">完成</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderGameHall() {
   const gh = ensureGhState();
   const prof = getProfileDataFromMvu();
   const yen = Math.max(0, Number(prof.yen) || 0);
   const toastHtml = gh.toast ? `<div class="gh-toast">${esc(gh.toast)}</div>` : '';
+  const modalHtml = renderPromptModal(gh);
+
+  if (gh.view === 'ww_lobby' || gh.view === 'ww_table') {
+    if (!wwModule) {
+      ensureWerewolfModule();
+      return `
+        <div class="gh-app">
+          <div class="gh-topbar">
+            <button type="button" class="gh-back-btn" data-gh-nav="home" title="返回游艺厅">${ICONS.back || '‹'}</button>
+            <div class="gh-top-title">狼人杀 · 好友现实局</div>
+            ${renderFsBtnHtml()}
+          </div>
+          <div class="gh-scroll" style="display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;">正在加载狼人杀牌桌...</div>
+        </div>${toastHtml}
+      `;
+    }
+    const wwHtml = gh.view === 'ww_table' ? wwModule.renderWwTable() : wwModule.renderWwLobby();
+    return `${wwHtml}${toastHtml}`;
+  }
 
   if (gh.view === 'ddz_table' && gh.game) {
-    return `${renderDdzTable(gh, yen)}${toastHtml}`;
+    return `${renderDdzTable(gh, yen)}${modalHtml}${toastHtml}`;
   }
   if (gh.view === 'ddz_lobby') {
-    return `${renderDdzLobby(gh, yen)}${toastHtml}`;
+    return `${renderDdzLobby(gh, yen)}${modalHtml}${toastHtml}`;
   }
-  return `${renderHallHome(gh, yen)}${toastHtml}`;
+  return `${renderHallHome(gh, yen)}${modalHtml}${toastHtml}`;
 }
 
 function renderFsBtnHtml() {
@@ -1484,12 +1614,20 @@ function renderHallHome(gh, yen) {
           <div class="gh-hero-sub">既能去小牌坊打人机挣钱，也能喊上微信好友现实组局</div>
         </div>
 
-        <div class="gh-section-label">棋牌入口</div>
+        <div class="gh-section-label">棋牌与桌游入口</div>
         <div class="gh-game-card featured" data-gh-open-ddz="1">
           <div class="gh-game-icon ddz">♠</div>
           <div class="gh-game-info">
             <div class="gh-game-name">斗地主 <span class="gh-tag live">已上线</span></div>
             <div class="gh-game-desc">小牌坊人机挣钱（低/中/高级场） · 微信好友现实私房局（副API接入人设与暗示）</div>
+          </div>
+          <div class="gh-game-go">进入 ›</div>
+        </div>
+        <div class="gh-game-card featured ww-entry" data-gh-open-ww="1" style="margin-top:10px;">
+          <div class="gh-game-icon ww">🐺</div>
+          <div class="gh-game-info">
+            <div class="gh-game-name">狼人杀 <span class="gh-tag live">仅好友</span></div>
+            <div class="gh-game-desc">5/6/7/8/9人屠边局 · 微信好友现实面杀（副API驱动、3D翻牌、技能特效、战报写入）</div>
           </div>
           <div class="gh-game-go">进入 ›</div>
         </div>
@@ -1533,6 +1671,11 @@ function renderDdzLobby(gh, yen) {
         <div class="gh-field-row">
           <label class="gh-field-lbl">牌桌底分（¥）</label>
           <input type="number" id="st-gh-base-stake" class="gh-num-input" min="10" step="50" value="${Number(gh.friendBaseStake) || 200}">
+        </div>
+        <div class="gh-field-divider"></div>
+        <div class="gh-field-row">
+          <span class="gh-field-lbl">好友出牌与台词提示词</span>
+          <button type="button" class="gh-prompt-trigger" data-gh-open-prompt="1">⚙ 自定义提示词</button>
         </div>
       </div>
 
@@ -1761,6 +1904,7 @@ function renderDdzTable(gh) {
             : `<span class="gh-mcard back tiny">?</span><span class="gh-mcard back tiny">?</span><span class="gh-mcard back tiny">?</span>`
           }
         </div>
+        ${isFriendMode ? `<button type="button" class="gh-sfx-btn" data-gh-open-prompt="1" title="自定义出牌提示词">⚙</button>` : ''}
         <button type="button" class="gh-sfx-btn" data-gh-toggle-sfx="1" title="发牌音效开关">${DealSFX.muted ? '🔇' : '🔊'}</button>
         ${renderFsBtnHtml()}
       </div>
@@ -1814,10 +1958,20 @@ function handleClick(target) {
     render();
     return true;
   }
+  if (target.dataset.ghOpenWw) {
+    gh.view = 'ww_lobby';
+    ensureWerewolfModule();
+    render();
+    return true;
+  }
   if (target.dataset.ghNav) {
     clearAllGameTimers();
+    if (wwModule && typeof wwModule.clearTimers === 'function') wwModule.clearTimers();
     gh.view = target.dataset.ghNav;
     render();
+    return true;
+  }
+  if ((gh.view === 'ww_lobby' || gh.view === 'ww_table') && wwModule && wwModule.handleClick(target)) {
     return true;
   }
   if (target.dataset.ghLobbyTab) {
@@ -1881,6 +2035,25 @@ function handleClick(target) {
     }
     return true;
   }
+  if (target.dataset.ghOpenPrompt) {
+    gh.promptModalOpen = true;
+    render();
+    return true;
+  }
+  if (target.dataset.ghClosePrompt) {
+    gh.promptModalOpen = false;
+    render();
+    return true;
+  }
+  if (target.dataset.ghResetPrompt) {
+    if (state.config) {
+      state.config.ghDdzPrompt = '';
+      if (typeof saveJSON === 'function' && STORAGE_KEY_CFG) saveJSON(STORAGE_KEY_CFG, state.config);
+    }
+    showGhToast('已恢复默认提示词');
+    render();
+    return true;
+  }
   if (target.dataset.ghToggleChat) {
     gh.chatExpanded = !gh.chatExpanded;
     render();
@@ -1937,6 +2110,11 @@ function bindEvents(rootEl) {
   if (!rootEl || state.activeApp !== 'gamehall') return;
   const gh = ensureGhState();
 
+  if ((gh.view === 'ww_lobby' || gh.view === 'ww_table') && wwModule && typeof wwModule.bindEvents === 'function') {
+    wwModule.bindEvents(rootEl);
+    return;
+  }
+
   const stakeInp = $id('st-gh-base-stake');
   if (stakeInp) {
     stakeInp.addEventListener('input', ev => {
@@ -1961,6 +2139,15 @@ function bindEvents(rootEl) {
         ev.preventDefault();
         sendTableChat();
       }
+    });
+  }
+
+  const promptTa = $id('st-gh-ddz-prompt');
+  if (promptTa) {
+    promptTa.addEventListener('input', ev => {
+      if (!state.config) return;
+      state.config.ghDdzPrompt = ev.target.value;
+      if (typeof saveJSON === 'function' && STORAGE_KEY_CFG) saveJSON(STORAGE_KEY_CFG, state.config);
     });
   }
 
