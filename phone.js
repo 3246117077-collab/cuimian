@@ -8163,6 +8163,19 @@ ${raw}
       const w = r && r.width > 40 ? Math.ceil(r.width) : 136;
       const h = r && r.height > 24 ? Math.ceil(r.height) : 42;
       applyHostPos(w, h, 'fabX', 'fabY', (W, fw) => W - fw - 16, (H, fh) => H - fh - 88);
+    } else if (state.activeApp === 'gamehall' && state.gamehallFullscreen) {
+      const isDesktop = vw >= 700;
+      const w = isDesktop ? Math.min(1080, Math.max(660, vw - 28)) : vw;
+      const h = isDesktop ? Math.min(760, Math.max(520, vh - 28)) : vh;
+      host.style.opacity = '1';
+      host.style.pointerEvents = 'auto';
+      host.style.borderRadius = isDesktop ? '18px' : '0px';
+      host.style.background = 'transparent';
+      host.style.boxShadow = isDesktop ? '0 24px 70px rgba(0, 0, 0, 0.72)' : 'none';
+      host.style.width = `${w}px`;
+      host.style.height = `${h}px`;
+      host.style.left = `${isDesktop ? Math.round((vw - w) / 2) : 0}px`;
+      host.style.top = `${isDesktop ? Math.round((vh - h) / 2) : 0}px`;
     } else {
       const w = Math.min(380, Math.max(286, vw - 12));
       const h = Math.min(744, Math.max(420, vh - 18));
@@ -8376,8 +8389,9 @@ ${raw}
         <div class="di-bar-bg"><div class="di-bar-fill" style="width:${pubSuspNow}%;"></div></div>
       </div>` : '';
 
+    const isGameHallFs = isGameHall && Boolean(state.gamehallFullscreen);
     rootEl.innerHTML = `
-      <div class="phone-shell-stage">
+      <div class="phone-shell-stage${isGameHallFs ? ' gh-fs-mode' : ''}">
         <div id="st-phone-win" class="phone-window">
           <div class="phone-earpiece"></div>
           <div class="hw-btn mute"></div>
@@ -8410,7 +8424,7 @@ ${raw}
     const screenEl = $id('st-android-screen');
     if (isHome) applyHomeWallpaper(screenEl, parsed);
     applyHostFrameLayout();
-    makeDraggable($id('st-sys-bar'), 'winX', 'winY');
+    if (!isGameHallFs) makeDraggable($id('st-sys-bar'), 'winX', 'winY');
 
     if (prevApp === state.activeApp) {
       const sb = $q('.screen-body');
@@ -8969,7 +8983,7 @@ ${raw}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-gh-open-ddz],[data-gh-nav],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
+        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-gh-open-ddz],[data-gh-nav],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -8990,6 +9004,7 @@ ${raw}
         state.isOpen = !state.isOpen;
         state.islandExpanded = false;
         state.chatMenuOpen = false;
+        if (!state.isOpen) state.gamehallFullscreen = false;
         if (state.isOpen) syncFromMvu();
         else render();
         return;
@@ -8999,6 +9014,7 @@ ${raw}
         releaseInputLock();
         state.islandExpanded = false;
         state.activeApp = target.dataset.openApp;
+        if (state.activeApp !== 'gamehall') state.gamehallFullscreen = false;
         state.chatSettingsOpen = false;
         state.selectedChar = null;
         state.chatModal = null;

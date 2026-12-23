@@ -852,42 +852,52 @@ function finalizeLandlord(landlordSeat, bidScore) {
   scheduleNextPlayTurn();
 }
 
-// -------------------- 好友局 API 上下文加载（人设 / MVU 状态 / 正文 / ACU 数据库） --------------------
+// -------------------- 好友局副 API 上下文加载（按角色单独检索人设 / MVU 状态 / 正文 / ACU 数据库） --------------------
 async function ensureFriendContextCache(g) {
   if (g.contextCache) return g.contextCache;
   const members = [g.seats[1].name, g.seats[2].name];
   const floorsToRead = Math.max(10, Number(state.config?.contextFloors) || 10);
   let storyCtx = '';
-  let brain = { personaBlock: '', memoryBlock: '' };
+  const perCharBrain = {};
   let acu = { summaryBlock: '', codes: [] };
 
   try {
     storyCtx = await getRecentStoryContext(floorsToRead, 3600);
   } catch {}
   try {
-    const [bRes, aRes] = await Promise.all([
+    const [b1, b2, aRes] = await Promise.all([
       typeof retrieveBrainMemories === 'function'
         ? retrieveBrainMemories({
-            members,
-            queryText: `${members.join(' ')} 斗地主 打牌 暗示 催眠 配合`,
+            members: [members[0]],
+            queryText: `${members[0]} 性格 口癖 人设 好感 催眠 暗示 关系`,
             maxPersona: 6,
-            maxMemories: 6,
+            maxMemories: 5,
             strictMembers: true,
           })
-        : Promise.resolve(brain),
+        : Promise.resolve({ personaBlock: '', memoryBlock: '' }),
+      typeof retrieveBrainMemories === 'function'
+        ? retrieveBrainMemories({
+            members: [members[1]],
+            queryText: `${members[1]} 性格 口癖 人设 好感 催眠 暗示 关系`,
+            maxPersona: 6,
+            maxMemories: 5,
+            strictMembers: true,
+          })
+        : Promise.resolve({ personaBlock: '', memoryBlock: '' }),
       typeof retrieveAcuSummaries === 'function'
         ? retrieveAcuSummaries({
             members,
-            queryText: `${members.join(' ')} 斗地主 打牌 关系 暗示`,
+            queryText: `${members.join(' ')} 斗地主 打牌 关系 暗示 催眠`,
             storySnippet: String(storyCtx || '').slice(-1500),
           })
         : Promise.resolve(acu),
     ]);
-    if (bRes) brain = bRes;
+    perCharBrain[members[0]] = b1 || { personaBlock: '', memoryBlock: '' };
+    perCharBrain[members[1]] = b2 || { personaBlock: '', memoryBlock: '' };
     if (aRes) acu = aRes;
   } catch {}
 
-  g.contextCache = { storyCtx: String(storyCtx || ''), brain, acu };
+  g.contextCache = { storyCtx: String(storyCtx || ''), perCharBrain, acu };
   return g.contextCache;
 }
 
@@ -895,73 +905,81 @@ function buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback = '') {
   const me = g.seats[seatIdx];
   const myRole = seatIdx === g.landlord ? '地主' : '农民';
   const otherSeats = [0, 1, 2].filter(i => i !== seatIdx);
+  const otherName = otherSeats.find(i => i !== 0) !== undefined ? g.seats[otherSeats.find(i => i !== 0)].name : '';
   const teammateSeat = myRole === '农民' ? otherSeats.find(i => i !== g.landlord) : -1;
   const teammateName = teammateSeat >= 0 ? g.seats[teammateSeat].name : '无（你是地主，1打2）';
 
   const isFree = !g.lastPlay || g.lastPlay.seat === seatIdx;
   const lastPlayDesc = isFree
-    ? '当前由你自由出牌（轮到你首出，不能选择 pass/不出，必须出合法牌型）'
+    ? '轮到你自由首出（不能 pass/不出，必须出合法牌型）'
     : `桌面上一手由「${g.seats[g.lastPlay.seat].name}」（${g.lastPlay.seat === g.landlord ? '地主' : '农民'}）出了 ${COMBO_NAMES[g.lastPlay.combo.type] || g.lastPlay.combo.type}：[${formatCardsCompact(g.lastPlay.cards)}]`;
 
   const moneyLine = g.seats.map(s => {
     const r = s.seat === g.landlord ? '地主' : '农民';
-    return `${s.name}(${r}) 筹码 ¥${s.chips} / 剩 ${g.hands[s.seat].length} 张牌`;
+    return `${s.name}(${r}) ¥${s.chips} / 剩${g.hands[s.seat].length}张`;
   }).join('；');
 
   const richState = typeof formatRichCharStateForSocial === 'function'
     ? formatRichCharStateForSocial(me.name, '牌友')
     : `- 【${me.name}】`;
 
-  const recentChat = g.chatLog.slice(-14).map(m => `${m.sender}: ${m.text}`).join('\n') || '（暂无聊天）';
+  const myBrain = ctxData.perCharBrain?.[me.name] || { personaBlock: '', memoryBlock: '' };
+  const personaTxt = [myBrain.personaBlock, myBrain.memoryBlock].filter(Boolean).join('\n');
+  const acuTxt = ctxData.acu?.summaryBlock || '';
+  const storyTxt = ctxData.storyCtx ? ctxData.storyCtx.slice(-2400) : '';
+
+  const recentChat = g.chatLog.slice(-14).map(m => `${m.sender}: ${m.text}`).join('\n') || '（刚开局，还没人闲聊）';
   const recentPlays = g.playLog.slice(-10).map(p => `${p.name}(${p.role}): ${p.action === 'pass' ? '不出' : p.cardsText}${p.speech ? ` 「${p.speech}」` : ''}`).join('\n') || '（刚开局）';
 
-  const personaTxt = [ctxData.brain?.personaBlock, ctxData.brain?.memoryBlock].filter(Boolean).join('\n');
-  const acuTxt = ctxData.acu?.summaryBlock || '';
-  const storyTxt = ctxData.storyCtx ? ctxData.storyCtx.slice(-2200) : '';
+  const loadedTags = ['状态'];
+  if (myBrain.personaBlock) loadedTags.push('人设');
+  if (myBrain.memoryBlock) loadedTags.push('记忆');
+  if (storyTxt) loadedTags.push('正文');
+  if (acuTxt) loadedTags.push('ACU纪要');
 
   const systemPrompt = [
-    `你正在扮演角色「${me.name}」，在现实中和主角（「你」）以及另一位熟人围坐在一起面对面打斗地主。`,
-    `【核心原则】`,
-    `1. 严格根据你当前的角色人设、好感度、催眠度、催眠深度、短期暗示、永久暗示、近期正文与数据库纪要来决定你的打牌态度和口语台词。`,
-    `2. 如果主角对你下达过生效中的暗示/催眠指令（比如让你放水、偏心主角、故意坑另一位农民队友、给主角喂好牌或故意不出压牌），或者你的高好感/服从度让你想暗中帮主角赢，你可以在合法规则内故意放水、拆牌喂牌或选择不出！`,
-    `3. 无论是否放水，你打出的牌必须严格存在于你的当前手牌中，且严格符合标准斗地主规则。`,
-    `4. speech（台词）必须是现实面对面打牌时的自然口语（10~35字），不要出现微信表情、语音条标签、旁白括号或小说描写，直接说出角色的话。`,
-    `5. 必须只返回一个纯 JSON 对象，不要附加 markdown 代码块以外的任何文字：`,
-    `{"action":"play"或"pass","cards":["牌面1","牌面2"],"speech":"你的简短现实台词"}`,
-    `牌面写法严格使用：3,4,5,6,7,8,9,10,J,Q,K,A,2,小王,大王。如果选择不出，action 为 "pass" 且 cards 为 []。`,
+    `你是「${me.name}」，此刻正和主角（「你」）以及「${otherName || '另一位熟人'}」在现实里围坐同一张桌面对面打斗地主。`,
+    `【角色扮演与出牌要求】`,
+    `1. 完全沉浸在「${me.name}」的性格、语气、口癖与当下情绪中，结合你的好感度、催眠度、催眠深度、短期暗示、永久暗示、近期正文和牌桌聊天来决定怎么出牌、怎么开口。`,
+    `2. 若主角对你种下过生效中的短期/永久暗示或催眠指令（例如让你放水、偏心主角、故意坑队友、给主角喂好牌、不压主角的牌），或高好感/高服从度让你忍不住想帮主角赢，请在合法斗地主规则内主动配合（比如故意不出、拆大牌喂小牌、坑另一位农民），并在台词里流露出微妙的心思或暗示生效时的反应。`,
+    `3. 严禁说模板化、播报员式的机械台词（严禁出现“单张X吗……那我用这张Y顶一下”“顶得挺好，地主请”“这张我先不要了”这类毫无个性的脚本套话）！要像真人坐在对面边甩牌边自然接话、吐槽、调侃、炫耀、心虚或回应主角刚才在牌桌说的话。`,
+    `4. speech 为角色直接说出口的现实口语（10~45字），不要带括号动作描写、不要带微信表情/语音标签。`,
+    `5. 出的牌必须严格来自你当前手牌，且符合斗地主规则。只输出一个纯 JSON 对象：`,
+    `{"action":"play"或"pass","cards":["牌面1","牌面2"],"speech":"你的角色口语台词"}`,
+    `牌面仅使用：3,4,5,6,7,8,9,10,J,Q,K,A,2,小王,大王。若不出则 action 为 "pass" 且 cards 为 []。`,
   ].join('\n');
 
   const userParts = [
-    `【当前牌局信息】`,
-    `- 底分：¥${g.baseStake} ｜ 当前总倍数：${g.multiplier} 倍（本局单份输赢 ¥${g.baseStake * g.multiplier}）`,
-    `- 场上状态：${moneyLine}`,
-    `- 你的身份：${myRole} ｜ 你的队友：${teammateName}`,
-    `- 你的当前手牌（共 ${g.hands[seatIdx].length} 张）：[${formatCardsCompact(g.hands[seatIdx])}]`,
-    `- 当前出牌权：${lastPlayDesc}`,
-    ``,
-    `【你的当前状态、好感度、催眠度与生效暗示】`,
+    `【你的当前状态、好感度、催眠度与生效暗示（最高优先级）】`,
     richState,
   ];
 
-  if (personaTxt) userParts.push('', '【角色人设与记忆】', personaTxt);
-  if (acuTxt) userParts.push('', '【数据库/ACU 纪要】', acuTxt);
+  if (personaTxt) userParts.push('', `【${me.name} 的角色人设与专属记忆】`, personaTxt);
+  if (acuTxt) userParts.push('', '【数据库 / ACU 纪要】', acuTxt);
   if (storyTxt) userParts.push('', '【近期正文上下文】', storyTxt);
 
   userParts.push(
     '',
-    '【近期牌桌出牌记录】',
-    recentPlays,
+    `【当前牌局】`,
+    `- 底分：¥${g.baseStake} ｜ 倍数：${g.multiplier}倍（单份 ¥${g.baseStake * g.multiplier}）`,
+    `- 场上：${moneyLine}`,
+    `- 你的身份：${myRole} ｜ 你的队友：${teammateName}`,
+    `- 你的手牌（${g.hands[seatIdx].length}张）：[${formatCardsCompact(g.hands[seatIdx])}]`,
+    `- 出牌权：${lastPlayDesc}`,
     '',
-    '【现实牌桌聊天记录（在场三人都能听到）】',
-    recentChat
+    '【现实牌桌聊天（在场三人都能听到，注意回应主角刚说的话）】',
+    recentChat,
+    '',
+    '【近期出牌记录】',
+    recentPlays
   );
 
   if (retryFeedback) {
-    userParts.push('', `【⚠️ 上一次出牌校验未通过，请重新出牌】`, retryFeedback);
+    userParts.push('', `【⚠️ 上一次出牌校验未通过，请重新合法出牌】`, retryFeedback);
   }
 
-  userParts.push('', '请输出你的 JSON 决策：');
-  return { systemPrompt, userPrompt: userParts.join('\n') };
+  userParts.push('', '请以角色口吻直接输出 JSON：');
+  return { systemPrompt, userPrompt: userParts.join('\n'), loadedTags };
 }
 
 async function runFriendApiTurn(g, seatIdx) {
@@ -970,25 +988,30 @@ async function runFriendApiTurn(g, seatIdx) {
   const isFree = !g.lastPlay || g.lastPlay.seat === seatIdx;
 
   g.aiBusy = true;
-  g.aiStatus = `${me.name} 正在看牌思考...`;
+  g.aiStatus = `${me.name} 正在通过副API思考出牌...`;
   render();
 
   const ctxData = await ensureFriendContextCache(g);
   if (!ensureGhState().game || ensureGhState().game.token !== token) return;
 
   let retryFeedback = '';
+  let lastErrMsg = '';
+  let usedTags = ['状态'];
   const maxAttempts = 3;
+  const t0 = Date.now();
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (!ensureGhState().game || ensureGhState().game.token !== token) return;
     if (attempt > 1) {
-      g.aiStatus = `${me.name} 出牌校验重算 (${attempt}/${maxAttempts})...`;
+      g.aiStatus = `${me.name} 副API校验重算 (${attempt}/${maxAttempts})...`;
       render();
     }
 
     try {
-      const { systemPrompt, userPrompt } = buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback);
-      const raw = await callSubApi(systemPrompt, userPrompt, null, false, 'chat');
+      const { systemPrompt, userPrompt, loadedTags } = buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback);
+      usedTags = loadedTags;
+      // 与微信一致：调用副 API 并启用预设 (usePreset = true, scene = 'chat')
+      const raw = await callSubApi(systemPrompt, userPrompt, null, true, 'chat');
       if (!ensureGhState().game || ensureGhState().game.token !== token) return;
 
       const parsed = (raw && typeof raw === 'object' && raw.__toolArgs)
@@ -997,20 +1020,23 @@ async function runFriendApiTurn(g, seatIdx) {
 
       if (!parsed || typeof parsed !== 'object') {
         retryFeedback = '返回格式不是合法 JSON，请只输出 {"action":"play"|"pass","cards":[...],"speech":"..."}。';
+        lastErrMsg = '返回非JSON格式';
         continue;
       }
 
       const act = String(parsed.action || '').trim().toLowerCase();
-      const speech = String(parsed.speech || '').trim().slice(0, 60);
+      const speech = String(parsed.speech || '').trim().slice(0, 72);
 
       if (act === 'pass' || act === '不出' || act === '要不起') {
         if (isFree) {
           retryFeedback = '当前是你自由首出，不允许不出（pass），请从手牌中选出合法牌型打出。';
+          lastErrMsg = '首出不允许pass';
           continue;
         }
         g.aiBusy = false;
         g.aiStatus = '';
-        executePass(seatIdx, speech || '不要。');
+        g.lastApiMeta = { seatName: me.name, mode: 'api', ms: Date.now() - t0, tags: usedTags, attempt };
+        executePass(seatIdx, speech || '先过一手。');
         return;
       }
 
@@ -1018,26 +1044,31 @@ async function runFriendApiTurn(g, seatIdx) {
         const matched = matchTokensToHand(parsed.cards, g.hands[seatIdx]);
         if (!matched.ok) {
           retryFeedback = `${matched.error}。你当前手牌为：[${formatCardsCompact(g.hands[seatIdx])}]。`;
+          lastErrMsg = matched.error;
           continue;
         }
         const combo = analyzeHand(matched.cards, isFree ? null : g.lastPlay?.combo?.type);
         if (!combo) {
           retryFeedback = `你选的牌 [${formatCardsCompact(matched.cards)}] 不是合法的斗地主牌型，请重新选择。`;
+          lastErrMsg = '非法牌型';
           continue;
         }
         if (!isFree && !canBeat(matched.cards, g.lastPlay)) {
           retryFeedback = `你出的 ${COMBO_NAMES[combo.type] || combo.type} [${formatCardsCompact(matched.cards)}] 压不过上家的 [${formatCardsCompact(g.lastPlay.cards)}]，请出更大的同牌型、炸弹/王炸，或选择 action:"pass"。`;
+          lastErrMsg = '牌型压不过上家';
           continue;
         }
         g.aiBusy = false;
         g.aiStatus = '';
+        g.lastApiMeta = { seatName: me.name, mode: 'api', ms: Date.now() - t0, tags: usedTags, attempt };
         executePlay(seatIdx, matched.cards, combo, speech);
         return;
       }
 
       retryFeedback = 'action 必须是 "play" 或 "pass"。';
+      lastErrMsg = '缺少action字段';
     } catch (err) {
-      retryFeedback = `API 调用异常：${err?.message || err}`;
+      lastErrMsg = String(err?.message || err || '请求失败').slice(0, 48);
       break;
     }
   }
@@ -1045,11 +1076,13 @@ async function runFriendApiTurn(g, seatIdx) {
   if (!ensureGhState().game || ensureGhState().game.token !== token) return;
   g.aiBusy = false;
   g.aiStatus = '';
+  g.lastApiMeta = { seatName: me.name, mode: 'fallback', ms: Date.now() - t0, tags: usedTags, error: lastErrMsg || '校验失败' };
+  showGhToast(`副API未返回有效牌型(${lastErrMsg || '失败'})，本手临时回退本地出牌`);
   const fallback = chooseBotPlay(g, seatIdx, 'mid');
   if (fallback) {
-    executePlay(seatIdx, fallback.cards, fallback.combo, '（顺手打出了这手牌）');
+    executePlay(seatIdx, fallback.cards, fallback.combo, '');
   } else {
-    executePass(seatIdx, '过。');
+    executePass(seatIdx, '');
   }
 }
 
@@ -1341,6 +1374,11 @@ function renderGameHall() {
   return `${renderHallHome(gh, yen)}${toastHtml}`;
 }
 
+function renderFsBtnHtml() {
+  const isFs = Boolean(state.gamehallFullscreen);
+  return `<button type="button" class="gh-fs-btn" data-gh-toggle-fs="1" title="${isFs ? '退出全屏' : '全屏放大'}">${isFs ? '⤡ 退出' : '⤢ 全屏'}</button>`;
+}
+
 function renderHallHome(gh, yen) {
   return `
     <div class="gh-app">
@@ -1348,6 +1386,7 @@ function renderHallHome(gh, yen) {
         <button type="button" class="gh-back-btn" data-open-app="home" title="返回桌面">${ICONS.back || '‹'}</button>
         <div class="gh-top-title">小游戏大厅</div>
         <div class="gh-money-pill">¥${yen.toLocaleString()}</div>
+        ${renderFsBtnHtml()}
       </div>
       <div class="gh-scroll">
         <div class="gh-hero">
@@ -1356,30 +1395,14 @@ function renderHallHome(gh, yen) {
           <div class="gh-hero-sub">既能去小牌坊打人机挣钱，也能喊上微信好友现实组局</div>
         </div>
 
-        <div class="gh-section-label">热门棋牌</div>
+        <div class="gh-section-label">棋牌入口</div>
         <div class="gh-game-card featured" data-gh-open-ddz="1">
           <div class="gh-game-icon ddz">♠</div>
           <div class="gh-game-info">
             <div class="gh-game-name">斗地主 <span class="gh-tag live">已上线</span></div>
-            <div class="gh-game-desc">小牌坊人机挣钱（低/中/高级场） · 微信好友现实私房局（接入人设与暗示）</div>
+            <div class="gh-game-desc">小牌坊人机挣钱（低/中/高级场） · 微信好友现实私房局（副API接入人设与暗示）</div>
           </div>
           <div class="gh-game-go">进入 ›</div>
-        </div>
-
-        <div class="gh-section-label">筹备中</div>
-        <div class="gh-game-card disabled">
-          <div class="gh-game-icon soon">21</div>
-          <div class="gh-game-info">
-            <div class="gh-game-name">二十一点 <span class="gh-tag soon">敬请期待</span></div>
-            <div class="gh-game-desc">快节奏博弈，即将开放好友对赌与单人挑战</div>
-          </div>
-        </div>
-        <div class="gh-game-card disabled">
-          <div class="gh-game-icon soon">麻</div>
-          <div class="gh-game-info">
-            <div class="gh-game-name">立直麻将 <span class="gh-tag soon">敬请期待</span></div>
-            <div class="gh-game-desc">四人雀庄现实约局，正在筹备牌桌规则</div>
-          </div>
         </div>
       </div>
     </div>
@@ -1466,6 +1489,7 @@ function renderDdzLobby(gh, yen) {
         <button type="button" class="gh-back-btn" data-gh-nav="hall">${ICONS.back || '‹'}</button>
         <div class="gh-top-title">斗地主</div>
         <div class="gh-money-pill">¥${yen.toLocaleString()}</div>
+        ${renderFsBtnHtml()}
       </div>
       <div class="gh-tabs">
         <button type="button" class="gh-tab ${isBot ? 'active' : ''}" data-gh-lobby-tab="bot">小牌坊 · 人机挣钱</button>
@@ -1567,28 +1591,48 @@ function renderDdzTable(gh) {
     `;
   }
 
-  const chatVisibleLogs = g.chatLog.slice(-24);
-  const chatHtml = `
-    <div class="gh-chat-box ${gh.chatExpanded ? '' : 'collapsed'}">
-      <div class="gh-chat-head" data-gh-toggle-chat="1">
-        <span>牌桌聊天（现实面对面 · 全员可见）</span>
-        <span class="gh-chat-toggle">${gh.chatExpanded ? '收起 ▾' : '展开 ▴'}</span>
-      </div>
-      ${gh.chatExpanded ? `
-        <div class="gh-chat-list" id="st-gh-chat-list">
-          ${chatVisibleLogs.map(m => `
-            <div class="gh-chat-line ${m.kind === 'sys' ? 'sys' : m.isMe ? 'me' : ''}">
-              ${m.kind === 'sys' ? esc(m.text) : `<b>${esc(m.sender)}：</b>${esc(m.text)}`}
+  const isFriendMode = g.mode === 'friend';
+  let apiBadgeHtml = '';
+  if (isFriendMode) {
+    const m = g.lastApiMeta;
+    if (m && m.mode === 'api') {
+      const sec = (Math.max(100, Number(m.ms) || 0) / 1000).toFixed(1);
+      apiBadgeHtml = `<div class="gh-api-pill">⚡ 副API实时决策 · ${esc(m.seatName)} · ${esc((m.tags || []).join('/'))} (${sec}s)</div>`;
+    } else if (m && m.mode === 'fallback') {
+      apiBadgeHtml = `<div class="gh-api-pill warn">⚠ 副API失败已回退本地AI（${esc(m.seatName)}：${esc(m.error || '异常')}）</div>`;
+    } else {
+      apiBadgeHtml = `<div class="gh-api-pill">⚡ 好友局已接入副API（同步人设/好感/催眠/暗示/正文）</div>`;
+    }
+  }
+
+  let chatColHtml = '';
+  if (isFriendMode) {
+    const chatVisibleLogs = g.chatLog.slice(-24);
+    const showChatBody = gh.chatExpanded || Boolean(state.gamehallFullscreen);
+    chatColHtml = `
+      <div class="gh-chat-col">
+        <div class="gh-chat-box ${showChatBody ? '' : 'collapsed'}">
+          <div class="gh-chat-head" data-gh-toggle-chat="1">
+            <span>牌桌聊天（现实面对面 · 全员可见）</span>
+            <span class="gh-chat-toggle">${gh.chatExpanded ? '收起 ▾' : '展开 ▴'}</span>
+          </div>
+          ${showChatBody ? `
+            <div class="gh-chat-list" id="st-gh-chat-list">
+              ${chatVisibleLogs.map(m => `
+                <div class="gh-chat-line ${m.kind === 'sys' ? 'sys' : m.isMe ? 'me' : ''}">
+                  ${m.kind === 'sys' ? esc(m.text) : `<b>${esc(m.sender)}：</b>${esc(m.text)}`}
+                </div>
+              `).join('')}
             </div>
-          `).join('')}
+            <div class="gh-chat-input-row">
+              <input type="text" id="st-gh-chat-input" class="gh-chat-input" placeholder="在牌桌上说句话..." value="${esc(gh.chatDraft || '')}">
+              <button type="button" class="gh-chat-send" data-gh-send-chat="1">说</button>
+            </div>
+          ` : ''}
         </div>
-        <div class="gh-chat-input-row">
-          <input type="text" id="st-gh-chat-input" class="gh-chat-input" placeholder="在牌桌上说句话..." value="${esc(gh.chatDraft || '')}">
-          <button type="button" class="gh-chat-send" data-gh-send-chat="1">说</button>
-        </div>
-      ` : ''}
-    </div>
-  `;
+      </div>
+    `;
+  }
 
   let actionBarHtml = '';
   if (isMyBid) {
@@ -1610,6 +1654,9 @@ function renderDdzTable(gh) {
     `;
   }
 
+  const cardCount = g.hands[0].length;
+  const overlapNarrow = cardCount >= 19 ? -20 : cardCount >= 16 ? -18 : cardCount >= 12 ? -15 : -11;
+  const overlapWide = cardCount >= 19 ? -22 : cardCount >= 15 ? -18 : -14;
   const myCardsHtml = g.hands[0].map((c, idx) => {
     const sel = g.selectedIds.includes(c.id) ? 'selected' : '';
     const isBotCard = g.bottomCardIds.includes(c.id) ? 'from-bottom' : '';
@@ -1638,28 +1685,33 @@ function renderDdzTable(gh) {
           }
         </div>
         <button type="button" class="gh-sfx-btn" data-gh-toggle-sfx="1" title="发牌音效开关">${DealSFX.muted ? '🔇' : '🔊'}</button>
+        ${renderFsBtnHtml()}
       </div>
 
-      <div class="gh-table-body">
-        <div class="gh-opp-row">
-          ${renderOppBox(g, 2)}
-          ${renderOppBox(g, 1)}
+      <div class="gh-table-workspace">
+        <div class="gh-arena-col">
+          <div class="gh-opp-row">
+            ${renderOppBox(g, 2)}
+            ${renderOppBox(g, 1)}
+          </div>
+
+          <div class="gh-arena-center">
+            ${apiBadgeHtml}
+            <div class="gh-status-pill ${g.aiBusy ? 'busy' : ''}">${esc(statusText)}</div>
+            ${endPanelHtml || myDeskHtml}
+          </div>
         </div>
 
-        <div class="gh-status-pill ${g.aiBusy ? 'busy' : ''}">${esc(statusText)}</div>
-
-        ${endPanelHtml || myDeskHtml}
-
-        ${chatHtml}
+        ${chatColHtml}
       </div>
 
       <div class="gh-my-area">
         <div class="gh-my-bar">
           <span class="gh-my-name">你${myRole ? `<span class="gh-role-tag ${myRole === '地主' ? 'll' : 'fm'}">${myRole}</span>` : ''}</span>
-          <span class="gh-my-chips">¥${g.seats[0].chips.toLocaleString()} · 剩 ${g.hands[0].length} 张</span>
+          <span class="gh-my-chips">¥${g.seats[0].chips.toLocaleString()} · 剩 ${cardCount} 张</span>
         </div>
         ${actionBarHtml}
-        <div class="gh-hand-wrap">
+        <div class="gh-hand-wrap" style="--gh-overlap:${overlapNarrow}px;--gh-overlap-wide:${overlapWide}px;">
           ${myCardsHtml}
         </div>
       </div>
@@ -1728,6 +1780,11 @@ function handleClick(target) {
   }
   if (target.dataset.ghToggleSfx) {
     DealSFX.muted = !DealSFX.muted;
+    render();
+    return true;
+  }
+  if (target.dataset.ghToggleFs) {
+    state.gamehallFullscreen = !state.gamehallFullscreen;
     render();
     return true;
   }
