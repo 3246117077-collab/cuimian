@@ -3,8 +3,8 @@
 const {
   state, ICONS, esc, getCharColor, DEFAULT_AVATARS,
   FIXED_CHAR_NAMES, getOtherCharNames, isCharWechatUnlocked,
-  formatRichCharStateForSocial, getRecentStoryContext,
-  retrieveBrainMemories, retrieveAcuSummaries,
+  getCharRecord, formatRichCharStateForSocial, getTavernUserIdentity,
+  getRecentStoryContext, retrieveBrainMemories, retrieveAcuSummaries,
   callSubApi, tryParseJsonSafe,
   appendToTavernInput, getProfileDataFromMvu, mutateMvuPlayer,
   render, $id, uiWin,
@@ -855,11 +855,14 @@ function finalizeLandlord(landlordSeat, bidScore) {
 // -------------------- 好友局 API 上下文加载（按角色单独检索人设 / MVU 状态 / 正文 / ACU 数据库） --------------------
 function getPlayerDisplayName() {
   try {
-    const stCtx = parentWin?.SillyTavern?.getContext?.() || window?.SillyTavern?.getContext?.();
-    const n = String(stCtx?.name1 || stCtx?.userName || parentWin?.name1 || window?.name1 || state.statData?.主角?.姓名 || '').trim();
+    if (typeof getTavernUserIdentity === 'function') {
+      const id = getTavernUserIdentity();
+      if (id && id.name && String(id.name).trim()) return String(id.name).trim();
+    }
+    const n = String(state.statData?.主角?.姓名 || '').trim();
     if (n) return n;
   } catch {}
-  return '主角';
+  return '玩家';
 }
 
 async function ensureFriendContextCache(g) {
@@ -985,12 +988,28 @@ function buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback = '') {
   if (storyTxt) loadedTags.push('正文');
   if (acuTxt) loadedTags.push('ACU纪要');
 
+  // 读取角色真实 MVU 数值，严格区分「未催眠/低好感」与「催眠/暗示/高好感」的心理逻辑
+  const charRec = typeof getCharRecord === 'function' ? (getCharRecord(me.name) || {}) : {};
+  const affVal = Number(charRec.好感度) || 0;
+  const hypVal = Number(charRec.催眠度) || 0;
+  const depthVal = Number(charRec.催眠深度) || 0;
+  const shortHintKeys = charRec.短期暗示 && typeof charRec.短期暗示 === 'object' ? Object.keys(charRec.短期暗示).filter(Boolean) : [];
+  const permHintKeys = charRec.永久暗示 && typeof charRec.永久暗示 === 'object' ? Object.keys(charRec.永久暗示).filter(Boolean) : [];
+  const hasHypnosisOrHint = hypVal > 0 || depthVal > 0 || shortHintKeys.length > 0 || permHintKeys.length > 0;
+  const isHighAffection = affVal >= 40;
+
+  const attitudeRule = hasHypnosisOrHint
+    ? `3. 你当前存在生效中的催眠状态或心理暗示（催眠度 ${hypVal} / 深度 ${depthVal}），请结合好感度(${affVal})与生效暗示决定打牌态度；若暗示或高服从度要求你放水、偏心「${playerName}」、喂牌或坑另一位农民，请在合法规则内自然配合，并在台词里流露对应的反应。`
+    : isHighAffection
+      ? `3. 你当前未被催眠（催眠度 0、无生效暗示），但对「${playerName}」好感度较高（${affVal}），可以按人设自然流露熟络、调侃或轻微偏心，整体仍像正常熟人打牌。`
+      : `3. 你当前对「${playerName}」好感度仅为 ${affVal}、催眠度为 0、没有任何生效暗示。请完全按普通/初识或防备心态认真打牌！如果对方在牌桌上突然自来熟直呼你的名字、态度越界，或莫名其妙命令你“别出牌/放水”，你必须按「${me.name}」的真实性格感到怪异、困惑、尴尬、警觉或直接怼回去，绝不要无缘无故顺从或放水！`;
+
   const systemPrompt = [
     `你是「${me.name}」，此刻正和「${playerName}」以及「${otherName || '另一位熟人'}」在现实里围坐同一张桌面对面打斗地主。`,
     `【角色扮演与出牌要求】`,
     `1. 贴合「${me.name}」的性格、身份、口癖与当下情绪，自然地边打牌边聊天。`,
     `2. 称呼「${playerName}」和「${otherName || '另一位牌友'}」时按人设、彼此身份与熟悉程度自然叫法即可（平时怎么叫就怎么叫，不必生硬喊“地主”，关系熟络叫得亲昵些也很自然）。`,
-    `3. 结合你的好感度、催眠度、催眠深度、短期暗示、永久暗示、近期正文和牌桌聊天来决定打牌态度。若「${playerName}」对你下达过生效中的暗示/催眠指令（如放水、偏心、坑另一位农民、喂牌、不压他的牌），或高好感/服从度让你想暗中帮他赢，请在合法斗地主规则内主动配合，并在台词里流露自然的情绪或暗示生效时的反应。`,
+    attitudeRule,
     `4. 严禁播报员式套话（严禁“单张X吗……那我用这张Y顶一下”“顶得挺好，地主请”这类模板句），要像真人坐在对面边出牌边自然接话、调侃或回应刚聊的话题。`,
     `5. speech 为角色直接说出口的现实口语（10~45字），不要带括号动作描写、不要带微信表情/语音标签。`,
     `6. 出的牌必须严格来自你当前手牌且符合斗地主规则。只输出一个纯 JSON 对象：`,
@@ -1040,6 +1059,27 @@ async function runFriendApiTurn(g, seatIdx) {
   const me = g.seats[seatIdx];
   const isFree = !g.lastPlay || g.lastPlay.seat === seatIdx;
 
+  // 仅允许通过副 API 生成：未配置副 API 或路由选为酒馆主 API 时直接提醒玩家，不再静默走主 API 或本地 AI
+  const cfg = state.config || {};
+  const hasSubApi = Boolean(String(cfg.apiBaseUrl || '').trim() && String(cfg.apiKey || '').trim() && String(cfg.model || '').trim());
+  if (!hasSubApi) {
+    g.aiBusy = false;
+    g.aiStatus = '';
+    g.apiBlocked = { seatIdx, reason: '未连接副 API：请先在「设置 → API与记忆」填写副 API 地址、Key 与模型名后再试。' };
+    showGhToast('未连接副 API，请先在设置中配置副 API');
+    render();
+    return;
+  }
+  if (cfg.chatRoute === 'tavern') {
+    g.aiBusy = false;
+    g.aiStatus = '';
+    g.apiBlocked = { seatIdx, reason: '当前聊天通道设为酒馆主 API，好友局仅支持通过副 API 生成，请在「设置 → API与记忆」切回副 API 通道。' };
+    showGhToast('好友局仅支持副 API，请在设置中切换为副 API');
+    render();
+    return;
+  }
+
+  g.apiBlocked = null;
   g.aiBusy = true;
   g.aiStatus = `${me.name} 思考中...`;
   render();
@@ -1063,7 +1103,6 @@ async function runFriendApiTurn(g, seatIdx) {
     try {
       const { systemPrompt, userPrompt, loadedTags } = buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback);
       usedTags = loadedTags;
-      // 与微信一致：调用副 API 并启用预设 (usePreset = true, scene = 'chat')
       const raw = await callSubApi(systemPrompt, userPrompt, null, true, 'chat');
       if (!ensureGhState().game || ensureGhState().game.token !== token) return;
 
@@ -1088,6 +1127,7 @@ async function runFriendApiTurn(g, seatIdx) {
         }
         g.aiBusy = false;
         g.aiStatus = '';
+        g.apiBlocked = null;
         g.lastApiMeta = { seatName: me.name, mode: 'api', ms: Date.now() - t0, tags: usedTags, attempt };
         executePass(seatIdx, speech || '先过一手。');
         return;
@@ -1113,6 +1153,7 @@ async function runFriendApiTurn(g, seatIdx) {
         }
         g.aiBusy = false;
         g.aiStatus = '';
+        g.apiBlocked = null;
         g.lastApiMeta = { seatName: me.name, mode: 'api', ms: Date.now() - t0, tags: usedTags, attempt };
         executePlay(seatIdx, matched.cards, combo, speech);
         return;
@@ -1121,7 +1162,7 @@ async function runFriendApiTurn(g, seatIdx) {
       retryFeedback = 'action 必须是 "play" 或 "pass"。';
       lastErrMsg = '缺少action字段';
     } catch (err) {
-      lastErrMsg = String(err?.message || err || '请求失败').slice(0, 48);
+      lastErrMsg = String(err?.message || err || '请求失败').slice(0, 80);
       break;
     }
   }
@@ -1129,14 +1170,9 @@ async function runFriendApiTurn(g, seatIdx) {
   if (!ensureGhState().game || ensureGhState().game.token !== token) return;
   g.aiBusy = false;
   g.aiStatus = '';
-  g.lastApiMeta = { seatName: me.name, mode: 'fallback', ms: Date.now() - t0, tags: usedTags, error: lastErrMsg || '校验失败' };
-  showGhToast(`副API未返回有效牌型(${lastErrMsg || '失败'})，本手临时回退本地出牌`);
-  const fallback = chooseBotPlay(g, seatIdx, 'mid');
-  if (fallback) {
-    executePlay(seatIdx, fallback.cards, fallback.combo, '');
-  } else {
-    executePass(seatIdx, '');
-  }
+  g.apiBlocked = { seatIdx, reason: `${me.name} 副 API 生成失败：${lastErrMsg || '未返回有效出牌'}` };
+  showGhToast(`副 API 调用失败：${lastErrMsg || '请检查副 API 配置'}`);
+  render();
 }
 
 // -------------------- 统一出牌 / 不出 / 回合推进 --------------------
@@ -1738,7 +1774,16 @@ function renderDdzTable(gh) {
 
           <div class="gh-arena-center">
             <div class="gh-status-pill ${g.aiBusy ? 'busy' : ''}">${esc(statusText)}</div>
-            ${endPanelHtml || myDeskHtml}
+            ${g.apiBlocked ? `
+              <div class="gh-end-card">
+                <div class="gh-end-title">副 API 调用失败</div>
+                <div class="gh-end-meta">${esc(g.apiBlocked.reason)}</div>
+                <div class="gh-end-btn-row">
+                  <button type="button" class="gh-btn primary" data-gh-retry-api="1">重试副API</button>
+                  <button type="button" class="gh-btn ghost" data-open-app="settings">前往设置</button>
+                </div>
+              </div>
+            ` : (endPanelHtml || myDeskHtml)}
           </div>
         </div>
 
@@ -1826,6 +1871,14 @@ function handleClick(target) {
   if (target.dataset.ghToggleFs) {
     state.gamehallFullscreen = !state.gamehallFullscreen;
     render();
+    return true;
+  }
+  if (target.dataset.ghRetryApi) {
+    if (gh.game && gh.game.apiBlocked && gh.game.phase === 'playing' && !gh.game.aiBusy) {
+      const seatIdx = gh.game.apiBlocked.seatIdx;
+      gh.game.apiBlocked = null;
+      runFriendApiTurn(gh.game, seatIdx);
+    }
     return true;
   }
   if (target.dataset.ghToggleChat) {
