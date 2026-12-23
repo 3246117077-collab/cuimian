@@ -23,8 +23,12 @@ function ensureWerewolfModule(forceRetry = false) {
   wwLoadError = '';
   const url = (GH_REPO_BASE || './') + 'apps/werewolf.js';
   wwLoadingPromise = fetch(url)
-    .then(r => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    .then(async r => {
+      if (!r.ok) {
+        const body = await r.text().catch(() => '');
+        const brief = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        throw new Error(`HTTP ${r.status}${brief ? '：' + brief : ''} (${url})`);
+      }
       return r.text();
     })
     .then(code => {
