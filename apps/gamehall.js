@@ -15,11 +15,14 @@ const {
 // -------------------- 按需加载独立小游戏模块（狼人杀） --------------------
 let wwModule = null;
 let wwLoadingPromise = null;
-function ensureWerewolfModule() {
+let wwLoadError = '';
+function ensureWerewolfModule(forceRetry = false) {
   if (wwModule) return Promise.resolve(wwModule);
   if (wwLoadingPromise) return wwLoadingPromise;
-  const url = `${GH_REPO_BASE || './'}apps/werewolf.js?v=${Date.now()}`;
-  wwLoadingPromise = fetch(url, { cache: 'no-store' })
+  if (wwLoadError && !forceRetry) return Promise.resolve(null);
+  wwLoadError = '';
+  const url = (GH_REPO_BASE || './') + 'apps/werewolf.js';
+  wwLoadingPromise = fetch(url)
     .then(r => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.text();
@@ -35,12 +38,15 @@ function ensureWerewolfModule() {
       };
       wwModule = new Function('ctx', 'host', code)(ctx, host);
       wwLoadingPromise = null;
+      wwLoadError = '';
       if (state.activeApp === 'gamehall') render();
       return wwModule;
     })
     .catch(err => {
       wwLoadingPromise = null;
-      showGhToast(`加载狼人杀模块失败：${err?.message || err}`);
+      wwLoadError = String(err?.message || err || '网络错误');
+      console.warn('[st-phone] 狼人杀模块加载失败:', url, err);
+      showGhToast(`加载狼人杀模块失败：${wwLoadError}`);
       return null;
     });
   return wwLoadingPromise;
@@ -1568,7 +1574,10 @@ function renderGameHall() {
 
   if (gh.view === 'ww_lobby' || gh.view === 'ww_table') {
     if (!wwModule) {
-      ensureWerewolfModule();
+      if (!wwLoadError) ensureWerewolfModule();
+      const bodyHtml = wwLoadError
+        ? `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;padding:20px;text-align:center;"><div style="color:#fca5a5;font-size:14px;font-weight:700;">加载狼人杀模块失败（${esc(wwLoadError)}）</div><div style="color:#94a3b8;font-size:12px;">请确认 apps/werewolf.js 已同步并刷新重试</div><button type="button" class="gh-btn primary sm" data-gh-open-ww="1">重新加载</button></div>`
+        : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:13px;">正在加载狼人杀牌桌...</div>`;
       return `
         <div class="gh-app">
           <div class="gh-topbar">
@@ -1576,7 +1585,7 @@ function renderGameHall() {
             <div class="gh-top-title">狼人杀 · 好友现实局</div>
             ${renderFsBtnHtml()}
           </div>
-          <div class="gh-scroll" style="display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;">正在加载狼人杀牌桌...</div>
+          <div class="gh-scroll">${bodyHtml}</div>
         </div>${toastHtml}
       `;
     }
@@ -1960,7 +1969,7 @@ function handleClick(target) {
   }
   if (target.dataset.ghOpenWw) {
     gh.view = 'ww_lobby';
-    ensureWerewolfModule();
+    ensureWerewolfModule(true);
     render();
     return true;
   }
