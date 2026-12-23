@@ -188,7 +188,7 @@
     return lines.join('\n');
   }
 
-  const DEFAULT_APP_ORDER = ['profile', 'peek', 'quests', 'wish', 'jobs', 'darknet', 'timetable', 'map', 'calendar', 'visitor', 'chat', 'weibo', 'characters', 'settings'];
+  const DEFAULT_APP_ORDER = ['profile', 'peek', 'quests', 'wish', 'jobs', 'gamehall', 'darknet', 'timetable', 'map', 'calendar', 'visitor', 'chat', 'weibo', 'characters', 'settings'];
   const DEFAULT_DOCK_ORDER = ['chat', 'weibo', 'characters', 'settings'];
 
   function getNormalizedHomeLayout() {
@@ -4665,6 +4665,7 @@ ${raw}
     wbComment: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
     quests: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" stroke="#38bdf8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="#fbbf24"/></svg>`,
     wish: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff9e6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" fill="rgba(255,217,120,0.35)"/><circle cx="18.5" cy="5.5" r="1.2" fill="#ffd978" stroke="none"/><circle cx="5.5" cy="18.5" r="1" fill="#9ad4ff" stroke="none"/></svg>`,
+    gamehall: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fef3c7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="11" rx="5.5" fill="rgba(251,191,36,0.18)"/><path d="M7.5 10v4M5.5 12h4"/><circle cx="15.5" cy="10.8" r="1" fill="#fef3c7" stroke="none"/><circle cx="17.8" cy="13.2" r="1" fill="#fbbf24" stroke="none"/></svg>`,
     wbLike: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`,
   };
 
@@ -4976,6 +4977,7 @@ ${raw}
       quests: { name: '系统任务', icon: `<div class="app-icon ic-quests">${ICONS.quests}</div>` },
       wish: { name: '星穹祈愿', icon: `<div class="app-icon ic-wish">${ICONS.wish}</div>` },
       jobs: { name: '打工日结', icon: `<div class="app-icon ic-jobs">${ICONS.jobs}</div>` },
+      gamehall: { name: '小游戏大厅', icon: `<div class="app-icon ic-gamehall">${ICONS.gamehall}</div>` },
       darknet: { name: '暗网', icon: `<div class="app-icon ic-darknet">${ICONS.darknet}</div>` },
       peek: { name: '私密窥视', icon: `<div class="app-icon ic-peek">${ICONS.peek}</div>` },
       characters: { name: '人物状态', icon: `<div class="app-icon ic-char">${ICONS.characters}</div>` },
@@ -6291,7 +6293,8 @@ ${raw}
       state, saveJSON, getCurrentSaveKey, getCurrentChatMessageCount,
       syncPhoneToChatMetadata, parseGameTime, tryParseJsonSafe, callSubApi,
       getStatData, getCharRecord, getOtherCharNames, sanitizePromptText,
-      getRecentStoryContext, loadAllCharLorebookEntries, retrieveBrainMemories,
+      getRecentStoryContext, loadAllCharLorebookEntries, retrieveBrainMemories, retrieveAcuSummaries,
+      isCharWechatUnlocked, formatRichCharStateForSocial,
       getVisitorMembers, esc, getCharColor, getGameDateKey, appendToTavernInput,
       getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted, render, getMvuSnapshotSafe,
       $id, $q, $qa,
@@ -6367,6 +6370,7 @@ ${raw}
   function writeDailyJobToStory(id) { return EXT_APPS.jobs?.writeDailyJobToStory?.(id); }
   function settleDailyJob(id) { return EXT_APPS.jobs?.settleDailyJob?.(id); }
   function renderJobs() { return EXT_APPS.jobs ? EXT_APPS.jobs.renderJobs() : renderExtAppLoading('jobs', '打工日结'); }
+  function renderGameHall() { return EXT_APPS.gamehall ? EXT_APPS.gamehall.renderGameHall() : renderExtAppLoading('gamehall', '小游戏大厅'); }
 
   // --- Darknet 委托接口 ---
   function ensureDarknetData() {
@@ -8285,6 +8289,7 @@ ${raw}
       case 'quests': bodyHtml = renderQuests(parsed); break;
       case 'wish': bodyHtml = renderWish(); break;
       case 'jobs': bodyHtml = renderJobs(); break;
+      case 'gamehall': bodyHtml = renderGameHall(); break;
       case 'darknet': bodyHtml = renderDarknet(); break;
       case 'peek': bodyHtml = renderPeekApp(); break;
       case 'characters': bodyHtml = renderCharacters(); break;
@@ -8302,6 +8307,7 @@ ${raw}
     const isWeibo = state.activeApp === 'weibo';
     const isProfile = state.activeApp === 'profile';
     const isJobs = state.activeApp === 'jobs';
+    const isGameHall = state.activeApp === 'gamehall';
     const isDarknet = state.activeApp === 'darknet';
     const isWish = state.activeApp === 'wish';
     const isQuests = state.activeApp === 'quests';
@@ -8334,7 +8340,7 @@ ${raw}
       realScroll: $q('.real-app-scroll')?.scrollTop || 0,
     };
 
-    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? pfScreenCls : isChars ? 'char-light-mode' : isRealLight ? 'real-light-app' : isJobs ? 'jobs-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
+    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? pfScreenCls : isChars ? 'char-light-mode' : isRealLight ? 'real-light-app' : isJobs ? 'jobs-modern-mode' : isGameHall ? 'gamehall-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
     const bodyCls = isHome ? 'home-mode' : 'full-app-mode';
     const homeFestObj = isHome && state.config.festivalWallpaper !== false
       ? getFestivalThemeForDate(parsed.year, parsed.month, parsed.day)
@@ -8547,6 +8553,9 @@ ${raw}
           $q('[data-wb-cmt-send]')?.click();
         }
       });
+    }
+    if (state.activeApp === 'gamehall') {
+      EXT_APPS.gamehall?.bindEvents?.(rootEl);
     }
 
     const modelSel = $id('cfg-model-select');
@@ -8960,7 +8969,7 @@ ${raw}
       }
 
       const target = elTarget.closest(
-        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
+        '[data-toggle-phone],[data-toggle-island],[data-char-jump-wx],[data-jump-peek],[data-pk-char],[data-pk-strip-nav],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom],[data-open-app],[data-open-fest-cal],[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt],[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai],[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle],[data-gh-open-ddz],[data-gh-nav],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]'
       );
 
       if (!target) {
@@ -9375,6 +9384,11 @@ ${raw}
       }
       if (target.dataset.jbSettle) {
         settleDailyJob(target.dataset.jbSettle);
+        return;
+      }
+
+      // 小游戏大厅 App 事件
+      if (state.activeApp === 'gamehall' && EXT_APPS.gamehall?.handleClick?.(target)) {
         return;
       }
 
