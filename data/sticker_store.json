@@ -8,6 +8,10 @@
     "cover": "stickers/线条小狗第8弹/贴贴.gif",
     "items": [
       {
+        "note": "爱你",
+        "file": "stickers/线条小狗第8弹/爱你.gif"
+      },
+      {
         "note": "好耶",
         "file": "stickers/线条小狗第8弹/好耶.gif"
       },
@@ -48,8 +52,8 @@
         "file": "stickers/线条小狗第8弹/郁闷.gif"
       },
       {
-        "note": "惊讶",
-        "file": "stickers/线条小狗第8弹/惊讶.gif"
+        "note": "威胁",
+        "file": "stickers/线条小狗第8弹/威胁.gif"
       },
       {
         "note": "啦啦啦",
@@ -64,8 +68,8 @@
         "file": "stickers/线条小狗第8弹/呜呜.gif"
       },
       {
-        "note": "盯",
-        "file": "stickers/线条小狗第8弹/盯.gif"
+        "note": "抱抱",
+        "file": "stickers/线条小狗第8弹/抱抱.gif"
       },
       {
         "note": "伤心",
@@ -74,10 +78,6 @@
       {
         "note": "害怕",
         "file": "stickers/线条小狗第8弹/害怕.gif"
-      },
-      {
-        "note": "无聊",
-        "file": "stickers/线条小狗第8弹/无聊.gif"
       }
     ]
   },
