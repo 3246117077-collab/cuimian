@@ -233,6 +233,8 @@
     '古见硝子': GH_AVATAR_BASE + encodeURIComponent('古见q.jpeg'),
     '宇崎': GH_AVATAR_BASE + encodeURIComponent('宇崎q.jpeg'),
     '宇崎花': GH_AVATAR_BASE + encodeURIComponent('宇崎q.jpeg'),
+    '阳里': GH_AVATAR_BASE + encodeURIComponent('东阳里q.jpeg'),
+    '东阳里': GH_AVATAR_BASE + encodeURIComponent('东阳里q.jpeg'),
   };
 
   const CITY_MAP_ZONES = [
@@ -4361,6 +4363,8 @@ ${modeRule}
       return dirty;
     };
 
+    const moneyCost = (v.unlock?.type === 'money' && v.unlock?.deductMoney && !isVisitorUnlockedInCurrentSave(v.id)) ? Math.max(0, Number(v.unlock.moneyGoal) || 100000) : 0;
+    let deducted = false;
     let syncedToMvu = false;
     try {
       if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
@@ -4377,6 +4381,13 @@ ${modeRule}
               changed = true;
             }
           });
+          if (moneyCost > 0) {
+            if (!data.stat_data.主角 || typeof data.stat_data.主角 !== 'object') data.stat_data.主角 = {};
+            const curMoney = Math.max(0, Number(data.stat_data.主角.金钱) || 0);
+            data.stat_data.主角.金钱 = Math.max(0, curMoney - moneyCost);
+            deducted = true;
+            changed = true;
+          }
           if (changed) await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
           syncedToMvu = true;
         }
@@ -4387,7 +4398,7 @@ ${modeRule}
 
     if (!syncedToMvu) {
       try {
-        if (typeof insertOrAssignVariables === 'function') {
+        if (typeof insertOrAssignVariables === 'function' && moneyCost === 0) {
           await insertOrAssignVariables({ stat_data: { 其他角色: patchMap } }, { type: 'chat' });
           syncedToMvu = true;
         } else if (typeof updateVariablesWith === 'function') {
@@ -4397,6 +4408,12 @@ ${modeRule}
             Object.entries(patchMap).forEach(([k, rec]) => {
               if (!vars.stat_data.其他角色[k]) vars.stat_data.其他角色[k] = rec;
             });
+            if (moneyCost > 0) {
+              if (!vars.stat_data.主角 || typeof vars.stat_data.主角 !== 'object') vars.stat_data.主角 = {};
+              const curMoney = Math.max(0, Number(vars.stat_data.主角.金钱) || 0);
+              vars.stat_data.主角.金钱 = Math.max(0, curMoney - moneyCost);
+              deducted = true;
+            }
             return vars;
           }, { type: 'chat' });
           syncedToMvu = true;
@@ -4411,6 +4428,12 @@ ${modeRule}
     Object.entries(patchMap).forEach(([k, rec]) => {
       if (!state.statData.其他角色[k]) state.statData.其他角色[k] = rec;
     });
+    if (moneyCost > 0) {
+      if (!state.statData.主角 || typeof state.statData.主角 !== 'object') state.statData.主角 = {};
+      const curMoney = Math.max(0, Number(state.statData.主角.金钱) || 0);
+      state.statData.主角.金钱 = Math.max(0, curMoney - moneyCost);
+      deducted = true;
+    }
     ensureDynamicContacts();
     members.forEach(m => {
       const sess = state.chatData.contacts.find(c => c.type === 'single' && m.aliases.includes(c.name));
@@ -4418,7 +4441,8 @@ ${modeRule}
     });
     saveChatData();
     const label = members.map(m => m.mvuKey).join('、');
-    return { ok: true, syncedToMvu, msg: syncedToMvu ? `MVU 变量已新增「${label}」` : `已在手机端解锁「${label}」` };
+    const costNote = deducted ? `，已扣除 ¥${moneyCost.toLocaleString()}` : '';
+    return { ok: true, syncedToMvu, msg: (syncedToMvu ? `MVU 变量已新增「${label}」` : `已在手机端解锁「${label}」`) + costNote };
   }
 
   async function injectVisitorOpeningStory(v) {
@@ -7699,7 +7723,7 @@ ${raw}
           <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
             <div style="font-size:11.5px;font-weight:800;color:#334155;">${esc(cfg.title || '邂逅条件')}</div>
             <div class="vis-cond-item" style="font-size:11.5px;">
-              <span style="color:#64748B;font-weight:600;">持有金钱 ≥ ¥${prog.moneyGoal.toLocaleString()}</span>
+              <span style="color:#64748B;font-weight:600;">持有金钱 ≥ ¥${prog.moneyGoal.toLocaleString()}${cfg.deductMoney ? '（触发扣除）' : ''}</span>
               <span style="color:${prog.money >= prog.moneyGoal ? '#059669' : (v.accent || '#4F46E5')};font-weight:800;">¥${prog.money.toLocaleString()} / ¥${prog.moneyGoal.toLocaleString()}</span>
             </div>
             <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${pct}%;background:${barBg};"></div></div>

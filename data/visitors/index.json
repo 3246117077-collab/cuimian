@@ -23,5 +23,10 @@
     "id": "uzaki",
     "name": "宇崎花",
     "file": "uzaki.json"
+  },
+  {
+    "id": "hisato",
+    "name": "东阳里",
+    "file": "hisato.json"
   }
 ]
