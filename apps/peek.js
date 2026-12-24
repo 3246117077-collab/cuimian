@@ -3,6 +3,7 @@ const _bridge = ctx;
 const {
   FIXED_CHAR_NAMES, DEFAULT_AVATARS, state, getStatData, getCharRecord,
   getOtherCharNames, ICONS, esc, getCharColor, render, getMvuSnapshotSafe,
+  getRecentStoryContext, getGameDateKey,
   $id, $q, $qa
 } = _bridge;
 
@@ -309,8 +310,9 @@ const {
         const isDarkCol = col.id === 'black_noir' || col.id === 'wine_red';
         const isLightCol = ['pure_white', 'sakura_pink', 'sky_stripe', 'lavender', 'peach_milk', 'lemon_cream', 'sage_mint'].includes(col.id);
         const typeMeta = TYPES.find(t => t.id === pt) || TYPES[1];
-        const effSheer = Math.max(cfg.sheer, typeMeta.sheer || 0);
-        const baseOp = clampN(1 - (effSheer / 100) * 0.72, 0.26, 0.99);
+        const rainWetBoost = clampN((cfg.rainWet || 0) * 16, 0, 18);
+        const effSheer = clampN(Math.max(cfg.sheer, typeMeta.sheer || 0) + rainWetBoost, 0, 74);
+        const baseOp = clampN(1 - (effSheer / 100) * 0.72, 0.24, 0.99);
         const isThong = g.isThong;
         const isBoyshort = g.isBoyshort;
 
@@ -737,6 +739,37 @@ const {
             ctx.beginPath(); ctx.moveTo(minX + 10, g.yTopL + off); ctx.quadraticCurveTo(g.cx, g.yMidTop + off + 5, maxX - 10, g.yTopR + off); ctx.stroke();
           }
         }
+        // Subtle moisture damp patch right at center gusset when aroused/wet in story or deep hypnosis (no hard border!)
+        const dampAmt = clampN(((cfg.wetBoost || 0) - 0.36) / 0.64, 0, 1);
+        if (dampAmt > 0.04 && g.stretchT < 0.55) {
+          const dCx = g.cx;
+          const dCy = g.yCrotch - (isBoyshort ? 14 : 11) * (bp.isPetite ? 0.88 : 1.0);
+          const dRx = (isThong ? 8.5 : 12.5) * (0.76 + dampAmt * 0.32) * (bp.isPetite ? 0.88 : 1.0);
+          const dRy = (isThong ? 13.0 : 17.5) * (0.78 + dampAmt * 0.34) * (bp.isPetite ? 0.88 : 1.0);
+          ctx.save();
+          ctx.translate(dCx, dCy);
+          ctx.scale(1, dRy / dRx);
+          const dG = ctx.createRadialGradient(0, 0, 1.0, 0, 0, dRx);
+          if (isDarkCol) {
+            dG.addColorStop(0, 'rgba(6,4,12,' + (dampAmt * 0.42).toFixed(3) + ')');
+            dG.addColorStop(0.55, 'rgba(10,6,18,' + (dampAmt * 0.22).toFixed(3) + ')');
+            dG.addColorStop(1, 'rgba(10,6,18,0)');
+          } else {
+            // Damp sheer-warm soak-through on light panties (softly darker & warm-skin translucent)
+            dG.addColorStop(0, 'rgba(176,122,138,' + (dampAmt * 0.30).toFixed(3) + ')');
+            dG.addColorStop(0.55, 'rgba(168,128,144,' + (dampAmt * 0.15).toFixed(3) + ')');
+            dG.addColorStop(1, 'rgba(168,128,144,0)');
+          }
+          ctx.fillStyle = dG;
+          ctx.beginPath(); ctx.arc(0, 0, dRx, 0, Math.PI * 2); ctx.fill();
+          // Tiny delicate wet sheen highlight along center damp crest
+          const wHi = ctx.createRadialGradient(-dRx * 0.16, -dRx * 0.12, 0.5, 0, 0, dRx * 0.65);
+          wHi.addColorStop(0, 'rgba(255,250,254,' + (dampAmt * (isDarkCol ? 0.14 : 0.24)).toFixed(3) + ')');
+          wHi.addColorStop(1, 'rgba(255,250,254,0)');
+          ctx.fillStyle = wHi;
+          ctx.beginPath(); ctx.arc(0, 0, dRx * 0.65, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
         ctx.restore(); // end fabric clip
 
         // Subtle color-harmonized outline (seamless classic_clean has ultra-soft rim instead of dark line!)
@@ -1001,7 +1034,7 @@ const {
       }
 
       function drawShirt(env) {
-        const { ctx, liveRows, getBodyParams } = env;
+        const { ctx, liveRows, getBodyParams, clampN } = env;
         const bp = getBodyParams();
         const endY = bp.isPetite ? 33 : 38;
         const r0 = liveRows[0], rE = liveRows[endY];
@@ -1072,6 +1105,16 @@ const {
         ctx.strokeStyle = '#94a3b8';
         ctx.lineWidth = 0.75;
         ctx.beginPath(); ctx.arc(r0.cx, btnY, 2.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Subtle warm skin cling translucency on white shirt hem when rain-soaked or sweaty
+        const shirtDamp = clampN(((env.cfg?.rainWet || 0) * 0.85 + (env.cfg?.sweat || 0) * 0.30), 0, 1);
+        if (shirtDamp > 0.22) {
+          const dampG = ctx.createRadialGradient(r0.cx, endY * 0.72, 4, r0.cx, endY * 0.72, (rE.xR1 - rE.xL0) * 0.52);
+          dampG.addColorStop(0, 'rgba(232,196,184,' + (shirtDamp * 0.30).toFixed(3) + ')');
+          dampG.addColorStop(0.6, 'rgba(222,188,180,' + (shirtDamp * 0.14).toFixed(3) + ')');
+          dampG.addColorStop(1, 'rgba(222,188,180,0)');
+          ctx.fillStyle = dampG;
+          ctx.fillRect(rE.xL0 - 10, 0, (rE.xR1 - rE.xL0) + 20, endY + 12);
+        }
         ctx.restore();
 
         ctx.strokeStyle = 'rgba(148,163,184,0.72)';
@@ -3187,32 +3230,268 @@ const {
 
   // 严格三种体型分配：鹦川流衣、西园寺爱丽莎与宇崎花为丰腴(curvy)，小麻吕、小鸟游六花与拉姆为娇小(petite)，古见硝子及其余均为正常(normal)
   const PK_CHAR_PROFILES = {
-    '鹦川流衣': { bodyType: 'curvy', skinTone: 'porcelain', hasMole: true, defaultPanty: '魅夜纯黑半透花卉蕾丝低腰三角胖次（无蝴蝶结）' },
-    '西园寺爱丽莎': { bodyType: 'curvy', skinTone: 'cream', hasMole: false, defaultPanty: '樱花粉荷叶花边胖次（配小蝴蝶结）' },
-    '爱丽莎': { bodyType: 'curvy', skinTone: 'cream', hasMole: false, defaultPanty: '樱花粉荷叶花边胖次（配小蝴蝶结）' },
-    '丰乡沙流': { bodyType: 'normal', skinTone: 'warm', hasMole: false, defaultPanty: '艳桃粉细双带金环高叉胖次（无蝴蝶结）' },
-    '犬冢夏美': { bodyType: 'normal', skinTone: 'sport_coffee', hasMole: false, defaultPanty: '蓝白横条纹纯棉罗纹运动平角胖次（无蝴蝶结）' },
-    '夏美': { bodyType: 'normal', skinTone: 'sport_coffee', hasMole: false, defaultPanty: '蓝白横条纹纯棉罗纹运动平角胖次（无蝴蝶结）' },
-    '静内萤火': { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '柠檬鹅黄无痕冰丝包臀低腰胖次（无蝴蝶结）' },
-    '日高舞夜': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白真丝缎面低腰胖次（配细丝带蝴蝶结）' },
-    '富川紫云': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '丁香浅紫侧腰系带低腰胖次（无蝴蝶结）' },
-    '田浦汐见': { bodyType: 'normal', skinTone: 'cream', hasMole: false, defaultPanty: '蜜桃奶杏无痕冰丝包臀低腰胖次（无蝴蝶结）' },
-    '小麻吕': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '蜜桃奶杏波点荷叶花边胖次（配小蝴蝶结）' },
-    '陆奥小麻吕': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '蜜桃奶杏波点荷叶花边胖次（配小蝴蝶结）' },
-    '六花': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质小蕾丝边胖次' },
-    '小鸟游六花': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质小蕾丝边胖次' },
-    '蕾姆': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '浅水蓝纯棉荷叶边胖次（配白色小蝴蝶结）' },
-    '拉姆': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '淡桃粉真丝蕾丝边低腰胖次（配粉色细丝带）' },
-    '古见': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（配细丝带小蝴蝶结）' },
-    '古见硝子': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（配细丝带小蝴蝶结）' },
-    '宇崎': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）' },
-    '宇崎花': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）' },
+    '鹦川流衣': {
+      bodyType: 'curvy', skinTone: 'porcelain', hasMole: true,
+      defaultPanty: '魅夜纯黑半透花卉蕾丝低腰三角胖次（无蝴蝶结）',
+      dailyPanties: [
+        '魅夜纯黑全蕾丝花卉半透三角胖次',
+        '酒红镂空薄纱拼接蕾丝胖次',
+        '魅夜纯黑蕾丝花边细带丁字裤',
+        '丁香浅紫刺绣网纱轻透花卉胖次',
+      ],
+      sportPanty: '魅夜纯黑低腰无痕冰丝V型剪裁胖次',
+    },
+    '西园寺爱丽莎': {
+      bodyType: 'curvy', skinTone: 'cream', hasMole: false,
+      defaultPanty: '樱花粉荷叶花边胖次（配小蝴蝶结）',
+      dailyPanties: [
+        '樱花粉复古荷叶花边侧绑带胖次',
+        '纯白蕾丝花边平角裤（配小蝴蝶结）',
+        '樱花粉侧腰系带蝴蝶结花边丁字裤',
+        '蜜桃奶杏真丝缎面低腰胖次（配细丝带蝴蝶结）',
+      ],
+      sportPanty: '纯白低腰无痕冰丝V型剪裁胖次',
+    },
+    '爱丽莎': {
+      bodyType: 'curvy', skinTone: 'cream', hasMole: false,
+      defaultPanty: '樱花粉荷叶花边胖次（配小蝴蝶结）',
+      dailyPanties: [
+        '樱花粉复古荷叶花边侧绑带胖次',
+        '纯白蕾丝花边平角裤（配小蝴蝶结）',
+        '樱花粉侧腰系带蝴蝶结花边丁字裤',
+      ],
+      sportPanty: '纯白低腰无痕冰丝V型剪裁胖次',
+    },
+    '丰乡沙流': {
+      bodyType: 'normal', skinTone: 'warm', hasMole: false,
+      defaultPanty: '艳桃粉细双带金环高叉胖次（无蝴蝶结）',
+      dailyPanties: [
+        '艳桃粉镂空交叉双细带金环高叉丁字裤',
+        '魅夜纯黑前腰交叉多带镂空轻纱胖次',
+        '酒红镂空薄纱拼接蕾丝胖次',
+        '艳桃粉双侧可调节细带系结胖次',
+      ],
+      sportPanty: '艳桃粉低腰无痕冰丝V型剪裁胖次',
+    },
+    '犬冢夏美': {
+      bodyType: 'normal', skinTone: 'sport_coffee', hasMole: false,
+      defaultPanty: '蓝白横条纹纯棉罗纹运动平角胖次（无蝴蝶结）',
+      dailyPanties: [
+        '蓝白横条纹纯棉休闲平角裤（白腰边双扣）',
+        '魅夜纯黑日系学院四角体操裤（侧双白杠）',
+        '柠檬鹅黄低腰无痕冰丝V型剪裁胖次',
+        '纯白纯棉休闲平角裤（白腰边双扣）',
+      ],
+      sportPanty: '蓝白横条纹纯棉休闲平角裤（白腰边双扣）',
+    },
+    '夏美': {
+      bodyType: 'normal', skinTone: 'sport_coffee', hasMole: false,
+      defaultPanty: '蓝白横条纹纯棉罗纹运动平角胖次（无蝴蝶结）',
+      dailyPanties: [
+        '蓝白横条纹纯棉休闲平角裤（白腰边双扣）',
+        '魅夜纯黑日系学院四角体操裤（侧双白杠）',
+        '柠檬鹅黄低腰无痕冰丝V型剪裁胖次',
+      ],
+      sportPanty: '蓝白横条纹纯棉休闲平角裤（白腰边双扣）',
+    },
+    '静内萤火': {
+      bodyType: 'normal', skinTone: 'fair', hasMole: false,
+      defaultPanty: '柠檬鹅黄无痕冰丝包臀低腰胖次（无蝴蝶结）',
+      dailyPanties: [
+        '柠檬鹅黄低腰无痕冰丝V型剪裁胖次',
+        '樱花粉蕾丝花边平角裤（配小蝴蝶结）',
+        '蜜桃奶杏复古荷叶花边侧绑带胖次',
+        '鼠尾草绿纯棉休闲平角裤（白腰边双扣）',
+      ],
+      sportPanty: '柠檬鹅黄低腰无痕冰丝V型剪裁胖次',
+    },
+    '日高舞夜': {
+      bodyType: 'normal', skinTone: 'porcelain', hasMole: false,
+      defaultPanty: '纯白真丝缎面低腰胖次（配细丝带蝴蝶结）',
+      dailyPanties: [
+        '纯白真丝缎面低腰胖次（配细丝带蝴蝶结）',
+        '纯白全蕾丝花卉半透三角胖次',
+        '丁香浅紫真丝缎面低腰胖次（配细丝带蝴蝶结）',
+        '魅夜纯黑哥特风交叉绑带蕾丝花边胖次',
+      ],
+      sportPanty: '纯白低腰无痕冰丝V型剪裁胖次',
+    },
+    '富川紫云': {
+      bodyType: 'normal', skinTone: 'porcelain', hasMole: false,
+      defaultPanty: '丁香浅紫侧腰系带低腰胖次（无蝴蝶结）',
+      dailyPanties: [
+        '丁香浅紫双侧可调节细带系结胖次',
+        '丁香浅紫刺绣网纱轻透花卉胖次',
+        '魅夜纯黑经典极简细带T-back丁字裤',
+        '魅夜纯黑哥特风交叉绑带蕾丝花边胖次',
+      ],
+      sportPanty: '魅夜纯黑低腰无痕冰丝V型剪裁胖次',
+    },
+    '田浦汐见': {
+      bodyType: 'normal', skinTone: 'cream', hasMole: false,
+      defaultPanty: '蜜桃奶杏无痕冰丝包臀低腰胖次（无蝴蝶结）',
+      dailyPanties: [
+        '蜜桃奶杏低腰无痕冰丝V型剪裁胖次',
+        '纯白荷叶边南瓜平角裤（双层花边）',
+        '樱花粉纯棉休闲平角裤（白腰边双扣）',
+      ],
+      sportPanty: '蜜桃奶杏低腰无痕冰丝V型剪裁胖次',
+    },
+    '小麻吕': {
+      bodyType: 'petite', skinTone: 'porcelain', hasMole: false,
+      defaultPanty: '蜜桃奶杏波点荷叶花边胖次（配小蝴蝶结）',
+      dailyPanties: [
+        '蜜桃奶杏复古荷叶花边侧绑带胖次',
+        '纯白荷叶边南瓜平角裤（双层花边）',
+        '樱花粉蕾丝花边平角裤（配小蝴蝶结）',
+      ],
+      sportPanty: '纯白纯棉休闲平角裤（白腰边双扣）',
+    },
+    '陆奥小麻吕': {
+      bodyType: 'petite', skinTone: 'porcelain', hasMole: false,
+      defaultPanty: '蜜桃奶杏波点荷叶花边胖次（配小蝴蝶结）',
+      dailyPanties: [
+        '蜜桃奶杏复古荷叶花边侧绑带胖次',
+        '纯白荷叶边南瓜平角裤（双层花边）',
+        '樱花粉蕾丝花边平角裤（配小蝴蝶结）',
+      ],
+      sportPanty: '纯白纯棉休闲平角裤（白腰边双扣）',
+    },
+    '六花': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质小蕾丝边胖次', dailyPanties: ['纯白蕾丝花边平角裤（配小蝴蝶结）', '魅夜纯黑哥特风交叉绑带蕾丝花边胖次'] },
+    '小鸟游六花': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质小蕾丝边胖次', dailyPanties: ['纯白蕾丝花边平角裤（配小蝴蝶结）', '魅夜纯黑哥特风交叉绑带蕾丝花边胖次'] },
+    '蕾姆': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '浅水蓝纯棉荷叶边胖次（配白色小蝴蝶结）', dailyPanties: ['蓝白横条纹复古荷叶花边侧绑带胖次', '纯白荷叶边南瓜平角裤（双层花边）'] },
+    '拉姆': { bodyType: 'petite', skinTone: 'porcelain', hasMole: false, defaultPanty: '淡桃粉真丝蕾丝边低腰胖次（配粉色细丝带）', dailyPanties: ['樱花粉真丝缎面低腰胖次（配细丝带蝴蝶结）', '樱花粉全蕾丝花卉半透三角胖次'] },
+    '古见': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（配细丝带小蝴蝶结）', dailyPanties: ['纯白真丝缎面低腰胖次（配细丝带蝴蝶结）', '纯白低腰无痕冰丝V型剪裁胖次'] },
+    '古见硝子': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（配细丝带小蝴蝶结）', dailyPanties: ['纯白真丝缎面低腰胖次（配细丝带蝴蝶结）', '纯白低腰无痕冰丝V型剪裁胖次'] },
+    '宇崎': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）', dailyPanties: ['蓝白横条纹纯棉休闲平角裤（白腰边双扣）', '纯白低腰无痕冰丝V型剪裁胖次'] },
+    '宇崎花': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）', dailyPanties: ['蓝白横条纹纯棉休闲平角裤（白腰边双扣）', '纯白低腰无痕冰丝V型剪裁胖次'] },
   };
 
   function getCharPhysicalTraits(name) {
     const p = PK_CHAR_PROFILES[name];
     if (p) return p;
     return { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '纯白无痕冰丝包臀低腰胖次（无蝴蝶结）' };
+  }
+
+  function hashStr32(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  // 剧情/日程感知：未暴露胖次时按游戏日期与当前场景自然轮换；穿着文本省略下装或袜类时按场景补全（绝不覆盖已有显式描述）
+  function resolveDailySceneWardrobe(charName, clothesRaw, underwearRaw, rec, world) {
+    const traits = getCharPhysicalTraits(charName);
+    const isExposed = Boolean(underwearRaw && underwearRaw !== '未暴露' && !underwearRaw.includes('未暴露') && underwearRaw !== '未知');
+    const loc = String(world?.当前地点 || '');
+    const timeStr = String(world?.当前时间 || '');
+    const statusStr = `${rec?.当前状态 || ''} ${rec?.脸部描写 || ''} ${clothesRaw || ''}`;
+    const sceneAll = `${loc} ${timeStr} ${statusStr}`;
+    const isSportScene = /(体育|操场|体育馆|跑步|训练|运动|球场|田径|部活|社团训练|体操)/.test(sceneAll);
+    const isHomeNight = /(卧室|宿舍|家中|家里|浴室|睡前|深夜|旅馆|酒店)/.test(sceneAll);
+    const dateKey = (typeof getGameDateKey === 'function' ? getGameDateKey() : '') || (timeStr.match(/\d{1,2}月\d{1,2}日/)?.[0] || 'day0');
+
+    let effectivePanty = underwearRaw;
+    let scenePantyRotated = false;
+    if (!isExposed) {
+      if (isSportScene && traits.sportPanty) {
+        effectivePanty = traits.sportPanty;
+        scenePantyRotated = true;
+      } else if (Array.isArray(traits.dailyPanties) && traits.dailyPanties.length) {
+        const idx = hashStr32(`${dateKey}|${charName}`) % traits.dailyPanties.length;
+        effectivePanty = traits.dailyPanties[idx];
+        scenePantyRotated = idx > 0;
+      } else {
+        effectivePanty = traits.defaultPanty;
+      }
+    }
+
+    let effectiveClothes = String(clothesRaw || '').trim();
+    const hasBottomWord = /(百褶|包臀|一步裙|铅笔裙|短裙|长裙|超短裙|裙|短裤|无下装|赤裸下半身|未穿裙)/.test(effectiveClothes);
+    const hasLegWord = /(连裤袜|丝袜|黑丝|白丝|肉丝|咖啡|马油|油亮|过膝|大腿袜|长筒袜|吊带袜|渔网|网袜|光腿|赤脚|短袜|船袜|中筒袜|无袜)/.test(effectiveClothes);
+    let sceneClothesHint = false;
+    if (!hasBottomWord && !hasLegWord && (!effectiveClothes || /(日常着装|常服|校服|制服|运动服|居家服)/.test(effectiveClothes))) {
+      if (isSportScene) {
+        effectiveClothes = (effectiveClothes ? effectiveClothes + '，' : '') + '经典海豚运动短裤，双腿为白嫩光腿';
+        sceneClothesHint = true;
+      } else if (isHomeNight) {
+        effectiveClothes = (effectiveClothes ? effectiveClothes + '，' : '') + '经典海豚运动短裤，双腿为白嫩光腿';
+        sceneClothesHint = true;
+      }
+    }
+
+    return {
+      effectiveClothes: effectiveClothes || clothesRaw,
+      effectivePanty,
+      isSportScene,
+      isHomeNight,
+      sceneWardrobeActive: scenePantyRotated || sceneClothesHint,
+    };
+  }
+
+  // 从 MVU 状态、场景与近期正文中提取当前体表视觉状态（纯外观联动，不生成对话气泡）
+  function extractCharRelevantText(storyText, charName) {
+    if (!storyText || !charName) return '';
+    const shortName = charName.length >= 2 ? charName.slice(-2) : charName;
+    const chunks = String(storyText).split(/[\n。！？!?]+/);
+    const hits = [];
+    for (let i = 0; i < chunks.length; i++) {
+      const seg = chunks[i].trim();
+      if (!seg) continue;
+      if (seg.includes(charName) || (shortName.length >= 2 && seg.includes(shortName))) {
+        hits.push(seg);
+        if (chunks[i + 1]) hits.push(chunks[i + 1].trim());
+      }
+    }
+    return hits.slice(-14).join(' ');
+  }
+
+  function analyzeStoryConditions(charName, rec, world, depth, hypno, storyText = '') {
+    const statusTxt = `${rec?.当前状态 || ''} ${rec?.脸部描写 || ''} ${rec?.内衣 || ''} ${rec?.贴身痕迹 || ''}`;
+    const hintTxt = `${JSON.stringify(rec?.短期暗示 || '')} ${JSON.stringify(rec?.永久暗示 || '')}`;
+    const worldTxt = `${world?.当前地点 || ''} ${world?.当前时间 || ''} ${world?.天气 || ''}`;
+    const relStory = extractCharRelevantText(storyText, charName);
+    const charAll = `${statusTxt} ${hintTxt} ${relStory}`;
+    const envAll = `${charAll} ${worldTxt}`;
+
+    const countHits = (text, re) => {
+      const m = String(text || '').match(re);
+      return m ? m.length : 0;
+    };
+
+    const sweatHits = countHits(charAll, /(出汗|微汗|汗湿|香汗|流汗|薄汗|汗珠|燥热|闷热|喘气|刚跑完|发烫|汗津津)/g)
+      + countHits(envAll, /(体育课|操场|体育馆|跑步|训练|田径|烈日|盛夏)/g) * 0.65;
+    const rainHits = countHits(charAll, /(淋雨|淋湿|湿透|水珠|打湿|沐浴|刚洗完澡|出浴|浴室|水汽|滴水)/g)
+      + countHits(worldTxt, /(雨天|暴雨|阵雨|大雨|小雨|泳池|浴室)/g) * 0.7;
+    const flushHits = countHits(charAll, /(潮红|发情|情动|酥软|腿软|发软|高潮|事后|余韵|羞耻|敏感|发颤|失神|迷离|春潮|动情|喘息|心跳加速|滚烫|脸红|泛红|软绵)/g);
+    const wetHits = countHits(charAll, /(湿润|湿透|水渍|拉丝|滑腻|粘腻|渗湿|流水|晶莹|水光|事后|高潮|潮吹|爱液|湿漉|浸湿|打湿)/g);
+
+    const depthNorm = Math.max(0, Math.min(1, (depth - 55) / 80));
+    const hypnoBase = hypno >= 85 ? 0.18 : 0;
+    const sweat = Math.max(0, Math.min(1, sweatHits * 0.42));
+    const rainWet = Math.max(0, Math.min(1, rainHits * 0.46));
+    const arousalFlush = Math.max(0, Math.min(1, flushHits * 0.34 + depthNorm * 0.48 + hypnoBase));
+    const wetBoost = Math.max(0, Math.min(1, wetHits * 0.38 + depthNorm * 0.58 + (flushHits >= 2 ? 0.22 : 0)));
+
+    const fingerMarks = /(指印|掐痕|捏红|勒痕|巴掌印|红痕|抓痕|握痕|轻触微红)/.test(charAll);
+    const kissMark = /(吻痕|草莓|咬痕|牙印|吸红)/.test(charAll);
+    const bandAid = /(创可贴|擦伤|贴布|磕伤)/.test(charAll)
+      || ((charName === '犬冢夏美' || charName === '夏美') && /(操场|体育|跑步|训练)/.test(envAll));
+
+    const tags = [];
+    if (rainWet >= 0.35) tags.push('🌧️ 雨水微湿');
+    if (sweat >= 0.35) tags.push('✨ 运动微汗');
+    if (arousalFlush >= 0.48) tags.push('💗 潮热余韵');
+    if (wetBoost >= 0.45) tags.push('💧 润泽水痕');
+    if (fingerMarks) tags.push('🖐️ 肌肤红痕');
+    if (kissMark) tags.push('💋 隐约吻痕');
+    if (bandAid) tags.push('🩹 腿侧创可贴');
+
+    return { sweat, rainWet, arousalFlush, wetBoost, fingerMarks, kissMark, bandAid, tags };
   }
 
   // 供羁绊档案「穿着」页与窥视引擎共用的腿部解析函数（先提取腿部/袜类分句，防止“白色衬衫/运动短袖”跨逗号误匹配）
@@ -3449,6 +3728,9 @@ const {
       if (pantyTypeId || pantyColorId) {
         target.内衣 = buildStandardPantyMvuText(nextPType, nextPCol);
       }
+      if (stockingId || pantyTypeId || pantyColorId || bottomId) {
+        delete target.贴身痕迹;
+      }
     });
 
     const pose = state.peekPose[charName] || (state.peekPose[charName] = {});
@@ -3461,7 +3743,42 @@ const {
     }
     if (stockingId) { pose.hoseTargetL = 0; pose.hoseTargetR = 0; pose.hoseTears = []; }
     if (pantyTypeId || pantyColorId) { pose.pantyTargetL = 0; pose.pantyTargetR = 0; }
+    pose.skinTouchCount = 0;
+    pose.mvuTrace = '';
     state.peekSyncNotice = '✓ 已植入换装暗示并同步更新角色变量';
+    render();
+  }
+
+  let _peekTraceTimer = null;
+  let _lastSyncedTraceByChar = {};
+
+  async function syncPeekTraceToMvu(charName, traceText) {
+    const clean = String(traceText || '').trim();
+    if (!charName) return false;
+    if (_lastSyncedTraceByChar[charName] === clean) return true;
+    _lastSyncedTraceByChar[charName] = clean;
+    return mutateMvuCharRecord(charName, target => {
+      if (clean) target.贴身痕迹 = clean;
+      else delete target.贴身痕迹;
+    });
+  }
+
+  async function resetPeekCharTraces(charName) {
+    if (!charName) return;
+    if (!state.peekPose) state.peekPose = {};
+    state.peekPose[charName] = {
+      skirtPinned: false,
+      hoseTargetL: 0,
+      hoseTargetR: 0,
+      pantyTargetL: 0,
+      pantyTargetR: 0,
+      hoseTears: [],
+      skinTouchCount: 0,
+      mvuTrace: '',
+    };
+    state.peekKeepLifted = false;
+    _lastSyncedTraceByChar[charName] = '';
+    await mutateMvuCharRecord(charName, target => { delete target.贴身痕迹; });
     render();
   }
 
@@ -3551,6 +3868,7 @@ const {
     }
     const name = state.peekCharName;
     const rec = getCharRecord(name) || {};
+    const world = (typeof getStatData === 'function' ? getStatData()?.世界 : state.statData?.世界) || {};
     const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
     const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
     const clothesRaw = String(rec.当前穿着 || '').trim();
@@ -3563,11 +3881,26 @@ const {
     const canStripPanty = depth > 100 || hypno >= 100;
     const canCustomWardrobe = hypno >= 100;
 
-    const effectivePantyText = isExposedInMvu ? underwearRaw : traits.defaultPanty;
-    const leg = parseLegwear(clothesRaw, effectivePantyText);
+    const dynWardrobe = resolveDailySceneWardrobe(name, clothesRaw, underwearRaw, rec, world);
+    const effectiveClothes = dynWardrobe.effectiveClothes;
+    const effectivePantyText = dynWardrobe.effectivePanty;
+    const leg = parseLegwear(effectiveClothes, effectivePantyText);
     const pt = parsePantyFromText(effectivePantyText);
-    const curBottom = parseSkirtFromClothes(clothesRaw);
+    const curBottom = parseSkirtFromClothes(effectiveClothes);
     const bodyLabel = traits.bodyType === 'curvy' ? '丰腴' : ((traits.bodyType === 'petite' || traits.bodyType === 'slender') ? '娇小' : '正常');
+    const cond = analyzeStoryConditions(name, rec, world, depth, hypno, '');
+    const curTrace = String(rec.贴身痕迹 || state.peekPose?.[name]?.mvuTrace || '').trim();
+    const condTagsHtml = (cond.tags.length || dynWardrobe.sceneWardrobeActive)
+      ? `<div id="st-peek-cond-row" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">
+          ${dynWardrobe.sceneWardrobeActive && !isExposedInMvu ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#F3E8FF;color:#7C3AED;font-weight:700;">🎀 场景穿搭</span>` : ''}
+          ${cond.tags.map(t => `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#FDF2F8;color:#BE185D;font-weight:700;">${esc(t)}</span>`).join('')}
+        </div>`
+      : `<div id="st-peek-cond-row" style="display:none;flex-wrap:wrap;gap:4px;margin-top:6px;"></div>`;
+    const traceRowHtml = `
+      <div id="st-peek-trace-row" style="${curTrace ? 'display:flex;' : 'display:none;'}align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed #F1E4F5;">
+        <span id="st-peek-trace-txt" style="font-size:10.5px;color:#059669;font-weight:700;line-height:1.35;">${curTrace ? '🔗 已同步主线：' + esc(curTrace) : ''}</span>
+        <button type="button" class="pk-wchip" style="padding:2px 7px;font-size:10px;flex-shrink:0;" data-pk-reset-traces="1">整理复原</button>
+      </div>`;
 
     const charStripHtml = allNames.map(cn => {
       const r = getCharRecord(cn) || {};
@@ -3659,8 +3992,9 @@ const {
                  data-can-hose="${canPeelHose ? '1' : '0'}"
                  data-can-strip="${canStripPanty ? '1' : '0'}"
                  data-exposed="${isExposedInMvu ? '1' : '0'}"
-                 data-clothes="${esc(clothesRaw)}"
-                 data-panty="${esc(effectivePantyText)}">
+                 data-clothes="${esc(effectiveClothes)}"
+                 data-panty="${esc(effectivePantyText)}"
+                 data-cond-json="${esc(JSON.stringify(cond))}">
               <div class="pk-hud-top">
                 <span id="st-peek-badge" class="pk-hud-tag">
                   ${canLiftSkirt ? '▲ 按住裙摆向上掀(支持单角斜掀)' : '🔒 戒备中 · 需窥见隐私或深度≥40'}
@@ -3694,6 +4028,8 @@ const {
                   ? '处于催眠破防状态，向上掀起裙摆即可窥探并记录今日胖次…'
                   : '当前意识戒备，裙摆被严密护住。在正文中设法窥见或将催眠深度推至 40 以上即可掀开。'}
             </div>
+            ${condTagsHtml}
+            ${traceRowHtml}
           </div>
 
           ${wardrobeHtml}
@@ -3704,6 +4040,7 @@ const {
   function cleanupPeek() {
     if (_bridge.peekAnimRaf) { cancelAnimationFrame(_bridge.peekAnimRaf); _bridge.peekAnimRaf = 0; }
     if (_peekAsideTimer) { clearTimeout(_peekAsideTimer); _peekAsideTimer = null; }
+    if (_peekTraceTimer) { clearTimeout(_peekTraceTimer); _peekTraceTimer = null; }
     if (typeof _peekStripCleanup === 'function') {
       try { _peekStripCleanup(); } catch {}
       _peekStripCleanup = null;
@@ -3918,6 +4255,17 @@ const {
     const patDenim = makeFabricPattern('denim');
     const patTwill = makeFabricPattern('twill');
 
+    let initCond = { sweat: 0, rainWet: 0, arousalFlush: 0, wetBoost: 0, fingerMarks: false, kissMark: false, bandAid: false, tags: [] };
+    try {
+      if (stage.dataset.condJson) {
+        initCond = Object.assign(initCond, JSON.parse(stage.dataset.condJson));
+      } else {
+        const recNow = getCharRecord(charName) || {};
+        const worldNow = (typeof getStatData === 'function' ? getStatData()?.世界 : state.statData?.世界) || {};
+        initCond = Object.assign(initCond, analyzeStoryConditions(charName, recNow, worldNow, depth, Number(stage.dataset.hypno) || 0, ''));
+      }
+    } catch {}
+
     const cfg = {
       bodyType: traits.bodyType,
       skinTone: traits.skinTone,
@@ -3930,15 +4278,34 @@ const {
       sheer: pantyParsed.sheer,
       skirtId: skirtCfg.id,
       depth,
+      sweat: Number(initCond.sweat) || 0,
+      rainWet: Number(initCond.rainWet) || 0,
+      arousalFlush: Number(initCond.arousalFlush) || 0,
+      wetBoost: Number(initCond.wetBoost) || 0,
+      fingerMarks: Boolean(initCond.fingerMarks),
+      kissMark: Boolean(initCond.kissMark),
+      bandAid: Boolean(initCond.bandAid),
     };
 
     const SKIRT_COLS = 17;
     const savedPose = (state.peekPose && state.peekPose[charName]) || {};
+    const mvuRecNow = getCharRecord(charName) || {};
+    const mvuTraceNow = String(mvuRecNow.贴身痕迹 || '').trim();
     const initOpen = skirtCfg.kind === 'none' || (canLift && (savedPose.skirtPinned !== undefined ? !!savedPose.skirtPinned : (pantyParsed.stripped || state.peekKeepLifted)));
     const initPantyL = canStrip ? (typeof savedPose.pantyTargetL === 'number' ? savedPose.pantyTargetL : (pantyParsed.stripped ? 0.80 : 0)) : 0;
     const initPantyR = canStrip ? (typeof savedPose.pantyTargetR === 'number' ? savedPose.pantyTargetR : (pantyParsed.stripped ? 0.80 : 0)) : 0;
     const initHoseL = (cfg.stocking !== 'bare' && canHose && typeof savedPose.hoseTargetL === 'number') ? savedPose.hoseTargetL : legParsed.dropL;
     const initHoseR = (cfg.stocking !== 'bare' && canHose && typeof savedPose.hoseTargetR === 'number') ? savedPose.hoseTargetR : legParsed.dropR;
+    let initTears = (cfg.stocking !== 'bare' && Array.isArray(savedPose.hoseTears)) ? savedPose.hoseTears.map(t => ({ ...t })) : [];
+    // 若重载后本地临时态清空但 MVU 仍留有撕破痕迹，则还原对应破口保持图文一致
+    if (!initTears.length && cfg.stocking !== 'bare' && /撕破|破洞/.test(mvuTraceNow)) {
+      initTears = [{
+        side: /左腿/.test(mvuTraceNow) ? 'L' : 'R',
+        relY: traits.bodyType === 'petite' ? 242 : 284,
+        uLeg: /左腿/.test(mvuTraceNow) ? 0.44 : 0.56,
+        rx: 15, ry: 26, angle: 0.10, seed: 4.3, runsUp: 28, runsDown: 46,
+      }];
+    }
     const phys = {
       time: 0,
       skirtCols: new Array(SKIRT_COLS).fill(initOpen ? 0.94 : 0),
@@ -3956,7 +4323,9 @@ const {
       pinchActive: false, pinchSide: 'R', pinchAnchorX: 0, pinchAnchorY: 0,
       pinchDX: 0, pinchDY: 0, pinchVelX: 0, pinchVelY: 0,
       pinchStress: 0, pinchStrainPlayed: false,
-      hoseTears: (cfg.stocking !== 'bare' && Array.isArray(savedPose.hoseTears)) ? savedPose.hoseTears.map(t => ({ ...t })) : [],
+      hoseTears: initTears,
+      skinTouchCount: Number(savedPose.skinTouchCount) || 0,
+      pantyDisturbed: Boolean(savedPose.pantyDisturbed),
       touchActive: false, touchSide: 'R', touchX: W * 0.5, touchY: 220,
       touchTargetX: W * 0.5, touchTargetY: 220, touchDepth: 0, touchVel: 0,
       touchWarmth: 0, touchTrail: [],
@@ -4279,10 +4648,11 @@ const {
           if (y >= cY - 46 * pSc && y <= cY + 14 && Math.abs(x - cx) < 34 * pSc) {
             const dx = x - cx, adx = Math.abs(dx), dyC = (y - cY) / pSc;
             const botFade = 1 - smoothstep(1.5, 11.0, dyC);
-            const wetAmt = clampN((cfg.depth - 65) / 55, 0, 1);
+            const wetAmt = clampN(Math.max((cfg.depth - 65) / 55, cfg.wetBoost || 0), 0, 1);
+            const effectiveBlush = clampN(Math.max(blushAmt, (cfg.arousalFlush || 0) * 0.85), 0, 1);
 
             // 1. Soft warm rose-peach blush cradling the plump mons & outer labia (softly blended into skin tone)
-            const vBlush = Math.exp(-(dx * dx) / (300 * pSc * pSc) - Math.pow((dyC + 12) / 17, 2)) * (0.12 + blushAmt * 0.30) * botFade;
+            const vBlush = Math.exp(-(dx * dx) / (300 * pSc * pSc) - Math.pow((dyC + 12) / 17, 2)) * (0.12 + effectiveBlush * 0.30) * botFade;
             r = lerp(r, pal.mucosal[0] + 12, vBlush);
             g = lerp(g, pal.mucosal[1] + 16, vBlush * 0.86);
             b = lerp(b, pal.mucosal[2] + 18, vBlush * 0.86);
@@ -4657,6 +5027,182 @@ const {
       ctx.restore();
     }
 
+    // 剧情体表外观联动层（微汗高光水珠 / 雨水湿润水珠 / 潮热红晕 / 肌肤指印吻痕 / 腿侧创可贴；纯视觉，无对话气泡）
+    function drawStoryConditionLayer() {
+      const sweat = clampN(cfg.sweat || 0, 0, 1);
+      const rain = clampN(cfg.rainWet || 0, 0, 1);
+      const flush = clampN(cfg.arousalFlush || 0, 0, 1);
+      const hasMarks = Boolean(cfg.fingerMarks || cfg.kissMark || cfg.bandAid || phys.skinTouchCount >= 2);
+      if (sweat < 0.14 && rain < 0.14 && flush < 0.20 && !hasMarks) return;
+
+      const pal = PK_SKIN_TONES[cfg.skinTone] || PK_SKIN_TONES.porcelain;
+      const bp = getBodyParams();
+      const pSc = bp.isPetite ? 0.84 : 1.0;
+
+      ctx.save();
+      traceBodySilhouette(ctx);
+      ctx.clip();
+
+      // 1. Arousal / afterglow warm rose flush blooming across lower belly, hips & inner thighs
+      if (flush >= 0.20) {
+        const fa = clampN((flush - 0.15) / 0.85, 0, 1);
+        const rHip = liveRows[clampN(Math.round(bp.hipY + 8), 0, H)];
+        const rThigh = liveRows[clampN(Math.round(bp.crotchY + 46 * pSc), 0, H)];
+        const drawFlush = (fx, fy, rx, ry, a) => {
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.scale(1, ry / rx);
+          const fg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+          fg.addColorStop(0, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',' + a.toFixed(3) + ')');
+          fg.addColorStop(0.6, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',' + (a * 0.42).toFixed(3) + ')');
+          fg.addColorStop(1, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        // Inner upper thigh warmth
+        drawFlush(lerp(rThigh.xL0, rThigh.xL1, 0.72), bp.crotchY + 42 * pSc, 28 * pSc, 36 * pSc, fa * 0.22);
+        drawFlush(lerp(rThigh.xR0, rThigh.xR1, 0.28), bp.crotchY + 42 * pSc, 28 * pSc, 36 * pSc, fa * 0.22);
+        // Subtle iliac hip & lower tummy glow
+        drawFlush(lerp(rHip.xL0, rHip.cx, 0.45), bp.hipY - 4, 34 * pSc, 24 * pSc, fa * 0.16);
+        drawFlush(lerp(rHip.cx, rHip.xR1, 0.55), bp.hipY - 4, 34 * pSc, 24 * pSc, fa * 0.16);
+      }
+
+      // 2. Sweat & rain glistening skin sheen bands + crisp delicate micro-droplets
+      const glossLvl = clampN(Math.max(sweat, rain * 1.05), 0, 1);
+      if (glossLvl >= 0.18) {
+        // Soft glossy skin sheen on lower belly & outer thighs
+        const rBelly = liveRows[clampN(Math.round(bp.navelY + 12), 0, H)];
+        const rTh = liveRows[clampN(Math.round(bp.crotchY + 62 * pSc), 0, H)];
+        const drawSheen = (sx, sy, rx, ry, rot, a) => {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(rot);
+          ctx.scale(1, ry / rx);
+          const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+          sg.addColorStop(0, 'rgba(255,252,250,' + a.toFixed(3) + ')');
+          sg.addColorStop(0.55, 'rgba(255,248,246,' + (a * 0.35).toFixed(3) + ')');
+          sg.addColorStop(1, 'rgba(255,248,246,0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        drawSheen(rBelly.cx - 10 * pSc, bp.navelY + 12, 22 * pSc, 11 * pSc, -0.08, glossLvl * 0.26);
+        drawSheen(lerp(rTh.xL0, rTh.xL1, 0.44), bp.crotchY + 60 * pSc, 14 * pSc, 46 * pSc, 0.05, glossLvl * 0.30);
+        drawSheen(lerp(rTh.xR0, rTh.xR1, 0.54), bp.crotchY + 60 * pSc, 14 * pSc, 46 * pSc, -0.05, glossLvl * 0.26);
+
+        // Crisp organic micro-droplets & sliding sweat/rain beads
+        const drawDroplet = (dx, dy, r, stretchY = 1.38) => {
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.scale(1, stretchY);
+          // Delicate drop cast shadow
+          ctx.fillStyle = 'rgba(' + pal.deep[0] + ',' + pal.deep[1] + ',' + pal.deep[2] + ',' + (0.24 * glossLvl).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(0.45, 0.75, r * 1.02, 0, Math.PI * 2); ctx.fill();
+          // Translucent droplet body
+          const dg = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
+          dg.addColorStop(0, 'rgba(255,255,255,' + (0.76 * glossLvl).toFixed(3) + ')');
+          dg.addColorStop(0.55, 'rgba(246,248,255,' + (0.22 * glossLvl).toFixed(3) + ')');
+          dg.addColorStop(1, 'rgba(255,255,255,' + (0.48 * glossLvl).toFixed(3) + ')');
+          ctx.fillStyle = dg;
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+          // Crisp pinpoint light catch
+          ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.92, glossLvl * 0.95).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(-r * 0.30, -r * 0.30, Math.max(0.55, r * 0.32), 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+
+        const r1 = liveRows[clampN(Math.round(bp.navelY + 18), 0, H)];
+        const r2 = liveRows[clampN(Math.round(bp.crotchY + 40 * pSc), 0, H)];
+        const r3 = liveRows[clampN(Math.round(bp.crotchY + 86 * pSc), 0, H)];
+        const r4 = liveRows[clampN(Math.round(bp.crotchY + 128 * pSc), 0, H)];
+        const beadScale = rain >= 0.4 ? 1.18 : 0.95;
+        const drops = [
+          [r1.cx + 18 * pSc, bp.navelY + 16, 1.55 * beadScale],
+          [r1.cx - 22 * pSc, bp.navelY + 26, 1.35 * beadScale],
+          [lerp(r2.xR0, r2.xR1, 0.62), bp.crotchY + 38 * pSc, 1.75 * beadScale],
+          [lerp(r2.xL0, r2.xL1, 0.34), bp.crotchY + 50 * pSc, 1.55 * beadScale],
+          [lerp(r3.xR0, r3.xR1, 0.40), bp.crotchY + 84 * pSc, 1.85 * beadScale],
+          [lerp(r3.xL0, r3.xL1, 0.58), bp.crotchY + 94 * pSc, 1.60 * beadScale],
+        ];
+        if (rain >= 0.32 || sweat >= 0.62) {
+          drops.push(
+            [lerp(r4.xL0, r4.xL1, 0.44), bp.crotchY + 126 * pSc, 1.70 * beadScale],
+            [lerp(r4.xR0, r4.xR1, 0.64), bp.crotchY + 118 * pSc, 1.45 * beadScale],
+            [lerp(r2.xR0, r2.xR1, 0.26), bp.crotchY + 62 * pSc, 1.35 * beadScale]
+          );
+        }
+        drops.forEach(([x, y, r]) => drawDroplet(x, y, r));
+      }
+
+      // 3. Subtle rosy finger-grip impressions on outer upper thigh (from story marks or accumulated bare-skin touch!)
+      if (cfg.fingerMarks || phys.skinTouchCount >= 2) {
+        const yBase = bp.crotchY + 48 * pSc;
+        const rM = liveRows[clampN(Math.round(yBase), 0, H)];
+        const fx0 = lerp(rM.xR0, rM.xR1, 0.72);
+        const mkA = cfg.fingerMarks ? 0.30 : 0.22;
+        [[-2, -10, 6.5, 4.2, -0.25], [2, -1, 7.2, 4.5, -0.18], [0, 8, 6.2, 4.0, -0.12]].forEach(([ox, oy, rx, ry, rot]) => {
+          ctx.save();
+          ctx.translate(fx0 + ox, yBase + oy);
+          ctx.rotate(rot);
+          ctx.scale(1, ry / rx);
+          const mg = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+          mg.addColorStop(0, 'rgba(' + pal.mucosal[0] + ',' + Math.max(0, pal.mucosal[1] - 18) + ',' + Math.max(0, pal.mucosal[2] - 10) + ',' + mkA.toFixed(3) + ')');
+          mg.addColorStop(0.65, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',' + (mkA * 0.42).toFixed(3) + ')');
+          mg.addColorStop(1, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 4. Delicate faint rose kiss mark on upper inner thigh
+      if (cfg.kissMark) {
+        const ky = bp.crotchY + 34 * pSc;
+        const rK = liveRows[clampN(Math.round(ky), 0, H)];
+        const kx = lerp(rK.xL0, rK.xL1, 0.66);
+        ctx.save();
+        ctx.translate(kx, ky);
+        ctx.rotate(-0.22);
+        const kg = ctx.createRadialGradient(0, 0, 1, 0, 0, 7.2);
+        kg.addColorStop(0, 'rgba(198,64,98,0.34)');
+        kg.addColorStop(0.55, 'rgba(218,92,120,0.18)');
+        kg.addColorStop(1, 'rgba(218,92,120,0)');
+        ctx.fillStyle = kg;
+        ctx.beginPath(); ctx.ellipse(0, 0, 7.2, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. Crisp miniature pastel band-aid on outer lower thigh / above knee
+      if (cfg.bandAid) {
+        const by = bp.kneeY - 26 * pSc;
+        const rB = liveRows[clampN(Math.round(by), 0, H)];
+        const bx = lerp(rB.xL0, rB.xL1, 0.34);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(-0.34);
+        ctx.fillStyle = 'rgba(65,35,30,0.16)';
+        ctx.beginPath(); ctx.roundRect(-11.5, -4.0 + 1.0, 23, 8.6, 4.2); ctx.fill();
+        const bg = ctx.createLinearGradient(-11, -4, 11, 4);
+        bg.addColorStop(0, '#f3d8c4'); bg.addColorStop(0.5, '#fae7d8'); bg.addColorStop(1, '#ecc8b0');
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = 'rgba(176,126,96,0.55)';
+        ctx.lineWidth = 0.75;
+        ctx.beginPath(); ctx.roundRect(-11.5, -4.2, 23, 8.4, 4.2); ctx.fill(); ctx.stroke();
+        // Center gauze pad
+        ctx.fillStyle = 'rgba(255,251,247,0.88)';
+        ctx.beginPath(); ctx.roundRect(-4.2, -3.2, 8.4, 6.4, 1.4); ctx.fill();
+        // Tiny breathable perforations
+        ctx.fillStyle = 'rgba(168,118,92,0.42)';
+        [-8.5, -6.5, 6.5, 8.5].forEach(px => {
+          ctx.beginPath(); ctx.arc(px, -1.4, 0.55, 0, Math.PI * 2); ctx.arc(px, 1.4, 0.55, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
     function drawSkinTouchLayer() {
       const d = Math.max(0, phys.touchDepth);
       if (d < 0.015 && phys.touchTrail.length === 0) return;
@@ -4699,6 +5245,182 @@ const {
         depG.addColorStop(1, 'rgba(' + pal.shade[0] + ',' + pal.shade[1] + ',' + pal.shade[2] + ',0)');
         ctx.fillStyle = depG;
         ctx.beginPath(); ctx.arc(tx, ty, coreR, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // 剧情体表外观联动层（微汗高光水珠 / 雨水湿润水珠 / 潮热红晕 / 肌肤指印吻痕 / 腿侧创可贴；纯视觉，无对话气泡）
+    function drawStoryConditionLayer() {
+      const sweat = clampN(cfg.sweat || 0, 0, 1);
+      const rain = clampN(cfg.rainWet || 0, 0, 1);
+      const flush = clampN(cfg.arousalFlush || 0, 0, 1);
+      const hasMarks = Boolean(cfg.fingerMarks || cfg.kissMark || cfg.bandAid || phys.skinTouchCount >= 2);
+      if (sweat < 0.14 && rain < 0.14 && flush < 0.20 && !hasMarks) return;
+
+      const pal = PK_SKIN_TONES[cfg.skinTone] || PK_SKIN_TONES.porcelain;
+      const bp = getBodyParams();
+      const pSc = bp.isPetite ? 0.84 : 1.0;
+
+      ctx.save();
+      traceBodySilhouette(ctx);
+      ctx.clip();
+
+      // 1. Arousal / afterglow warm rose flush blooming across lower belly, hips & inner thighs
+      if (flush >= 0.20) {
+        const fa = clampN((flush - 0.15) / 0.85, 0, 1);
+        const rHip = liveRows[clampN(Math.round(bp.hipY + 8), 0, H)];
+        const rThigh = liveRows[clampN(Math.round(bp.crotchY + 46 * pSc), 0, H)];
+        const drawFlush = (fx, fy, rx, ry, a) => {
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.scale(1, ry / rx);
+          const fg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+          fg.addColorStop(0, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',' + a.toFixed(3) + ')');
+          fg.addColorStop(0.6, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',' + (a * 0.42).toFixed(3) + ')');
+          fg.addColorStop(1, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        // Inner upper thigh warmth
+        drawFlush(lerp(rThigh.xL0, rThigh.xL1, 0.72), bp.crotchY + 42 * pSc, 28 * pSc, 36 * pSc, fa * 0.22);
+        drawFlush(lerp(rThigh.xR0, rThigh.xR1, 0.28), bp.crotchY + 42 * pSc, 28 * pSc, 36 * pSc, fa * 0.22);
+        // Subtle iliac hip & lower tummy glow
+        drawFlush(lerp(rHip.xL0, rHip.cx, 0.45), bp.hipY - 4, 34 * pSc, 24 * pSc, fa * 0.16);
+        drawFlush(lerp(rHip.cx, rHip.xR1, 0.55), bp.hipY - 4, 34 * pSc, 24 * pSc, fa * 0.16);
+      }
+
+      // 2. Sweat & rain glistening skin sheen bands + crisp delicate micro-droplets
+      const glossLvl = clampN(Math.max(sweat, rain * 1.05), 0, 1);
+      if (glossLvl >= 0.18) {
+        // Soft glossy skin sheen on lower belly & outer thighs
+        const rBelly = liveRows[clampN(Math.round(bp.navelY + 12), 0, H)];
+        const rTh = liveRows[clampN(Math.round(bp.crotchY + 62 * pSc), 0, H)];
+        const drawSheen = (sx, sy, rx, ry, rot, a) => {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(rot);
+          ctx.scale(1, ry / rx);
+          const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+          sg.addColorStop(0, 'rgba(255,252,250,' + a.toFixed(3) + ')');
+          sg.addColorStop(0.55, 'rgba(255,248,246,' + (a * 0.35).toFixed(3) + ')');
+          sg.addColorStop(1, 'rgba(255,248,246,0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        drawSheen(rBelly.cx - 10 * pSc, bp.navelY + 12, 22 * pSc, 11 * pSc, -0.08, glossLvl * 0.26);
+        drawSheen(lerp(rTh.xL0, rTh.xL1, 0.44), bp.crotchY + 60 * pSc, 14 * pSc, 46 * pSc, 0.05, glossLvl * 0.30);
+        drawSheen(lerp(rTh.xR0, rTh.xR1, 0.54), bp.crotchY + 60 * pSc, 14 * pSc, 46 * pSc, -0.05, glossLvl * 0.26);
+
+        // Crisp organic micro-droplets & sliding sweat/rain beads
+        const drawDroplet = (dx, dy, r, stretchY = 1.38) => {
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.scale(1, stretchY);
+          // Delicate drop cast shadow
+          ctx.fillStyle = 'rgba(' + pal.deep[0] + ',' + pal.deep[1] + ',' + pal.deep[2] + ',' + (0.24 * glossLvl).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(0.45, 0.75, r * 1.02, 0, Math.PI * 2); ctx.fill();
+          // Translucent droplet body
+          const dg = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
+          dg.addColorStop(0, 'rgba(255,255,255,' + (0.76 * glossLvl).toFixed(3) + ')');
+          dg.addColorStop(0.55, 'rgba(246,248,255,' + (0.22 * glossLvl).toFixed(3) + ')');
+          dg.addColorStop(1, 'rgba(255,255,255,' + (0.48 * glossLvl).toFixed(3) + ')');
+          ctx.fillStyle = dg;
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+          // Crisp pinpoint light catch
+          ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.92, glossLvl * 0.95).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(-r * 0.30, -r * 0.30, Math.max(0.55, r * 0.32), 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+
+        const r1 = liveRows[clampN(Math.round(bp.navelY + 18), 0, H)];
+        const r2 = liveRows[clampN(Math.round(bp.crotchY + 40 * pSc), 0, H)];
+        const r3 = liveRows[clampN(Math.round(bp.crotchY + 86 * pSc), 0, H)];
+        const r4 = liveRows[clampN(Math.round(bp.crotchY + 128 * pSc), 0, H)];
+        const beadScale = rain >= 0.4 ? 1.18 : 0.95;
+        const drops = [
+          [r1.cx + 18 * pSc, bp.navelY + 16, 1.55 * beadScale],
+          [r1.cx - 22 * pSc, bp.navelY + 26, 1.35 * beadScale],
+          [lerp(r2.xR0, r2.xR1, 0.62), bp.crotchY + 38 * pSc, 1.75 * beadScale],
+          [lerp(r2.xL0, r2.xL1, 0.34), bp.crotchY + 50 * pSc, 1.55 * beadScale],
+          [lerp(r3.xR0, r3.xR1, 0.40), bp.crotchY + 84 * pSc, 1.85 * beadScale],
+          [lerp(r3.xL0, r3.xL1, 0.58), bp.crotchY + 94 * pSc, 1.60 * beadScale],
+        ];
+        if (rain >= 0.32 || sweat >= 0.62) {
+          drops.push(
+            [lerp(r4.xL0, r4.xL1, 0.44), bp.crotchY + 126 * pSc, 1.70 * beadScale],
+            [lerp(r4.xR0, r4.xR1, 0.64), bp.crotchY + 118 * pSc, 1.45 * beadScale],
+            [lerp(r2.xR0, r2.xR1, 0.26), bp.crotchY + 62 * pSc, 1.35 * beadScale]
+          );
+        }
+        drops.forEach(([x, y, r]) => drawDroplet(x, y, r));
+      }
+
+      // 3. Subtle rosy finger-grip impressions on outer upper thigh (from story marks or accumulated bare-skin touch!)
+      if (cfg.fingerMarks || phys.skinTouchCount >= 2) {
+        const yBase = bp.crotchY + 48 * pSc;
+        const rM = liveRows[clampN(Math.round(yBase), 0, H)];
+        const fx0 = lerp(rM.xR0, rM.xR1, 0.72);
+        const mkA = cfg.fingerMarks ? 0.30 : 0.22;
+        [[-2, -10, 6.5, 4.2, -0.25], [2, -1, 7.2, 4.5, -0.18], [0, 8, 6.2, 4.0, -0.12]].forEach(([ox, oy, rx, ry, rot]) => {
+          ctx.save();
+          ctx.translate(fx0 + ox, yBase + oy);
+          ctx.rotate(rot);
+          ctx.scale(1, ry / rx);
+          const mg = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+          mg.addColorStop(0, 'rgba(' + pal.mucosal[0] + ',' + Math.max(0, pal.mucosal[1] - 18) + ',' + Math.max(0, pal.mucosal[2] - 10) + ',' + mkA.toFixed(3) + ')');
+          mg.addColorStop(0.65, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',' + (mkA * 0.42).toFixed(3) + ')');
+          mg.addColorStop(1, 'rgba(' + pal.mucosal[0] + ',' + pal.mucosal[1] + ',' + pal.mucosal[2] + ',0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 4. Delicate faint rose kiss mark on upper inner thigh
+      if (cfg.kissMark) {
+        const ky = bp.crotchY + 34 * pSc;
+        const rK = liveRows[clampN(Math.round(ky), 0, H)];
+        const kx = lerp(rK.xL0, rK.xL1, 0.66);
+        ctx.save();
+        ctx.translate(kx, ky);
+        ctx.rotate(-0.22);
+        const kg = ctx.createRadialGradient(0, 0, 1, 0, 0, 7.2);
+        kg.addColorStop(0, 'rgba(198,64,98,0.34)');
+        kg.addColorStop(0.55, 'rgba(218,92,120,0.18)');
+        kg.addColorStop(1, 'rgba(218,92,120,0)');
+        ctx.fillStyle = kg;
+        ctx.beginPath(); ctx.ellipse(0, 0, 7.2, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. Crisp miniature pastel band-aid on outer lower thigh / above knee
+      if (cfg.bandAid) {
+        const by = bp.kneeY - 26 * pSc;
+        const rB = liveRows[clampN(Math.round(by), 0, H)];
+        const bx = lerp(rB.xL0, rB.xL1, 0.34);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(-0.34);
+        ctx.fillStyle = 'rgba(65,35,30,0.16)';
+        ctx.beginPath(); ctx.roundRect(-11.5, -4.0 + 1.0, 23, 8.6, 4.2); ctx.fill();
+        const bg = ctx.createLinearGradient(-11, -4, 11, 4);
+        bg.addColorStop(0, '#f3d8c4'); bg.addColorStop(0.5, '#fae7d8'); bg.addColorStop(1, '#ecc8b0');
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = 'rgba(176,126,96,0.55)';
+        ctx.lineWidth = 0.75;
+        ctx.beginPath(); ctx.roundRect(-11.5, -4.2, 23, 8.4, 4.2); ctx.fill(); ctx.stroke();
+        // Center gauze pad
+        ctx.fillStyle = 'rgba(255,251,247,0.88)';
+        ctx.beginPath(); ctx.roundRect(-4.2, -3.2, 8.4, 6.4, 1.4); ctx.fill();
+        // Tiny breathable perforations
+        ctx.fillStyle = 'rgba(168,118,92,0.42)';
+        [-8.5, -6.5, 6.5, 8.5].forEach(px => {
+          ctx.beginPath(); ctx.arc(px, -1.4, 0.55, 0, Math.PI * 2); ctx.arc(px, 1.4, 0.55, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
       }
 
       ctx.restore();
@@ -5785,8 +6507,60 @@ const {
       return { zone: 'none' };
     }
 
-    function savePose() {
+    function buildPeekTraceSummary() {
+      const parts = [];
+      const hoseOff = cfg.stocking === 'bare' || (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95);
+      if (cfg.stocking !== 'bare') {
+        if (hoseOff) {
+          parts.push(legParsed.label + '已被完全脱下');
+        } else {
+          if (phys.hoseTears && phys.hoseTears.length) {
+            const hasL = phys.hoseTears.some(t => t.side === 'L');
+            const hasR = phys.hoseTears.some(t => t.side === 'R');
+            const sideTxt = (hasL && hasR) ? '双腿' : (hasL ? '左腿' : '右腿');
+            parts.push(sideTxt + legParsed.label + '被撕破' + phys.hoseTears.length + '处（露出大腿肌肤并带抽丝）');
+          }
+          if (phys.hoseTargetL > 0.14 || phys.hoseTargetR > 0.14) {
+            const bothDown = phys.hoseTargetL > 0.14 && phys.hoseTargetR > 0.14;
+            const which = bothDown ? '' : (phys.hoseTargetL > 0.14 ? '左腿' : '右腿');
+            const avgH = bothDown ? (phys.hoseTargetL + phys.hoseTargetR) * 0.5 : Math.max(phys.hoseTargetL, phys.hoseTargetR);
+            parts.push(which + legParsed.label + (avgH > 0.65 ? '被褪至膝下' : '被褪至大腿中下'));
+          }
+        }
+      }
+      if (cfg.pantyType !== 'commando') {
+        const avgP = (phys.pantyTargetL + phys.pantyTargetR) * 0.5;
+        const diffP = Math.abs(phys.pantyTargetL - phys.pantyTargetR);
+        if (avgP > 0.45) parts.push('胖次被褪至大腿处');
+        else if (avgP > 0.14 || diffP > 0.16) parts.push('胖次被斜拉偏落至一侧');
+        else if (Math.abs(phys.pantySlideTarget) > 0.35 || phys.pantyDisturbed) parts.push('胖次裆部边缘被拨偏凌乱');
+      }
+      if (skirtCfg.kind !== 'none' && phys.skirtPinned && parts.length > 0) {
+        parts.push('裙摆被掀在腰际');
+      }
+      if (phys.skinTouchCount >= 2) {
+        parts.push('大腿肌肤留有轻触微红印痕');
+      }
+      return parts.join('；');
+    }
+
+    function updateTraceBarDOM(traceTxt) {
+      const rowEl = $id('st-peek-trace-row');
+      const txtEl = $id('st-peek-trace-txt');
+      if (rowEl && txtEl) {
+        if (traceTxt) {
+          txtEl.textContent = '🔗 已同步主线：' + traceTxt;
+          rowEl.style.display = 'flex';
+        } else {
+          txtEl.textContent = '';
+          rowEl.style.display = 'none';
+        }
+      }
+    }
+
+    function savePose(immediateSync = false) {
       if (!state.peekPose) state.peekPose = {};
+      const traceSummary = buildPeekTraceSummary();
       state.peekPose[charName] = {
         skirtPinned: !!phys.skirtPinned,
         hoseTargetL: phys.hoseTargetL,
@@ -5794,8 +6568,21 @@ const {
         pantyTargetL: phys.pantyTargetL,
         pantyTargetR: phys.pantyTargetR,
         hoseTears: (phys.hoseTears || []).map(t => ({ ...t })),
+        skinTouchCount: phys.skinTouchCount || 0,
+        pantyDisturbed: !!phys.pantyDisturbed,
+        mvuTrace: traceSummary,
       };
       state.peekKeepLifted = !!phys.skirtPinned;
+      updateTraceBarDOM(traceSummary);
+      if (_peekTraceTimer) { clearTimeout(_peekTraceTimer); _peekTraceTimer = null; }
+      if (immediateSync) {
+        void syncPeekTraceToMvu(charName, traceSummary);
+      } else {
+        _peekTraceTimer = setTimeout(() => {
+          _peekTraceTimer = null;
+          void syncPeekTraceToMvu(charName, traceSummary);
+        }, 320);
+      }
     }
 
     function ripStockingAtPinch() {
@@ -5857,7 +6644,7 @@ const {
       phys.touchTrail.push({ x: hitX, y: hitY, a: 0.85 });
       if (phys.touchTrail.length > 8) phys.touchTrail.shift();
       playPeekTone('rip');
-      savePose();
+      savePose(true);
       syncControlsUI();
       if (badgeEl) badgeEl.textContent = '✂️ 嘶啦——丝袜撕破了！(可抚摸破口嫩肉 · 脱下重穿可换新)';
     }
@@ -5972,6 +6759,7 @@ const {
         phys.touchY = phys.touchTargetY = pos.y;
         phys.touchVel += 0.24;
         phys.touchWarmth = Math.min(1, phys.touchWarmth + 0.45);
+        phys.skinTouchCount = Math.min(10, (phys.skinTouchCount || 0) + 1);
         phys.touchTrail.push({ x: pos.x, y: pos.y, a: 0.72 });
         if (phys.touchTrail.length > 8) phys.touchTrail.shift();
         phys.shySqueeze = Math.max(phys.shySqueeze, 0.48);
@@ -6092,6 +6880,7 @@ const {
           }
         }
       } else if (mode === 'pantyAside') {
+        if (Math.abs(phys.pantySlideTarget) > 0.48) phys.pantyDisturbed = true;
         if (_peekAsideTimer) clearTimeout(_peekAsideTimer);
         _peekAsideTimer = setTimeout(() => {
           _peekAsideTimer = null;
@@ -6116,7 +6905,7 @@ const {
       btnSkirt.addEventListener('click', () => {
         if (!canLift || skirtCfg.kind === 'none') return;
         phys.skirtPinned = !phys.skirtPinned;
-        savePose();
+        savePose(true);
         if (phys.skirtPinned) revealDiscoveryIfNeeded();
         playPeekTone('skirt'); syncControlsUI(); wakeAnim();
       });
@@ -6128,7 +6917,7 @@ const {
         if (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95) { phys.hoseTargetL = 0; phys.hoseTargetR = 0; phys.hoseTears = []; }
         else if (phys.hoseTargetL < 0.45) { phys.hoseTargetL = 0.56; phys.hoseTargetR = 0.56; }
         else { phys.hoseTargetL = 1.06; phys.hoseTargetR = 1.06; }
-        savePose();
+        savePose(true);
         if (phys.skirtPinned) revealDiscoveryIfNeeded();
         playPeekTone('silk'); syncControlsUI(); wakeAnim();
       });
@@ -6139,7 +6928,7 @@ const {
         if (skirtCfg.kind !== 'none') phys.skirtPinned = true;
         if (!canStrip) {
           phys.shiver = 0.8; phys.shySqueeze = 0.75;
-          savePose();
+          savePose(true);
           if (phys.skirtPinned) revealDiscoveryIfNeeded();
           playPeekTone('snap');
           syncControlsUI(); wakeAnim();
@@ -6151,9 +6940,9 @@ const {
           if (isPH() && canHose && phys.hoseTargetL < 0.5) { phys.hoseTargetL = 0.64; phys.hoseTargetR = 0.64; }
           phys.pantyTargetL = 0.80; phys.pantyTargetR = 0.80;
         } else {
-          phys.pantyTargetL = 0; phys.pantyTargetR = 0;
+          phys.pantyTargetL = 0; phys.pantyTargetR = 0; phys.pantyDisturbed = false;
         }
-        savePose();
+        savePose(true);
         if (phys.skirtPinned) revealDiscoveryIfNeeded();
         playPeekTone('silk'); syncControlsUI(); wakeAnim();
       });
@@ -6259,9 +7048,10 @@ const {
       // 0. 胖次后腰圈（独立胖次模块）
       PeekPantiesModule.drawBackBand(getWardrobeEnv());
 
-      // 1. 2x Retina 肌肤层 + 软弹触碰压痕 + 轻柔袜口阴影
+      // 1. 2x Retina 肌肤层 + 软弹触碰压痕 + 剧情体表联动层 + 轻柔袜口阴影
       ctx.save(); traceBodySilhouette(ctx); ctx.clip(); ctx.drawImage(skinCache, 0, 0, W, H); ctx.restore();
       drawSkinTouchLayer();
+      drawStoryConditionLayer();
       drawCuffSoftShadow();
       const pal = PK_SKIN_TONES[cfg.skinTone] || PK_SKIN_TONES.porcelain;
       ctx.save(); traceBodySilhouette(ctx); ctx.strokeStyle = 'rgba(' + pal.deep[0] + ',' + pal.deep[1] + ',' + pal.deep[2] + ',0.62)'; ctx.lineWidth = 1.15; ctx.stroke(); ctx.restore();
@@ -6296,12 +7086,50 @@ const {
     };
 
     wakeAnim();
+
+    // 非阻塞读取最近 2 层正文，同步最新剧情里的微汗/淋湿/余韵/印记到体表外观（不卡首帧）
+    if (typeof getRecentStoryContext === 'function') {
+      getRecentStoryContext(2, 1800).then(storyText => {
+        if (!stage.isConnected || !storyText) return;
+        const recNow = getCharRecord(charName) || {};
+        const worldNow = (typeof getStatData === 'function' ? getStatData()?.世界 : state.statData?.世界) || {};
+        const nextCond = analyzeStoryConditions(charName, recNow, worldNow, depth, Number(stage.dataset.hypno) || 0, storyText);
+        const changed =
+          Math.abs(nextCond.sweat - cfg.sweat) > 0.05 ||
+          Math.abs(nextCond.rainWet - cfg.rainWet) > 0.05 ||
+          Math.abs(nextCond.arousalFlush - cfg.arousalFlush) > 0.05 ||
+          Math.abs(nextCond.wetBoost - cfg.wetBoost) > 0.05 ||
+          nextCond.fingerMarks !== cfg.fingerMarks ||
+          nextCond.kissMark !== cfg.kissMark ||
+          nextCond.bandAid !== cfg.bandAid;
+        if (!changed) return;
+        const needSkinRebake = Math.abs(nextCond.wetBoost - cfg.wetBoost) > 0.05 || Math.abs(nextCond.arousalFlush - cfg.arousalFlush) > 0.05;
+        cfg.sweat = nextCond.sweat;
+        cfg.rainWet = nextCond.rainWet;
+        cfg.arousalFlush = nextCond.arousalFlush;
+        cfg.wetBoost = nextCond.wetBoost;
+        cfg.fingerMarks = nextCond.fingerMarks;
+        cfg.kissMark = nextCond.kissMark;
+        cfg.bandAid = nextCond.bandAid;
+        if (needSkinRebake) bakeSkinCache();
+        const condRow = $id('st-peek-cond-row');
+        if (condRow && nextCond.tags.length) {
+          condRow.style.display = 'flex';
+          condRow.innerHTML = nextCond.tags.map(t => `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#FDF2F8;color:#BE185D;font-weight:700;">${esc(t)}</span>`).join('');
+        }
+        wakeAnim();
+      }).catch(() => {});
+    }
   }
 
   async function handleClick(e) {
     const elTarget = e?.target?.nodeType === 1 ? e.target : e?.target?.parentElement;
-    const target = elTarget?.closest?.('[data-pk-strip-nav],[data-pk-char],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom]');
+    const target = elTarget?.closest?.('[data-pk-strip-nav],[data-pk-char],[data-pk-toggle-wardrobe],[data-pk-set-stocking],[data-pk-set-panty-type],[data-pk-set-panty-col],[data-pk-set-bottom],[data-pk-reset-traces]');
     if (!target) return false;
+    if (target.dataset.pkResetTraces) {
+      await resetPeekCharTraces(state.peekCharName);
+      return true;
+    }
     if (target.dataset.pkStripNav) {
       const dir = Number(target.dataset.pkStripNav) || 1;
       const strip = $id('st-pk-char-strip') || $q('.pk-char-strip');
