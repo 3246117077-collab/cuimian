@@ -12,7 +12,7 @@ const {
   getRecentStoryContext, loadAllCharLorebookEntries, sanitizePromptText,
   retrieveBrainMemories, retrieveAcuSummaries,
   callSubApi, tryParseJsonSafe,
-  appendToTavernInput,
+  appendToTavernInput, getSharedAudioCtx,
   render, $id, uiWin,
 } = ctx;
 
@@ -105,13 +105,13 @@ const BOARD_CONFIGS = {
 };
 
 const DEFAULT_GH_WW_PROMPT = [
-  `这是一场发生在现实中的「狼人杀」好友面杀聚会，参与者包含「{{user}}」以及多位微信好友。`,
-  `【角色扮演与推理要求】`,
-  `1. 严格贴合每位角色的性格、身份、口癖、好感度、催眠度与生效暗示来发言与决策，严禁 OOC。`,
-  `2. 称呼「{{user}}」和其他好友时使用符合彼此关系的自然现实称呼，像真人围坐在一起面杀聊天，严禁机械播报。`,
-  `3. 好人阵营不可开天眼，必须只依据公开信息与自身查验/用药视角推理；狼人阵营需在白天合理伪装、甩锅或悍跳。`,
-  `4. 若角色存在生效中的催眠状态、高服从度或心理暗示，需在不破坏游戏基本规则的前提下自然流露对「{{user}}」的偏袒、维护或特殊反应；若未被催眠且好感低，则按正常普通/防备关系认真玩。`,
-  `5. 所有台词必须是直接说出口的口语（不要带括号动作描写、不要带表情标签）。`,
+  `这是一场发生在现实里的「狼人杀」线下熟人面杀聚会，大家围坐一圈面对面玩桌游，参与者包含 1号「{{user}}」以及多位熟识好友（座位表：{{roster}}）。`,
+  `【真人线下熟人面杀铁律】`,
+  `1. 拒绝电竞主播八股文：严禁人人千篇一律开口就是“我是好人牌，从逻辑和视角盘，X号发言偏水，这轮挂票X号，过”！必须按每个人自己的性格、智商与口癖说人话——天然呆/日常系角色不懂专业黑话（不用“金水/银水/倒钩/冲票/做高身份”等行话，而是大白话说“我昨晚查过她啦，她是好人哦”“呜……为什么都看我，我真不是狼”）；聪慧冷静的角色有条理地盘逻辑，但也是熟人面对面聊天的自然语气。`,
+  `2. 有来有回的现场互动感：称呼「{{user}}」和其他人用平时现实里的自然叫法（需要指明座位时可顺口带号数，如“2号舞夜”“流衣老师”）。发言时必须接住前面人刚说的话或「1号你（插话）」的现场插嘴——直接反驳踩自己的人、吐槽熟人平时撒谎就爱转移话题、起哄或帮腔，绝不各说各的独白。`,
+  `3. 严守知情视角与真人容错感：好人阵营绝不可开天眼，只能凭场上已公开信息、自己夜里查验/用药结果和熟人直觉去猜（允许犹豫、站错边或被狼人忽悠，这才是真人面杀）；狼人阵营夜晚密聊像做贼咬耳朵商量刀口，白天装无辜、顺水推舟甩锅、打煽动或悍跳搅局。`,
+  `4. 关系、催眠与秘密暗流：紧扣每位角色对「{{user}}」的好感度、催眠度、生效暗示与最近剧情！有生效暗示或高催眠依赖的角色会下意识偏信、维护「{{user}}」（好人牌无条件站边他；就算拿了狼牌也舍不得重踩他，夜晚还会劝队友先刀别人）；而未催眠且低好感/高警戒的角色绝不惯着，觉得「{{user}}」像狼就会当场盯死追问。`,
+  `5. 纯口语台词：所有台词必须是角色当场直接说出口的现实口语，严禁带括号动作/神态描写、外层引号或表情标签。`,
 ].join('\n');
 
 // -------------------- Web Audio 合成音效 --------------------
@@ -121,6 +121,8 @@ const WwSFX = {
   ensure() {
     if (this.muted) return null;
     try {
+      const shared = typeof getSharedAudioCtx === 'function' ? getSharedAudioCtx() : null;
+      if (shared) return shared;
       const AC = (uiWin && (uiWin.AudioContext || uiWin.webkitAudioContext))
         || (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext));
       if (!AC) return null;
@@ -300,7 +302,7 @@ async function callWwSubApiJson(g, sysPrompt, usrPrompt, statusText, maxAttempts
 async function ensureWwContextCache(g) {
   const aiNames = g.players.filter(p => !p.isHuman).map(p => p.name);
   const wwCfg = getWwConfig();
-  const floorsToRead = Math.max(10, Number(state.config?.contextFloors) || 10);
+  const floorsToRead = Math.max(1, Math.min(30, Number(state.config?.contextFloors) || 10));
 
   const playerLines = (g.publicLog || []).filter(m => m.kind === 'me');
   const latestMe = playerLines.length ? playerLines[playerLines.length - 1].text : '';
@@ -505,20 +507,21 @@ async function askWolfPackDecision(g, aiWolves, aliveTargets, isSuggestionOnly) 
 
   const sys = [
     buildCustomSystemHeader(g),
-    `现在是第 ${g.day} 夜狼人密聊阶段。你需要一次性扮演全部存活的 AI 狼人（${aiWolves.map(disp).join('、')}），完成一次内部简短密聊并共同决定今晚的袭击目标。`,
+    `现在是第 ${g.day} 夜天黑闭眼后的【狼人悄悄密聊】阶段。你需要一次性扮演全部存活的 AI 狼人（${aiWolves.map(disp).join('、')}），演出熟人当狼队友在夜里压低声音咬耳朵商量刀谁的鲜活画面，并决定今晚袭击目标。`,
     `【狼人阵营全员】${allWolvesDesc}`,
     buildAllPlayersRosterBlock(g, ctxData, wolfNames),
     buildOptionalContextBlocks(ctxData),
-    `严格只返回纯 JSON：{"discussions":[{"seat":狼人座位号,"text":"15~45字密聊口语"}],"target":袭击目标座位号数字,"reason":"简短理由"}`,
+    `【密聊口吻要求】按各自人设用 10～42 字的自然窃窃私语交流（比如嫌弃某位好人白天太能盘逻辑必须先刀掉、猜谁可能是女巫/预言家、或者因高好感/催眠暗示私心劝队友“先别动1号吧，刀别人更稳”），严禁机械口令腔。`,
+    `严格只返回纯 JSON：{"discussions":[{"seat":狼人座位号,"text":"贴合人设的夜晚密聊悄悄话"}],"target":袭击目标座位号数字,"reason":"简短理由"}`,
   ].filter(Boolean).join('\n\n');
 
   const usr = [
     buildPublicContext(g),
-    `已有狼人密聊：\n${recentWolfChat}`,
+    `今晚已有狼人密聊：\n${recentWolfChat}`,
     `今晚可选袭击目标：${aliveTargets.map(disp).join('、')}`,
     isSuggestionOnly
-      ? `你的队友 1号${playerName} 也是狼人，请各 AI 狼队友在 discussions 里给 1号提建议，并在 target 给出推荐刀口。`
-      : `请各存活狼人在 discussions 里各自简短商议 1 句，并在 target 给出狼队最终统一袭击的座位号。`,
+      ? `你的狼队友 1号「${playerName}」也在睁眼听你们商量（若他刚才在密聊里发了话请直接回应他），请各 AI 狼队友在 discussions 里用各自人设口吻给他出主意，并在 target 给出推荐刀口。`
+      : `请各存活狼人在 discussions 里有来有回地简短商议 1 句，并在 target 给出狼队最终统一袭击的座位号。`,
   ].join('\n');
 
   const res = await callWwSubApiJson(g, sys, usr, '狼人阵营密聊决策中（1次副API）...');
@@ -590,14 +593,30 @@ async function askAiWitchDecision(g, witch, victim) {
 // 1次 API：单个角色白天发言或遗言
 async function askAiSpeech(g, player, isLastWords = false) {
   const ctxData = await ensureWwContextCache(g);
+  const playerName = host.getPlayerDisplayName();
+  const disp = p => `${p.seat}号${p.isHuman ? playerName : p.name}`;
   const sys = buildSingleRoleSystemPrompt(player, g, ctxData);
+
+  let turnOrderHint = '';
+  if (!isLastWords && Array.isArray(g.speakingQueue) && g.speakingQueue.length) {
+    const idx = g.speakingQueue.indexOf(player.seat);
+    if (idx >= 0) {
+      const spokenSeats = g.speakingQueue.slice(0, idx).map(s => disp(g.players[s - 1]));
+      const waitingSeats = g.speakingQueue.slice(idx + 1).map(s => disp(g.players[s - 1]));
+      turnOrderHint = idx === 0
+        ? `【本轮发言顺位】你是今天第一个开麦发言的前置位（后面还没轮到发言的人：${waitingSeats.join('、') || '无'}，千万别错怪还没轮到说话的人“今天不吭声”！）。前置位信息少时，可按人设自然吐槽第一个发言真难、聊昨晚死讯/平安夜直觉，或点名诈一下场上的熟人看反应。`
+        : `【本轮发言顺位】今天在你前面已经发过言的人：${spokenSeats.join('、')}；在你后面还没轮到发言的人：${waitingSeats.join('、') || '无（你是末置位总结位）'}。请直接回应或点评前面刚说过话的人（尤其是踩你、聊到你或「1号你（插话）」刚插的嘴），绝不要把还没轮到发言的人说成“今天一直沉默”！`;
+    }
+  }
+
   const usr = [
     buildPublicContext(g),
+    turnOrderHint,
     isLastWords
-      ? `你刚刚被公投放逐出局，请发表 1~2 句遗言（25~65字），贴合你的人设与阵营立场。`
-      : `现在轮到你（${player.seat}号${player.name}）白天发言，请结合全场发言、人设与你的底牌，发表 25~80 字的自然现实口语推理。`,
-    `严格返回纯 JSON：{"speech":"你的发言内容"}`,
-  ].join('\n');
+      ? `你（${player.seat}号${player.name}）刚刚被大家公投放逐出局！请用你本人真实的性格情绪留 1～3 句鲜活遗言（20～70字）：好人被冤投可以气鼓鼓吐槽投错你的人、提醒神职晚上擦亮眼；神职可亮明底牌交代信息；狼人可以嘴硬拉垫背搅浑水，也可以无奈叹气认栽。不要说机械套话。`
+      : `现在轮到你（${player.seat}号${player.name}）当面开麦发言！请完全以你本人的口癖、智商、底牌立场以及对「${playerName}」的真实感情/暗示，说一段 20～85 字的真人面杀口语（拒绝“我是好人牌/发言偏水/挂票X号过”这种主播八股腔，像真人和朋友围坐桌边边观察脸色边聊天推理一样说出来）。`,
+    `严格返回纯 JSON：{"speech":"你的现场口语发言（不要带括号动作或角色名前缀）"}`,
+  ].filter(Boolean).join('\n');
 
   const res = await callWwSubApiJson(g, sys, usr, `${player.seat}号 ${player.name} ${isLastWords ? '发表遗言' : '组织发言'}中...`);
   if (!res.ok) return res;
@@ -616,8 +635,9 @@ async function askAllAiVotesBatch(g, aiVoters, aliveCandidates) {
 
   const sys = [
     buildCustomSystemHeader(g),
-    `你是本局狼人杀放逐投票裁判，需要严格按照每个存活 AI 角色的真实底牌、人设、好感度、催眠度、生效暗示以及白天发言，一次性决定所有存活 AI 的放逐投票。`,
-    `【全场底牌（仅用于各角色按自身视角决策，好人不可开天眼）】${secretRoleMap}`,
+    `你是本局狼人杀放逐投票裁判，需要严格按照每个存活 AI 角色的真实底牌、刚才白天的公开发言表态、性格以及对「${playerName}」的好感/催眠/暗示偏向，一次性决定所有存活 AI 的放逐投票：`,
+    `- 每人的票向应与她白天刚说过的怀疑对象保持基本一致（狼人可冲票抗推好人，或顺大流倒钩保自己；受高催眠/服从暗示影响的角色会避免跟票投「1号${playerName}」，甚至跟着1号指认的方向投票；纠结拿不准的温和角色可弃票填 0）。`,
+    `【全场底牌（仅用于各狼人按狼队视角配合，好人严禁开天眼）】${secretRoleMap}`,
     buildAllPlayersRosterBlock(g, ctxData, aiVoters.map(v => v.name)),
     buildOptionalContextBlocks(ctxData),
     `严格只返回纯 JSON：{"votes":[{"seat":投票者座位号,"target":目标座位号或0}]}`,
@@ -2365,10 +2385,16 @@ function bindEvents(rootEl) {
     });
   }
 
+  let wwPromptSaveTimer = null;
   const promptTa = $id('st-ww-prompt-ta');
   if (promptTa) {
     promptTa.addEventListener('input', ev => {
-      saveWwConfigPatch({ ghWwPrompt: ev.target.value });
+      if (state.config) state.config.ghWwPrompt = ev.target.value;
+      if (wwPromptSaveTimer) clearTimeout(wwPromptSaveTimer);
+      wwPromptSaveTimer = setTimeout(() => {
+        wwPromptSaveTimer = null;
+        saveWwConfigPatch({ ghWwPrompt: ev.target.value });
+      }, 350);
     });
   }
 
@@ -2425,10 +2451,19 @@ function bindEvents(rootEl) {
   }
 }
 
+function cleanupWw() {
+  clearWwTimers();
+  if (WwSFX.ctx) {
+    try { WwSFX.ctx.close(); } catch {}
+    WwSFX.ctx = null;
+  }
+}
+
 return {
   renderWwLobby,
   renderWwTable,
   handleClick,
   bindEvents,
   clearTimers: clearWwTimers,
+  cleanup: cleanupWw,
 };

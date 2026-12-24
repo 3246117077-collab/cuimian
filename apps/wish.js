@@ -2,7 +2,7 @@
 const {
   STORAGE_KEY_WISH_PREFIX, saveJSON, getCurrentSaveKey, state, syncPhoneToChatMetadata,
   tryParseJsonSafe, callSubApi, esc, TOKEN_EXCHANGE_PACKS, PF_SKILL_CATALOG,
-  getProfileDataFromMvu, mutateMvuPlayer, render, $id, $q, $qa
+  getProfileDataFromMvu, mutateMvuPlayer, getSharedAudioCtx, render, $id, $q, $qa
 } = ctx;
 
   // =========================================================
@@ -16,7 +16,7 @@ const {
   const WISH_PITY4_HARD = 10;
   const WISH_SALVAGE_MAP = { 3: 30, 4: 80 };
 
-  const WISH_DEFAULT_AI_PROMPT = [
+  const WISH_LEGACY_AI_PROMPT = [
     '你是《催眠游戏》小手机「星穹祈愿」系统的创意奖池锻造副AI。',
     '请为现代校园都市催眠题材一次性构思 6 件全新、实用且好在正文里演出的奖品：2本 5★ 传说催眠技能书 + 2本 4★ 史诗催眠技能书 + 2件 4★ 趣味情趣道具。',
     '【游戏化设定与去学术化】',
@@ -33,6 +33,58 @@ const {
     '【输出格式】严格只输出合法 JSON 数组（共 6 项），不要多余解释：',
     '[{"type":"book","name":"技能书：XXX","shortName":"XXX","rarity":5,"skill":"XXX","desc":"25-50字直白游戏化玩法描述"},{"type":"adult","name":"道具名称","shortName":"简短名","rarity":4,"desc":"25-50字道具外形与好玩互动玩法描述"}]',
   ].join('\n');
+
+  const WISH_DEFAULT_AI_PROMPT = [
+    '你是《催眠游戏》小手机「星穹祈愿」系统的首席R18玩法策划与奖池锻造副AI。',
+    '玩家打开你的唯一目的，是在「卡文没思路、不知道接下来怎么调戏角色」时，抽到让人眼前一亮、自带一整套色情小剧场与反差爽点的全新催眠技能与情趣黑科技道具！',
+    '请为现代校园/都市催眠题材一次性构思 6 件脑洞大开、极度涩气且立刻就能塞进正文开玩的奖品：2本 5★ 传说催眠技能书 + 2本 4★ 史诗催眠技能书 + 2件 4★ 创意色情道具。',
+    '',
+    '【反套路黑名单（绝对禁止生成平庸烂大街想法）】',
+    '1. 严禁生成玩家闭着眼都能想到的基础老套路：禁止单纯的时间静止、单纯透明人、笼统常识修改、无脑好感度拉满、普通女仆/小狗服从、笼统全身敏感化、普通记忆消除。',
+    '2. 严禁生成成人用品店最普通的地摊货：禁止普通眼罩、普通铃铛项圈、普通猫耳猫尾、普通遥控跳蛋、普通丝带手铐、普通按摩精油或直白春药。',
+    '3. 严禁把目标变成毫无性格的木偶！最极品的色情玩法永远是「保留她原本的高冷/傲娇/正经性格或清晰羞耻感，却因为荒诞规矩、感官错位或身体背叛，不得不红着脸、咬着嘴唇自己找借口配合淫靡互动，甚至在半公开场合拼命忍耐不露馅」。',
+    '',
+    '【三档奖品的脑洞与色情机制设计要求】',
+    '4. 5★ 传说催眠技能书（type:"book", rarity:5）——「规则级背德剧本 / 认知错位大玩法」：',
+    '   - 必须自带一套荒诞又自洽的色情互动机制或多人/空间级新规矩！例如：',
+    '     · 伪正经制度植入（让对方深信某种色情身体检查、体液打卡、贴身补习惩罚、桌下侍奉义务是天经地义的校规/职场职责，一本正经地主动脱衣配合还怕自己表现不及格）；',
+    '     · 双重认知错位（旁人眼里两人在正经谈事/递资料，当事人体感或私密部位却在同步承受高强度侵犯快感；或让目标把淫乱举动自动脑补成纯洁的报恩/治疗）；',
+    '     · 借位共感与连坐（隔空做动作、触碰替身物件或调戏闺蜜时，另一人私密处同步甚至翻倍承受潮吹级快感，制造眼神拉丝的修罗场）；',
+    '     · 口嫌体正直惩罚律（嘴上每说一句拒绝、嘴硬或训斥，身体就自动做出一次更过分的求欢/湿身/主动贴靠动作）。',
+    '5. 4★ 史诗催眠技能书（type:"book", rarity:4）——「精妙日常触发器 / 感官嫁接 / 隐秘羞耻癖好」：',
+    '   - 把色情开关绑定在高频日常小动作或感官错位上，随时随地能在教室/办公室/地铁/客厅引爆刺激拉扯！例如：',
+    '     · 感官错位嫁接（把被叫名字、对视超3秒、吃甜食、手腕被碰、听见手机震动或被夸奖等日常刺激，直接转译成乳尖/小穴被舔弄的酥麻快感）；',
+    '     · 隐秘身体小癖好与强迫暗示（一紧张就不自觉夹腿磨蹭、每天出门必须偷偷换上指定羞耻穿戴或真空来找主角“汇报检查”、闻到主角味道就腿软发烫却嘴硬装没事）；',
+    '     · 事后记忆歪曲（亲密胡闹结束后自动把过程合理化成“是自己主动缠着主角求欢”，留下一肚子羞耻秘密感）。',
+    '6. 4★ 创意色情道具（type:"adult", rarity:4，不加「技能书：」前缀）——「日常伪装黑科技 / 双端联动 / 反制型羞耻玩具」：',
+    '   - 必须有巧妙的「伪装外形」或「恶趣味互动机关」！例如：伪装成润唇膏/钢笔/创可贴/学生证卡套/耳机/保温杯/蕾丝腿环的隐秘情趣机关；双人同频共感贴片/对戒（主角在口袋里揉捏揉搓母端，女方贴在内裤里的子端同步模拟舌舔吸吮）；按心率、羞耻体温或说话音量自动升档的声控反制玩具（越想开口骂人或出声求饶，震动和吸力越猛）；需完成羞耻小任务或集满高潮次数才自动解锁的计次穿戴物。',
+    '',
+    '【命名与游戏化文案铁律】',
+    '7. 去学术化、去中二化：严禁医学/心理学名词（禁止：神经末梢、皮层、多巴胺、突触、阈值、内啡肽），严禁玄幻中二词（禁止：虚空、触媒、逆流、倒灌、领域展开、灵魂共鸣）。',
+    '8. 名称要抓人眼球、色气又俏皮，控制在 3~7 个汉字，一眼看出机制亮点（不要干巴巴的“XX术/XX模式”）。',
+    '9. 每条 desc 控制在 45~85 字大白话，必须紧凑写清三件事：【怎么触发/穿戴】+【目标身体与表情的具体涩气反差反应】+【最适合在哪种日常/半公开场景拿出来玩】。严禁血腥猎奇致残（禁18G），专注极致色气、背德拉扯与高可玩性！',
+    '',
+    '【输出格式】严格只输出合法 JSON 数组（共 6 项），不要任何代码块外解释：',
+    '[{"type":"book","name":"技能书：XXX","shortName":"XXX","rarity":5,"skill":"XXX","desc":"45-85字具体触发方式+涩气反差反应+推荐开玩场景"},{"type":"adult","name":"道具名称","shortName":"简短名","rarity":4,"desc":"45-85字伪装外形+色情机关机制+好玩互动场景"}]',
+  ].join('\n');
+
+  // 每次锻造随机抽取 4 个不重复的灵感盲盒切入点，彻底打破大模型固定套路收敛
+  const WISH_INSPIRATION_AXES = [
+    '【伪正经规矩/严肃职责化】把荒唐色情的贴身搜身、尺寸测量、桌下侍奉或体液上交包装成严肃的校规/社团考核/职场礼仪，让她一本正经主动配合还生怕违规',
+    '【半公开忍耐与表情管理崩坏】专为教室上课、学生会开会、地铁并肩、便利店收银或家人隔壁设计的隐秘快感机制，重点写她死死咬唇装正经却腿软湿透的反差',
+    '【日常感官错位嫁接】把喝水吞咽、被叫全名、视线相撞、吹风、写字握笔或吃甜品等普通动作，直接错位接通到敏感带的抽搐与潮热快感上',
+    '【口嫌体正直·反话惩罚】越是傲娇嘴硬、训斥拒绝或说违心话，身体越不受控地做出主动贴靠、掀起裙摆、夹紧大腿或吐露淫靡真心话的诚实反应',
+    '【双端共感/隔空借位】主角摆弄手里的日常母端物件（如水杯、笔杆、戒指、屏幕触控）或隔空比划手势，对方贴身私密处就同步感受到一模一样的抚摸揉弄或吸吮',
+    '【伪装成正经日常物的隐秘色情机关】外观完全是普通文具、口红、校牌卡套、创可贴、发圈、腿环或蓝牙耳机，实则暗藏贴肤吸吮、微电流酥麻或液体温热渗透机关',
+    '【声音/心跳/羞耻度反向联锁】玩具或暗示会感应她的脸红热度、心跳速度或说话分贝——越害羞、越想开口凶人或压抑喘息，刺激档位反而自动往上狂飙',
+    '【自我合理化与事后记忆脑补】做完极度羞耻的亲密举动后，她的大脑会自动编造出“是为了帮他缓解压力/是我自己刚才主动求他的”等荒唐借口，留下满满的背德余韵',
+    '【秘密穿搭与每日私密打卡】植入隐秘的贴身衣物强迫小癖好（如特定真空/开档/夹着东西上学上班），并且每天必须红着脸悄悄找主角做“穿戴合规检查”才能解除焦躁',
+    '【双重滤镜·旁人视盲错位】周围路人眼里两人只是在正常借书、看手机或并肩聊天，唯独在两人感知里正处于零距离耳鬓厮磨或桌下大胆亲密的刺激盲区',
+    '【气味/体温成瘾与标记依赖】一旦闻到主角衣领气息或皮肤相贴超过两秒就会像微醺一样浑身发软、私处泛潮，嘴上嫌弃却忍不住找各种借口往主角怀里蹭',
+    '【计次蓄力与延迟爆发】平时把每次轻微触碰或羞耻心跳过载悄悄积攒起来，等攒满次数或听到主角轻轻打响指/发来特定表情包时一次性引爆强烈高潮余韵',
+    '【双人修罗场连坐/闺蜜同频】在两名认识的角色在场时最好玩——一人害羞动情或被悄悄挑逗，旁边另一人莫名跟着脸红耳热甚至同步腿软，互相掩饰不敢声张',
+    '【扮演错位·反差身份覆盖】不搞无脑女仆，而是植入“暗恋主角到发狂却要装矜持的秘密地下情人/把主角当成专属生理调理师”等极具张力的私密关系滤镜',
+  ];
 
   const WISH_BASE_ITEMS = {
     '技能书：时间静止错觉': { name: '技能书：时间静止错觉', shortName: '时间静止错觉', rarity: 5, cat: 'book', catLabel: '5阶传说技能书', skill: '时间静止错觉', desc: '传说级群体认知干涉：令范围内目标的主观时间感短暂凝固并忽略过程记忆。' },
@@ -81,7 +133,9 @@ const {
     if (!Array.isArray(d.aiBooks)) d.aiBooks = [];
     if (!Array.isArray(d.history)) d.history = [];
     if (!['off', '3', '4'].includes(d.autoSalvage)) d.autoSalvage = 'off';
-    if (typeof d.aiPrompt !== 'string' || !d.aiPrompt.trim()) d.aiPrompt = WISH_DEFAULT_AI_PROMPT;
+    if (typeof d.aiPrompt !== 'string' || !d.aiPrompt.trim() || d.aiPrompt.trim() === WISH_LEGACY_AI_PROMPT.trim()) {
+      d.aiPrompt = WISH_DEFAULT_AI_PROMPT;
+    }
     return d;
   }
 
@@ -144,22 +198,27 @@ const {
     const d = ensureWishData();
     if (!d.soundOn) return;
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!wishAudioCtx) wishAudioCtx = new Ctx();
-      if (wishAudioCtx.state === 'suspended') wishAudioCtx.resume();
-      const now = wishAudioCtx.currentTime;
+      let ac = typeof getSharedAudioCtx === 'function' ? getSharedAudioCtx() : null;
+      if (!ac) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!wishAudioCtx) wishAudioCtx = new Ctx();
+        if (wishAudioCtx.state === 'suspended') wishAudioCtx.resume().catch(() => {});
+        ac = wishAudioCtx;
+      }
+      if (!ac) return;
+      const now = ac.currentTime;
       const notes = maxRarity === 5 ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : maxRarity === 4 ? [440, 554.37, 659.25, 880] : [392, 493.88, 587.33];
       notes.forEach((freq, i) => {
-        const osc = wishAudioCtx.createOscillator();
-        const gain = wishAudioCtx.createGain();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
         osc.type = maxRarity === 5 ? 'triangle' : 'sine';
         osc.frequency.setValueAtTime(freq, now + i * 0.1);
         gain.gain.setValueAtTime(0.001, now + i * 0.1);
         gain.gain.exponentialRampToValueAtTime(0.09, now + i * 0.1 + 0.04);
         gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.6);
         osc.connect(gain);
-        gain.connect(wishAudioCtx.destination);
+        gain.connect(ac.destination);
         osc.start(now + i * 0.1);
         osc.stop(now + i * 0.1 + 0.65);
       });
@@ -365,6 +424,7 @@ const {
     if (state.wishAiLoading) return;
     const d = ensureWishData();
     state.wishAiLoading = true;
+    const reqSaveKey = state.currentSaveKey;
     render();
     try {
       const pf = getProfileDataFromMvu();
@@ -412,16 +472,33 @@ const {
 
       const forbiddenKeySet = new Set(allForbiddenNames.map(normKey).filter(Boolean));
 
+      // 4. 提取当前剧情舞台与登场角色快照（供副AI贴合当前场景提供新鲜灵感，不强制锁死单一角色）
+      const world = (state.statData && state.statData.世界 && typeof state.statData.世界 === 'object') ? state.statData.世界 : {};
+      const curLoc = String(world.当前地点 || '').trim();
+      const charObj = (state.statData && state.statData.角色 && typeof state.statData.角色 === 'object') ? state.statData.角色 : {};
+      const activeCharHints = Object.entries(charObj)
+        .filter(([k, v]) => k && k !== '$meta' && v && typeof v === 'object')
+        .slice(0, 6)
+        .map(([k, v]) => {
+          const idTag = String(v.身份 || v.职业 || v.关系 || '').trim();
+          return idTag ? `${k}（${idTag}）` : k;
+        });
+
+      // 5. 随机抽取 4 个不重复的色情脑洞方向，保证每次点击锻造都蹦出完全不同的新鲜玩法
+      const shuffledAxes = WISH_INSPIRATION_AXES.slice().sort(() => Math.random() - 0.5).slice(0, 4);
+
       const systemPrompt = d.aiPrompt || WISH_DEFAULT_AI_PROMPT;
       const userPrompt = [
-        `【主角当前状态】催眠术 Lv.${pf.level}（经验 ${pf.exp}）`,
+        `【主角当前状态】催眠术 Lv.${pf.level}（经验 ${pf.exp}）${curLoc ? ` ｜ 当前所处场景：${curLoc}` : ''}${activeCharHints.length ? ` ｜ 身边已登场女角色参考：${activeCharHints.join('、')}（技能与道具需通用，不要把特定人名写死进技能名里）` : ''}`,
+        `【本轮随机抽选的 4 大色情脑洞切入方向（请优先从这些角度发散出让人眼前一亮的新花样，严禁退回普通时停/普通跳蛋眼罩等老套路！）】：\n${shuffledAxes.map((ax, i) => `${i + 1}. ${ax}`).join('\n')}`,
         `【主角已掌握的催眠技能（严禁重复或换皮撞车）】：\n${learnedLines}`,
         `【主角背包里已持有的全部物品/道具（严禁重复生成）】：\n${allBagNames.length ? allBagNames.join('、') : '（背包暂无物品）'}`,
-        `【奖池已有技能书与 4★ 情趣道具（严禁同名或近似重复）】：\n技能书：${Array.from(new Set([...catalogNames, ...poolBooks])).join('、') || '无'}\n情趣道具：${poolAdults.join('、') || '无'}`,
-        '请严格避开以上全部已有技能、背包物品和奖池道具，构思 6 件全新奖品（2本 5★ 传说催眠技能书 + 2本 4★ 史诗催眠技能书 + 2件 4★ 趣味情趣道具）。严格只输出 JSON 数组。',
+        `【奖池已有技能书与 4★ 情趣道具（严禁同名或近似机制换皮）】：\n技能书：${Array.from(new Set([...catalogNames, ...poolBooks])).join('、') || '无'}\n情趣道具：${poolAdults.join('、') || '无'}`,
+        '请严格避开以上全部已有技能、背包物品和奖池道具，构思 6 件让人一看就想立刻进正文试试的全新高可玩性奖品（2本 5★ 传说催眠技能书 + 2本 4★ 史诗催眠技能书 + 2件 4★ 创意色情道具）。每件的机制要彼此完全不同！严格只输出 JSON 数组。',
       ].join('\n\n');
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'quest');
+      if (state.currentSaveKey !== reqSaveKey) return;
       const parsed = tryParseJsonSafe(res);
       const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : (Array.isArray(parsed?.books) ? parsed.books : (Array.isArray(parsed?.skills) ? parsed.skills : [])));
       if (!arr.length) throw new Error('副AI未返回有效奖品 JSON 数组');
@@ -794,6 +871,120 @@ const {
 
 
 
+function handleClick(e) {
+  const elTarget = e?.target?.nodeType === 1 ? e.target : e?.target?.parentElement;
+  const target = elTarget?.closest?.(
+    '[data-wish-pull],[data-wish-skip],[data-wish-close-res],[data-wish-sheet],[data-wish-close-sheet],[data-wish-inspect],[data-wish-salvage],[data-wish-toggle-keep],[data-wish-toggle-sound],[data-wish-forge-ai],[data-wish-toggle-aipri],[data-wish-reset-prompt],[data-wish-del-ai],[data-wish-clear-ai]'
+  );
+  if (!target) return false;
+  if (target.dataset.wishPull) {
+    if (state.wishPulling || state.wishOverlay === 'meteor') return true;
+    const cnt = Number(target.dataset.wishPull) === 10 ? 10 : 1;
+    state.wishOverlay = '';
+    triggerWishPull(cnt);
+    return true;
+  }
+  if (target.dataset.wishSkip) {
+    stopWishMeteor();
+    state.wishOverlay = 'result';
+    render();
+    return true;
+  }
+  if (target.dataset.wishCloseRes) { state.wishOverlay = ''; render(); return true; }
+  if (target.dataset.wishSheet) { state.wishSheet = target.dataset.wishSheet; render(); return true; }
+  if (target.dataset.wishCloseSheet) {
+    if (elTarget.classList.contains('wish-sheet-mask') || target.classList.contains('wish-sheet-close')) {
+      state.wishSheet = '';
+      render();
+    }
+    return true;
+  }
+  if (target.dataset.wishInspect) {
+    state.wishInspectName = target.dataset.wishInspect;
+    state.wishSheet = 'item';
+    render();
+    return true;
+  }
+  if (target.dataset.wishSalvage) {
+    const d = ensureWishData();
+    d.autoSalvage = target.dataset.wishSalvage;
+    saveWishData();
+    const m = { off: '已关闭自动分解，全部物品入包', '3': '已开启：3★ 自动分解为 +✦30 代币', '4': '已开启：≤4★ 自动分解为系统代币' };
+    showWishToast(m[d.autoSalvage] || '已更新分解设置');
+    return true;
+  }
+  if (target.dataset.wishToggleKeep) {
+    const d = ensureWishData();
+    d.keepNewBooks = !d.keepNewBooks;
+    saveWishData();
+    render();
+    return true;
+  }
+  if (target.dataset.wishToggleSound) {
+    const d = ensureWishData();
+    d.soundOn = !d.soundOn;
+    saveWishData();
+    showWishToast(d.soundOn ? '已开启抽卡星辉音效' : '已静音');
+    return true;
+  }
+  if (target.dataset.wishForgeAi) { forgeWishAiSkillBooks(); return true; }
+  if (target.dataset.wishToggleAipri) {
+    const d = ensureWishData();
+    d.aiPriority = !d.aiPriority;
+    saveWishData();
+    render();
+    return true;
+  }
+  if (target.dataset.wishResetPrompt) {
+    const d = ensureWishData();
+    d.aiPrompt = WISH_DEFAULT_AI_PROMPT;
+    saveWishData();
+    showWishToast('已恢复默认副AI技能书提示词');
+    return true;
+  }
+  if (target.dataset.wishDelAi !== undefined) {
+    const idx = Number(target.dataset.wishDelAi);
+    const d = ensureWishData();
+    if (idx >= 0 && idx < d.aiBooks.length) {
+      const [removed] = d.aiBooks.splice(idx, 1);
+      if (removed && removed.skill && PF_SKILL_CATALOG[removed.skill] && PF_SKILL_CATALOG[removed.skill].isAiForged) {
+        delete PF_SKILL_CATALOG[removed.skill];
+      }
+      saveWishData();
+      showWishToast(`已删除「${removed?.shortName || removed?.name || '技能书'}」`);
+    }
+    return true;
+  }
+  if (target.dataset.wishClearAi) {
+    const d = ensureWishData();
+    d.aiBooks.forEach(b => {
+      if (b && b.skill && PF_SKILL_CATALOG[b.skill] && PF_SKILL_CATALOG[b.skill].isAiForged) {
+        delete PF_SKILL_CATALOG[b.skill];
+      }
+    });
+    d.aiBooks = [];
+    saveWishData();
+    showWishToast('已清空副AI原创技能书库');
+    return true;
+  }
+  return false;
+}
+
+function bindEvents() {
+  const wishPromptTa = $id('st-wish-ai-prompt');
+  if (wishPromptTa) {
+    wishPromptTa.addEventListener('input', ev => {
+      const wd = ensureWishData();
+      wd.aiPrompt = ev.target.value;
+      saveWishData();
+    });
+  }
+  const tokenInp = $id('st-wish-token-inp');
+  if (tokenInp) {
+    tokenInp.addEventListener('input', ev => { state.tokenCustomDraft = ev.target.value; });
+  }
+}
+
 function cleanupWish() {
   try { if (wishMeteorRaf) { cancelAnimationFrame(wishMeteorRaf); wishMeteorRaf = null; } } catch {}
   try { if (wishAudioCtx) { wishAudioCtx.close(); wishAudioCtx = null; } } catch {}
@@ -806,5 +997,6 @@ function stopWishMeteor() {
 return {
   WISH_DEFAULT_AI_PROMPT, ensureWishData, saveWishData, syncWishAiBooksToCatalog,
   showWishToast, triggerWishPull, startWishMeteorCanvas, forgeWishAiSkillBooks,
-  renderWish, cleanupWish, stopWishMeteor
+  renderWish, cleanupWish, stopWishMeteor,
+  handleClick, bindEvents, onUnmount: stopWishMeteor, cleanup: cleanupWish
 };

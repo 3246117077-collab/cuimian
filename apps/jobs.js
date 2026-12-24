@@ -2,7 +2,8 @@
 const {
   STORAGE_KEY_JOBS_PREFIX, saveJSON, getCurrentSaveKey, getCurrentChatMessageCount,
   state, syncPhoneToChatMetadata, parseGameTime, ICONS, esc, getGameDateKey,
-  appendToTavernInput, getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted, render
+  appendToTavernInput, getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted,
+  grantHypnosisExp, render, $id
 } = ctx;
 
   // =========================================================================
@@ -206,12 +207,15 @@ const {
     let leveledUp = false;
     await mutateMvuPlayer(p => {
       p.金钱 = (Number(p.金钱) || 0) + job.pay;
-      p.催眠术经验 = (Number(p.催眠术经验) || 0) + job.exp;
-      const lv = Number(p.催眠术等级) || 1;
-      if (lv === 1 && p.催眠术经验 >= 80) {
-        p.催眠术等级 = 2;
-        p.催眠术经验 -= 80;
-        leveledUp = true;
+      if (typeof grantHypnosisExp === 'function') {
+        const lvRes = grantHypnosisExp(p, job.exp);
+        if (lvRes && lvRes.leveledUp) leveledUp = true;
+      } else {
+        p.催眠术经验 = (Number(p.催眠术经验) || 0) + job.exp;
+        if ((Number(p.催眠术等级) || 1) === 1 && p.催眠术经验 >= 80) {
+          p.催眠术等级 = 2;
+          leveledUp = true;
+        }
       }
       if (p.进行中任务 && typeof p.进行中任务 === 'object') {
         delete p.进行中任务[job.title];
@@ -224,9 +228,8 @@ const {
     );
   }
 
-  function renderJobs() {
+  function buildJobsListHtml() {
     const jd = ensureJobsData();
-    const pf = getProfileDataFromMvu();
     const activeSet = new Set(jd.activeIds);
     const q = String(state.jobsQuery || '').trim().toLowerCase();
 
@@ -239,14 +242,7 @@ const {
       return true;
     });
 
-    const cats = [
-      { id: 'all', label: '全部岗位' },
-      { id: 'street', label: '商业街' },
-      { id: 'campus', label: '校内/周边' },
-      { id: 'night', label: '晚间高薪' },
-    ];
-
-    const listHtml = filtered.length
+    return filtered.length
       ? filtered.map(j => {
           const isAct = activeSet.has(j.id);
           return `
@@ -287,6 +283,20 @@ const {
             </div>`;
         }).join('')
       : `<div class="jb-empty">${state.jobsTab === 'active' ? '当前还没有已报名的兼职排班，去「找兼职」挑一个吧～' : '没有匹配该条件的日结岗位'}</div>`;
+  }
+
+  function renderJobs() {
+    const jd = ensureJobsData();
+    const pf = getProfileDataFromMvu();
+
+    const cats = [
+      { id: 'all', label: '全部岗位' },
+      { id: 'street', label: '商业街' },
+      { id: 'campus', label: '校内/周边' },
+      { id: 'night', label: '晚间高薪' },
+    ];
+
+    const listHtml = buildJobsListHtml();
 
     return `
       <div class="jb-app">
@@ -320,7 +330,7 @@ const {
             </div>
           ` : ''}
 
-          ${listHtml}
+          <div id="st-jb-list-body">${listHtml}</div>
         </div>
         <div class="jb-bottom-nav">
           <button class="jb-nav-btn ${state.jobsTab === 'find' ? 'active' : ''}" data-jb-tab="find">🔍 找兼职</button>
@@ -331,8 +341,57 @@ const {
     `;
   }
 
+  function handleClick(e) {
+    const elTarget = e?.target?.nodeType === 1 ? e.target : e?.target?.parentElement;
+    const target = elTarget?.closest?.('[data-jb-tab],[data-jb-cat],[data-jb-apply],[data-jb-cancel],[data-jb-write],[data-jb-settle]');
+    if (!target) return false;
+    if (target.dataset.jbTab) {
+      state.jobsTab = target.dataset.jbTab;
+      render();
+      return true;
+    }
+    if (target.dataset.jbCat) {
+      state.jobsCat = target.dataset.jbCat;
+      render();
+      return true;
+    }
+    if (target.dataset.jbApply) {
+      applyDailyJob(target.dataset.jbApply);
+      return true;
+    }
+    if (target.dataset.jbCancel) {
+      cancelDailyJob(target.dataset.jbCancel);
+      return true;
+    }
+    if (target.dataset.jbWrite) {
+      writeDailyJobToStory(target.dataset.jbWrite);
+      return true;
+    }
+    if (target.dataset.jbSettle) {
+      settleDailyJob(target.dataset.jbSettle);
+      return true;
+    }
+    return false;
+  }
+
+  function bindEvents() {
+    const jbSearch = $id('st-jb-search');
+    if (jbSearch) {
+      const updateList = val => {
+        state.jobsQuery = val;
+        const listEl = $id('st-jb-list-body');
+        if (listEl) listEl.innerHTML = buildJobsListHtml();
+      };
+      jbSearch.addEventListener('input', ev => {
+        if (ev.isComposing) return;
+        updateList(ev.target.value);
+      });
+      jbSearch.addEventListener('compositionend', ev => updateList(ev.target.value));
+    }
+  }
 
 return {
   DAILY_JOBS_LIST, ensureJobsData, saveJobsData,
-  applyDailyJob, cancelDailyJob, writeDailyJobToStory, settleDailyJob, renderJobs
+  applyDailyJob, cancelDailyJob, writeDailyJobToStory, settleDailyJob, renderJobs,
+  handleClick, bindEvents
 };

@@ -1,12 +1,12 @@
 'use strict';
 const {
   STORAGE_KEY_QUESTS_PREFIX, FIXED_CHARS, isCrossoverChar,
-  saveJSON, getCurrentSaveKey, state, syncPhoneToChatMetadata,
+  saveJSON, getCurrentSaveKey, state, syncPhoneToChatMetadata, parseGameTime,
   getCharRecord, getOtherCharNames, sanitizePromptText, getRecentStoryContext,
   loadAllCharLorebookEntries, retrieveBrainMemories, tryParseJsonSafe, callSubApi,
   getVisitorMembers, esc, getGameDateKey, appendToTavernInput, getProfileDataFromMvu,
-  mutateMvuPlayer, isMvuTaskCompleted, ensureJobsData, saveJobsData,
-  ensureDarknetData, saveDarknetData, render
+  mutateMvuPlayer, isMvuTaskCompleted, grantHypnosisExp, ensureJobsData, saveJobsData,
+  ensureDarknetData, saveDarknetData, render, $id
 } = ctx;
 const getCrossoverVisitors = () => ctx.CROSSOVER_VISITORS || [];
 const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
@@ -214,6 +214,7 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
     }
 
     state.questsLoading = true;
+    const reqSaveKey = state.currentSaveKey;
     render();
     try {
       const picked = pool[Math.floor(Math.random() * pool.length)];
@@ -231,15 +232,17 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
           maxPersona: 3,
           maxMemories: 2,
         });
-        if (mem && (mem.personaText || mem.memoryText)) {
-          wbSnippet = [mem.personaText, mem.memoryText].filter(Boolean).join('\n').slice(0, 1800);
+        const pTxt = mem?.personaCtx || mem?.personaText || '';
+        const mTxt = mem?.memoryCtx || mem?.memoryText || '';
+        if (pTxt || mTxt) {
+          wbSnippet = [pTxt, mTxt].filter(Boolean).join('\n').slice(0, 1800);
         }
       } catch {}
       if (!wbSnippet) {
         try {
           const allEntries = await loadAllCharLorebookEntries();
           const matched = allEntries
-            .filter(x => x.entry && (String(x.entry.comment || '').includes(picked.name) || (x.entry.key || []).some(k => String(k).includes(picked.name))))
+            .filter(x => x.entry && (String(x.entry.comment || '').includes(picked.name) || (x.entry.keys || x.entry.key || []).some(k => String(k).includes(picked.name))))
             .slice(0, 3)
             .map(x => `[${x.entry.comment || picked.name}]: ${sanitizePromptText(x.entry.content || '').slice(0, 500)}`);
           wbSnippet = matched.join('\n') || `（世界书固定角色：${picked.name}）`;
@@ -258,6 +261,7 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
       ].join('\n\n');
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'quest');
+      if (state.currentSaveKey !== reqSaveKey) return;
       const json = tryParseJsonSafe(res);
       if (!json || !json.easy || !json.hard) throw new Error('副AI未返回完整的 easy/hard 任务 JSON');
 
@@ -353,9 +357,19 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
     }
     qd.activeQuests.splice(idx, 1);
 
+    let leveledUp = false;
     await mutateMvuPlayer((p, rootStat) => {
       p.系统代币 = Math.max(0, Number(p.系统代币 || 0) + Number(q.tokens || 0));
-      p.催眠术经验 = Math.max(0, Number(p.催眠术经验 || 0) + Number(q.exp || 0));
+      if (typeof grantHypnosisExp === 'function') {
+        const lvRes = grantHypnosisExp(p, Number(q.exp || 0));
+        if (lvRes && lvRes.leveledUp) leveledUp = true;
+      } else {
+        p.催眠术经验 = Math.max(0, Number(p.催眠术经验 || 0) + Number(q.exp || 0));
+        if ((Number(p.催眠术等级) || 1) === 1 && p.催眠术经验 >= 80) {
+          p.催眠术等级 = 2;
+          leveledUp = true;
+        }
+      }
       if (p.进行中任务 && typeof p.进行中任务 === 'object') {
         delete p.进行中任务[mvuKey];
       }
@@ -367,7 +381,7 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
     qd.completedQuests.unshift(Object.assign({ doneAt: `${parsed.month}/${parsed.day}` }, q));
     if (qd.completedQuests.length > 40) qd.completedQuests.length = 40;
     saveQuestsData();
-    showQuestsToast(`任务结算！+✦${q.tokens} 系统代币、+${q.exp} 经验${q.suspicion > 0 ? `（怀疑度 +${q.suspicion}）` : ''}`);
+    showQuestsToast(`任务结算！+✦${q.tokens} 系统代币、+${q.exp} 经验${leveledUp ? '，催眠术升至 Lv.2！' : ''}${q.suspicion > 0 ? `（怀疑度 +${q.suspicion}）` : ''}`);
   }
 
   async function dropSystemQuest(id) {
@@ -550,8 +564,48 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
   }
 
 
+  function handleClick(e) {
+    const elTarget = e?.target?.nodeType === 1 ? e.target : e?.target?.parentElement;
+    const target = elTarget?.closest?.('[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt]');
+    if (!target) return false;
+    if (target.dataset.sqTab) { state.questsTab = target.dataset.sqTab; render(); return true; }
+    if (target.dataset.sqRefresh) { refreshDailySystemQuest(parseGameTime()); return true; }
+    if (target.dataset.sqAccept) { acceptSystemQuest(target.dataset.sqAccept, parseGameTime()); return true; }
+    if (target.dataset.sqWrite) { writeSystemQuestToStory(target.dataset.sqWrite); return true; }
+    if (target.dataset.sqDone) { completeSystemQuest(target.dataset.sqDone, parseGameTime()); return true; }
+    if (target.dataset.sqDrop) { dropSystemQuest(target.dataset.sqDrop); return true; }
+    if (target.dataset.sqOpenPrompt) { state.questsPromptOpen = true; render(); return true; }
+    if (target.dataset.sqClosePrompt) {
+      if (elTarget.classList.contains('wish-sheet-mask') || target.classList.contains('wish-sheet-close')) {
+        state.questsPromptOpen = false;
+        render();
+      }
+      return true;
+    }
+    if (target.dataset.sqResetPrompt) {
+      const qd = ensureQuestsData();
+      qd.prompt = SQ_DEFAULT_PROMPT;
+      saveQuestsData();
+      showQuestsToast('已恢复默认副AI任务提示词');
+      return true;
+    }
+    return false;
+  }
+
+  function bindEvents() {
+    const sqPromptTa = $id('st-sq-prompt');
+    if (sqPromptTa) {
+      sqPromptTa.addEventListener('input', ev => {
+        const qd = ensureQuestsData();
+        qd.prompt = ev.target.value;
+        saveQuestsData();
+      });
+    }
+  }
+
 return {
   SQ_DEFAULT_PROMPT, ensureQuestsData, saveQuestsData, syncActiveTasksFromMvu,
   showQuestsToast, refreshDailySystemQuest, acceptSystemQuest,
-  writeSystemQuestToStory, completeSystemQuest, dropSystemQuest, renderQuests
+  writeSystemQuestToStory, completeSystemQuest, dropSystemQuest, renderQuests,
+  handleClick, bindEvents
 };

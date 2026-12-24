@@ -3,7 +3,7 @@ const {
   STORAGE_KEY_DARKNET_PREFIX, saveJSON, getCurrentSaveKey, getCurrentChatMessageCount,
   state, syncPhoneToChatMetadata, parseGameTime, tryParseJsonSafe, callSubApi,
   ICONS, esc, getGameDateKey, appendToTavernInput, getProfileDataFromMvu,
-  mutateMvuPlayer, isMvuTaskCompleted, render
+  mutateMvuPlayer, isMvuTaskCompleted, render, $id
 } = ctx;
 
   // =========================================================================
@@ -281,6 +281,7 @@ const {
   async function refreshDarknetForum() {
     if (state.dnLoading) return;
     state.dnLoading = true;
+    const reqSaveKey = state.currentSaveKey;
     render();
     try {
       const dnCfg = ensureDarknetData();
@@ -288,6 +289,7 @@ const {
       const userPrompt = '请为樱川市地下匿名论坛刷新 5 条全新的都市暗网吃瓜帖（adult/gossip/pr/odd/trace 各 1 条），每条附带 2 条匿名网友评论。';
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
+      if (state.currentSaveKey !== reqSaveKey) return;
       const parsedJson = tryParseJsonSafe(res);
       const rawPosts = Array.isArray(parsedJson) ? parsedJson : (Array.isArray(parsedJson?.posts) ? parsedJson.posts : []);
       if (!rawPosts.length) throw new Error('未返回有效帖子数组');
@@ -353,6 +355,7 @@ const {
     }
     if (state.dnLoading) return;
     state.dnLoading = true;
+    const reqSaveKey = state.currentSaveKey;
     render();
 
     let evalRes = null;
@@ -366,6 +369,10 @@ const {
       ].join('\n');
       const userPrompt = `版块：${DN_CAT_MAP[cat]}\n标题：${title}\n正文：${body}\n请评估流量分成并生成匿名评论。`;
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
+      if (state.currentSaveKey !== reqSaveKey) {
+        state.dnLoading = false;
+        return;
+      }
       const parsedJson = tryParseJsonSafe(res);
       if (parsedJson && typeof parsedJson === 'object' && (parsedJson.views || parsedJson.payout)) {
         evalRes = {
@@ -425,6 +432,7 @@ const {
   async function refreshDarknetBounties() {
     if (state.dnLoading) return;
     state.dnLoading = true;
+    const reqSaveKey = state.currentSaveKey;
     render();
     try {
       const dnCfg = ensureDarknetData();
@@ -432,6 +440,7 @@ const {
       const userPrompt = '请为樱川暗网悬赏板刷新 5 条全新的纯金钱悬赏委托（adult/gossip/pr/odd/trace 各 1 条），其中至少 1-2 条需要把目标带至「旧城区暗巷」交接。';
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'forum');
+      if (state.currentSaveKey !== reqSaveKey) return;
       const parsedJson = tryParseJsonSafe(res);
       const rawBounties = Array.isArray(parsedJson) ? parsedJson : (Array.isArray(parsedJson?.bounties) ? parsedJson.bounties : []);
       if (!rawBounties.length) throw new Error('未返回有效悬赏数组');
@@ -784,10 +793,129 @@ const {
 
 
 
+  function sendDarknetReply(pid) {
+    const txt = String(state.dnReplyDrafts[pid] || '').trim();
+    if (!txt) {
+      showDarknetToast('请输入回帖内容');
+      return;
+    }
+    const dn = ensureDarknetData();
+    const post = dn.posts.find(p => p.id === pid);
+    if (post) {
+      if (!Array.isArray(post.replies)) post.replies = [];
+      post.replies.push({ author: '我（匿名）', text: txt });
+      state.dnReplyDrafts[pid] = '';
+      saveDarknetData();
+      showDarknetToast('匿名跟帖已发布');
+    }
+  }
+
+  function handleClick(e) {
+    const elTarget = e?.target?.nodeType === 1 ? e.target : e?.target?.parentElement;
+    const target = elTarget?.closest?.(
+      '[data-dn-tab],[data-dn-forum-cat],[data-dn-refresh-forum],[data-dn-open-compose],[data-dn-close-compose],[data-dn-open-prompt],[data-dn-close-prompt],[data-dn-reset-prompt],[data-dn-compose-cat],[data-dn-submit-post],[data-dn-claim-post],[data-dn-like-post],[data-dn-toggle-replies],[data-dn-send-reply],[data-dn-bounty-view],[data-dn-bounty-cat],[data-dn-refresh-bounty],[data-dn-accept-bounty],[data-dn-drop-bounty],[data-dn-write-bounty],[data-dn-settle-bounty]'
+    );
+    if (!target) return false;
+    if (target.dataset.dnTab) { state.dnTab = target.dataset.dnTab; state.dnComposeOpen = false; render(); return true; }
+    if (target.dataset.dnForumCat) { state.dnForumCat = target.dataset.dnForumCat; render(); return true; }
+    if (target.dataset.dnRefreshForum) { refreshDarknetForum(); return true; }
+    if (target.dataset.dnOpenCompose) { state.dnComposeOpen = true; render(); return true; }
+    if (target.dataset.dnCloseCompose) { state.dnComposeOpen = false; render(); return true; }
+    if (target.dataset.dnOpenPrompt) { state.dnPromptOpen = true; render(); return true; }
+    if (target.dataset.dnClosePrompt) {
+      const fTa = $id('st-dn-forum-prompt');
+      const bTa = $id('st-dn-bounty-prompt');
+      const dn = ensureDarknetData();
+      if (fTa) dn.forumPrompt = fTa.value;
+      if (bTa) dn.bountyPrompt = bTa.value;
+      saveDarknetData();
+      state.dnPromptOpen = false;
+      showDarknetToast('暗网提示词已保存');
+      return true;
+    }
+    if (target.dataset.dnResetPrompt) {
+      const dn = ensureDarknetData();
+      dn.forumPrompt = DN_DEFAULT_FORUM_PROMPT;
+      dn.bountyPrompt = DN_DEFAULT_BOUNTY_PROMPT;
+      saveDarknetData();
+      showDarknetToast('已恢复暗网默认提示词');
+      return true;
+    }
+    if (target.dataset.dnComposeCat) { state.dnComposeCat = target.dataset.dnComposeCat; render(); return true; }
+    if (target.dataset.dnSubmitPost) { submitDarknetUserPost(); return true; }
+    if (target.dataset.dnClaimPost) { claimDarknetPostPayout(target.dataset.dnClaimPost); return true; }
+    if (target.dataset.dnLikePost) {
+      const dn = ensureDarknetData();
+      const post = dn.posts.find(p => p.id === target.dataset.dnLikePost);
+      if (post) {
+        post.liked = !post.liked;
+        post.likes = Math.max(0, (Number(post.likes) || 0) + (post.liked ? 1 : -1));
+        saveDarknetData();
+        render();
+      }
+      return true;
+    }
+    if (target.dataset.dnToggleReplies) {
+      const pid = target.dataset.dnToggleReplies;
+      state.dnExpandedPostId = state.dnExpandedPostId === pid ? null : pid;
+      render();
+      return true;
+    }
+    if (target.dataset.dnSendReply) { sendDarknetReply(target.dataset.dnSendReply); return true; }
+    if (target.dataset.dnBountyView) { state.dnBountyView = target.dataset.dnBountyView; render(); return true; }
+    if (target.dataset.dnBountyCat) { state.dnBountyCat = target.dataset.dnBountyCat; render(); return true; }
+    if (target.dataset.dnRefreshBounty) { refreshDarknetBounties(); return true; }
+    if (target.dataset.dnAcceptBounty) { acceptDarknetBounty(target.dataset.dnAcceptBounty); return true; }
+    if (target.dataset.dnDropBounty) { dropDarknetBounty(target.dataset.dnDropBounty); return true; }
+    if (target.dataset.dnWriteBounty) { writeDarknetBountyToStory(target.dataset.dnWriteBounty); return true; }
+    if (target.dataset.dnSettleBounty) { settleDarknetBounty(target.dataset.dnSettleBounty); return true; }
+    return false;
+  }
+
+  function bindEvents(rootEl) {
+    const dnForumTa = $id('st-dn-forum-prompt');
+    if (dnForumTa) {
+      dnForumTa.addEventListener('input', ev => {
+        const dn = ensureDarknetData();
+        dn.forumPrompt = ev.target.value;
+        saveDarknetData();
+      });
+    }
+    const dnBountyTa = $id('st-dn-bounty-prompt');
+    if (dnBountyTa) {
+      dnBountyTa.addEventListener('input', ev => {
+        const dn = ensureDarknetData();
+        dn.bountyPrompt = ev.target.value;
+        saveDarknetData();
+      });
+    }
+    const dnCompTitle = $id('st-dn-compose-title');
+    if (dnCompTitle) {
+      dnCompTitle.addEventListener('input', ev => { state.dnComposeTitle = ev.target.value; });
+    }
+    const dnCompBody = $id('st-dn-compose-body');
+    if (dnCompBody) {
+      dnCompBody.addEventListener('input', ev => { state.dnComposeBody = ev.target.value; });
+    }
+    if (rootEl) {
+      rootEl.querySelectorAll('[data-dn-reply-input]').forEach(inp => {
+        const pid = inp.dataset.dnReplyInput;
+        inp.addEventListener('input', ev => { state.dnReplyDrafts[pid] = ev.target.value; });
+        inp.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter' && !ev.isComposing) {
+            ev.preventDefault();
+            sendDarknetReply(pid);
+          }
+        });
+      });
+    }
+  }
+
 return {
   DN_DEFAULT_FORUM_PROMPT, DN_DEFAULT_BOUNTY_PROMPT,
   ensureDarknetData, saveDarknetData, showDarknetToast,
   refreshDarknetForum, submitDarknetUserPost, claimDarknetPostPayout,
   refreshDarknetBounties, acceptDarknetBounty, dropDarknetBounty,
-  writeDarknetBountyToStory, settleDarknetBounty, renderDarknet
+  writeDarknetBountyToStory, settleDarknetBounty, renderDarknet,
+  handleClick, bindEvents
 };

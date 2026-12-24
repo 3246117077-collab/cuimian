@@ -9,6 +9,7 @@ const {
   retrieveBrainMemories, retrieveAcuSummaries,
   callSubApi, tryParseJsonSafe,
   appendToTavernInput, getProfileDataFromMvu, mutateMvuPlayer,
+  getSharedAudioCtx, loadAppCss,
   render, $id, uiWin,
 } = ctx;
 
@@ -21,6 +22,7 @@ function ensureWerewolfModule(forceRetry = false) {
   if (wwLoadingPromise) return wwLoadingPromise;
   if (wwLoadError && !forceRetry) return Promise.resolve(null);
   wwLoadError = '';
+  if (typeof loadAppCss === 'function') void loadAppCss('werewolf');
   const url = (GH_REPO_BASE || './') + 'apps/werewolf.js';
   wwLoadingPromise = fetch(url)
     .then(async r => {
@@ -67,6 +69,8 @@ const DealSFX = {
   ensure() {
     if (this.muted) return null;
     try {
+      const shared = typeof getSharedAudioCtx === 'function' ? getSharedAudioCtx() : null;
+      if (shared) return shared;
       const AC = (uiWin && (uiWin.AudioContext || uiWin.webkitAudioContext))
         || (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext));
       if (!AC) return null;
@@ -686,7 +690,7 @@ function renderAvatarHtml(name, sizeClass = '') {
   const bg = typeof getCharColor === 'function' ? getCharColor(name) : '#334155';
   const ch = (name || '?').slice(0, 1);
   if (url) {
-    return `<div class="gh-avatar ${sizeClass}" style="background:${bg};"><img src="${esc(url)}" alt="${esc(name)}" onerror="this.style.display='none'"></div>`;
+    return `<div class="gh-avatar ${sizeClass}" style="background:${bg};"><img src="${esc(url)}" alt="${esc(name)}" data-img-fb-hide="1"></div>`;
   }
   return `<div class="gh-avatar ${sizeClass}" style="background:${bg};"><span>${esc(ch)}</span></div>`;
 }
@@ -913,7 +917,7 @@ function getPlayerDisplayName() {
 
 async function ensureFriendContextCache(g) {
   const members = [g.seats[1].name, g.seats[2].name];
-  const floorsToRead = Math.max(10, Number(state.config?.contextFloors) || 10);
+  const floorsToRead = Math.max(1, Math.min(30, Number(state.config?.contextFloors) || 10));
 
   // 取最新牌桌聊天片段（与微信一致：用最新发言 + 近期聊天作为检索 queryText）
   const playerMsgs = (g.chatLog || []).filter(m => m.isMe && m.kind !== 'sys');
@@ -1008,13 +1012,13 @@ async function ensureFriendContextCache(g) {
 }
 
 const DEFAULT_GH_DDZ_PROMPT = [
-  `你是「{{name}}」，此刻正和「{{user}}」以及「{{other}}」在现实里围坐同一张桌面对面打斗地主。`,
-  `【角色扮演与出牌要求】`,
-  `1. 贴合「{{name}}」的性格、身份、口癖与当下情绪，自然地边打牌边聊天。`,
-  `2. 称呼「{{user}}」和「{{other}}」时按人设、彼此身份与熟悉程度自然叫法即可（平时怎么叫就怎么叫，不必生硬喊“地主”，关系熟络叫得亲昵些也很自然）。`,
+  `你是「{{name}}」，此刻正和「{{user}}」以及「{{other}}」在现实里围坐同一张桌，面对面打斗地主。请彻底忘掉“棋牌AI播报员”，演出真人熟人凑一桌打牌边玩边聊的鲜活感：`,
+  `【真人牌桌角色扮演铁律】`,
+  `1. 严禁当“复读牌面解说员”：出的牌直接摆在桌面上大家都看得见，严禁说“单张X吗那我用Y顶”“出一对K压住你”“顺子走起”“我就剩三张牌了”这类死板报牌套话！`,
+  `2. 三分聊牌局冷暖，七分接活人话茬：真人打牌聊的是——嫌手牌太臭、怪队友乱顶自己、看对手快跑完了急着催队友拦人、炸翻全场嘚瑟或输钱肉疼；若「{{user}}」或「{{other}}」刚在【现实牌桌聊天】或上一手台词里说了话，优先顺着对方的话茬回敬、吐槽、接梗或拉扯日常话题！`,
+  `3. 自然呼吸与人设声口：称呼「{{user}}」和「{{other}}」完全按平时现实里的关系和口癖叫（别生硬喊“地主/农民”）。台词长短随情绪自然波动——过牌或冷淡时可以只回两三个字（如“啧，不要”“过”“随你”），兴起、急眼或斗嘴时再说一两句鲜活口语（3～42字），绝不每手牌都硬凑工整长句。`,
   `{{attitude}}`,
-  `4. 严禁播报员式套话（严禁“单张X吗……那我用这张Y顶一下”“顶得挺好，地主请”这类模板句），要像真人坐在对面边出牌边自然接话、调侃或回应刚聊的话题。`,
-  `5. speech 为角色直接说出口的现实口语（10~45字），不要带括号动作描写、不要带微信表情/语音标签。`,
+  `5. speech 只写直接说出口的现实口语，严禁带括号动作/神态描写、严禁带引号或微信表情标签。`,
 ].join('\n');
 
 const GH_DDZ_JSON_GUARD = [
@@ -1091,10 +1095,24 @@ function buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback = '') {
   const isHighAffection = affVal >= 40;
 
   const attitudeRule = hasHypnosisOrHint
-    ? `3. 你当前存在生效中的催眠状态或心理暗示（催眠度 ${hypVal} / 深度 ${depthVal}），请结合好感度(${affVal})与生效暗示决定打牌态度；若暗示或高服从度要求你放水、偏心「${playerName}」、喂牌或坑另一位农民，请在合法规则内自然配合，并在台词里流露对应的反应。`
+    ? `4. 【心理与关系底色】：你当前存在生效中的催眠状态或心理暗示（催眠度 ${hypVal} / 深度 ${depthVal}），请紧扣好感度(${affVal})、最近剧情与生效暗示来打牌和接话。若高服从度或暗示驱使你偏心/顺从「${playerName}」，你可以在合法规则内悄悄喂小牌、故意压不住放水、甚至暗中坑另一位牌友「${otherName}」——被「${otherName}」质疑为什么不压时还会心虚脸红地嘴硬找借口（如牌拆不开、没算清等）。`
     : isHighAffection
-      ? `3. 你当前未被催眠（催眠度 0、无生效暗示），但对「${playerName}」好感度较高（${affVal}），可以按人设自然流露熟络、调侃或轻微偏心，整体仍像正常熟人打牌。`
-      : `3. 你当前对「${playerName}」好感度仅为 ${affVal}、催眠度为 0、没有任何生效暗示。请完全按普通/初识或防备心态认真打牌！如果对方在牌桌上突然自来熟直呼你的名字、态度越界，或莫名其妙命令你“别出牌/放水”，你必须按「${me.name}」的真实性格感到怪异、困惑、尴尬、警觉或直接怼回去，绝不要无缘无故顺从或放水！`;
+      ? `4. 【心理与关系底色】：你当前未被催眠（无生效暗示），但和「${playerName}」很熟络、好感度较高（${affVal}）。按人设拿出真朋友坐一桌打牌的松弛感——该斗嘴损人就损人，赢他钱会得意逗他，看他输惨了也会嘴硬心软手下留情。`
+      : `4. 【心理与关系底色】：你当前对「${playerName}」好感度仅为 ${affVal}、催眠度为 0、无任何生效暗示。请完全按普通关系或带防备心的真实性格认真算牌争胜负！如果对方在牌桌上突然自来熟、说话越界或莫名其妙命令你“放水/别压”，你必须按「${me.name}」的脾气觉得莫名其妙、冷淡挡回或直接呛回去，绝不无故顺从放水！`;
+
+  const tacticalNotes = [];
+  g.seats.forEach(s => {
+    const cnt = g.hands[s.seat].length;
+    if (cnt <= 3) tacticalNotes.push(`⚠️ ${seatLabel(s.seat)}(${s.seat === g.landlord ? '地主' : '农民'})只剩最后 ${cnt} 张牌报警了！`);
+  });
+  if (!isFree && g.lastPlay) {
+    const lastIsTeammate = myRole === '农民' && g.lastPlay.seat === teammateSeat;
+    tacticalNotes.push(lastIsTeammate ? `桌面上一手是你的农民队友「${seatLabel(g.lastPlay.seat)}」出的牌，若她走得顺可顺势放过（pass）或帮她顺牌。` : `桌面上一手是你的对手「${seatLabel(g.lastPlay.seat)}」出的牌。`);
+  }
+  const lastTalk = [...g.chatLog].reverse().find(m => m.kind !== 'sys');
+  if (lastTalk) {
+    tacticalNotes.push(`牌桌最新一句话是「${lastTalk.isMe ? playerName : lastTalk.sender}」刚说的：“${lastTalk.text}”（若合适可在 speech 里顺口接住话茬）。`);
+  }
 
   const systemPrompt = resolveGhDdzSystemPrompt({
     name: me.name,
@@ -1129,8 +1147,9 @@ function buildFriendTurnPrompts(g, seatIdx, ctxData, retryFeedback = '') {
     `- 你的身份：${myRole} ｜ 你的队友：${teammateName}`,
     `- 你的手牌（${g.hands[seatIdx].length}张）：[${formatCardsCompact(g.hands[seatIdx])}]`,
     `- 出牌权：${lastPlayDesc}`,
+    ...(tacticalNotes.length ? ['【桌面实时态势提示】', ...tacticalNotes.map(t => `- ${t}`)] : []),
     '',
-    '【现实牌桌聊天（在场三人都能听到，注意回应刚说的话）】',
+    '【现实牌桌聊天（在场三人都能听到，注意优先回应刚说的话）】',
     recentChat,
     '',
     '【近期出牌记录】',
@@ -1220,7 +1239,7 @@ async function runFriendApiTurn(g, seatIdx) {
         g.aiStatus = '';
         g.apiBlocked = null;
         g.lastApiMeta = { seatName: me.name, mode: 'api', ms: Date.now() - t0, tags: usedTags, attempt };
-        executePass(seatIdx, speech || '先过一手。');
+        executePass(seatIdx, speech || '过。');
         return;
       }
 
@@ -1962,7 +1981,15 @@ function renderDdzTable(gh) {
 }
 
 // -------------------- 点击与输入事件处理 --------------------
-function handleClick(target) {
+const GH_CLICK_SELECTOR = '[data-gh-open-ddz],[data-gh-open-ww],[data-gh-nav],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-retry-api],[data-gh-open-prompt],[data-gh-close-prompt],[data-gh-reset-prompt],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-ww-board-size],[data-ww-toggle-friend],[data-ww-start],[data-ww-back-lobby],[data-ww-open-prompt],[data-ww-close-prompt],[data-ww-reset-prompt],[data-ww-toggle-sfx],[data-ww-toggle-log],[data-ww-log-tab],[data-ww-god-view],[data-ww-my-card],[data-ww-flip-card],[data-ww-close-role],[data-ww-confirm-role],[data-ww-seat],[data-ww-confirm-wolf],[data-ww-confirm-seer],[data-ww-witch-save],[data-ww-witch-poison],[data-ww-witch-skip],[data-ww-hunter-fire],[data-ww-hunter-hold],[data-ww-begin-speak],[data-ww-submit-speech],[data-ww-next-speaker],[data-ww-cast-vote],[data-ww-abstain-vote],[data-ww-submit-lw],[data-ww-next-night],[data-ww-spec-next],[data-ww-retry-api],[data-ww-send-chat],[data-ww-rematch],[data-ww-open-end],[data-ww-close-end],[data-ww-export-input]';
+
+function handleClick(targetOrEvent) {
+  let target = targetOrEvent;
+  if (targetOrEvent && !targetOrEvent.dataset && targetOrEvent.target) {
+    const raw = targetOrEvent.target;
+    const el = raw && raw.nodeType === 1 ? raw : raw?.parentElement;
+    target = el?.closest?.(GH_CLICK_SELECTOR) || null;
+  }
   if (!target || !target.dataset) return false;
   const gh = ensureGhState();
 
@@ -2155,12 +2182,17 @@ function bindEvents(rootEl) {
     });
   }
 
+  let ddzPromptSaveTimer = null;
   const promptTa = $id('st-gh-ddz-prompt');
   if (promptTa) {
     promptTa.addEventListener('input', ev => {
       if (!state.config) return;
       state.config.ghDdzPrompt = ev.target.value;
-      if (typeof saveJSON === 'function' && STORAGE_KEY_CFG) saveJSON(STORAGE_KEY_CFG, state.config);
+      if (ddzPromptSaveTimer) clearTimeout(ddzPromptSaveTimer);
+      ddzPromptSaveTimer = setTimeout(() => {
+        ddzPromptSaveTimer = null;
+        if (typeof saveJSON === 'function' && STORAGE_KEY_CFG) saveJSON(STORAGE_KEY_CFG, state.config);
+      }, 350);
     });
   }
 
@@ -2170,8 +2202,25 @@ function bindEvents(rootEl) {
   }
 }
 
+function cleanupGameHall() {
+  clearAllGameTimers();
+  if (ghToastTimer) { clearTimeout(ghToastTimer); ghToastTimer = null; }
+  if (wwModule && typeof wwModule.clearTimers === 'function') {
+    try { wwModule.clearTimers(); } catch {}
+  }
+  if (wwModule && typeof wwModule.cleanup === 'function') {
+    try { wwModule.cleanup(); } catch {}
+  }
+  if (DealSFX.ctx) {
+    try { DealSFX.ctx.close(); } catch {}
+    DealSFX.ctx = null;
+  }
+}
+
 return {
   renderGameHall,
   handleClick,
   bindEvents,
+  onUnmount: cleanupGameHall,
+  cleanup: cleanupGameHall,
 };
