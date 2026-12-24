@@ -14,17 +14,25 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
   // =========================================================
   // 系统任务中心 App（每日一刷 · 索引正文与世界书 · 随机抽角色 · 简单/困难双难度）
   // =========================================================
+  const SQ_PROMPT_VERSION = 2;
   const SQ_DEFAULT_PROMPT = [
-    '你是《催眠游戏》小手机「系统任务中心」的任务派发副AI（成人向校园都市催眠题材）。',
-    '系统已从世界书角色池中随机锁定目标角色：{{目标角色}}。',
-    '请结合提供的【目标世界书设定】、【最近正文剧情】与【主角当前状态】，为 {{目标角色}} 同时生成 2 个不同难度的今日专属催眠玩法任务：1 个「简单（低风险·暧昧擦边）」、1 个「困难（高风险高回报·大胆涩气挑战）」。',
-    '【玩法与尺度铁律】',
-    '1. 必须深度贴合 {{目标角色}} 的性格反差、身材/穿着特点、常驻地点、当前好感/催眠度及最近正文剧情，拒绝敷衍过家家！严禁生成只让目标“微笑、道谢、整理书本、点头问好”这类清汤寡水的无聊任务。',
-    '2. 「easy（简单 · 低风险擦边）」：重点在“安全但心跳加速的暧昧/涩气小试探”，例如借独处或轻度暗示进行贴身耳语/气味嗅闻/私密部位轻触、植入会脸红的小口癖或乖巧顺从动作、趁机索要贴身小物或偷拍只有主角能看的羞耻私密照等。怀疑度在 0~3 之间按实际风险浮动；奖励 tokens 在 140~320 之间、exp 在 18~45 之间按内容大胆程度动态浮动。',
-    '3. 「hard（困难 · 高风险涩气挑战）」：重点在“刺激、背德感与强烈反差支配”，例如在半公开或有路人隐患的场景下暗中下达羞耻指令或测试情趣道具、打破目标高冷/端庄人设的大胆身体支配/角色扮演服从、高张力亲密越界互动或羞耻惩罚等（严禁血腥暴力/18G猎奇）。怀疑度在 5~14 之间按风险浮动；奖励 tokens 在 450~980 之间、exp 在 55~120 之间按难度动态浮动。',
-    '4. 奖励数值必须根据本次任务的实际难度、涩气度与风险动态拉开差距，严禁每次都填固定的整数模板！',
-    '5. 地点优先使用樱川市标准地名，任务描述用直白好懂的游戏任务口吻，方便主角直接写入正文开玩。严格只输出合法 JSON，不要多余解释：',
-    '{"easy":{"title":"12字内诱人标题","desc":"45-90字具体涩气玩法要求","location":"推荐地点","tokens":<140到320的动态整数>,"exp":<18到45的动态整数>,"suspicion":<0到3的整数>},"hard":{"title":"12字内高危标题","desc":"55-100字大胆刺激挑战要求","location":"推荐地点","tokens":<450到980的动态整数>,"exp":<55到120的动态整数>,"suspicion":<5到14的整数>}}',
+    '你是成人向都市校园催眠玩法中「系统任务中心」的任务派发器，为已锁定的目标角色 {{目标角色}} 生成今日的 2 项专属催眠色情玩法任务：1 项「easy（日常暗撩·低风险）」、1 项「hard（高危背德·重度色情支配）」。',
+    '【核心设计目标：强性张力、强画面感、强实操性】',
+    '1. 拒绝清汤寡水与敷衍水任务：严禁输出“耳边夸奖、脸红道谢、牵手散步、偷拍背影、要个口癖、整理衣服”这类毫无性欲的过家家任务！每项任务都必须直击感官欲望，写清**具体的身体部位、衣物/丝袜/内衣操作、体位或道具玩法、以及必须达成的羞耻生理/服从结果**，让玩家直接复制进正文就能开爽。',
+    '2. 吃透人设反差与当前穿着/暗示：充分利用 {{目标角色}} 的身材曲线、当下穿着（丝袜/过膝袜/裙装/内衣状态）、性格反差（如优等生/高冷/端庄/运动系/傲娇被破防支配的强烈落差）、已生效暗示和近期正文进展来定制，绝不套换皮模板。',
+    '3. 「easy（简单 · 私密挑逗 / 贴身玩弄）」：风险较低（通常在教室角落、空教室、保健室、楼梯间、社团室等易掩护空间），但依然要够色够撩！玩法可涵盖：',
+    '   - 隔着丝袜/裙摆或伸进衣物内的隐秘揉捏、指尖隔布摩挲敏感点、撩裙验看/拨偏胖次检查湿润度并留下指印；',
+    '   - 撕开或拉扯丝袜破洞抚摸腿根/嫩肉、要求她自己褪下一只袜子或把刚脱下的温热贴身胖次/丝袜亲手交出并嗅闻；',
+    '   - 强制植入带强烈色情触发条件的羞耻暗示（如听到特定词就夹紧腿渗水、被迫用软媚声线低声汇报敏感部位的湿热感觉）、足交/腿交轻蹭或隔着校服的贴身乳揉挑逗等。',
+    '   - 数值区间：suspicion 0~3；tokens 150~330；exp 20~48（按大胆程度动态浮动）。',
+    '4. 「hard（困难 · 极限背德 / 公开羞耻 / 深度肉体支配）」：拉满心跳、背德刺激与肉欲释放！玩法可涵盖：',
+    '   - 半公开/有人走动或隔板一墙之隔的极限暴露与暗中玩弄（如桌下/隔间内口交吞吐、扶墙后入深顶、被迫含着跳蛋/震动棒在人前强装镇定并忍到腿软潮吹）；',
+    '   - 彻底击碎人设矜持的羞耻支配（如撕破黑丝/白丝直接插入内射、被迫真空穿短裙或夹着精液/润滑液走回人群、当面摆出M字开腿或跪姿舔舐并拍摄清晰私密羞耻照/视频、在催眠下主动乞求调教并完整复述淫靡台词）；',
+    '   - 结合道具、服装反差（校服/黑丝/吊带袜半褪凌乱）或多人近距离险些撞破的窒息紧张感（严禁血腥、猎奇、暴力伤害）。',
+    '   - 数值区间：suspicion 5~14；tokens 480~980；exp 58~125（按尺度与风险动态浮动）。',
+    '5. 根据 {{目标角色}} 当前的催眠度与催眠深度灵活把握切入方式：催眠度低时强调“趁虚催眠/半清醒认知篡改/时间停滞式暗中得手”，催眠度高时直接放开玩“清醒羞耻配合/主动献身/公开场所暗度陈仓”。',
+    '6. 地点优先用樱川市具体可落地的场景，措辞直白热辣、指令明确（包含具体动作与验收标准），方便玩家直接写入正文执行。严格只输出合法 JSON，不要任何解释或代码块：',
+    '{"easy":{"title":"12字内勾人标题","desc":"55-110字直白具体的涩气玩法与验收要求","location":"推荐具体地点","tokens":<150到330的动态整数>,"exp":<20到48的动态整数>,"suspicion":<0到3的整数>},"hard":{"title":"12字内高危色情标题","desc":"65-120字大胆背德的肉体支配与验收要求","location":"推荐具体地点","tokens":<480到980的动态整数>,"exp":<58到125的动态整数>,"suspicion":<5到14的整数>}}',
   ].join('\n');
 
   function ensureQuestsData() {
@@ -37,12 +45,17 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
         activeQuests: [],
         completedQuests: [],
         prompt: SQ_DEFAULT_PROMPT,
+        promptVersion: SQ_PROMPT_VERSION,
       };
     }
     const qd = state.questsData;
     if (!Array.isArray(qd.activeQuests)) qd.activeQuests = [];
     if (!Array.isArray(qd.completedQuests)) qd.completedQuests = [];
-    if (typeof qd.prompt !== 'string' || !qd.prompt.trim()) qd.prompt = SQ_DEFAULT_PROMPT;
+    const isLegacyDefault = typeof qd.prompt === 'string' && qd.prompt.includes('你是《催眠游戏》小手机「系统任务中心」的任务派发副AI');
+    if (typeof qd.prompt !== 'string' || !qd.prompt.trim() || (isLegacyDefault && (Number(qd.promptVersion) || 0) < SQ_PROMPT_VERSION)) {
+      qd.prompt = SQ_DEFAULT_PROMPT;
+      qd.promptVersion = SQ_PROMPT_VERSION;
+    }
     return qd;
   }
 
@@ -251,14 +264,31 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
         }
       }
 
+      const targetRec = getCharRecord(picked.name) || getCharRecord(picked.name.replace(/^陆奥/, '')) || {};
+      const targetClothes = String(targetRec.当前穿着 || '日常校服/便服').trim();
+      const targetUnderwear = String(targetRec.内衣 || '未暴露').trim();
+      const targetTrace = String(targetRec.贴身痕迹 || '').trim();
+      const shortHintsStr = targetRec.短期暗示 && typeof targetRec.短期暗示 === 'object'
+        ? Object.entries(targetRec.短期暗示).filter(([k]) => !k.startsWith('$')).map(([k, v]) => `${k}:${typeof v === 'object' && v ? (v.具体内容 || '') : v}`).filter(Boolean).join('；')
+        : (typeof targetRec.短期暗示 === 'string' ? targetRec.短期暗示.trim() : '');
+      const permHintsStr = targetRec.永久暗示 && typeof targetRec.永久暗示 === 'object'
+        ? Object.entries(targetRec.永久暗示).filter(([k]) => !k.startsWith('$')).map(([k, v]) => `${k}:${v}`).filter(Boolean).join('；')
+        : (typeof targetRec.永久暗示 === 'string' ? targetRec.永久暗示.trim() : '');
+      const recentTitles = [...(qd.activeQuests || []), ...(qd.completedQuests || [])]
+        .slice(0, 6)
+        .map(q => q?.title)
+        .filter(Boolean);
+
       const systemPrompt = (qd.prompt || SQ_DEFAULT_PROMPT).replace(/\{\{目标角色\}\}/g, picked.name);
       const userPrompt = [
-        `【本次随机锁定目标角色】：${picked.name}（当前好感度：${picked.fav}，催眠度：${picked.hyp}${picked.depth ? `，催眠深度：${picked.depth}` : ''}${picked.status ? `，当前状态：${picked.status}` : ''}）`,
+        `【本次随机锁定目标角色】：${picked.name}（好感度：${picked.fav}/100，催眠度：${picked.hyp}/100，催眠深度：${picked.depth}/150${picked.status ? `，当前状态：${picked.status}` : ''}）`,
+        `【目标实时穿着与隐私状态】：当前穿着「${targetClothes}」｜内衣「${targetUnderwear}」${targetTrace ? `｜贴身痕迹「${targetTrace}」` : ''}${shortHintsStr ? `｜短期暗示「${shortHintsStr}」` : ''}${permHintsStr ? `｜永久暗示「${permHintsStr}」` : ''}`,
         `【主角当前状态】：催眠术 Lv.${pf.level}（经验 ${pf.exp}），当前地点：${curLoc}，世界公众怀疑度：${curSusp}/100`,
+        recentTitles.length ? `【近期已出过任务（请避开重复套路与同类玩法）】：${recentTitles.join('、')}` : '',
         `【目标世界书条目索引】：\n${wbSnippet}`,
         `【最近正文剧情摘录】：\n${String(storyCtx || '').slice(0, 2200)}`,
-        `请立刻为 ${picked.name} 生成今日的 easy 与 hard 两个系统任务，严格输出 JSON。`,
-      ].join('\n\n');
+        `请结合 ${picked.name} 的人设反差、当前穿着与实时状态，立刻生成今日的 easy 与 hard 两个高张力涩气系统任务，严格输出 JSON。`,
+      ].filter(Boolean).join('\n\n');
 
       const res = await callSubApi(systemPrompt, userPrompt, null, false, 'quest');
       if (state.currentSaveKey !== reqSaveKey) return;
@@ -585,6 +615,7 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
     if (target.dataset.sqResetPrompt) {
       const qd = ensureQuestsData();
       qd.prompt = SQ_DEFAULT_PROMPT;
+      qd.promptVersion = SQ_PROMPT_VERSION;
       saveQuestsData();
       showQuestsToast('已恢复默认副AI任务提示词');
       return true;
