@@ -448,19 +448,18 @@ const {
           ctx.fillRect(minX, minY, maxX - minX, 260);
         }
 
-        // Layered inner cotton gusset lining peeking softly through sheer lace/tulle styles (huge realism boost!)
+        // Soft borderless bottom density feathering for sheer lace/tulle styles (ZERO hard boxy patch!)
         if (['lace_brief', 'lace_boyshort', 'mesh_lace_brief', 'tulle_embroider', 'gothic_lace', 'thong_lace'].includes(pt) && g.stretchT < 0.45) {
           ctx.save();
-          ctx.globalAlpha = clampN(baseOp + 0.14, 0.42, 0.74);
-          ctx.fillStyle = fabG;
+          const softR = isThong ? 20 : 28;
+          const gusG = ctx.createRadialGradient(g.cx, g.yCrotch - 10, 2, g.cx, g.yCrotch - 10, softR);
+          gusG.addColorStop(0, col.mid);
+          gusG.addColorStop(0.55, col.mid);
+          gusG.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 0.22;
+          ctx.fillStyle = gusG;
           ctx.beginPath();
-          const gW = isThong ? 15 : 22;
-          ctx.moveTo(g.cx - gW, g.yCrotch - 42);
-          ctx.quadraticCurveTo(g.cx, g.yCrotch - 46, g.cx + gW, g.yCrotch - 42);
-          ctx.quadraticCurveTo(g.cx + g.gussetHalf + 3, g.yCrotch - 18, g.cx + g.gussetHalf + 2, g.yCrotch + 4);
-          ctx.lineTo(g.cx - g.gussetHalf - 2, g.yCrotch + 4);
-          ctx.quadraticCurveTo(g.cx - g.gussetHalf - 3, g.yCrotch - 18, g.cx - gW, g.yCrotch - 42);
-          ctx.closePath();
+          ctx.ellipse(g.cx, g.yCrotch - 10, isThong ? 15 : 22, softR, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
@@ -3460,7 +3459,7 @@ const {
       state.peekKeepLifted = true;
       pose.skirtPinned = true;
     }
-    if (stockingId) { pose.hoseTargetL = 0; pose.hoseTargetR = 0; }
+    if (stockingId) { pose.hoseTargetL = 0; pose.hoseTargetR = 0; pose.hoseTears = []; }
     if (pantyTypeId || pantyColorId) { pose.pantyTargetL = 0; pose.pantyTargetR = 0; }
     state.peekSyncNotice = '✓ 已植入换装暗示并同步更新角色变量';
     render();
@@ -3503,6 +3502,43 @@ const {
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
         osc.connect(g).connect(ac.destination);
         osc.start(now); osc.stop(now + 0.12);
+      } else if (kind === 'strain') {
+        // High-tension taut nylon fiber creak warning
+        const dur = 0.09;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const t = i / len;
+          d[i] = (Math.random() * 2 - 1) * Math.sin(t * Math.PI) * (0.65 + 0.35 * Math.sin(i * 0.18));
+        }
+        const src = ac.createBufferSource(); src.buffer = buf;
+        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(3200, now); bp.frequency.linearRampToValueAtTime(4800, now + dur); bp.Q.value = 3.2;
+        const g = ac.createGain(); g.gain.setValueAtTime(0.028, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(bp).connect(g).connect(ac.destination);
+        src.start(now);
+      } else if (kind === 'rip') {
+        // Authentic crisp nylon tearing sound ("ssshhhk-rrip!")
+        const dur = 0.24;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const t = i / len;
+          const env = Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI), 0.7) * Math.exp(-t * 2.1);
+          const grain = 0.55 + 0.45 * Math.sin(i * 0.11 + Math.sin(i * 0.017) * 6);
+          d[i] = (Math.random() * 2 - 1) * env * grain;
+        }
+        const src = ac.createBufferSource(); src.buffer = buf;
+        const bp = ac.createBiquadFilter(); bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(4400, now);
+        bp.frequency.exponentialRampToValueAtTime(1650, now + dur);
+        bp.Q.value = 1.4;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.085, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(bp).connect(g).connect(ac.destination);
+        src.start(now);
       }
     } catch {}
   }
@@ -3773,6 +3809,10 @@ const {
     hoseSpecCache.width = SW; hoseSpecCache.height = SH;
     const hoseSpecCtx = hoseSpecCache.getContext('2d');
 
+    const hoseCompCache = _bridge.uiDoc.createElement('canvas');
+    hoseCompCache.width = SW; hoseCompCache.height = SH;
+    const hoseCompCtx = hoseCompCache.getContext('2d');
+
     function makeLacePattern(strokeCol, fillCol, accentCol) {
       const t = _bridge.uiDoc.createElement('canvas');
       t.width = 48; t.height = 48;
@@ -3915,6 +3955,8 @@ const {
       hoseTargetL: initHoseL, hoseTargetR: initHoseR,
       pinchActive: false, pinchSide: 'R', pinchAnchorX: 0, pinchAnchorY: 0,
       pinchDX: 0, pinchDY: 0, pinchVelX: 0, pinchVelY: 0,
+      pinchStress: 0, pinchStrainPlayed: false,
+      hoseTears: (cfg.stocking !== 'bare' && Array.isArray(savedPose.hoseTears)) ? savedPose.hoseTears.map(t => ({ ...t })) : [],
       touchActive: false, touchSide: 'R', touchX: W * 0.5, touchY: 220,
       touchTargetX: W * 0.5, touchTargetY: 220, touchDepth: 0, touchVel: 0,
       touchWarmth: 0, touchTrail: [],
@@ -4046,19 +4088,28 @@ const {
       let nx = lerp(nxP, nxL, smoothstep(bp.hipY - 2, bp.crotchY + 2, y));
       let ny = 0;
 
-      if (y >= 44 && y <= bp.crotchY + 4) {
-        const dx = x - cx;
+      if (y >= 44 && y <= bp.crotchY + 12) {
+        const dx = x - cx, adx = Math.abs(dx);
         const nY = bp.navelY;
+        const sc = bp.isPetite ? 0.86 : 1.0;
         const alba = Math.exp(-(dx * dx) / 34) * smoothstep(nY - 36, nY - 20, y) * (1 - smoothstep(nY - 6, nY + 4, y));
         nx += (dx / 6) * alba * 0.14;
-        const bx = dx / (bp.isPetite ? 39 : 44), by = (y - (nY + 38)) / 32, bd = Math.exp(-(bx * bx + by * by));
-        nx += bx * bd * 0.18; ny += by * bd * 0.22;
-        const hx = (Math.abs(dx) - (bp.isPetite ? 42 : 48)) / 16, hy = (y - (nY + 32)) / 25, hl = Math.exp(-(hx * hx + hy * hy));
-        nx -= Math.sign(dx) * hl * 0.14; ny += hy * hl * 0.10;
-        // Sculpted soft rounded mons cushion dome (creates natural plump 3D roundness under light)
-        const mW = bp.isPetite ? 19 : 21.5, mH = bp.isPetite ? 16.5 : 18.5;
-        const mx = dx / mW, my = (y - (bp.crotchY - 21)) / mH, md = Math.exp(-(mx * mx + my * my));
-        nx += mx * md * 0.28; ny += my * md * 0.32;
+        // Soft rounded lower belly cushion
+        const bx = dx / (43 * sc), by = (y - (nY + 36 * sc)) / (30 * sc), bd = Math.exp(-(bx * bx + by * by));
+        nx += bx * bd * 0.16; ny += by * bd * 0.20;
+        // Delicate hip-bone (iliac crest / ASIS) subtle feminine prominence framing waist-to-hip transition
+        const ilX = (adx - 50 * sc) / (15 * sc), ilY = (y - (nY + 34 * sc)) / (20 * sc), ilM = Math.exp(-(ilX * ilX + ilY * ilY));
+        nx += Math.sign(dx) * ilX * ilM * 0.18; ny += ilY * ilM * 0.14;
+        // Soft medial iliac hollow just inside hip bone
+        const hx = (adx - 36 * sc) / (13 * sc), hy = (y - (nY + 46 * sc)) / (22 * sc), hl = Math.exp(-(hx * hx + hy * hy));
+        nx -= Math.sign(dx) * hl * 0.10; ny += hy * hl * 0.08;
+        // Sculpted plump rounded mons cushion dome + subtle upper-thigh plush rise
+        const mW = 21 * sc, mH = 19 * sc;
+        const mx = dx / mW, my = (y - (bp.crotchY - 22 * sc)) / mH, md = Math.exp(-(mx * mx + my * my));
+        nx += mx * md * 0.30; ny += my * md * 0.34;
+        // Upper front thigh plumpness just outside the groin V-line
+        const thX = (adx - 42 * sc) / (20 * sc), thY = (y - (bp.crotchY - 4 * sc)) / (26 * sc), thM = Math.exp(-(thX * thX + thY * thY));
+        nx += Math.sign(dx) * thX * thM * 0.14; ny += thY * thM * 0.12;
       }
       // Gentle, natural patella (kneecap) form — smooth on both fair and tanned skin (no bump)
       const kY = bp.kneeY, kR = bp.isPetite ? 11.5 : 13.5;
@@ -4109,19 +4160,25 @@ const {
           const ndotl = clampN(nx * lx + ny * ly + nz * lz, 0, 1);
           let ao = 1.0;
 
-          // Inner thigh soft ambient occlusion
-          if (y > cY - 9) {
+          // Inner thigh soft ambient occlusion (smoothly rises to meet crotch fold)
+          if (y > cY - 10) {
             const dGap = Math.abs(x - cx) - row.gapHalf;
-            if (dGap < 18) ao -= (1 - clampN(dGap / 18, 0, 1)) * 0.18;
+            if (dGap < 20) ao -= (1 - clampN(dGap / 20, 0, 1)) * 0.19 * smoothstep(cY - 10, cY + 4, y);
           }
-          // Delicate inguinal V-crease (groin line) & subtle lower belly shadow framing the soft cushion
-          if (y > cY - 86 && y < cY + 1) {
+          // Refined curved inguinal V-line (groin fold), delicate iliac crest shadow & lower belly softness
+          const pSc = bp.isPetite ? 0.86 : 1.0;
+          if (y > cY - 94 * pSc && y < cY + 14) {
             const dx = x - cx, adx = Math.abs(dx);
-            const vTop = cY - 84;
-            const vTarget = lerp(bp.isPetite ? 47 : 55, 11.0, clampN((y - vTop) / 78, 0, 1));
-            const vCrease = Math.exp(-Math.pow((adx - vTarget) / 8.2, 2)) * smoothstep(vTop, vTop + 18, y) * (1 - smoothstep(cY - 10, cY + 1, y));
-            const bellyAO = Math.exp(-(dx * dx) / 1350 - Math.pow((y - (cY - 62)) / 14, 2));
-            ao -= vCrease * 0.155 + bellyAO * 0.065;
+            const vTop = cY - 88 * pSc;
+            const vSpan = 86 * pSc;
+            const vt = clampN((y - vTop) / vSpan, 0, 1);
+            // Gracefully bowed feminine inguinal curve wrapping from hip-bone into inner thigh crease
+            const vTarget = lerp(55 * pSc, 10.5 * pSc, Math.pow(vt, 0.84)) + Math.sin(vt * Math.PI) * 3.8 * pSc;
+            const vEnv = smoothstep(vTop, vTop + 18 * pSc, y) * (1 - smoothstep(cY - 3, cY + 10, y));
+            const vBroad = Math.exp(-Math.pow((adx - vTarget) / (8.8 * pSc), 2)) * vEnv;
+            const vCore = Math.exp(-Math.pow((adx - vTarget) / (3.4 * pSc), 2)) * smoothstep(vTop + 16 * pSc, vTop + 42 * pSc, y) * (1 - smoothstep(cY - 6, cY + 4, y));
+            const bellyAO = Math.exp(-(dx * dx) / (1280 * pSc * pSc) - Math.pow((y - (cY - 62 * pSc)) / (14 * pSc), 2));
+            ao -= vBroad * 0.13 + vCore * 0.085 + bellyAO * 0.055;
           }
           // Delicate natural knee shading (smooth on fair and tanned skin alike)
           if (y > kY - 22 && y < kY + 28) {
@@ -4153,11 +4210,27 @@ const {
           g = lerp(g, pal.mucosal[1] + 18, sss * 0.75);
           b = lerp(b, pal.mucosal[2] + 20, sss * 0.75);
 
-          // Soft hip & belly warmth
-          if (y > nY - 18 && y < cY - 14) {
-            const w = Math.exp(-Math.pow((Math.abs(x - cx) - (bp.isPetite ? 56 : 64)) / 26, 2) - Math.pow((y - (cY - 76)) / 42, 2)) * blushAmt * 0.45
-              + Math.exp(-Math.pow((x - cx) / 38, 2) - Math.pow((y - (nY + 46)) / 28, 2)) * blushAmt * 0.24;
+          // Soft hip warmth, delicate hip-bone catchlights & upper-thigh plush glow
+          if (y > nY - 16 && y < cY + 12) {
+            const dx = x - cx, adx = Math.abs(dx);
+            const w = Math.exp(-Math.pow((adx - 62 * pSc) / (25 * pSc), 2) - Math.pow((y - (cY - 72 * pSc)) / (40 * pSc), 2)) * blushAmt * 0.44
+              + Math.exp(-Math.pow(dx / (36 * pSc), 2) - Math.pow((y - (nY + 46 * pSc)) / (26 * pSc), 2)) * blushAmt * 0.24;
             r = lerp(r, pal.mucosal[0] + 15, w); g = lerp(g, pal.mucosal[1] + 20, w * 0.78); b = lerp(b, pal.mucosal[2] + 20, w * 0.78);
+
+            // Subtle iliac hip-bone soft porcelain highlight (gives refined anime waist-to-hip anatomy)
+            const hipBoneHi = Math.exp(-Math.pow((adx - 52 * pSc) / (11 * pSc), 2) - Math.pow((y - (cY - 78 * pSc)) / (15 * pSc), 2)) * 0.14;
+            // Warm rosy peach blush nestled softly along lower groin V-fold
+            const vt = clampN((y - (cY - 88 * pSc)) / (86 * pSc), 0, 1);
+            const vTarget = lerp(55 * pSc, 10.5 * pSc, Math.pow(vt, 0.84)) + Math.sin(vt * Math.PI) * 3.8 * pSc;
+            const groinBlush = Math.exp(-Math.pow((adx - vTarget) / (9.5 * pSc), 2)) * smoothstep(cY - 62 * pSc, cY - 26 * pSc, y) * (1 - smoothstep(cY - 2, cY + 10, y)) * (0.14 + blushAmt * 0.35);
+            // Soft upper-thigh outer-front plush catchlight
+            const thRootHi = Math.exp(-Math.pow((adx - 40 * pSc) / (17 * pSc), 2) - Math.pow((y - (cY - 4 * pSc)) / (20 * pSc), 2)) * 0.13;
+            const pelvicHi = clampN(hipBoneHi + thRootHi, 0, 0.22);
+            r = lerp(r, pal.lit[0], pelvicHi); g = lerp(g, pal.lit[1], pelvicHi); b = lerp(b, pal.lit[2], pelvicHi);
+            // Apply groin peach warmth cleanly
+            r = lerp(r, pal.mucosal[0] + 12, groinBlush);
+            g = lerp(g, pal.mucosal[1] + 14, groinBlush * 0.82);
+            b = lerp(b, pal.mucosal[2] + 16, groinBlush * 0.82);
           }
 
           // Clean teardrop navel — smooth Gaussian falloff with ZERO bounding-box artifact
@@ -4202,42 +4275,81 @@ const {
             r = lerp(r, pal.lit[0], kHi); g = lerp(g, pal.lit[1], kHi); b = lerp(b, pal.lit[2], kHi);
           }
 
-          // Enriched silky-smooth warm-skin lower-pelvic cushion contour (strictly on innermost skinCache layer)
-          if (y >= cY - 38 && y <= cY + 4 && Math.abs(x - cx) < 28) {
-            const dx = x - cx, adx = Math.abs(dx), dyC = y - cY;
-            const vGlow = Math.exp(-(dx * dx) / 250 - Math.pow((dyC + 10) / 16, 2)) * 0.14;
-            r = lerp(r, pal.shade[0] + 18, vGlow);
-            g = lerp(g, pal.shade[1] + 12, vGlow);
-            b = lerp(b, pal.shade[2] + 14, vGlow);
+          // High-detail anime sculpted mons & delicate vulva anatomy (smooth bottom fade, ZERO horizontal cutoff!)
+          if (y >= cY - 46 * pSc && y <= cY + 14 && Math.abs(x - cx) < 34 * pSc) {
+            const dx = x - cx, adx = Math.abs(dx), dyC = (y - cY) / pSc;
+            const botFade = 1 - smoothstep(1.5, 11.0, dyC);
+            const wetAmt = clampN((cfg.depth - 65) / 55, 0, 1);
 
-            // Richer soft twin cushion highlights + gentle upper dome sheen
-            const puffHi = Math.exp(-Math.pow((adx - 6.4) / 5.2, 2) - Math.pow((dyC + 13.0) / 8.2, 2)) * 0.25;
-            const topDome = Math.exp(-(dx * dx) / 180 - Math.pow((dyC + 24.0) / 7.5, 2)) * 0.12;
-            const hiAmt = clampN(puffHi + topDome, 0, 0.34);
+            // 1. Soft warm rose-peach blush cradling the plump mons & outer labia (softly blended into skin tone)
+            const vBlush = Math.exp(-(dx * dx) / (300 * pSc * pSc) - Math.pow((dyC + 12) / 17, 2)) * (0.12 + blushAmt * 0.30) * botFade;
+            r = lerp(r, pal.mucosal[0] + 12, vBlush);
+            g = lerp(g, pal.mucosal[1] + 16, vBlush * 0.86);
+            b = lerp(b, pal.mucosal[2] + 18, vBlush * 0.86);
+
+            // 2. Luminous sculpted upper mons dome + twin plump outer labia highlights
+            const topDome = Math.exp(-(dx * dx) / (230 * pSc * pSc) - Math.pow((dyC + 27) / 9.0, 2)) * 0.16;
+            const lipPeakX = lerp(7.8, 5.0, smoothstep(-22, 0, dyC)) * pSc;
+            const puffHi = Math.exp(-Math.pow((adx - lipPeakX) / (4.4 * pSc), 2) - Math.pow((dyC + 11.5) / 9.5, 2)) * 0.28 * botFade;
+            const hiAmt = clampN(topDome + puffHi, 0, 0.36);
             r = lerp(r, pal.lit[0], hiAmt); g = lerp(g, pal.lit[1], hiAmt); b = lerp(b, pal.lit[2], hiAmt);
 
-            if (dyC >= -23) {
-              const tC = clampN((dyC + 23) / 27, 0, 1);
-              const arch = Math.sin(tC * Math.PI);
-              const moundHalf = lerp(13.6, 6.6, Math.pow(tC, 0.72));
-              const sideAO = Math.exp(-Math.pow((adx - moundHalf) / 3.6, 2)) * smoothstep(-23, -12, dyC) * 0.26;
-              r = lerp(r, pal.shade[0] * 0.96, sideAO); g = lerp(g, pal.shade[1] * 0.93, sideAO); b = lerp(b, pal.shade[2] * 0.94, sideAO);
+            // 3. Sculpted outer labia lateral boundary curves framing the twin soft cushions
+            if (dyC >= -28) {
+              const tC = clampN((dyC + 28) / 31, 0, 1);
+              const moundHalf = (lerp(15.2, 7.6, Math.pow(tC, 0.78)) + Math.sin(tC * Math.PI) * 1.8) * pSc;
+              const sideEnv = smoothstep(-28, -16, dyC) * botFade;
+              const sideAO = Math.exp(-Math.pow((adx - moundHalf) / (3.3 * pSc), 2)) * sideEnv * 0.27;
+              r = lerp(r, pal.shade[0] * 0.94, sideAO);
+              g = lerp(g, pal.shade[1] * 0.89, sideAO);
+              b = lerp(b, pal.shade[2] * 0.91, sideAO);
 
-              if (dyC >= -15.5) {
-                const midFade = smoothstep(-15.5, -5.5, dyC);
-                const softVal = Math.exp(-Math.pow(adx / 4.0, 2)) * midFade * 0.34;
-                r = lerp(r, pal.shade[0] * 0.90, softVal);
-                g = lerp(g, pal.shade[1] * 0.86, softVal);
-                b = lerp(b, pal.shade[2] * 0.88, softVal);
+              // Subtle rosy warmth right along inner slope of outer labia
+              const innerSlope = Math.exp(-Math.pow((adx - 2.6 * pSc) / (2.5 * pSc), 2)) * smoothstep(-22, -10, dyC) * botFade * (0.18 + wetAmt * 0.12);
+              r = lerp(r, pal.mucosal[0] + 6, innerSlope);
+              g = lerp(g, pal.mucosal[1] + 6, innerSlope);
+              b = lerp(b, pal.mucosal[2] + 8, innerSlope);
 
-                const fineCrease = Math.exp(-Math.pow(adx / 1.55, 2)) * smoothstep(-13.5, -4.0, dyC) * 0.42;
-                r = lerp(r, pal.deep[0] * 0.82, fineCrease);
-                g = lerp(g, pal.deep[1] * 0.77, fineCrease);
-                b = lerp(b, pal.deep[2] * 0.79, fineCrease);
+              // 4. Delicate upper clitoral-hood micro-arch & refined translucent vertical slit
+              if (dyC >= -23) {
+                // Tiny delicate inverted-V / hood fold at upper apex (dyC around -19..-15)
+                const hoodT = clampN((dyC + 21) / 6.5, 0, 1);
+                const hoodX = lerp(0.35, 3.2, hoodT) * pSc;
+                const hoodEnv = smoothstep(-22, -19.5, dyC) * (1 - smoothstep(-16, -13, dyC));
+                const hoodLine = Math.exp(-Math.pow((adx - hoodX) / (0.95 * pSc), 2)) * hoodEnv * 0.22;
+                // Tiny central hood bead highlight
+                const hoodBead = Math.exp(-Math.pow(dx / (1.25 * pSc), 2) - Math.pow((dyC + 16.5) / 1.7, 2)) * (0.20 + wetAmt * 0.16);
 
-                if (isWet && dyC > -10 && dyC < 0) {
-                  const wl = Math.exp(-Math.pow((dx + 1.4) / 1.2, 2)) * arch * 0.24;
-                  r = lerp(r, pal.lit[0], wl); g = lerp(g, pal.lit[1], wl); b = lerp(b, pal.lit[2], wl);
+                // Soft central recessed valley transitioning smoothly into inner cleft
+                const cleftStart = smoothstep(-20.5, -12.0, dyC) * botFade;
+                const cleftW = (1.45 + Math.sin(clampN((dyC + 19) / 21, 0, 1) * Math.PI) * 0.95) * pSc;
+                const rosyPetal = Math.exp(-Math.pow(adx / (cleftW * 1.40), 2)) * cleftStart * (0.28 + wetAmt * 0.14);
+                r = lerp(r, pal.mucosal[0] * 0.96, rosyPetal);
+                g = lerp(g, pal.mucosal[1] * 0.84, rosyPetal);
+                b = lerp(b, pal.mucosal[2] * 0.89, rosyPetal);
+
+                // Crisp ultra-fine anime center cleft line (tapers gracefully at top & blends cleanly into thigh gap)
+                const fineW = lerp(0.75, 1.35, smoothstep(-19, -2, dyC)) * pSc;
+                const fineCrease = Math.exp(-Math.pow(adx / fineW, 2)) * smoothstep(-19.5, -9.0, dyC) * botFade * 0.56;
+                const deepMix = clampN(fineCrease + hoodLine, 0, 0.64);
+                r = lerp(r, pal.deep[0] * 0.78, deepMix);
+                g = lerp(g, pal.deep[1] * 0.66, deepMix);
+                b = lerp(b, pal.deep[2] * 0.71, deepMix);
+
+                // Tiny inner top bead glow
+                r = lerp(r, pal.lit[0], hoodBead);
+                g = lerp(g, pal.lit[1], hoodBead);
+                b = lerp(b, pal.lit[2], hoodBead);
+
+                // 5. Delicate glossy moisture sheen along inner petals & cleft when aroused/deeply hypnotized
+                if (wetAmt > 0.05 && dyC > -16 && dyC < 2) {
+                  const wEnv = Math.sin(clampN((dyC + 16) / 18, 0, 1) * Math.PI);
+                  const wLineL = Math.exp(-Math.pow((dx + 1.45 * pSc) / (0.85 * pSc), 2)) * wEnv;
+                  const wLineR = Math.exp(-Math.pow((dx - 1.65 * pSc) / (0.75 * pSc), 2)) * wEnv * 0.75;
+                  const wSpec = clampN((wLineL + wLineR) * wetAmt * 0.42, 0, 0.46);
+                  r = lerp(r, 255, wSpec);
+                  g = lerp(g, 248, wSpec);
+                  b = lerp(b, 250, wSpec);
                 }
               }
             }
@@ -4499,8 +4611,7 @@ const {
       c.lineTo(liveRows[H].xL1, H);
       for (let y = H; y >= cY1; y -= 2) c.lineTo(liveRows[y].xL1, y);
       const cx = liveRows[cY].cx;
-      c.bezierCurveTo(cx - 8, cY + 1.5, cx - 2.2, cY + 3.0, cx, cY - 0.2);
-      c.bezierCurveTo(cx + 2.2, cY + 3.0, cx + 8, cY + 1.5, liveRows[cY1].xR0, cY1);
+      c.quadraticCurveTo(cx, cY - 0.8, liveRows[cY1].xR0, cY1);
       for (let y = cY + 3; y <= H; y += 2) c.lineTo(liveRows[y].xR0, y);
       c.lineTo(liveRows[H].xR1, H);
       for (let y = H; y >= 0; y -= 2) c.lineTo(liveRows[y].xR1, y);
@@ -4610,175 +4721,243 @@ const {
       PeekPantiesModule.drawLayer(getWardrobeEnv());
     }
 
+    function getTearLiveGeom(tear, stTop) {
+      const bp = getBodyParams();
+      const isR = tear.side === 'R';
+      if (isR ? stTop.offR : stTop.offL) return null;
+      const baseTop = isPH() ? bp.phTopY : bp.thighTopY;
+      const curTop = isR ? stTop.yR : stTop.yL;
+      const ty = tear.relY + (curTop - baseTop);
+      if (ty < curTop + 8 || ty > H + 10) return null;
+      const r = liveRows[clampN(Math.round(ty), 0, H)];
+      const legL = ty < bp.crotchY ? (isR ? r.cx + 2 : r.xL0) : (isR ? r.xR0 : r.xL0);
+      const legR = ty < bp.crotchY ? (isR ? r.xR1 : r.cx - 2) : (isR ? r.xR1 : r.xL1);
+      const legW = Math.max(16, legR - legL);
+      const tx = lerp(legL, legR, clampN(tear.uLeg, 0.16, 0.84));
+      const rx = clampN(tear.rx, 7, legW * 0.40);
+      const ry = clampN(tear.ry, 13, 44);
+      const seed = tear.seed || 1.7;
+      const N = 32;
+      const pts = [];
+      const cosA = Math.cos(tear.angle || 0), sinA = Math.sin(tear.angle || 0);
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        // Authentic vertically-split spindle/almond stocking gash: sharp tapered top & bottom V-tips where ladder runs launch, natural uneven fiber scallops along sides
+        const tipTaper = 1 - 0.56 * Math.pow(Math.abs(sa), 2.15);
+        const sideWave = 1 + 0.085 * Math.sin(a * 3 + seed * 2.4) + 0.055 * Math.cos(a * 7 - seed * 4.1) + 0.03 * Math.sin(a * 11 + seed * 1.9);
+        const yWave = 1 + 0.04 * Math.sin(a * 4 + seed * 3.3);
+        const lx = ca * rx * tipTaper * sideWave;
+        const ly = sa * ry * yWave;
+        pts.push({
+          x: tx + lx * cosA - ly * sinA,
+          y: ty + lx * sinA + ly * cosA,
+        });
+      }
+      // Compute exact top & bottom apex coordinates for seamless ladder-run anchoring
+      const topPt = { x: tx + ry * sinA, y: ty - ry * cosA };
+      const botPt = { x: tx - ry * sinA, y: ty + ry * cosA };
+      return {
+        isR, tx, ty, rx, ry, legL, legR, legTop: curTop,
+        angle: tear.angle || 0, seed,
+        runsUp: tear.runsUp || 28,
+        runsDown: tear.runsDown || 44,
+        topPt, botPt,
+        pts,
+      };
+    }
+
+    function traceClosedPoly(c, pts) {
+      if (!pts || pts.length < 3) return;
+      c.beginPath();
+      const last = pts[pts.length - 1], first = pts[0];
+      c.moveTo((last.x + first.x) * 0.5, (last.y + first.y) * 0.5);
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], nxt = pts[(i + 1) % pts.length];
+        c.quadraticCurveTo(p.x, p.y, (p.x + nxt.x) * 0.5, (p.y + nxt.y) * 0.5);
+      }
+      c.closePath();
+    }
+
     function drawStockingsLayer() {
       if (cfg.stocking === 'bare') return;
       const stTop = getStTop();
       if (stTop.offL && stTop.offR) return;
       const ph = isPH(), th = isTH(), stId = cfg.stocking, pullLen = Math.hypot(phys.pinchDX, phys.pinchDY);
+      const stress = clampN(phys.pinchStress || 0, 0, 1);
+      const activeTears = (phys.hoseTears && phys.hoseTears.length)
+        ? phys.hoseTears.map(t => getTearLiveGeom(t, stTop)).filter(Boolean)
+        : [];
+      const hasTears = activeTears.length > 0;
+      const isW = stId === 'white_tights' || stId === 'thigh_white';
+      const isSkin = stId.includes('skin');
+      const isBrown = stId === 'brown_tights';
+      const isFish = stId === 'fishnet_black';
 
-      ctx.save();
+      // When torn holes exist, compose the stocking onto an offscreen Retina layer first so destination-out cleanly reveals real skin & panties underneath!
+      let hc = ctx;
+      if (hasTears) {
+        hoseCompCtx.setTransform(1, 0, 0, 1, 0, 0);
+        hoseCompCtx.clearRect(0, 0, SW, SH);
+        hoseCompCtx.setTransform(SS, 0, 0, SS, 0, 0);
+        hc = hoseCompCtx;
+      }
+
+      hc.save();
       // Exact body silhouette clip: guarantees pantyhose NEVER overflows or leaves hip triangles
-      traceBodySilhouette(ctx);
-      ctx.clip();
+      traceBodySilhouette(hc);
+      hc.clip();
 
-      ctx.beginPath();
+      hc.beginPath();
       if (ph) {
         const rL = liveRows[clampN(Math.round(stTop.yL), 0, H)], rR = liveRows[clampN(Math.round(stTop.yR), 0, H)];
-        ctx.moveTo(0, stTop.yL);
-        ctx.lineTo(rL.xL0 - 16, stTop.yL);
-        ctx.quadraticCurveTo(W * 0.5, (stTop.yL + stTop.yR) * 0.5 + 11, rR.xR1 + 16, stTop.yR);
-        ctx.lineTo(W, stTop.yR);
-        ctx.lineTo(W, H + 10);
-        ctx.lineTo(0, H + 10);
-        ctx.closePath();
+        hc.moveTo(0, stTop.yL);
+        hc.lineTo(rL.xL0 - 16, stTop.yL);
+        hc.quadraticCurveTo(W * 0.5, (stTop.yL + stTop.yR) * 0.5 + 11, rR.xR1 + 16, stTop.yR);
+        hc.lineTo(W, stTop.yR);
+        hc.lineTo(W, H + 10);
+        hc.lineTo(0, H + 10);
+        hc.closePath();
       } else {
         if (!stTop.offL) {
           const r = liveRows[clampN(Math.round(stTop.yL), 0, H)], clipX = lerp(r.xL0, r.xL1, 0.44);
           const pullY = (stId === 'garter_black' && phys.hoseDropL < 0.08) ? -5.5 : 0;
-          ctx.moveTo(0, stTop.yL);
-          ctx.lineTo(r.xL0 - 10, stTop.yL);
+          hc.moveTo(0, stTop.yL);
+          hc.lineTo(r.xL0 - 10, stTop.yL);
           if (pullY < 0) {
-            ctx.quadraticCurveTo((r.xL0 + clipX) * 0.5, stTop.yL + 6, clipX, stTop.yL + 5 + pullY);
-            ctx.quadraticCurveTo((clipX + r.xL1) * 0.5, stTop.yL + 6, r.xL1 + 8, stTop.yL + 1);
+            hc.quadraticCurveTo((r.xL0 + clipX) * 0.5, stTop.yL + 6, clipX, stTop.yL + 5 + pullY);
+            hc.quadraticCurveTo((clipX + r.xL1) * 0.5, stTop.yL + 6, r.xL1 + 8, stTop.yL + 1);
           } else {
-            ctx.quadraticCurveTo((r.xL0 + r.xL1) * 0.5, stTop.yL + 9, r.xL1 + 8, stTop.yL + 1);
+            hc.quadraticCurveTo((r.xL0 + r.xL1) * 0.5, stTop.yL + 9, r.xL1 + 8, stTop.yL + 1);
           }
-          ctx.lineTo(r.cx, stTop.yL + 1);
-          ctx.lineTo(r.cx, H + 10);
-          ctx.lineTo(0, H + 10);
-          ctx.closePath();
+          hc.lineTo(r.cx, stTop.yL + 1);
+          hc.lineTo(r.cx, H + 10);
+          hc.lineTo(0, H + 10);
+          hc.closePath();
         }
         if (!stTop.offR) {
           const r = liveRows[clampN(Math.round(stTop.yR), 0, H)], clipX = lerp(r.xR0, r.xR1, 0.56);
           const pullY = (stId === 'garter_black' && phys.hoseDropR < 0.08) ? -5.5 : 0;
-          ctx.moveTo(r.cx, stTop.yR + 1);
-          ctx.lineTo(r.xR0 - 8, stTop.yR + 1);
+          hc.moveTo(r.cx, stTop.yR + 1);
+          hc.lineTo(r.xR0 - 8, stTop.yR + 1);
           if (pullY < 0) {
-            ctx.quadraticCurveTo((r.xR0 + clipX) * 0.5, stTop.yR + 6, clipX, stTop.yR + 5 + pullY);
-            ctx.quadraticCurveTo((clipX + r.xR1) * 0.5, stTop.yR + 6, r.xR1 + 10, stTop.yR);
+            hc.quadraticCurveTo((r.xR0 + clipX) * 0.5, stTop.yR + 6, clipX, stTop.yR + 5 + pullY);
+            hc.quadraticCurveTo((clipX + r.xR1) * 0.5, stTop.yR + 6, r.xR1 + 10, stTop.yR);
           } else {
-            ctx.quadraticCurveTo((r.xR0 + r.xR1) * 0.5, stTop.yR + 9, r.xR1 + 10, stTop.yR);
+            hc.quadraticCurveTo((r.xR0 + r.xR1) * 0.5, stTop.yR + 9, r.xR1 + 10, stTop.yR);
           }
-          ctx.lineTo(W, stTop.yR);
-          ctx.lineTo(W, H + 10);
-          ctx.lineTo(r.cx, H + 10);
-          ctx.closePath();
+          hc.lineTo(W, stTop.yR);
+          hc.lineTo(W, H + 10);
+          hc.lineTo(r.cx, H + 10);
+          hc.closePath();
         }
       }
-      ctx.clip();
+      hc.clip();
 
-      ctx.drawImage(hoseBaseCache, 0, 0, W, H);
-      if (cfg.gloss > 5 && stId !== 'fishnet_black') {
-        ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.drawImage(hoseSpecCache, 0, 0, W, H); ctx.restore();
+      hc.drawImage(hoseBaseCache, 0, 0, W, H);
+      if (cfg.gloss > 5 && !isFish) {
+        hc.save(); hc.globalCompositeOperation = 'screen'; hc.drawImage(hoseSpecCache, 0, 0, W, H); hc.restore();
       }
 
-      const bandCol = (stId === 'white_tights' || stId === 'thigh_white') ? 'rgba(246,242,253,0.92)'
-        : (stId.includes('skin') ? 'rgba(222,182,160,0.52)' : (stId === 'brown_tights' ? 'rgba(66,36,28,0.82)' : (stId === 'thigh_purple_gold' ? 'rgba(46,20,56,0.94)' : 'rgba(22,17,30,0.86)')));
+      const bandCol = isW ? 'rgba(246,242,253,0.92)'
+        : (isSkin ? 'rgba(222,182,160,0.52)' : (isBrown ? 'rgba(66,36,28,0.82)' : (stId === 'thigh_purple_gold' ? 'rgba(46,20,56,0.94)' : 'rgba(22,17,30,0.86)')));
 
+      // Temporarily bind drawing context alias for waistbands/cuffs/on-leg pinch rendering
+      const origCtx = ctx;
+      const drawWaistAndCuffs = c => {
       if (ph) {
         const rL = liveRows[clampN(Math.round(stTop.yL), 0, H)], rR = liveRows[clampN(Math.round(stTop.yR), 0, H)];
         const ym = (stTop.yL + stTop.yR) * 0.5 + 11;
-        const isW = stId === 'white_tights';
-        const isSk = stId.includes('skin');
-        const isFish = stId === 'fishnet_black';
         const wbH = isFish ? 14 : 11;
 
-        // Soft sculpted knitted elastic waistband with gentle 3D shading (NO harsh muddy brown/black bar!)
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(rL.xL0 - 16, stTop.yL); ctx.quadraticCurveTo(W * 0.5, ym, rR.xR1 + 16, stTop.yR);
-        ctx.lineTo(rR.xR1 + 16, stTop.yR + wbH); ctx.quadraticCurveTo(W * 0.5, ym + wbH, rL.xL0 - 16, stTop.yL + wbH);
-        ctx.closePath();
-        ctx.fillStyle = bandCol;
-        ctx.fill();
-        ctx.save();
-        ctx.clip();
+        c.save();
+        c.beginPath();
+        c.moveTo(rL.xL0 - 16, stTop.yL); c.quadraticCurveTo(W * 0.5, ym, rR.xR1 + 16, stTop.yR);
+        c.lineTo(rR.xR1 + 16, stTop.yR + wbH); c.quadraticCurveTo(W * 0.5, ym + wbH, rL.xL0 - 16, stTop.yL + wbH);
+        c.closePath();
+        c.fillStyle = bandCol;
+        c.fill();
+        c.save();
+        c.clip();
         if (isFish) {
-          // Seductive floral lace elastic waistband for fishnet tights!
-          ctx.fillStyle = patLaceDark; ctx.globalAlpha = 0.72;
-          ctx.fillRect(rL.xL0 - 16, Math.min(stTop.yL, stTop.yR) - 4, (rR.xR1 - rL.xL0) + 32, wbH + 20);
-          ctx.globalAlpha = 1;
+          c.fillStyle = patLaceDark; c.globalAlpha = 0.72;
+          c.fillRect(rL.xL0 - 16, Math.min(stTop.yL, stTop.yR) - 4, (rR.xR1 - rL.xL0) + 32, wbH + 20);
+          c.globalAlpha = 1;
         } else {
-          // Subtle fine knit horizontal elastic rib lines
-          ctx.strokeStyle = isW ? 'rgba(176,166,202,0.28)' : (isSk ? 'rgba(182,138,116,0.24)' : 'rgba(255,255,255,0.10)');
-          ctx.lineWidth = 0.8;
+          c.strokeStyle = isW ? 'rgba(176,166,202,0.28)' : (isSkin ? 'rgba(182,138,116,0.24)' : 'rgba(255,255,255,0.10)');
+          c.lineWidth = 0.8;
           [3.5, 7.2].forEach(off => {
-            ctx.beginPath();
-            ctx.moveTo(rL.xL0 - 10, stTop.yL + off); ctx.quadraticCurveTo(W * 0.5, ym + off, rR.xR1 + 10, stTop.yR + off);
-            ctx.stroke();
+            c.beginPath();
+            c.moveTo(rL.xL0 - 10, stTop.yL + off); c.quadraticCurveTo(W * 0.5, ym + off, rR.xR1 + 10, stTop.yR + off);
+            c.stroke();
           });
         }
-        // Cylindrical highlight/shade across waistband
-        const wbg = ctx.createLinearGradient(rL.xL0, 0, rR.xR1, 0);
-        wbg.addColorStop(0, isW ? 'rgba(145,134,175,0.24)' : (isSk ? 'rgba(162,116,94,0.18)' : 'rgba(0,0,0,0.34)'));
+        const wbg = c.createLinearGradient(rL.xL0, 0, rR.xR1, 0);
+        wbg.addColorStop(0, isW ? 'rgba(145,134,175,0.24)' : (isSkin ? 'rgba(162,116,94,0.18)' : 'rgba(0,0,0,0.34)'));
         wbg.addColorStop(0.5, 'rgba(255,255,255,0.16)');
-        wbg.addColorStop(1, isW ? 'rgba(145,134,175,0.24)' : (isSk ? 'rgba(162,116,94,0.18)' : 'rgba(0,0,0,0.34)'));
-        ctx.fillStyle = wbg;
-        ctx.fillRect(rL.xL0 - 16, Math.min(stTop.yL, stTop.yR) - 4, (rR.xR1 - rL.xL0) + 32, wbH + 22);
-        ctx.restore();
-        // Delicate bottom edge line + subtle lace scallops for fishnet
-        ctx.strokeStyle = isW ? 'rgba(176,166,202,0.44)' : (isSk ? 'rgba(182,138,116,0.32)' : 'rgba(255,255,255,0.14)');
-        ctx.lineWidth = 0.8;
-        ctx.beginPath(); ctx.moveTo(rL.xL0 - 10, stTop.yL + wbH); ctx.quadraticCurveTo(W * 0.5, ym + wbH, rR.xR1 + 10, stTop.yR + wbH); ctx.stroke();
-        ctx.restore();
+        wbg.addColorStop(1, isW ? 'rgba(145,134,175,0.24)' : (isSkin ? 'rgba(162,116,94,0.18)' : 'rgba(0,0,0,0.34)'));
+        c.fillStyle = wbg;
+        c.fillRect(rL.xL0 - 16, Math.min(stTop.yL, stTop.yR) - 4, (rR.xR1 - rL.xL0) + 32, wbH + 22);
+        c.restore();
+        c.strokeStyle = isW ? 'rgba(176,166,202,0.44)' : (isSkin ? 'rgba(182,138,116,0.32)' : 'rgba(255,255,255,0.14)');
+        c.lineWidth = 0.8;
+        c.beginPath(); c.moveTo(rL.xL0 - 10, stTop.yL + wbH); c.quadraticCurveTo(W * 0.5, ym + wbH, rR.xR1 + 10, stTop.yR + wbH); c.stroke();
+        c.restore();
 
-        // Soft gather folds when pantyhose are peeled halfway down
         if ((phys.hoseDropL + phys.hoseDropR) * 0.5 > 0.08) {
-          ctx.save();
-          ctx.filter = 'blur(0.8px)';
-          ctx.strokeStyle = isW ? 'rgba(168,158,196,0.42)' : (isSk ? 'rgba(172,126,102,0.30)' : 'rgba(10,7,16,0.44)');
+          c.save();
+          c.filter = 'blur(0.8px)';
+          c.strokeStyle = isW ? 'rgba(168,158,196,0.42)' : (isSkin ? 'rgba(172,126,102,0.30)' : 'rgba(10,7,16,0.44)');
           for (let k = 1; k <= 3; k++) {
-            ctx.lineWidth = 3.0 - k * 0.55;
-            ctx.beginPath(); ctx.moveTo(rL.xL0 - 10, stTop.yL + 9 + k * 7); ctx.quadraticCurveTo(W * 0.5, ym + 9 + k * 7, rR.xR1 + 10, stTop.yR + 9 + k * 7); ctx.stroke();
+            c.lineWidth = 3.0 - k * 0.55;
+            c.beginPath(); c.moveTo(rL.xL0 - 10, stTop.yL + 9 + k * 7); c.quadraticCurveTo(W * 0.5, ym + 9 + k * 7, rR.xR1 + 10, stTop.yR + 9 + k * 7); c.stroke();
           }
-          ctx.restore();
+          c.restore();
         }
 
-        // Ultra-delicate sheer T-band front seam (barely-there silk seam on nude/white, subtle knit seam on black)
         const seamEnd = liveRows[0].crotchY - 2;
         if (ym < seamEnd - 12 && !isFish) {
-          ctx.save();
-          ctx.strokeStyle = isW ? 'rgba(182,172,208,0.28)' : (isSk ? 'rgba(176,128,106,0.18)' : 'rgba(12,8,20,0.24)');
-          ctx.lineWidth = 0.85;
-          ctx.beginPath(); ctx.moveTo(liveRows[150].cx, ym + wbH); ctx.lineTo(liveRows[seamEnd].cx, seamEnd); ctx.stroke();
-          ctx.restore();
+          c.save();
+          c.strokeStyle = isW ? 'rgba(182,172,208,0.28)' : (isSkin ? 'rgba(176,128,106,0.18)' : 'rgba(12,8,20,0.24)');
+          c.lineWidth = 0.85;
+          c.beginPath(); c.moveTo(liveRows[150].cx, ym + wbH); c.lineTo(liveRows[seamEnd].cx, seamEnd); c.stroke();
+          c.restore();
         }
       } else if (th) {
-        // Reusable miniature lingerie ribbon bow for thigh-high lace cuffs & garter clips
         const drawHoseBow = (bx, by, mainCol, darkCol, hiCol, sc = 0.85, pearl = true) => {
-          ctx.save();
-          ctx.translate(bx, by);
-          ctx.scale(sc, sc);
-          ctx.fillStyle = 'rgba(12,6,18,0.28)';
-          ctx.beginPath(); ctx.ellipse(0, 1.8, 7.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+          c.save();
+          c.translate(bx, by);
+          c.scale(sc, sc);
+          c.fillStyle = 'rgba(12,6,18,0.28)';
+          c.beginPath(); c.ellipse(0, 1.8, 7.5, 2.8, 0, 0, Math.PI * 2); c.fill();
           [-1, 1].forEach(dir => {
-            ctx.beginPath();
-            ctx.moveTo(dir * 1.0, 1.2);
-            ctx.quadraticCurveTo(dir * 4.0, 6.2, dir * 6.0, 12.2);
-            ctx.lineTo(dir * 3.8, 10.8); ctx.lineTo(dir * 2.8, 13.0);
-            ctx.quadraticCurveTo(dir * 1.5, 6.5, 0, 1.6);
-            ctx.closePath();
-            ctx.fillStyle = mainCol; ctx.fill();
-            ctx.strokeStyle = darkCol; ctx.lineWidth = 0.6; ctx.stroke();
+            c.beginPath();
+            c.moveTo(dir * 1.0, 1.2);
+            c.quadraticCurveTo(dir * 4.0, 6.2, dir * 6.0, 12.2);
+            c.lineTo(dir * 3.8, 10.8); c.lineTo(dir * 2.8, 13.0);
+            c.quadraticCurveTo(dir * 1.5, 6.5, 0, 1.6);
+            c.closePath();
+            c.fillStyle = mainCol; c.fill();
+            c.strokeStyle = darkCol; c.lineWidth = 0.6; c.stroke();
           });
           [-1, 1].forEach(dir => {
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.bezierCurveTo(dir * 5.8, -5.0, dir * 11.2, -1.5, dir * 8.8, 3.2);
-            ctx.bezierCurveTo(dir * 6.5, 5.6, dir * 2.8, 3.6, 0, 1.3);
-            ctx.closePath();
-            const lg = ctx.createLinearGradient(0, -4, dir * 10, 4);
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.bezierCurveTo(dir * 5.8, -5.0, dir * 11.2, -1.5, dir * 8.8, 3.2);
+            c.bezierCurveTo(dir * 6.5, 5.6, dir * 2.8, 3.6, 0, 1.3);
+            c.closePath();
+            const lg = c.createLinearGradient(0, -4, dir * 10, 4);
             lg.addColorStop(0, darkCol); lg.addColorStop(0.45, mainCol); lg.addColorStop(0.75, hiCol); lg.addColorStop(1, mainCol);
-            ctx.fillStyle = lg; ctx.fill();
-            ctx.strokeStyle = darkCol; ctx.lineWidth = 0.6; ctx.stroke();
+            c.fillStyle = lg; c.fill();
+            c.strokeStyle = darkCol; c.lineWidth = 0.6; c.stroke();
           });
-          ctx.beginPath(); ctx.roundRect(-1.8, -1.7, 3.6, 3.8, 1.4);
-          ctx.fillStyle = mainCol; ctx.fill(); ctx.strokeStyle = darkCol; ctx.lineWidth = 0.6; ctx.stroke();
+          c.beginPath(); c.roundRect(-1.8, -1.7, 3.6, 3.8, 1.4);
+          c.fillStyle = mainCol; c.fill(); c.strokeStyle = darkCol; c.lineWidth = 0.6; c.stroke();
           if (pearl) {
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(0, 0.2, 1.25, 0, Math.PI * 2); ctx.fill();
+            c.fillStyle = '#ffffff';
+            c.beginPath(); c.arc(0, 0.2, 1.25, 0, Math.PI * 2); c.fill();
           }
-          ctx.restore();
+          c.restore();
         };
 
         const drawCuff = isR => {
@@ -4789,55 +4968,51 @@ const {
           const bandH = isWideLace ? 25 : 21;
           const dipY = 8.5;
 
-          ctx.save();
-          // Soft bottom contact shadow under cuff band onto stocking body
-          ctx.beginPath();
-          ctx.moveTo(x0, cy + bandH - 1); ctx.quadraticCurveTo(xm, cy + bandH + dipY - 1, x1, cy + bandH - 1);
-          ctx.lineTo(x1, cy + bandH + 3.5); ctx.quadraticCurveTo(xm, cy + bandH + dipY + 3.5, x0, cy + bandH + 3.5);
-          ctx.closePath();
-          ctx.fillStyle = stId === 'thigh_white' ? 'rgba(136,120,168,0.22)' : 'rgba(6,4,14,0.34)';
-          ctx.fill();
+          c.save();
+          c.beginPath();
+          c.moveTo(x0, cy + bandH - 1); c.quadraticCurveTo(xm, cy + bandH + dipY - 1, x1, cy + bandH - 1);
+          c.lineTo(x1, cy + bandH + 3.5); c.quadraticCurveTo(xm, cy + bandH + dipY + 3.5, x0, cy + bandH + 3.5);
+          c.closePath();
+          c.fillStyle = stId === 'thigh_white' ? 'rgba(136,120,168,0.22)' : 'rgba(6,4,14,0.34)';
+          c.fill();
 
           const traceCuffBand = () => {
-            ctx.beginPath();
-            ctx.moveTo(x0, cy); ctx.quadraticCurveTo(xm, cy + dipY, x1, cy);
-            ctx.lineTo(x1, cy + bandH); ctx.quadraticCurveTo(xm, cy + bandH + dipY, x0, cy + bandH);
-            ctx.closePath();
+            c.beginPath();
+            c.moveTo(x0, cy); c.quadraticCurveTo(xm, cy + dipY, x1, cy);
+            c.lineTo(x1, cy + bandH); c.quadraticCurveTo(xm, cy + bandH + dipY, x0, cy + bandH);
+            c.closePath();
           };
           traceCuffBand();
 
           if (isWideLace) {
             const isWhiteLace = stId === 'thigh_white';
-            ctx.fillStyle = isWhiteLace ? 'rgba(255, 252, 255, 0.90)' : 'rgba(20, 15, 28, 0.86)';
-            ctx.fill();
-            ctx.save();
-            ctx.clip();
-            ctx.fillStyle = isWhiteLace ? patLaceLight : patLaceDark;
-            ctx.globalAlpha = isWhiteLace ? 0.92 : 0.86;
-            ctx.fillRect(x0, cy - 4, x1 - x0, bandH + 18);
-            ctx.globalAlpha = 1;
-            // Delicate woven satin ribbon threaded through the white lace thigh-high cuff!
+            c.fillStyle = isWhiteLace ? 'rgba(255, 252, 255, 0.90)' : 'rgba(20, 15, 28, 0.86)';
+            c.fill();
+            c.save();
+            c.clip();
+            c.fillStyle = isWhiteLace ? patLaceLight : patLaceDark;
+            c.globalAlpha = isWhiteLace ? 0.92 : 0.86;
+            c.fillRect(x0, cy - 4, x1 - x0, bandH + 18);
+            c.globalAlpha = 1;
             if (isWhiteLace) {
-              ctx.strokeStyle = 'rgba(244, 154, 194, 0.52)';
-              ctx.lineWidth = 2.4;
-              ctx.beginPath();
-              ctx.moveTo(x0, cy + bandH * 0.56); ctx.quadraticCurveTo(xm, cy + bandH * 0.56 + dipY, x1, cy + bandH * 0.56);
-              ctx.stroke();
-              ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-              ctx.lineWidth = 0.8;
-              ctx.beginPath();
-              ctx.moveTo(x0, cy + bandH * 0.56 - 1.2); ctx.quadraticCurveTo(xm, cy + bandH * 0.56 + dipY - 1.2, x1, cy + bandH * 0.56 - 1.2);
-              ctx.stroke();
+              c.strokeStyle = 'rgba(244, 154, 194, 0.52)';
+              c.lineWidth = 2.4;
+              c.beginPath();
+              c.moveTo(x0, cy + bandH * 0.56); c.quadraticCurveTo(xm, cy + bandH * 0.56 + dipY, x1, cy + bandH * 0.56);
+              c.stroke();
+              c.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+              c.lineWidth = 0.8;
+              c.beginPath();
+              c.moveTo(x0, cy + bandH * 0.56 - 1.2); c.quadraticCurveTo(xm, cy + bandH * 0.56 + dipY - 1.2, x1, cy + bandH * 0.56 - 1.2);
+              c.stroke();
             } else {
-              // Subtle dark satin piping dividing lace cuff from sheer thigh body
-              ctx.strokeStyle = 'rgba(215, 198, 240, 0.24)';
-              ctx.lineWidth = 0.9;
-              ctx.beginPath();
-              ctx.moveTo(x0, cy + bandH - 3.0); ctx.quadraticCurveTo(xm, cy + bandH + dipY - 3.0, x1, cy + bandH - 3.0);
-              ctx.stroke();
+              c.strokeStyle = 'rgba(215, 198, 240, 0.24)';
+              c.lineWidth = 0.9;
+              c.beginPath();
+              c.moveTo(x0, cy + bandH - 3.0); c.quadraticCurveTo(xm, cy + bandH + dipY - 3.0, x1, cy + bandH - 3.0);
+              c.stroke();
             }
-            // Sculpted 3D cylindrical cuff shading (keeps white lace luminous & crisp, NEVER muddy gray!)
-            const lg = ctx.createLinearGradient(x0, 0, x1, 0);
+            const lg = c.createLinearGradient(x0, 0, x1, 0);
             if (isWhiteLace) {
               lg.addColorStop(0, 'rgba(148,136,178,0.34)');
               lg.addColorStop(0.22, 'rgba(182,172,208,0.08)');
@@ -4849,198 +5024,470 @@ const {
               lg.addColorStop(0.5, 'rgba(255,255,255,0.16)');
               lg.addColorStop(1, 'rgba(0,0,0,0.44)');
             }
-            ctx.fillStyle = lg;
-            ctx.fillRect(x0, cy - 4, x1 - x0, bandH + 18);
-            ctx.restore();
+            c.fillStyle = lg;
+            c.fillRect(x0, cy - 4, x1 - x0, bandH + 18);
+            c.restore();
 
-            // Upper & lower scalloped eyelash lace picot borders!
             const drawCuffScallops = (yBase, amp) => {
               const scCount = 10;
-              ctx.beginPath();
+              c.beginPath();
               for (let i = 0; i < scCount; i++) {
                 const t0 = i / scCount, t1 = (i + 1) / scCount, tm = (t0 + t1) * 0.5;
                 const yAt = t => yBase + Math.sin(t * Math.PI) * (dipY * 0.5);
-                if (i === 0) ctx.moveTo(lerp(x0, x1, t0), yAt(t0));
-                ctx.quadraticCurveTo(lerp(x0, x1, tm), yAt(tm) + amp, lerp(x0, x1, t1), yAt(t1));
+                if (i === 0) c.moveTo(lerp(x0, x1, t0), yAt(t0));
+                c.quadraticCurveTo(lerp(x0, x1, tm), yAt(tm) + amp, lerp(x0, x1, t1), yAt(t1));
               }
-              ctx.strokeStyle = isWhiteLace ? 'rgba(198, 186, 222, 0.85)' : 'rgba(205, 192, 232, 0.42)';
-              ctx.lineWidth = 1.15;
-              ctx.stroke();
+              c.strokeStyle = isWhiteLace ? 'rgba(198, 186, 222, 0.85)' : 'rgba(205, 192, 232, 0.42)';
+              c.lineWidth = 1.15;
+              c.stroke();
             };
             drawCuffScallops(cy + 1.0, -3.8);
             drawCuffScallops(cy + bandH, 3.2);
 
-            // Sweet pastel sakura-pink ribbon bow centered on each white lace thigh-high cuff!
             if (isWhiteLace) {
               const bowX = lerp(x0, x1, isR ? 0.56 : 0.44);
               const bowY = cy + bandH * 0.56 + dipY * 0.48;
               drawHoseBow(bowX, bowY, '#f472b6', '#be185d', '#fce7f3', 0.84, true);
             }
           } else {
-            // Knitted elastic athletic / academy ribbed cuff
-            ctx.fillStyle = bandCol; ctx.fill();
-            ctx.save();
-            ctx.clip();
-            // Subtle vertical knit ribbing inside cuff
+            c.fillStyle = bandCol; c.fill();
+            c.save();
+            c.clip();
             for (let rx = x0 + 2; rx < x1; rx += 3.5) {
-              ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 0.7;
-              ctx.beginPath(); ctx.moveTo(rx, cy - 2); ctx.lineTo(rx, cy + bandH + 12); ctx.stroke();
+              c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 0.7;
+              c.beginPath(); c.moveTo(rx, cy - 2); c.lineTo(rx, cy + bandH + 12); c.stroke();
             }
-            // Cylindrical 3D shading across cuff
-            const cg = ctx.createLinearGradient(x0, 0, x1, 0);
+            const cg = c.createLinearGradient(x0, 0, x1, 0);
             cg.addColorStop(0, 'rgba(0,0,0,0.44)');
             cg.addColorStop(0.22, 'rgba(0,0,0,0.08)');
             cg.addColorStop(0.50, 'rgba(255,255,255,0.14)');
             cg.addColorStop(0.78, 'rgba(0,0,0,0.08)');
             cg.addColorStop(1, 'rgba(0,0,0,0.44)');
-            ctx.fillStyle = cg;
-            ctx.fillRect(x0, cy - 4, x1 - x0, bandH + 18);
+            c.fillStyle = cg;
+            c.fillRect(x0, cy - 4, x1 - x0, bandH + 18);
 
             if (stId === 'thigh_purple_gold') {
-              // Shimmering metallic gold academy double stripes with cylindrical specular sheen
-              const goldG = ctx.createLinearGradient(x0, 0, x1, 0);
+              const goldG = c.createLinearGradient(x0, 0, x1, 0);
               goldG.addColorStop(0, '#926114'); goldG.addColorStop(0.25, '#eab308'); goldG.addColorStop(0.5, '#fef08a'); goldG.addColorStop(0.75, '#eab308'); goldG.addColorStop(1, '#926114');
-              ctx.strokeStyle = 'rgba(20,6,26,0.45)'; ctx.lineWidth = 3.8;
-              ctx.beginPath(); ctx.moveTo(x0, cy + 6.5); ctx.quadraticCurveTo(xm, cy + 6.5 + dipY, x1, cy + 6.5); ctx.stroke();
-              ctx.strokeStyle = goldG; ctx.lineWidth = 2.6;
-              ctx.beginPath(); ctx.moveTo(x0, cy + 6.2); ctx.quadraticCurveTo(xm, cy + 6.2 + dipY, x1, cy + 6.2); ctx.stroke();
-              ctx.strokeStyle = goldG; ctx.lineWidth = 1.35;
-              ctx.beginPath(); ctx.moveTo(x0, cy + 12.2); ctx.quadraticCurveTo(xm, cy + 12.2 + dipY, x1, cy + 12.2); ctx.stroke();
+              c.strokeStyle = 'rgba(20,6,26,0.45)'; c.lineWidth = 3.8;
+              c.beginPath(); c.moveTo(x0, cy + 6.5); c.quadraticCurveTo(xm, cy + 6.5 + dipY, x1, cy + 6.5); c.stroke();
+              c.strokeStyle = goldG; c.lineWidth = 2.6;
+              c.beginPath(); c.moveTo(x0, cy + 6.2); c.quadraticCurveTo(xm, cy + 6.2 + dipY, x1, cy + 6.2); c.stroke();
+              c.strokeStyle = goldG; c.lineWidth = 1.35;
+              c.beginPath(); c.moveTo(x0, cy + 12.2); c.quadraticCurveTo(xm, cy + 12.2 + dipY, x1, cy + 12.2); c.stroke();
             } else if (stId === 'thigh_sport') {
-              // Contoured 3-stripe athletic sock stripes shaded naturally around the thigh cylinder
-              const sportG = ctx.createLinearGradient(x0, 0, x1, 0);
+              const sportG = c.createLinearGradient(x0, 0, x1, 0);
               sportG.addColorStop(0, '#a6b3c8'); sportG.addColorStop(0.22, '#eef3fa'); sportG.addColorStop(0.5, '#ffffff'); sportG.addColorStop(0.78, '#eef3fa'); sportG.addColorStop(1, '#a6b3c8');
-              ctx.strokeStyle = sportG;
+              c.strokeStyle = sportG;
               [{ dy: 5.5, lw: 3.1 }, { dy: 11.2, lw: 1.75 }, { dy: 15.6, lw: 1.75 }].forEach(st => {
-                ctx.lineWidth = st.lw;
-                ctx.beginPath(); ctx.moveTo(x0, cy + st.dy); ctx.quadraticCurveTo(xm, cy + st.dy + dipY, x1, cy + st.dy); ctx.stroke();
+                c.lineWidth = st.lw;
+                c.beginPath(); c.moveTo(x0, cy + st.dy); c.quadraticCurveTo(xm, cy + st.dy + dipY, x1, cy + st.dy); c.stroke();
               });
             }
-            ctx.restore();
-            // Subtle crisp top knitted welt rim
-            ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 0.85;
-            ctx.beginPath(); ctx.moveTo(x0, cy + 0.6); ctx.quadraticCurveTo(xm, cy + dipY + 0.6, x1, cy + 0.6); ctx.stroke();
+            c.restore();
+            c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 0.85;
+            c.beginPath(); c.moveTo(x0, cy + 0.6); c.quadraticCurveTo(xm, cy + dipY + 0.6, x1, cy + 0.6); c.stroke();
           }
-          ctx.restore();
+          c.restore();
         };
         drawCuff(false); drawCuff(true);
       }
+      };
+      drawWaistAndCuffs(hc);
 
+      // Enhanced on-leg nylon stretch deformation + realistic pre-rip splitting precursor when pulling!
       if (pullLen > 2) {
-        // On-leg sheer stretch + single-leg clipped soft gather folds (NEVER clips across thigh gap onto other leg)
+        const vibX = stress > 0.28 ? Math.sin(phys.time * 68) * stress * 1.35 : 0;
+        const vibY = stress > 0.28 ? Math.cos(phys.time * 54) * stress * 0.95 : 0;
         const ax = phys.pinchAnchorX, ay = phys.pinchAnchorY;
         const rA = liveRows[clampN(Math.round(ay), 0, H)];
         const isR = phys.pinchSide ? phys.pinchSide === 'R' : (ax >= rA.cx);
         const legTopY = isR ? stTop.yR : stTop.yL;
-        const gy = clampN(ay + phys.pinchDY, legTopY + 5, H - 5);
+        const gy = clampN(ay + phys.pinchDY + vibY, legTopY + 5, H - 5);
         const rG = liveRows[clampN(Math.round(gy), 0, H)];
         const legL = isR ? rG.xR0 : rG.xL0;
         const legR = isR ? rG.xR1 : rG.xL1;
         const legW = Math.max(18, legR - legL);
-        const gx = clampN(ax + phys.pinchDX, legL + 3.5, legR - 3.5);
+        const gx = clampN(ax + phys.pinchDX + vibX, legL + 2.5, legR - 2.5);
         const aClampedX = clampN(ax, (isR ? rA.xR0 : rA.xL0) + 3, (isR ? rA.xR1 : rA.xL1) - 3);
-
-        const isW = stId === 'white_tights' || stId === 'thigh_white';
-        const isSkin = stId.includes('skin');
-        const isBrown = stId === 'brown_tights';
-        const rad = clampN(18 + pullLen * 0.56, 18, Math.min(44, legW * 0.85));
-
-        // Strictly clip to the single pinched leg half-plane (on top of traceBodySilhouette + stocking clip)
-        ctx.save();
-        ctx.beginPath();
-        if (isR) ctx.rect(rA.cx + 0.5, 0, W - rA.cx, H);
-        else ctx.rect(0, 0, rA.cx - 0.5, H);
-        ctx.clip();
-
-        // 1. Stretched sheer brightening behind the pulled area
-        const pg = ctx.createRadialGradient(lerp(aClampedX, gx, 0.45), lerp(ay, gy, 0.45), 2, aClampedX, ay, rad);
-        const pa = clampN(pullLen / 42, 0, isW ? 0.22 : 0.32);
-        pg.addColorStop(0, isW ? 'rgba(255,254,255,' + pa.toFixed(3) + ')' : 'rgba(255,240,232,' + pa.toFixed(3) + ')');
-        pg.addColorStop(0.55, isW ? 'rgba(250,247,255,' + (pa * 0.34).toFixed(3) + ')' : 'rgba(255,234,225,' + (pa * 0.32).toFixed(3) + ')');
-        pg.addColorStop(1, 'rgba(255,240,235,0)');
-        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(aClampedX, ay, rad, 0, Math.PI * 2); ctx.fill();
-
-        // 2. Soft blurred fabric gather folds strictly anchored inside the pinched leg's width
         const gdx = gx - aClampedX, gdy = gy - ay;
         const gLen = Math.hypot(gdx, gdy);
         const dirLen = gLen > 1.5 ? gLen : pullLen;
         const ux = (gLen > 1.5 ? gdx : phys.pinchDX) / dirLen;
         const uy = (gLen > 1.5 ? gdy : phys.pinchDY) / dirLen;
         const px = -uy, py = ux;
-        const foldAlpha = clampN((pullLen - 2.5) / 26, 0, 1);
-        const foldDark = isW ? 'rgba(162,154,186,' : (isSkin ? 'rgba(154,104,80,' : (isBrown ? 'rgba(42,20,14,' : 'rgba(10,7,18,'));
-        const foldLite = isW ? 'rgba(255,255,255,' : (isSkin ? 'rgba(255,242,232,' : 'rgba(230,224,244,');
-        const maxSpan = Math.min(20, legW * 0.36);
+        const pullAngle = Math.atan2(uy, ux);
+        const foldAlpha = clampN((pullLen - 2.0) / 22 + stress * 0.30, 0, 1);
 
-        ctx.save();
-        ctx.filter = 'blur(2.0px)';
-        [-0.85, -0.32, 0.32, 0.85].forEach((f, idx) => {
+        hc.save();
+        hc.beginPath();
+        if (isR) hc.rect(rA.cx + 0.5, 0, W - rA.cx, H);
+        else hc.rect(0, 0, rA.cx - 0.5, H);
+        hc.clip();
+
+        // 1. Directional stretched-sheer thinning zone (softly reveals warmer skin through stretched weave, never a milky sticker!)
+        const midX = lerp(aClampedX, gx, 0.44), midY = lerp(ay, gy, 0.44);
+        const stretchRx = clampN(14 + pullLen * 0.56 + stress * 7, 14, Math.min(38, legW * 0.72));
+        const stretchRy = clampN(11 + pullLen * 0.30 + stress * 4, 11, 24);
+        const palSkin = PK_SKIN_TONES[cfg.skinTone] || PK_SKIN_TONES.porcelain;
+        const thinA = clampN((pullLen / 46 + stress * 0.24) * (isW ? 0.22 : (isSkin ? 0.24 : 0.34)), 0, 0.36);
+        hc.save();
+        hc.translate(midX, midY);
+        hc.rotate(pullAngle);
+        const tgThin = hc.createRadialGradient(0, 0, 1.5, 0, 0, stretchRx);
+        tgThin.addColorStop(0, 'rgba(' + palSkin.base[0] + ',' + palSkin.base[1] + ',' + palSkin.base[2] + ',' + thinA.toFixed(3) + ')');
+        tgThin.addColorStop(0.58, 'rgba(' + palSkin.base[0] + ',' + palSkin.base[1] + ',' + palSkin.base[2] + ',' + (thinA * 0.35).toFixed(3) + ')');
+        tgThin.addColorStop(1, 'rgba(' + palSkin.base[0] + ',' + palSkin.base[1] + ',' + palSkin.base[2] + ',0)');
+        hc.fillStyle = tgThin;
+        hc.scale(1, stretchRy / stretchRx);
+        hc.beginPath(); hc.arc(0, 0, stretchRx, 0, Math.PI * 2); hc.fill();
+        hc.restore();
+
+        // 2. Smooth catenary fabric tension pleats converging cleanly into the pinched fingertip gather
+        const foldDark = isW ? 'rgba(168,158,194,' : (isSkin ? 'rgba(154,104,80,' : (isBrown ? 'rgba(38,18,12,' : 'rgba(8,5,14,'));
+        const foldLite = isW ? 'rgba(255,255,255,' : (isSkin ? 'rgba(255,248,242,' : 'rgba(232,226,248,');
+        const maxSpan = Math.min(25, legW * 0.42);
+        const backDist = Math.min(26, 12 + gLen * 0.46);
+
+        hc.save();
+        hc.filter = 'blur(1.7px)';
+        [-0.86, -0.44, -0.14, 0.14, 0.44, 0.86].forEach((f, idx) => {
           const spread = maxSpan * f;
-          const backDist = Math.min(18, 9 + gLen * 0.35);
           const sx = clampN(aClampedX - ux * backDist + px * spread, legL + 2, legR - 2);
           const sy = clampN(ay - uy * backDist + py * spread, legTopY + 3, H - 3);
-          const mx = clampN(lerp(sx, gx, 0.56) + px * (f * 2.6), legL + 2, legR - 2);
-          const my = clampN(lerp(sy, gy, 0.56) + py * (f * 2.6), legTopY + 3, H - 3);
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.quadraticCurveTo(mx, my, gx, gy);
-          ctx.strokeStyle = foldDark + (foldAlpha * (idx === 1 || idx === 2 ? 0.25 : 0.16)).toFixed(3) + ')';
-          ctx.lineWidth = idx === 1 || idx === 2 ? 2.8 : 2.0;
-          ctx.stroke();
+          const mx = clampN(lerp(sx, gx, 0.56) + px * (f * 2.2), legL + 2, legR - 2);
+          const my = clampN(lerp(sy, gy, 0.56) + py * (f * 2.2), legTopY + 3, H - 3);
+          const core = idx === 2 || idx === 3;
+          const fGrad = hc.createLinearGradient(sx, sy, gx, gy);
+          fGrad.addColorStop(0, foldDark + '0)');
+          fGrad.addColorStop(0.45, foldDark + (foldAlpha * (core ? 0.24 : 0.15)).toFixed(3) + ')');
+          fGrad.addColorStop(1, foldDark + (foldAlpha * (core ? 0.42 : 0.24)).toFixed(3) + ')');
+          hc.beginPath();
+          hc.moveTo(sx, sy); hc.quadraticCurveTo(mx, my, gx, gy);
+          hc.strokeStyle = fGrad;
+          hc.lineWidth = core ? 2.4 : 1.5;
+          hc.stroke();
 
-          ctx.beginPath();
-          ctx.moveTo(sx + px * 1.4, sy + py * 1.4);
-          ctx.quadraticCurveTo(mx + px * 1.4, my + py * 1.4, gx, gy);
-          ctx.strokeStyle = foldLite + (foldAlpha * (isW ? 0.20 : 0.12)).toFixed(3) + ')';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
+          const lGrad = hc.createLinearGradient(sx, sy, gx, gy);
+          lGrad.addColorStop(0, foldLite + '0)');
+          lGrad.addColorStop(0.5, foldLite + (foldAlpha * (core ? 0.20 : 0.11)).toFixed(3) + ')');
+          lGrad.addColorStop(1, foldLite + (foldAlpha * (core ? 0.14 : 0.08)).toFixed(3) + ')');
+          hc.beginPath();
+          hc.moveTo(sx + px * 1.3, sy + py * 1.3); hc.quadraticCurveTo(mx + px * 1.3, my + py * 1.3, gx, gy);
+          hc.strokeStyle = lGrad;
+          hc.lineWidth = core ? 1.25 : 0.9;
+          hc.stroke();
         });
-        // Soft fabric bunching shadow right around the pinched spot
-        const bunchR = clampN(8 + pullLen * 0.20, 8, 16);
-        const bunchG = ctx.createRadialGradient(gx, gy, 1, gx, gy, bunchR);
-        bunchG.addColorStop(0, foldDark + (foldAlpha * (isW ? 0.24 : 0.30)).toFixed(3) + ')');
-        bunchG.addColorStop(0.65, foldDark + (foldAlpha * (isW ? 0.08 : 0.11)).toFixed(3) + ')');
+        // Bunched nylon pucker directly under the pinched fingertip
+        const bunchR = clampN(7.5 + pullLen * 0.18, 7.5, 15);
+        const bunchG = hc.createRadialGradient(gx, gy, 0.8, gx, gy, bunchR);
+        bunchG.addColorStop(0, foldDark + (foldAlpha * (isW ? 0.24 : 0.44)).toFixed(3) + ')');
+        bunchG.addColorStop(0.60, foldDark + (foldAlpha * 0.14).toFixed(3) + ')');
         bunchG.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = bunchG; ctx.beginPath(); ctx.arc(gx, gy, bunchR, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        ctx.restore();
-      }
-      ctx.restore();
+        hc.fillStyle = bunchG; hc.beginPath(); hc.arc(gx, gy, bunchR, 0, Math.PI * 2); hc.fill();
+        hc.restore();
 
+        // 3. Organic incipient micro-split & faint ladder stress right before snapping into a full tear!
+        if (stress > 0.34) {
+          const snA = clampN((stress - 0.34) / 0.66, 0, 1);
+          const cxS = lerp(aClampedX, gx, 0.34), cyS = lerp(ay, gy, 0.34);
+          const splitH = 6.5 + snA * 11.5;
+          const splitW = 1.4 + snA * 3.8;
+          hc.save();
+          // Faint vertical stress run beginning to separate above & below
+          const runLen = 9 + snA * 18;
+          const runG = hc.createLinearGradient(0, cyS - splitH - runLen, 0, cyS + splitH + runLen);
+          const rCol = palSkin.base[0] + ',' + palSkin.base[1] + ',' + palSkin.base[2];
+          runG.addColorStop(0, 'rgba(' + rCol + ',0)');
+          runG.addColorStop(0.35, 'rgba(' + rCol + ',' + (snA * 0.28).toFixed(3) + ')');
+          runG.addColorStop(0.5, 'rgba(' + rCol + ',' + (snA * 0.45).toFixed(3) + ')');
+          runG.addColorStop(0.65, 'rgba(' + rCol + ',' + (snA * 0.28).toFixed(3) + ')');
+          runG.addColorStop(1, 'rgba(' + rCol + ',0)');
+          hc.strokeStyle = runG;
+          hc.lineWidth = 1.8 + snA * 1.4;
+          hc.beginPath();
+          hc.moveTo(cxS, cyS - splitH - runLen);
+          hc.lineTo(cxS, cyS + splitH + runLen);
+          hc.stroke();
+
+          // Slender vertical almond micro-gap peeking warm skin right before tearing
+          hc.beginPath();
+          hc.moveTo(cxS, cyS - splitH);
+          hc.quadraticCurveTo(cxS + splitW, cyS, cxS, cyS + splitH);
+          hc.quadraticCurveTo(cxS - splitW, cyS, cxS, cyS - splitH);
+          hc.closePath();
+          hc.fillStyle = 'rgba(' + rCol + ',' + (snA * (isW ? 0.45 : 0.72)).toFixed(3) + ')';
+          hc.fill();
+          hc.strokeStyle = isW ? 'rgba(176,166,196,' + (snA * 0.45).toFixed(3) + ')' : 'rgba(14,10,22,' + (snA * 0.56).toFixed(3) + ')';
+          hc.lineWidth = 0.75;
+          hc.stroke();
+
+          // Tiny delicate horizontal micro-fibers straining across the opening gap
+          hc.strokeStyle = isW ? 'rgba(255,255,255,' + (snA * 0.62).toFixed(3) + ')' : 'rgba(32,24,42,' + (snA * 0.52).toFixed(3) + ')';
+          hc.lineWidth = 0.5;
+          for (let yy = -splitH * 0.65; yy <= splitH * 0.65; yy += 2.6) {
+            const frac = 1 - Math.abs(yy / splitH);
+            const hw = splitW * frac * 0.92;
+            hc.beginPath();
+            hc.moveTo(cxS - hw, cyS + yy);
+            hc.lineTo(cxS + hw, cyS + yy);
+            hc.stroke();
+          }
+          hc.restore();
+        }
+        hc.restore();
+      }
+
+      // 4. Carve authentic torn holes & tapered vertical ladder runs out of the offscreen stocking canvas!
+      if (hasTears) {
+        hc.save();
+        hc.globalCompositeOperation = 'destination-out';
+        activeTears.forEach(tg => {
+          // Tapered ladder-run thinning channels anchored seamlessly at the top & bottom V-tips of the gash!
+          const drawTaperedRun = (anchorX, anchorY, dirY, runLen, baseW) => {
+            if (isFish || runLen < 4) return;
+            const endY = clampN(anchorY + dirY * runLen, tg.legTop + 2, H - 2);
+            const steps = 10;
+            for (let k = 0; k < steps; k++) {
+              const t0 = k / steps, t1 = (k + 1) / steps;
+              const y0 = lerp(anchorY, endY, t0), y1 = lerp(anchorY, endY, t1);
+              const w = baseW * (1 - t0 * 0.74);
+              const a = (1 - t0) * (isW ? 0.34 : 0.48);
+              const drift0 = Math.sin(t0 * 2.5 + tg.seed) * 1.1;
+              const drift1 = Math.sin(t1 * 2.5 + tg.seed) * 1.1;
+              hc.strokeStyle = 'rgba(0,0,0,' + a.toFixed(3) + ')';
+              hc.lineWidth = Math.max(0.8, w);
+              hc.beginPath();
+              hc.moveTo(anchorX + drift0, y0);
+              hc.lineTo(anchorX + drift1, y1);
+              hc.stroke();
+            }
+          };
+          drawTaperedRun(tg.topPt.x, tg.topPt.y, -1, tg.runsUp, 3.6);
+          drawTaperedRun(tg.botPt.x, tg.botPt.y, 1, tg.runsDown, 4.2);
+          drawTaperedRun(tg.topPt.x + tg.rx * 0.22, tg.topPt.y + 4, -1, tg.runsUp * 0.52, 2.0);
+          drawTaperedRun(tg.botPt.x - tg.rx * 0.20, tg.botPt.y - 4, 1, tg.runsDown * 0.62, 2.2);
+
+          // Main organic jagged gash cleanly punched through both base nylon & specular gloss!
+          traceClosedPoly(hc, tg.pts);
+          hc.fillStyle = 'rgba(0,0,0,1)';
+          hc.fill();
+        });
+        hc.restore();
+        hc.restore(); // end clip on hoseCompCtx
+
+        // Composite punched stocking layer onto main stage canvas (reveals genuine underlying skin, mole & blush!)
+        origCtx.drawImage(hoseCompCache, 0, 0, W, H);
+
+        // 5. Render ultra-fine curled elastic rims, skin shadows, delicate tapered ladder rungs & wispy edge threads!
+        origCtx.save();
+        traceBodySilhouette(origCtx);
+        origCtx.clip();
+
+        // Stocking-material-accurate curled edge colors (zero heavy cartoon ink outlines!)
+        const rimSoftHalo = isW ? 'rgba(252,249,255,0.58)'
+          : (isSkin ? 'rgba(196,150,126,0.34)' : (isBrown ? 'rgba(54,28,20,0.44)' : 'rgba(14,10,22,0.46)'));
+        const rimRoll = isW ? 'rgba(255,253,255,0.92)'
+          : (isSkin ? 'rgba(208,162,138,0.62)' : (isBrown ? 'rgba(62,32,22,0.74)' : 'rgba(18,14,26,0.74)'));
+        const rimSeam = isW ? 'rgba(194,184,210,0.42)'
+          : (isSkin ? 'rgba(255,244,234,0.32)' : 'rgba(218,208,238,0.22)');
+        const skinCast = isW ? 'rgba(156,126,138,0.24)' : 'rgba(44,16,26,0.26)';
+        const threadCol = isW ? 'rgba(250,246,255,0.76)'
+          : (isSkin ? 'rgba(202,154,128,0.48)' : (isBrown ? 'rgba(64,34,24,0.52)' : 'rgba(24,18,34,0.54)'));
+
+        activeTears.forEach(tg => {
+          // A) Tapered vertical ladder runs with crisp micro horizontal nylon rungs + subtle side gather borders
+          const drawLadderDetail = (anchorX, anchorY, dirY, runLen, baseHalfW) => {
+            if (isFish || runLen < 5) return;
+            const endY = clampN(anchorY + dirY * runLen, tg.legTop + 3, H - 3);
+            const span = Math.max(1, Math.abs(endY - anchorY));
+            const rungColBase = isW ? 'rgba(248,244,255,' : (isSkin ? 'rgba(192,146,122,' : (isBrown ? 'rgba(56,28,20,' : 'rgba(18,13,26,'));
+            const edgeColBase = isW ? 'rgba(192,182,208,' : (isSkin ? 'rgba(170,122,98,' : 'rgba(12,8,20,');
+
+            // Whisper-thin tightened nylon side edges of the ladder channel
+            origCtx.lineWidth = 0.55;
+            [-1, 1].forEach(sideSign => {
+              origCtx.beginPath();
+              for (let k = 0; k <= 8; k++) {
+                const t = k / 8;
+                const yy = lerp(anchorY, endY, t);
+                const hw = baseHalfW * (1 - t * 0.72);
+                const drift = Math.sin(t * 2.5 + tg.seed) * 1.1;
+                const px = anchorX + drift + sideSign * hw;
+                if (k === 0) origCtx.moveTo(px, yy); else origCtx.lineTo(px, yy);
+              }
+              origCtx.strokeStyle = edgeColBase + (isW ? '0.26)' : '0.32)');
+              origCtx.stroke();
+            });
+
+            // Microscopic horizontal pulled ladder rungs
+            origCtx.lineWidth = 0.5;
+            const stepY = 1.9;
+            for (let d = 1.5; d < span; d += stepY) {
+              const t = d / span;
+              const yy = anchorY + dirY * d;
+              const hw = baseHalfW * (1 - t * 0.74);
+              const env = (1 - t) * clampN(d / 4, 0.25, 1);
+              const drift = Math.sin(t * 2.5 + tg.seed) * 1.1;
+              origCtx.strokeStyle = rungColBase + (env * (isW ? 0.58 : 0.42)).toFixed(3) + ')';
+              origCtx.beginPath();
+              origCtx.moveTo(anchorX + drift - hw, yy);
+              origCtx.lineTo(anchorX + drift + hw, yy);
+              origCtx.stroke();
+            }
+          };
+          drawLadderDetail(tg.topPt.x, tg.topPt.y, -1, tg.runsUp, 2.2);
+          drawLadderDetail(tg.botPt.x, tg.botPt.y, 1, tg.runsDown, 2.5);
+          drawLadderDetail(tg.topPt.x + tg.rx * 0.22, tg.topPt.y + 4, -1, tg.runsUp * 0.52, 1.25);
+          drawLadderDetail(tg.botPt.x - tg.rx * 0.20, tg.botPt.y - 4, 1, tg.runsDown * 0.62, 1.35);
+
+          // B) Soft inner cast shadow on exposed bare thigh skin + delicate near-tip bridging strands (keeps center bare skin crisp & unobstructed!)
+          origCtx.save();
+          traceClosedPoly(origCtx, tg.pts);
+          origCtx.clip();
+
+          // Subtle directional drop shadow of fabric rim on skin
+          origCtx.save();
+          origCtx.translate(0.7, 1.0);
+          traceClosedPoly(origCtx, tg.pts);
+          origCtx.strokeStyle = skinCast;
+          origCtx.lineWidth = 3.0;
+          origCtx.filter = 'blur(1.4px)';
+          origCtx.stroke();
+          origCtx.restore();
+
+          // Delicate ultra-fine translucent nylon micro-fibers mostly bridging near the narrow top & bottom V-tips + 1 faint sweeping strand
+          const sway = Math.sin(phys.time * 2.4 + tg.seed) * 0.7 + phys.shiver * 1.8 * Math.sin(phys.time * 36);
+          const Np = tg.pts.length;
+          const tipPairs = isFish
+            ? [[3, 13], [6, 10], [18, 30], [21, 27], [1, 15]]
+            : [[5, 11], [7, 9], [21, 27], [23, 25]];
+          tipPairs.forEach((pair, si) => {
+            const pA = tg.pts[pair[0] % Np], pB = tg.pts[pair[1] % Np];
+            const mx = (pA.x + pB.x) * 0.5 + (si % 2 ? 1.8 : -1.8) + sway * 0.5;
+            const my = (pA.y + pB.y) * 0.5 + (si < 2 ? 1.4 : -1.4);
+            origCtx.strokeStyle = threadCol;
+            origCtx.lineWidth = isFish ? 0.72 : 0.48;
+            origCtx.beginPath();
+            origCtx.moveTo(pA.x, pA.y);
+            origCtx.quadraticCurveTo(mx, my, pB.x, pB.y);
+            origCtx.stroke();
+          });
+
+          // 3 tiny loose curled micro-threads clinging inward along the torn rim
+          [2, 14, 19].forEach((idx, wi) => {
+            const p0 = tg.pts[(idx + Math.floor(tg.seed)) % Np];
+            const vx = tg.tx - p0.x, vy = tg.ty - p0.y;
+            const vn = Math.max(1, Math.hypot(vx, vy));
+            const len = 3.2 + (wi % 2) * 2.2;
+            const ex = p0.x + (vx / vn) * len + sway * 0.6;
+            const ey = p0.y + (vy / vn) * len + 1.8;
+            origCtx.strokeStyle = threadCol;
+            origCtx.lineWidth = 0.45;
+            origCtx.beginPath();
+            origCtx.moveTo(p0.x, p0.y);
+            origCtx.quadraticCurveTo(p0.x + (vx / vn) * len * 0.45 + (wi - 1) * 1.6, p0.y + (vy / vn) * len * 0.35 + 1.2, ex, ey);
+            origCtx.stroke();
+          });
+          origCtx.restore();
+
+          // C) Delicate curled elastic stocking edge (soft blurred gather halo + fine rolled fabric rim, tailored per stocking type!)
+          if (isFish) {
+            // Broken fishnet edges: tiny frayed open diamond knots around perimeter instead of a solid band
+            origCtx.strokeStyle = 'rgba(18,13,26,0.72)';
+            origCtx.lineWidth = 0.9;
+            traceClosedPoly(origCtx, tg.pts);
+            origCtx.stroke();
+            for (let k = 0; k < tg.pts.length; k += 2) {
+              const p = tg.pts[k];
+              const vx = p.x - tg.tx, vy = p.y - tg.ty;
+              const vn = Math.max(1, Math.hypot(vx, vy));
+              origCtx.beginPath();
+              origCtx.moveTo(p.x, p.y);
+              origCtx.lineTo(p.x + (vx / vn) * 2.6 + Math.sin(k + tg.seed) * 1.4, p.y + (vy / vn) * 2.6 + Math.cos(k) * 1.2);
+              origCtx.stroke();
+            }
+          } else {
+            // Soft outer bunched fabric halo (mimics double-layer rolled sheer nylon!)
+            origCtx.save();
+            traceClosedPoly(origCtx, tg.pts);
+            origCtx.strokeStyle = rimSoftHalo;
+            origCtx.lineWidth = 2.6;
+            origCtx.filter = 'blur(1.1px)';
+            origCtx.lineJoin = 'round';
+            origCtx.stroke();
+            origCtx.restore();
+
+            // Crisp slender curled elastic edge
+            traceClosedPoly(origCtx, tg.pts);
+            origCtx.strokeStyle = rimRoll;
+            origCtx.lineWidth = isW ? 1.55 : 1.15;
+            origCtx.lineJoin = 'round';
+            origCtx.stroke();
+
+            // Subtle silk edge seam / sheen highlight
+            origCtx.strokeStyle = rimSeam;
+            origCtx.lineWidth = 0.55;
+            origCtx.stroke();
+          }
+
+          // D) Whisper-soft tension gather lines radiating subtly from the top & bottom V-tips
+          if (!isFish) {
+            origCtx.save();
+            origCtx.filter = 'blur(0.8px)';
+            origCtx.strokeStyle = isW ? 'rgba(182,172,202,0.22)' : 'rgba(14,10,22,0.22)';
+            origCtx.lineWidth = 0.9;
+            [{ p: tg.topPt, s: -1 }, { p: tg.botPt, s: 1 }].forEach(({ p, s }) => {
+              [-1, 1].forEach(lr => {
+                origCtx.beginPath();
+                origCtx.moveTo(p.x + lr * 2.2, p.y - s * 2);
+                origCtx.quadraticCurveTo(p.x + lr * 7.5, p.y + s * 3, p.x + lr * 12, p.y + s * 7.5);
+                origCtx.stroke();
+              });
+            });
+            origCtx.restore();
+          }
+        });
+        origCtx.restore();
+      } else {
+        hc.restore();
+      }
+
+      // Upgraded outward pulled elastic sheer cone with micro-tremor, 4 radial sheen bands & pinched fabric knot!
       if (pullLen > 3) {
+        const vibX = stress > 0.28 ? Math.sin(phys.time * 68) * stress * 1.65 : 0;
+        const vibY = stress > 0.28 ? Math.cos(phys.time * 54) * stress * 1.15 : 0;
         const ax = phys.pinchAnchorX, ay = phys.pinchAnchorY;
         const rMid = liveRows[clampN(Math.round(ay), 0, H)], isR = ax > rMid.cx;
-        const edgeX = isR ? rMid.xR1 : rMid.xL0, tipX = ax + phys.pinchDX, tipY = ay + phys.pinchDY;
+        const edgeX = isR ? rMid.xR1 : rMid.xL0;
+        const tipX = ax + phys.pinchDX + vibX, tipY = ay + phys.pinchDY + vibY;
         const outDist = isR ? (tipX - edgeX) : (edgeX - tipX);
         if (outDist > 1.5) {
-          // Smooth organic outward sheer tent with rounded pinched tip & soft separation shadow
-          const ext = Math.min(outDist, 26);
-          const spanY = clampN(22 + ext * 0.85, 22, 44);
+          const ext = Math.min(outDist, 30);
+          const spanY = clampN(24 + ext * 0.92, 24, 48);
           const yTop = clampN(Math.round(ay - spanY), 0, H), yBot = clampN(Math.round(ay + spanY), 0, H);
           const xTop = isR ? liveRows[yTop].xR1 - 1.2 : liveRows[yTop].xL0 + 1.2;
           const xBot = isR ? liveRows[yBot].xR1 - 1.2 : liveRows[yBot].xL0 + 1.2;
           const cTipX = edgeX + (isR ? 1 : -1) * ext;
           const dir = isR ? 1 : -1;
 
-          const isW = stId === 'white_tights' || stId === 'thigh_white';
-          const isSkin = stId.includes('skin');
-          const isBrown = stId === 'brown_tights';
-          const cBase = isW ? '248,246,254' : (isSkin ? '216,166,138' : (isBrown ? '72,42,32' : '22,17,30'));
-          const cDeep = isW ? '186,180,206' : (isSkin ? '168,118,92' : (isBrown ? '44,22,16' : '12,8,20'));
-          const op0 = clampN((isW ? 0.34 : 0.28) + (cfg.denier / 100) * 0.40, 0.22, 0.68);
+          const cBase = isW ? '248,246,254' : (isSkin ? '224,182,158' : (isBrown ? '76,44,34' : '22,17,30'));
+          const cDeep = isW ? '176,166,204' : (isSkin ? '174,126,102' : (isBrown ? '44,22,16' : '10,6,18'));
+          // Stretches noticeably sheerer as tension climbs toward tearing!
+          const op0 = clampN(((isW ? 0.36 : 0.30) + (cfg.denier / 100) * 0.38) * (1 - stress * 0.28), 0.18, 0.68);
 
           const tracePulledTent = () => {
             ctx.beginPath();
             ctx.moveTo(xTop, yTop);
             ctx.bezierCurveTo(
-              xTop + dir * ext * 0.08, lerp(yTop, tipY, 0.58),
-              lerp(xTop, cTipX, 0.68), tipY - 6.0,
-              cTipX, tipY - 3.2
+              xTop + dir * ext * 0.06, lerp(yTop, tipY, 0.62),
+              lerp(xTop, cTipX, 0.70), tipY - 5.2,
+              cTipX, tipY - 2.8
             );
-            ctx.quadraticCurveTo(cTipX + dir * 2.2, tipY, cTipX, tipY + 3.2);
+            ctx.quadraticCurveTo(cTipX + dir * 2.2, tipY, cTipX, tipY + 2.8);
             ctx.bezierCurveTo(
-              lerp(xBot, cTipX, 0.68), tipY + 6.0,
-              xBot + dir * ext * 0.08, lerp(yBot, tipY, 0.58),
+              lerp(xBot, cTipX, 0.70), tipY + 5.2,
+              xBot + dir * ext * 0.06, lerp(yBot, tipY, 0.62),
               xBot, yBot
             );
             for (let yy = yBot; yy >= yTop; yy -= 3) {
@@ -5052,55 +5499,64 @@ const {
           ctx.save();
           tracePulledTent();
           const tg = ctx.createLinearGradient(edgeX, tipY, cTipX, tipY);
-          tg.addColorStop(0.0, 'rgba(' + cBase + ',' + (op0 * 0.86).toFixed(2) + ')');
-          tg.addColorStop(0.38, 'rgba(' + cBase + ',' + (op0 * 0.44).toFixed(2) + ')');
-          tg.addColorStop(0.80, 'rgba(' + cBase + ',' + (op0 * 0.60).toFixed(2) + ')');
-          tg.addColorStop(1.0, 'rgba(' + cBase + ',' + Math.min(0.88, op0 * 0.98).toFixed(2) + ')');
+          tg.addColorStop(0.0, 'rgba(' + cBase + ',' + (op0 * 0.92).toFixed(2) + ')');
+          tg.addColorStop(0.42, 'rgba(' + cBase + ',' + (op0 * 0.50).toFixed(2) + ')');
+          tg.addColorStop(0.78, 'rgba(' + cBase + ',' + (op0 * 0.64).toFixed(2) + ')');
+          tg.addColorStop(1.0, 'rgba(' + cBase + ',' + Math.min(0.94, op0 * 1.18).toFixed(2) + ')');
           ctx.fillStyle = tg;
           ctx.fill();
 
           ctx.save();
           ctx.clip();
+          // Leg-edge depth separation shadow
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(xTop, yTop);
           for (let yy = yTop; yy <= yBot; yy += 3) ctx.lineTo(isR ? liveRows[yy].xR1 - 1.0 : liveRows[yy].xL0 + 1.0, yy);
-          ctx.strokeStyle = 'rgba(' + cDeep + ',' + (isW ? 0.22 : 0.36) + ')';
-          ctx.lineWidth = 3.8;
+          ctx.strokeStyle = 'rgba(' + cDeep + ',' + (isW ? 0.26 : 0.42) + ')';
+          ctx.lineWidth = 4.2;
           ctx.filter = 'blur(1.5px)';
           ctx.stroke();
           ctx.restore();
 
+          // 4 taut radiating nylon fiber tension lines & specular streaks converging at fingertips
           ctx.save();
-          ctx.filter = 'blur(1.4px)';
-          const sheenCol = isW ? 'rgba(255,255,255,0.42)' : (isSkin ? 'rgba(255,244,234,0.26)' : 'rgba(232,226,244,0.15)');
-          [-0.38, 0.34].forEach(frac => {
-            const sy = clampN(Math.round(ay + frac * spanY * 0.70), yTop, yBot);
+          ctx.filter = 'blur(0.9px)';
+          const sheenCol = isW ? 'rgba(255,255,255,0.52)' : (isSkin ? 'rgba(255,248,240,0.34)' : 'rgba(238,232,252,0.24)');
+          [-0.64, -0.24, 0.22, 0.62].forEach((frac, fi) => {
+            const sy = clampN(Math.round(ay + frac * spanY * 0.78), yTop, yBot);
             const sx = isR ? liveRows[sy].xR1 - 1 : liveRows[sy].xL0 + 1;
             ctx.beginPath();
             ctx.moveTo(sx, sy);
-            ctx.quadraticCurveTo(lerp(sx, cTipX, 0.50), lerp(sy, tipY, 0.66), cTipX, tipY);
-            ctx.strokeStyle = sheenCol;
-            ctx.lineWidth = 3.0;
+            ctx.quadraticCurveTo(lerp(sx, cTipX, 0.54), lerp(sy, tipY, 0.72), cTipX, tipY);
+            ctx.strokeStyle = (fi === 1 || fi === 2) ? sheenCol : ('rgba(' + cDeep + ',' + (isW ? 0.22 : 0.30) + ')');
+            ctx.lineWidth = (fi === 1 || fi === 2) ? 2.2 : 1.4;
             ctx.stroke();
           });
+          // Pinched fabric bunch knot right at tip
+          const knotG = ctx.createRadialGradient(cTipX - dir * 1.5, tipY, 0.5, cTipX - dir * 1.5, tipY, 6.5);
+          knotG.addColorStop(0, 'rgba(' + cDeep + ',0.62)');
+          knotG.addColorStop(1, 'rgba(' + cDeep + ',0)');
+          ctx.fillStyle = knotG;
+          ctx.beginPath(); ctx.arc(cTipX - dir * 1.5, tipY, 6.5, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
           ctx.restore();
 
+          // Crisp rim contour
           ctx.beginPath();
           ctx.moveTo(xTop, yTop);
           ctx.bezierCurveTo(
-            xTop + dir * ext * 0.08, lerp(yTop, tipY, 0.58),
-            lerp(xTop, cTipX, 0.68), tipY - 6.0,
-            cTipX, tipY - 3.2
+            xTop + dir * ext * 0.06, lerp(yTop, tipY, 0.62),
+            lerp(xTop, cTipX, 0.70), tipY - 5.2,
+            cTipX, tipY - 2.8
           );
-          ctx.quadraticCurveTo(cTipX + dir * 2.2, tipY, cTipX, tipY + 3.2);
+          ctx.quadraticCurveTo(cTipX + dir * 2.2, tipY, cTipX, tipY + 2.8);
           ctx.bezierCurveTo(
-            lerp(xBot, cTipX, 0.68), tipY + 6.0,
-            xBot + dir * ext * 0.08, lerp(yBot, tipY, 0.58),
+            lerp(xBot, cTipX, 0.70), tipY + 5.2,
+            xBot + dir * ext * 0.06, lerp(yBot, tipY, 0.62),
             xBot, yBot
           );
-          ctx.strokeStyle = 'rgba(' + cDeep + ',' + (isW ? 0.34 : Math.min(0.66, op0 * 0.82)).toFixed(2) + ')';
+          ctx.strokeStyle = 'rgba(' + cDeep + ',' + (isW ? 0.38 : Math.min(0.72, op0 * 0.92)).toFixed(2) + ')';
           ctx.lineWidth = 0.95;
           ctx.stroke();
           ctx.restore();
@@ -5312,7 +5768,18 @@ const {
       if (my >= 65 && (onL || onR)) {
         const side = onR ? 'R' : 'L';
         const legTop = side === 'R' ? stTop.yR : stTop.yL;
-        if (cfg.stocking !== 'bare' && my >= legTop + 14) return { zone: 'hosePinch', side };
+        if (cfg.stocking !== 'bare' && my >= legTop + 14) {
+          // If touching directly inside an already torn stocking hole, touch bare exposed skin directly!
+          if (phys.hoseTears && phys.hoseTears.length) {
+            for (let i = 0; i < phys.hoseTears.length; i++) {
+              const tg = getTearLiveGeom(phys.hoseTears[i], stTop);
+              if (!tg) continue;
+              const nd = Math.hypot((mx - tg.tx) / (tg.rx * 0.92), (my - tg.ty) / (tg.ry * 0.92));
+              if (nd <= 1.0) return { zone: 'skinTouch', side };
+            }
+          }
+          return { zone: 'hosePinch', side };
+        }
         return { zone: 'skinTouch', side };
       }
       return { zone: 'none' };
@@ -5326,8 +5793,73 @@ const {
         hoseTargetR: phys.hoseTargetR,
         pantyTargetL: phys.pantyTargetL,
         pantyTargetR: phys.pantyTargetR,
+        hoseTears: (phys.hoseTears || []).map(t => ({ ...t })),
       };
       state.peekKeepLifted = !!phys.skirtPinned;
+    }
+
+    function ripStockingAtPinch() {
+      const bp = getBodyParams();
+      const stTop = getStTop();
+      const side = phys.pinchSide || (phys.pinchAnchorX >= W * 0.5 ? 'R' : 'L');
+      const isR = side === 'R';
+      const baseTop = isPH() ? bp.phTopY : bp.thighTopY;
+      const curTop = isR ? stTop.yR : stTop.yL;
+      const hitY = clampN(phys.pinchAnchorY + phys.pinchDY * 0.22, curTop + (isTH() ? 24 : 16), H - 18);
+      const r = liveRows[clampN(Math.round(hitY), 0, H)];
+      const legL = hitY < bp.crotchY ? (isR ? r.cx + 2 : r.xL0) : (isR ? r.xR0 : r.xL0);
+      const legR = hitY < bp.crotchY ? (isR ? r.xR1 : r.cx - 2) : (isR ? r.xR1 : r.xL1);
+      const legW = Math.max(18, legR - legL);
+      const hitX = clampN(phys.pinchAnchorX + phys.pinchDX * 0.20, legL + legW * 0.18, legR - legW * 0.18);
+      const uLeg = clampN((hitX - legL) / legW, 0.18, 0.82);
+      const pullAng = Math.atan2(phys.pinchDY, phys.pinchDX);
+      const tilt = clampN(Math.sin(pullAng) * 0.22, -0.25, 0.25);
+
+      // Merge / enlarge if tearing very close to an existing hole, otherwise create a fresh organic tear
+      const relY = hitY - (curTop - baseTop);
+      let merged = false;
+      for (let i = 0; i < phys.hoseTears.length; i++) {
+        const old = phys.hoseTears[i];
+        if (old.side === side && Math.abs(old.relY - relY) < 22 && Math.abs(old.uLeg - uLeg) < 0.26) {
+          old.rx = Math.min(28, old.rx + 5.5);
+          old.ry = Math.min(38, old.ry + 7.5);
+          old.runsUp = Math.min(62, old.runsUp + 12);
+          old.runsDown = Math.min(84, old.runsDown + 16);
+          merged = true;
+          break;
+        }
+      }
+      if (!merged) {
+        const tear = {
+          side,
+          relY,
+          uLeg,
+          rx: 12.5 + Math.random() * 5.5,
+          ry: 22 + Math.random() * 10,
+          angle: tilt,
+          seed: 1 + Math.random() * 20,
+          runsUp: 24 + Math.random() * 16,
+          runsDown: 38 + Math.random() * 26,
+        };
+        phys.hoseTears.push(tear);
+        if (phys.hoseTears.length > 6) phys.hoseTears.shift();
+      }
+
+      // Snap back with dramatic physical recoil, blush on exposed skin & crisp nylon rip audio!
+      phys.pinchActive = false;
+      phys.dragMode = null;
+      phys.pinchStress = 0;
+      phys.pinchStrainPlayed = false;
+      phys.pinchVelX = -phys.pinchDX * 0.45;
+      phys.pinchVelY = -phys.pinchDY * 0.45;
+      phys.shiver = 1.0;
+      phys.shySqueeze = 0.92;
+      phys.touchTrail.push({ x: hitX, y: hitY, a: 0.85 });
+      if (phys.touchTrail.length > 8) phys.touchTrail.shift();
+      playPeekTone('rip');
+      savePose();
+      syncControlsUI();
+      if (badgeEl) badgeEl.textContent = '✂️ 嘶啦——丝袜撕破了！(可抚摸破口嫩肉 · 脱下重穿可换新)';
     }
 
     // 当趁催眠第一次掀开未暴露角色的裙摆时，自动记录发现的胖次并写回 MVU 内衣变量！
@@ -5374,11 +5906,13 @@ const {
         }
       }
       if (badgeEl) {
+        const tearN = (phys.hoseTears && cfg.stocking !== 'bare' && !hoseOff) ? phys.hoseTears.length : 0;
         if (!canLift) badgeEl.textContent = '🔒 戒备中 · 需窥见隐私或深度≥40';
         else if (!phys.skirtPinned && skirtCfg.kind !== 'none') badgeEl.textContent = '▲ 按住裙摆向上掀(支持单角斜掀)';
-        else if (isPH() && !hoseHalf && !hoseOff) badgeEl.textContent = '🧦 连裤袜包在外面 · 下拉腰头脱袜';
+        else if (tearN > 0) badgeEl.textContent = '✂️ 丝袜已撕破(' + tearN + '处) · 可摸破口肌肤/脱下重穿换新';
+        else if (isPH() && !hoseHalf && !hoseOff) badgeEl.textContent = '🧦 连裤袜包在外面 · 久扯可撕破/下拉腰头脱袜';
         else if (pantyOff) badgeEl.textContent = '💗 已褪至大腿 · 可拉回穿好';
-        else badgeEl.textContent = '✨ 可轻扯/脱丝袜 · 斜拉/拨开胖次';
+        else badgeEl.textContent = '✨ 久扯可撕破丝袜 · 斜拉/拨开胖次';
       }
     }
 
@@ -5388,7 +5922,7 @@ const {
       hoseWaist: canHose ? '🧦 下拉脱连裤袜' : '🔒 防线未破',
       hoseCuffL: canHose ? '🧦 下拉单脱左袜' : '🔒 防线未破',
       hoseCuffR: canHose ? '🧦 下拉单脱右袜' : '🔒 防线未破',
-      hosePinch: '🤏 轻扯弹性丝袜',
+      hosePinch: '🤏 拉扯丝袜（持续强拉可撕破）',
       pantyL: '🩲 左腰斜拉',
       pantyR: '🩲 右腰斜拉',
       pantyBoth: '🩲 正中褪下/穿回',
@@ -5430,6 +5964,7 @@ const {
         phys.pinchActive = true; phys.pinchSide = hit.side || (pos.x >= W * 0.5 ? 'R' : 'L');
         phys.pinchAnchorX = pos.x; phys.pinchAnchorY = pos.y;
         phys.pinchDX = 0; phys.pinchDY = 0;
+        phys.pinchStress = 0; phys.pinchStrainPlayed = false;
         playPeekTone('silk');
       } else if (hit.zone === 'skinTouch') {
         phys.touchActive = true; phys.touchSide = hit.side || (pos.x >= W * 0.5 ? 'R' : 'L');
@@ -5534,6 +6069,8 @@ const {
       } else if (mode === 'hosePinch') {
         const pulled = Math.hypot(phys.pinchDX, phys.pinchDY);
         phys.pinchActive = false;
+        phys.pinchStress = 0;
+        phys.pinchStrainPlayed = false;
         if (pulled > 8) { playPeekTone('snap'); phys.shiver = clampN(pulled / 36, 0.25, 0.75); phys.shySqueeze = 0.45; }
       } else if (mode === 'hoseWaist' || mode === 'hoseCuffL' || mode === 'hoseCuffR') {
         if (!canHose) {
@@ -5588,7 +6125,7 @@ const {
       btnHose.addEventListener('click', () => {
         if (cfg.stocking === 'bare' || !canHose) return;
         if (skirtCfg.kind !== 'none' && canLift) phys.skirtPinned = true;
-        if (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95) { phys.hoseTargetL = 0; phys.hoseTargetR = 0; }
+        if (phys.hoseTargetL >= 0.95 && phys.hoseTargetR >= 0.95) { phys.hoseTargetL = 0; phys.hoseTargetR = 0; phys.hoseTears = []; }
         else if (phys.hoseTargetL < 0.45) { phys.hoseTargetL = 0.56; phys.hoseTargetR = 0.56; }
         else { phys.hoseTargetL = 1.06; phys.hoseTargetR = 1.06; }
         savePose();
@@ -5674,6 +6211,30 @@ const {
         phys.pinchVelX = (phys.pinchVelX - phys.pinchDX * 0.38) * 0.60;
         phys.pinchVelY = (phys.pinchVelY - phys.pinchDY * 0.38) * 0.60;
         phys.pinchDX += phys.pinchVelX; phys.pinchDY += phys.pinchVelY;
+        phys.pinchStress = Math.max(0, phys.pinchStress - 0.06);
+      } else {
+        // Sustained strong pull builds nylon tension until the stocking visibly strains and rips!
+        const curPull = Math.hypot(phys.pinchDX, phys.pinchDY);
+        if (curPull > 16) {
+          const rate = ((curPull - 13) / 21) * 0.0175;
+          phys.pinchStress = clampN(phys.pinchStress + rate, 0, 1.05);
+          if (phys.pinchStress > 0.32) {
+            phys.shiver = Math.max(phys.shiver, phys.pinchStress * 0.48);
+            phys.shySqueeze = Math.max(phys.shySqueeze, phys.pinchStress * 0.42);
+          }
+          if (phys.pinchStress > 0.52 && !phys.pinchStrainPlayed) {
+            phys.pinchStrainPlayed = true;
+            playPeekTone('strain');
+          }
+          if (badgeEl && phys.pinchStress > 0.25) {
+            badgeEl.textContent = '🤏 丝袜绷紧 ' + Math.min(99, Math.round(phys.pinchStress * 100)) + '% · 继续用力拉扯即将撕破！';
+          }
+          if (phys.pinchStress >= 1.0) {
+            ripStockingAtPinch();
+          }
+        } else {
+          phys.pinchStress = Math.max(0, phys.pinchStress - 0.025);
+        }
       }
 
       phys.touchX = lerp(phys.touchX, phys.touchTargetX, 0.34);
