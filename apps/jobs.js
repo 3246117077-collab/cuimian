@@ -3,7 +3,8 @@ const {
   STORAGE_KEY_JOBS_PREFIX, saveJSON, getCurrentSaveKey, getCurrentChatMessageCount,
   state, syncPhoneToChatMetadata, parseGameTime, ICONS, esc, getGameDateKey,
   appendToTavernInput, getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted,
-  grantHypnosisExp, render, $id
+  grantHypnosisExp, render, $id,
+  DEFAULT_AVATARS, getCharRecord, getCharColor
 } = ctx;
 
   // =========================================================================
@@ -21,6 +22,12 @@ const {
       exp: 6,
       tags: ['日结现领', '零风险', '新手友好'],
       desc: '负责货架补货、便当上架与收银协助，店长人很随和，下班即可现结工资。',
+      encounters: [
+        { char: '犬冢夏美', role: '晨跑常客', scene: '晨跑结束后带着薄汗进来买冰镇运动饮料，凑在收银台前顺口和你搭话' },
+        { char: '静内萤火', role: '抢限量甜点', scene: '上学前溜进来翻找新品布丁，一眼认出穿制服的你，笑着凑过来求帮忙留货' },
+        { char: '田浦汐见', role: '挑早饭便当', scene: '睡眼惺忪站在热柜前纠结饭团口味，结账时迷迷糊糊差点忘拿零钱' },
+        { char: '富川紫云', role: '买无糖咖啡', scene: '一大早冷着脸挑走罐装黑咖啡，临出门前淡淡扫了眼柜台里的你' },
+      ],
     },
     {
       id: 'jb_bakery',
@@ -33,6 +40,12 @@ const {
       exp: 8,
       tags: ['日结现领', '包甜点', '零风险'],
       desc: '负责打包西点礼盒与迎宾结账，客流稳定，还能免费带走当日余下的泡芙。',
+      encounters: [
+        { char: '西园寺爱丽莎', role: '甜品常客', scene: '放学后独自来买限量草莓千层，撞见系着围裙的你时微微挑眉端起架子' },
+        { char: '田浦汐见', role: '闻香驻足', scene: '趴在橱窗前盯着刚出炉的泡芙挪不动步，眼巴巴等你打包完递出来' },
+        { char: '静内萤火', role: '社团采购', scene: '替社团来订放学茶点盒，顺手拉你在试吃区兴致勃勃聊个不停' },
+        { char: '小麻吕', role: '红豆面包控', crossover: true, scene: '慢吞吞指着刚上架的红豆夹心点心，轻声问你今天还有没有热的' },
+      ],
     },
     {
       id: 'jb_library',
@@ -45,6 +58,12 @@ const {
       exp: 10,
       tags: ['校内安全', '安静轻松', '高经验'],
       desc: '协助图书归架与借阅登记，环境安静，顺便能观察各色来往人流锻炼专注力。',
+      encounters: [
+        { char: '日高舞夜', role: '留校自习', scene: '放学后仍在深处书架旁安静刷题，临近闭馆时偌大阅览室只剩你们两人' },
+        { char: '鹦川流衣', role: '查阅教案', scene: '抱着几本古籍站在高书架前踮脚归书，正好需要你在身后顺手托一把' },
+        { char: '富川紫云', role: '角落躲清静', scene: '靠在窗边死角戴着耳机翻看画册，听见推书车声懒洋洋抬眼看你' },
+        { char: '古见硝子', role: '静静还书', crossover: true, scene: '抱着厚厚一摞参考书站在还书台前，有点紧张地把笔记递给你看' },
+      ],
     },
     {
       id: 'jb_catcafe',
@@ -57,6 +76,12 @@ const {
       exp: 10,
       tags: ['日结现领', '人气店', '零风险'],
       desc: '照顾店里的猫咪、端送饮品并维持包厢整洁，小费和日结薪水都很可观。',
+      encounters: [
+        { char: '西园寺爱丽莎', role: '偷偷吸猫', scene: '避开同学独自窝在软垫包厢里撸橘猫，被端饮品进来的你当场撞个正着' },
+        { char: '静内萤火', role: '撸猫狂魔', scene: '被三只奶猫围在膝头笑成一团，立刻招呼你拿逗猫棒过来一起坐' },
+        { char: '丰乡沙流', role: '打卡自拍', scene: '在窗边卡座里补完妆拍照，发现服务生是你后坏笑着勾手让你过来点单' },
+        { char: '宇崎花', role: '热闹包厢', crossover: true, scene: '盘腿坐在软垫上和布偶猫较劲，见你端来饮料立刻嚷嚷着凑过来调侃' },
+      ],
     },
     {
       id: 'jb_florist',
@@ -69,6 +94,12 @@ const {
       exp: 8,
       tags: ['日结现领', '短途配送', '零风险'],
       desc: '帮忙修剪花枝、包装预订花束并送到附近街区，节奏轻松，适合课余赚外快。',
+      encounters: [
+        { char: '鹦川流衣', role: '挑选瓶花', scene: '俯身挑着摆在教员室里的白桔梗与百合，选花束时与你肩并肩站得很近' },
+        { char: '日高舞夜', role: '替家订花', scene: '替家中晚宴核对预订礼花卡片，在安静的花房包装台前与你短暂独处' },
+        { char: '丰乡沙流', role: '顺路逛店', scene: '拎着购物袋进来买配饰小花，靠在柜台边饶有兴致地打量穿围裙的你' },
+        { char: '蕾姆', role: '挑选窗台花', crossover: true, scene: '认真挑着摆在窗台的新鲜白花，温柔礼貌地向你请教养护细节' },
+      ],
     },
     {
       id: 'jb_bookstore',
@@ -81,8 +112,58 @@ const {
       exp: 15,
       tags: ['晚间高薪', '高经验', '日结现领'],
       desc: '清点古旧藏书与录入目录，老板出手阔绰，适合想一次攒够生活费的学生。',
+      encounters: [
+        { char: '鹦川流衣', role: '晚间淘孤本', scene: '天黑后独自来翻找绝版文学注本，昏黄灯光下的狭窄书廊里静得只剩呼吸声' },
+        { char: '富川紫云', role: '夜寻旧画册', scene: '窝在里间冷门艺术书架前翻找旧画集，夜深店里几乎没有其他客人' },
+        { char: '日高舞夜', role: '晚归顺路', scene: '补习班散场后顺路来找绝版参考辞典，见店里只有你值晚班微怔片刻' },
+        { char: '小鸟游六花', role: '寻找魔导书', crossover: true, scene: '煞有介事地在深处书架翻找奇怪古籍，被你轻喊一声吓得一激灵' },
+      ],
     },
   ];
+
+  function hashJobKey(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  // 按游戏日期为今日 6 份打工稳定轮换「今日偶遇角色」（联动角色仅在已解锁入档时参与，且尽量错开同日重复）
+  function buildTodayJobEncounters(dateKey) {
+    const usedChars = new Set();
+    const map = {};
+    const dk = String(dateKey || 'day0');
+    DAILY_JOBS_LIST.forEach(job => {
+      const list = Array.isArray(job.encounters) ? job.encounters : [];
+      const avail = list.filter(e => {
+        if (!e.crossover) return true;
+        return typeof getCharRecord === 'function' && Boolean(getCharRecord(e.char) || getCharRecord(`陆奥${e.char}`));
+      });
+      const pool = avail.length ? avail : list;
+      if (!pool.length) return;
+      const start = hashJobKey(`${dk}|${job.id}`) % pool.length;
+      let picked = pool[start];
+      for (let step = 0; step < pool.length; step++) {
+        const cand = pool[(start + step) % pool.length];
+        if (!usedChars.has(cand.char)) {
+          picked = cand;
+          break;
+        }
+      }
+      usedChars.add(picked.char);
+      map[job.id] = picked;
+    });
+    return map;
+  }
+
+  function getJobTodayEncounter(jobId) {
+    const dateKey = getGameDateKey(parseGameTime());
+    const encMap = buildTodayJobEncounters(dateKey);
+    return encMap[jobId] || null;
+  }
 
   function cloneDefaultJobsData() {
     return {
@@ -148,6 +229,7 @@ const {
     }
     jd.activeIds.push(jobId);
     jd.acceptedFloors[jobId] = getCurrentChatMessageCount();
+    const enc = getJobTodayEncounter(jobId);
     saveJobsData();
     await mutateMvuPlayer(p => {
       if (!p.进行中任务 || typeof p.进行中任务 !== 'object' || Array.isArray(p.进行中任务)) p.进行中任务 = {};
@@ -155,11 +237,12 @@ const {
         类型: '打工',
         地点: job.loc,
         报酬: `¥${job.pay.toLocaleString()}`,
+        ...(enc ? { 今日偶遇: `${enc.char}（${enc.role}）` } : {}),
         进度: '进行中',
         是否完成: false,
       };
     });
-    showJobsToast(`已报名「${job.title}」，同步至进行中任务`);
+    showJobsToast(enc ? `已报名「${job.title}」（今日偶遇：${enc.char}）` : `已报名「${job.title}」，同步至进行中任务`);
   }
 
   async function cancelDailyJob(jobId) {
@@ -180,9 +263,11 @@ const {
   function writeDailyJobToStory(jobId) {
     const job = DAILY_JOBS_LIST.find(j => j.id === jobId);
     if (!job) return;
-    const text = `前往「${job.loc}」参加日结打工「${job.title}」（班次 ${job.shift}，日结 ¥${job.pay.toLocaleString()}）。`;
+    const enc = getJobTodayEncounter(jobId);
+    const encClause = enc ? `期间正好在店内偶遇「${enc.char}」——${enc.scene}。` : '';
+    const text = `前往「${job.loc}」参加日结打工「${job.title}」（班次 ${job.shift}，日结 ¥${job.pay.toLocaleString()}）。${encClause}`;
     const ok = appendToTavernInput(text);
-    showJobsToast(ok ? '已写入酒馆输入框，直接发送即可推进剧情' : '未找到酒馆输入框，请切回聊天页');
+    showJobsToast(ok ? (enc ? `已带入「${enc.char}」偶遇契机写入酒馆输入框` : '已写入酒馆输入框，直接发送即可推进剧情') : '未找到酒馆输入框，请切回聊天页');
   }
 
   async function settleDailyJob(jobId) {
@@ -232,12 +317,17 @@ const {
     const jd = ensureJobsData();
     const activeSet = new Set(jd.activeIds);
     const q = String(state.jobsQuery || '').trim().toLowerCase();
+    const encMap = buildTodayJobEncounters(getGameDateKey(parseGameTime()));
 
     const filtered = DAILY_JOBS_LIST.filter(j => {
       if (state.jobsTab === 'active' && !activeSet.has(j.id)) return false;
       if (state.jobsTab === 'find' && state.jobsCat !== 'all' && j.cat !== state.jobsCat) return false;
-      if (q && !(j.title.toLowerCase().includes(q) || j.loc.toLowerCase().includes(q) || j.desc.toLowerCase().includes(q))) {
-        return false;
+      if (q) {
+        const enc = encMap[j.id];
+        const encTxt = enc ? `${enc.char} ${enc.role} ${enc.scene}`.toLowerCase() : '';
+        if (!(j.title.toLowerCase().includes(q) || j.loc.toLowerCase().includes(q) || j.desc.toLowerCase().includes(q) || encTxt.includes(q))) {
+          return false;
+        }
       }
       return true;
     });
@@ -245,6 +335,22 @@ const {
     return filtered.length
       ? filtered.map(j => {
           const isAct = activeSet.has(j.id);
+          const enc = encMap[j.id];
+          const encAva = enc ? (state.avatars?.[enc.char] || DEFAULT_AVATARS?.[enc.char] || '') : '';
+          const encColor = enc && typeof getCharColor === 'function' ? getCharColor(enc.char) : '#ec4899';
+          const encHtml = enc ? `
+            <div class="jb-enc-strip">
+              <div class="jb-enc-ava" style="background:${esc(encColor)};">
+                ${encAva ? `<img src="${esc(encAva)}" alt="${esc(enc.char)}" data-fb-text="${esc(enc.char[0] || '遇')}">` : esc(enc.char[0] || '遇')}
+              </div>
+              <div class="jb-enc-body">
+                <div class="jb-enc-head">
+                  <span>✨ 今日偶遇 · ${esc(enc.char)}</span>
+                  <span class="jb-enc-role">${esc(enc.role)}</span>
+                </div>
+                <div class="jb-enc-scene">${esc(enc.scene)}</div>
+              </div>
+            </div>` : '';
           return `
             <div class="jb-card">
               <div class="jb-card-top">
@@ -260,6 +366,7 @@ const {
                 ${j.tags.map(t => `<span class="jb-tag ${t.includes('零风险') || t.includes('安全') ? 'green' : ''}">${esc(t)}</span>`).join('')}
               </div>
               <div class="jb-card-desc">${esc(j.desc)}</div>
+              ${encHtml}
               <div class="jb-card-foot">
                 <span class="jb-exp-pill">+${j.exp} EXP · 零怀疑度</span>
                 <div class="jb-btn-row">
@@ -323,7 +430,7 @@ const {
           ${state.jobsTab === 'find' ? `
             <div class="jb-search-box">
               ${ICONS.search}
-              <input id="st-jb-search" type="text" placeholder="搜索岗位、地点或关键词..." value="${esc(state.jobsQuery || '')}" />
+              <input id="st-jb-search" type="text" placeholder="搜索岗位、地点或今日偶遇角色..." value="${esc(state.jobsQuery || '')}" />
             </div>
             <div class="jb-chips">
               ${cats.map(c => `<button class="jb-chip ${state.jobsCat === c.id ? 'active' : ''}" data-jb-cat="${c.id}">${c.label}</button>`).join('')}

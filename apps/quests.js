@@ -14,25 +14,14 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
   // =========================================================
   // 系统任务中心 App（每日一刷 · 索引正文与世界书 · 随机抽角色 · 简单/困难双难度）
   // =========================================================
-  const SQ_PROMPT_VERSION = 2;
+  const SQ_PROMPT_VERSION = 3;
   const SQ_DEFAULT_PROMPT = [
-    '你是成人向都市校园催眠玩法中「系统任务中心」的任务派发器，为已锁定的目标角色 {{目标角色}} 生成今日的 2 项专属催眠色情玩法任务：1 项「easy（日常暗撩·低风险）」、1 项「hard（高危背德·重度色情支配）」。',
-    '【核心设计目标：强性张力、强画面感、强实操性】',
-    '1. 拒绝清汤寡水与敷衍水任务：严禁输出“耳边夸奖、脸红道谢、牵手散步、偷拍背影、要个口癖、整理衣服”这类毫无性欲的过家家任务！每项任务都必须直击感官欲望，写清**具体的身体部位、衣物/丝袜/内衣操作、体位或道具玩法、以及必须达成的羞耻生理/服从结果**，让玩家直接复制进正文就能开爽。',
-    '2. 吃透人设反差与当前穿着/暗示：充分利用 {{目标角色}} 的身材曲线、当下穿着（丝袜/过膝袜/裙装/内衣状态）、性格反差（如优等生/高冷/端庄/运动系/傲娇被破防支配的强烈落差）、已生效暗示和近期正文进展来定制，绝不套换皮模板。',
-    '3. 「easy（简单 · 私密挑逗 / 贴身玩弄）」：风险较低（通常在教室角落、空教室、保健室、楼梯间、社团室等易掩护空间），但依然要够色够撩！玩法可涵盖：',
-    '   - 隔着丝袜/裙摆或伸进衣物内的隐秘揉捏、指尖隔布摩挲敏感点、撩裙验看/拨偏胖次检查湿润度并留下指印；',
-    '   - 撕开或拉扯丝袜破洞抚摸腿根/嫩肉、要求她自己褪下一只袜子或把刚脱下的温热贴身胖次/丝袜亲手交出并嗅闻；',
-    '   - 强制植入带强烈色情触发条件的羞耻暗示（如听到特定词就夹紧腿渗水、被迫用软媚声线低声汇报敏感部位的湿热感觉）、足交/腿交轻蹭或隔着校服的贴身乳揉挑逗等。',
-    '   - 数值区间：suspicion 0~3；tokens 150~330；exp 20~48（按大胆程度动态浮动）。',
-    '4. 「hard（困难 · 极限背德 / 公开羞耻 / 深度肉体支配）」：拉满心跳、背德刺激与肉欲释放！玩法可涵盖：',
-    '   - 半公开/有人走动或隔板一墙之隔的极限暴露与暗中玩弄（如桌下/隔间内口交吞吐、扶墙后入深顶、被迫含着跳蛋/震动棒在人前强装镇定并忍到腿软潮吹）；',
-    '   - 彻底击碎人设矜持的羞耻支配（如撕破黑丝/白丝直接插入内射、被迫真空穿短裙或夹着精液/润滑液走回人群、当面摆出M字开腿或跪姿舔舐并拍摄清晰私密羞耻照/视频、在催眠下主动乞求调教并完整复述淫靡台词）；',
-    '   - 结合道具、服装反差（校服/黑丝/吊带袜半褪凌乱）或多人近距离险些撞破的窒息紧张感（严禁血腥、猎奇、暴力伤害）。',
-    '   - 数值区间：suspicion 5~14；tokens 480~980；exp 58~125（按尺度与风险动态浮动）。',
-    '5. 根据 {{目标角色}} 当前的催眠度与催眠深度灵活把握切入方式：催眠度低时强调“趁虚催眠/半清醒认知篡改/时间停滞式暗中得手”，催眠度高时直接放开玩“清醒羞耻配合/主动献身/公开场所暗度陈仓”。',
-    '6. 地点优先用樱川市具体可落地的场景，措辞直白热辣、指令明确（包含具体动作与验收标准），方便玩家直接写入正文执行。严格只输出合法 JSON，不要任何解释或代码块：',
-    '{"easy":{"title":"12字内勾人标题","desc":"55-110字直白具体的涩气玩法与验收要求","location":"推荐具体地点","tokens":<150到330的动态整数>,"exp":<20到48的动态整数>,"suspicion":<0到3的整数>},"hard":{"title":"12字内高危色情标题","desc":"65-120字大胆背德的肉体支配与验收要求","location":"推荐具体地点","tokens":<480到980的动态整数>,"exp":<58到125的动态整数>,"suspicion":<5到14的整数>}}',
+    '你是成人向都市校园催眠玩法中的任务派发器，为目标角色 {{目标角色}} 构思今日的 2 个催眠色情玩法任务：1 个「easy（低风险·私密撩拨玩弄）」、1 个「hard（高风险·重度背德支配）」。',
+    '请直接结合 {{目标角色}} 的人设反差、当下穿着与内衣/丝袜状态、已生效暗示、催眠进度以及最近正文，自由发挥有性张力、有画面感、直白热辣且能立刻写入正文开玩的具体玩法（拒绝无聊清水的过家家任务，不写血腥暴力）。',
+    '两个任务不要套固定模板，每次自由想新花样，只需写清具体要对她做什么、以及做到什么程度算完成即可。',
+    '数值范围：easy（suspicion 0~3，tokens 150~330，exp 20~48）；hard（suspicion 5~14，tokens 480~980，exp 58~125），按实际尺度与风险自然浮动。',
+    '只输出合法 JSON，不要代码块或额外说明：',
+    '{"easy":{"title":"简短标题","desc":"具体玩法与完成标准","location":"樱川市具体地点","tokens":整数,"exp":整数,"suspicion":整数},"hard":{"title":"简短标题","desc":"具体玩法与完成标准","location":"樱川市具体地点","tokens":整数,"exp":整数,"suspicion":整数}}',
   ].join('\n');
 
   function ensureQuestsData() {
@@ -51,7 +40,10 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
     const qd = state.questsData;
     if (!Array.isArray(qd.activeQuests)) qd.activeQuests = [];
     if (!Array.isArray(qd.completedQuests)) qd.completedQuests = [];
-    const isLegacyDefault = typeof qd.prompt === 'string' && qd.prompt.includes('你是《催眠游戏》小手机「系统任务中心」的任务派发副AI');
+    const isLegacyDefault = typeof qd.prompt === 'string' && (
+      qd.prompt.includes('你是《催眠游戏》小手机「系统任务中心」的任务派发副AI') ||
+      qd.prompt.includes('你是成人向都市校园催眠玩法中「系统任务中心」的任务派发器')
+    );
     if (typeof qd.prompt !== 'string' || !qd.prompt.trim() || (isLegacyDefault && (Number(qd.promptVersion) || 0) < SQ_PROMPT_VERSION)) {
       qd.prompt = SQ_DEFAULT_PROMPT;
       qd.promptVersion = SQ_PROMPT_VERSION;
@@ -211,14 +203,40 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
     return pool;
   }
 
+  const SQ_COST_REROLL_TOKEN = 80;
+  const SQ_COST_REROLL_YEN = 3500;
+  const SQ_COST_LOCK_FIRST_TOKEN = 60;
+  const SQ_COST_LOCK_FIRST_YEN = 2500;
+  const SQ_COST_LOCK_REROLL_TOKEN = 120;
+  const SQ_COST_LOCK_REROLL_YEN = 5000;
+
+  function resolveQuestRefreshCost(usedToday, lockTargetName, pf) {
+    const isLocked = Boolean(lockTargetName);
+    if (!usedToday && !isLocked) {
+      return { free: true, canPay: true, payKind: 'free', amount: 0, tokenCost: 0, yenCost: 0, label: '免费' };
+    }
+    const tokenCost = !usedToday
+      ? SQ_COST_LOCK_FIRST_TOKEN
+      : (isLocked ? SQ_COST_LOCK_REROLL_TOKEN : SQ_COST_REROLL_TOKEN);
+    const yenCost = !usedToday
+      ? SQ_COST_LOCK_FIRST_YEN
+      : (isLocked ? SQ_COST_LOCK_REROLL_YEN : SQ_COST_REROLL_YEN);
+    const hasTokens = Number(pf?.tokens || 0) >= tokenCost;
+    const hasYen = Number(pf?.yen || 0) >= yenCost;
+    if (hasTokens) {
+      return { free: false, canPay: true, payKind: 'tokens', amount: tokenCost, tokenCost, yenCost, label: `✦${tokenCost} 代币` };
+    }
+    if (hasYen) {
+      return { free: false, canPay: true, payKind: 'yen', amount: yenCost, tokenCost, yenCost, label: `¥${yenCost.toLocaleString()}` };
+    }
+    return { free: false, canPay: false, payKind: 'none', amount: 0, tokenCost, yenCost, label: `✦${tokenCost} 或 ¥${yenCost.toLocaleString()}` };
+  }
+
   async function refreshDailySystemQuest(parsed) {
     if (state.questsLoading) return;
     const qd = ensureQuestsData();
     const todayKey = getGameDateKey(parsed);
-    if (qd.lastRefreshDate === todayKey) {
-      showQuestsToast('今日的 1 次系统刷新机会已用完，请推进至次日再刷');
-      return;
-    }
+    const usedToday = qd.lastRefreshDate === todayKey;
 
     const pool = getQuestCandidatePool();
     if (!pool.length) {
@@ -226,12 +244,26 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
       return;
     }
 
+    const pf = getProfileDataFromMvu();
+    const rawLock = String(state.questsLockTarget || '').trim();
+    const lockedChar = rawLock ? pool.find(c => c.name === rawLock) : null;
+    if (rawLock && !lockedChar) state.questsLockTarget = '';
+    const costInfo = resolveQuestRefreshCost(usedToday, lockedChar ? lockedChar.name : '', pf);
+    if (!costInfo.canPay) {
+      showQuestsToast(`余额不足：需 ${costInfo.label} 才可${lockedChar ? '定向刷新' : '重摇任务'}`);
+      return;
+    }
+
     state.questsLoading = true;
     const reqSaveKey = state.currentSaveKey;
     render();
     try {
-      const picked = pool[Math.floor(Math.random() * pool.length)];
-      const pf = getProfileDataFromMvu();
+      let picked = lockedChar;
+      if (!picked) {
+        const prevName = usedToday ? qd.todayTarget?.name : '';
+        const altPool = (prevName && pool.length > 1) ? pool.filter(c => c.name !== prevName) : pool;
+        picked = altPool[Math.floor(Math.random() * altPool.length)];
+      }
       const curLoc = String(state.statData?.世界?.当前地点 || '樱川市');
       const curSusp = Number(state.statData?.世界?.公众怀疑度 || 0);
 
@@ -304,14 +336,29 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
         suspicion: Math.max(0, Math.min(15, Number(raw.suspicion ?? (isHard ? 7 : 1)))),
       });
 
+      if (!costInfo.free) {
+        await mutateMvuPlayer(p => {
+          if (costInfo.payKind === 'tokens') {
+            p.系统代币 = Math.max(0, (Number(p.系统代币) || 0) - costInfo.amount);
+          } else if (costInfo.payKind === 'yen') {
+            p.金钱 = Math.max(0, (Number(p.金钱) || 0) - costInfo.amount);
+          }
+        });
+      }
+
       qd.lastRefreshDate = todayKey;
       qd.todayTarget = picked;
       qd.todayOffers = { easy: norm(json.easy, false), hard: norm(json.hard, true) };
       qd.todayAccepted = false;
       saveQuestsData();
-      showQuestsToast(`已从 ${pool.length} 位角色中锁定「${picked.name}」，任务已生成！`);
+      const actionNote = lockedChar
+        ? `已定向锁定「${picked.name}」${costInfo.free ? '' : `（消耗 ${costInfo.label}）`}`
+        : (usedToday
+          ? `重摇成功，锁定「${picked.name}」（消耗 ${costInfo.label}）`
+          : `已从 ${pool.length} 位角色中锁定「${picked.name}」，任务已生成！`);
+      showQuestsToast(actionNote);
     } catch (err) {
-      showQuestsToast(`系统任务刷新失败（未扣除今日次数）：${err?.message || '请检查副API设置'}`);
+      showQuestsToast(`系统任务刷新失败（未扣费/未扣次数）：${err?.message || '请检查副API设置'}`);
     } finally {
       state.questsLoading = false;
       render();
@@ -492,19 +539,54 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
           </div>`;
       }
 
+      const lockName = String(state.questsLockTarget || '').trim();
+      const lockedObj = lockName ? pool.find(c => c.name === lockName) : null;
+      const costInfo = resolveQuestRefreshCost(usedToday, lockedObj ? lockedObj.name : '', pf);
+      const pickPillsHtml = `
+        <div class="sq-pick-wrap">
+          <div class="sq-pick-head">
+            <span>🎯 目标锁定（默认免费随机，也可定向点名）</span>
+            <span style="color:${lockedObj ? '#f472b6' : '#38bdf8'};font-weight:800;">${lockedObj ? `定向：${esc(lockedObj.name)}` : '随机模式'}</span>
+          </div>
+          <div class="sq-pick-strip">
+            <button type="button" class="sq-pick-pill rand ${!lockedObj ? 'active' : ''}" data-sq-pick-target="__random__">
+              <span class="sq-pick-dot" style="background:#0284c7;">🎲</span><span>随机</span>
+            </button>
+            ${pool.map(c => `
+              <button type="button" class="sq-pick-pill ${lockedObj && lockedObj.name === c.name ? 'active' : ''}" data-sq-pick-target="${esc(c.name)}">
+                <span class="sq-pick-dot" style="background:${esc(c.color || '#0ea5e9')};">${esc(c.avatar || c.name[0])}</span>
+                <span>${esc(c.name)}</span>
+              </button>`).join('')}
+          </div>
+        </div>`;
+
+      const btnLabel = state.questsLoading
+        ? '⏳ 正在索引正文与世界书生成任务...'
+        : !costInfo.canPay
+          ? `余额不足（需 ${costInfo.label}）`
+          : lockedObj
+            ? (usedToday
+              ? `🎯 付费定向刷新「${lockedObj.name}」（消耗 ${costInfo.label}）`
+              : `🎯 定向派发「${lockedObj.name}」（消耗 ${costInfo.label}）`)
+            : (usedToday
+              ? `🔄 付费重摇今日任务（消耗 ${costInfo.label}）`
+              : '⚡ 免费抽取今日系统任务（随机锁定 1 位角色）');
+
       mainHtml = `
         <div class="sq-scanner">
           <div class="sq-scan-top">
             <span style="color:#bae6fd;font-weight:700;">📅 ${parsed.year}年${parsed.month}月${parsed.day}日</span>
-            <span class="sq-quota ${usedToday ? 'used' : ''}">今日刷新：${usedToday ? '0 / 1' : '1 / 1'}</span>
+            <span class="sq-quota ${usedToday ? 'used' : ''}">免费次：${usedToday ? '0 / 1 · 可付费重摇' : '1 / 1'}</span>
           </div>
           <div class="sq-ctx-row">
-            <span class="sq-ctx-chip">世界书角色池：<strong style="color:#38bdf8;">${pool.length} 位</strong></span>
+            <span class="sq-ctx-chip">角色池：<strong style="color:#38bdf8;">${pool.length} 位</strong></span>
+            <span class="sq-ctx-chip">现金：<strong style="color:#6ee7b7;">¥${Number(pf.yen || 0).toLocaleString()}</strong></span>
             <span class="sq-ctx-chip">怀疑度：<strong style="color:#fbbf24;">${curSusp}/100</strong></span>
           </div>
           ${targetHtml}
-          <button type="button" class="sq-refresh-btn" data-sq-refresh="1" ${usedToday || state.questsLoading ? 'disabled' : ''}>
-            ${state.questsLoading ? '⏳ 正在索引正文与世界书生成任务...' : usedToday ? '今日刷新次数已用完（明日重置）' : '⚡ 抽取今日系统任务（随机锁定 1 位角色）'}
+          ${pickPillsHtml}
+          <button type="button" class="sq-refresh-btn ${!costInfo.free ? 'paid' : ''}" data-sq-refresh="1" ${state.questsLoading || !costInfo.canPay ? 'disabled' : ''}>
+            ${esc(btnLabel)}
           </button>
         </div>
         ${offersHtml}`;
@@ -596,9 +678,15 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
 
   function handleClick(e) {
     const elTarget = e?.target?.nodeType === 1 ? e.target : e?.target?.parentElement;
-    const target = elTarget?.closest?.('[data-sq-tab],[data-sq-refresh],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt]');
+    const target = elTarget?.closest?.('[data-sq-tab],[data-sq-refresh],[data-sq-pick-target],[data-sq-accept],[data-sq-write],[data-sq-done],[data-sq-drop],[data-sq-open-prompt],[data-sq-close-prompt],[data-sq-reset-prompt]');
     if (!target) return false;
     if (target.dataset.sqTab) { state.questsTab = target.dataset.sqTab; render(); return true; }
+    if (target.dataset.sqPickTarget) {
+      const val = target.dataset.sqPickTarget;
+      state.questsLockTarget = val === '__random__' ? '' : val;
+      render();
+      return true;
+    }
     if (target.dataset.sqRefresh) { refreshDailySystemQuest(parseGameTime()); return true; }
     if (target.dataset.sqAccept) { acceptSystemQuest(target.dataset.sqAccept, parseGameTime()); return true; }
     if (target.dataset.sqWrite) { writeSystemQuestToStory(target.dataset.sqWrite); return true; }

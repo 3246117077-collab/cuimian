@@ -1071,6 +1071,13 @@
     peekKeepLifted: false,
     peekSyncNotice: '',
     peekPose: {},
+    // 翻看她的手机（私密偷窥子界面，随存档保存）
+    snoopData: {},
+    snoopCharName: '',
+    snoopTab: 'search',
+    snoopLoading: false,
+    snoopToast: '',
+    snoopToastTimer: null,
   };
 
   // ==================== 2.4 聊天气泡自动同步小手机头像（自适应新角色与NPC） ====================
@@ -1394,6 +1401,7 @@
       jobsData: state.jobsData,
       darknetData: state.darknetData,
       wishData: state.wishData,
+      snoopData: state.snoopData,
       profileSkillUsage: state.profileSkillUsage,
       updatedAt: Date.now(),
     }));
@@ -2759,6 +2767,8 @@
     state.wishSheet = null;
     state.questsPromptOpen = false;
     state.wxPromptOpen = false;
+    state.snoopLoading = false;
+    state.snoopToast = '';
     state.profileSelectedBagKey = null;
     EXT_APPS.wish?.stopWishMeteor?.();
     state.proactiveInitialized = false;
@@ -2774,6 +2784,8 @@
       state.weiboCommentTarget = null;
       state.weiboComposeOpen = false;
       state.selectedChar = null;
+      state.snoopData = {};
+      state.snoopCharName = '';
       ensureDynamicContacts();
       syncPhoneToChatMetadata(true);
       const res = await clearArchivedChatLorebookEntries({ onlyIfChatScoped: false });
@@ -2791,6 +2803,7 @@
     state.wishData = bestBackup?.wishData || null;
     syncWishAiBooksToCatalog();
     state.questsData = bestBackup?.questsData || null;
+    state.snoopData = bestBackup?.snoopData && typeof bestBackup.snoopData === 'object' ? bestBackup.snoopData : {};
 
     if (bestBackup && bestBackup.chatData) {
       state.chatData = bestBackup.chatData;
@@ -2802,6 +2815,8 @@
       state.weiboCommentTarget = null;
       state.weiboComposeOpen = false;
       state.selectedChar = null;
+      state.snoopData = {};
+      state.snoopCharName = '';
       ensureDynamicContacts();
       // 若存档已推进过（msgCount > 2）但微信里一条消息都没有，自动尝试从主世界书历史聊天条目无损找回！
       if (countBagChatMessages({ chatData: state.chatData }) === 0 && msgCount > 2) {
@@ -4552,7 +4567,11 @@
     if (state.peekPose && Object.prototype.hasOwnProperty.call(state.peekPose, name)) {
       delete state.peekPose[name];
     }
+    if (state.snoopData && Object.prototype.hasOwnProperty.call(state.snoopData, name)) {
+      delete state.snoopData[name];
+    }
     if (state.peekCharName === name) state.peekCharName = '';
+    if (state.snoopCharName === name) state.snoopCharName = '';
     if (state.selectedChar === name) state.selectedChar = null;
 
     // 3. 清理关联微信单聊会话及群成员引用
@@ -6983,6 +7002,369 @@ ${raw}
     `;
   }
 
+  // ==================== 翻看她的手机（私密偷窥引擎） ====================
+  function canSnoopCharPhone(name) {
+    const rec = getCharRecord(name) || {};
+    const favor = Math.max(0, Math.min(100, Number(rec.好感度) || 0));
+    const hypno = Math.max(0, Math.min(100, Number(rec.催眠度) || 0));
+    const depth = Math.max(0, Math.min(150, Number(rec.催眠深度) || 0));
+    const vig = Math.max(0, Math.min(100, Number(rec.警戒度) || 0));
+    const statusStr = `${rec.当前状态 || ''} ${rec.脸部描写 || ''}`;
+    const stateOpen = /(昏睡|熟睡|沉睡|睡着|催眠|失神|恍惚|顺从|服从|依赖|发软|瘫软)/.test(statusStr);
+    const ok = depth >= 30 || hypno >= 40 || favor >= 60 || stateOpen;
+    return { ok, favor, hypno, depth, vig, rec, stateOpen };
+  }
+
+  function showSnoopToast(msg) {
+    state.snoopToast = String(msg || '');
+    if (state.snoopToastTimer) clearTimeout(state.snoopToastTimer);
+    render();
+    state.snoopToastTimer = setTimeout(() => {
+      state.snoopToast = '';
+      if (state.activeApp === 'snoop') render();
+    }, 2600);
+  }
+
+  async function generateCharPhoneSnoop(charName) {
+    const name = String(charName || '').trim();
+    if (!name || state.snoopLoading) return;
+    const check = canSnoopCharPhone(name);
+    if (!check.ok) {
+      showSnoopToast('尚未解锁：需催眠深度≥30、催眠度≥40或好感≥60');
+      return;
+    }
+    const reqSaveKey = state.currentSaveKey;
+    state.snoopLoading = true;
+    state.snoopToast = '';
+    render();
+
+    try {
+      const parsed = parseGameTime();
+      const floorsToRead = Math.max(1, Math.min(20, Number(state.config.contextFloors) || 8));
+      const rawStoryCtx = await getRecentStoryContext(floorsToRead, 2800);
+      const storyCtx = sliceStoryKeepEnding(rawStoryCtx, 14000);
+      const [brain, acu] = await Promise.all([
+        retrieveBrainMemories({
+          members: [name],
+          queryText: `${name} 性格 日常 秘密 闺蜜 习惯 ${storyCtx.slice(-600)}`,
+          maxPersona: 4,
+          maxMemories: 4,
+          strictMembers: true,
+        }),
+        retrieveAcuSummaries({
+          members: [name],
+          queryText: `${name} 最近 经历 秘密`,
+          storySnippet: storyCtx.slice(-1400),
+        }),
+      ]);
+      if (cleanedUp || state.currentSaveKey !== reqSaveKey) return;
+
+      const world = state.statData?.世界 || {};
+      const userId = getTavernUserIdentity();
+      const playerName = userId?.name || '主角';
+      const peerNames = FIXED_CHAR_NAMES.filter(n => n !== name).slice(0, 6).join('、');
+
+      const systemPrompt = `假设你此刻悄悄拿起了「${name}」已经解锁的手机。
+请结合下面的【最近正文】、【角色当前状态与生效暗示】和【角色人设】，站在她本人的视角与主观认知里，自由还原她手机中此刻真实留下的碎片——浏览器搜索记录、对话框里打了又没发出的草稿、随手写的备忘录、和熟人（可以是 ${peerNames} 里认识的人或普通亲友同学）的微信闲聊，以及相册里存着的照片。
+保持真人的口语习惯与生活气息，不必每条都强行围绕主角或套固定桥段，一切按她此刻的性格、近况与状态自然发挥。
+
+只输出一个合法 JSON 对象（不要 markdown 代码块或额外解释）：
+{
+  "battery": 20到95之间的整数,
+  "searches": [
+    {"time": "相对时间或时刻", "query": "搜索词", "tag": "可选简短标记，没有就留空字符串"}
+  ],
+  "draft": {
+    "target": "${playerName}",
+    "time": "编辑时间",
+    "text": "留在输入框里没发出去的话（没有就留空字符串）"
+  },
+  "memos": [
+    {"title": "标题", "time": "时间", "body": "正文内容"}
+  ],
+  "chats": [
+    {
+      "peer": "对方备注",
+      "time": "时间",
+      "msgs": [
+        {"from": "peer或self", "text": "气泡内容"}
+      ]
+    }
+  ],
+  "albums": [
+    {"folder": "所在相簿名", "time": "时间", "place": "地点（可为空）", "caption": "照片画面描述"}
+  ]
+}`;
+
+      const userPrompt = [
+        `【最近正文】\n${storyCtx}`,
+        `【角色当前状态与生效暗示】\n${formatRichCharStateForSocial(name)}`,
+        `【当前时间与地点】${world.当前时间 || parsed.raw}（${getCurrentPeriod(parsed)}） ｜ 地点：${world.当前地点 || '樱川市'}`,
+        acu.text ? `【历史纪要（${acu.codes.join('、')}）】\n${acu.text}` : '',
+        brain.personaCtx ? `【角色人设】\n${brain.personaCtx.slice(0, 4200)}` : '',
+        brain.memoryCtx ? `【往期记忆】\n${brain.memoryCtx.slice(0, 2600)}` : '',
+        `生成「${name}」手机里此刻能翻到的内容 JSON。`,
+      ].filter(Boolean).join('\n\n');
+
+      const res = await callSubApi(systemPrompt, userPrompt, null, false, 'chat');
+      if (cleanedUp || state.currentSaveKey !== reqSaveKey) return;
+      const obj = typeof res === 'object' && res?.__toolArgs ? res.__toolArgs : tryParseJsonSafe(res);
+      if (!obj || typeof obj !== 'object') throw new Error('副AI未返回有效手机内容 JSON');
+
+      const normSearches = Array.isArray(obj.searches)
+        ? obj.searches.map(x => ({
+            time: String(x?.time || '刚刚').slice(0, 24),
+            query: String(x?.query || '').trim().slice(0, 80),
+            tag: String(x?.tag || '').trim().slice(0, 14),
+          })).filter(x => x.query).slice(0, 6)
+        : [];
+      const normDraft = obj.draft && String(obj.draft.text || '').trim()
+        ? {
+            target: String(obj.draft.target || playerName).slice(0, 20),
+            time: String(obj.draft.time || '未发送草稿').slice(0, 24),
+            text: String(obj.draft.text || '').trim().slice(0, 180),
+          }
+        : null;
+      const normMemos = Array.isArray(obj.memos)
+        ? obj.memos.map(x => ({
+            title: String(x?.title || '未命名备忘').trim().slice(0, 28),
+            time: String(x?.time || parsed.timeStr).slice(0, 24),
+            body: String(x?.body || '').trim().slice(0, 260),
+          })).filter(x => x.body).slice(0, 4)
+        : [];
+      const normChats = Array.isArray(obj.chats)
+        ? obj.chats.map(c => ({
+            peer: String(c?.peer || '好友').trim().slice(0, 22),
+            time: String(c?.time || parsed.timeStr).slice(0, 24),
+            msgs: Array.isArray(c?.msgs)
+              ? c.msgs.map(m => ({
+                  from: String(m?.from || '').toLowerCase() === 'self' ? 'self' : 'peer',
+                  text: String(m?.text || '').trim().slice(0, 120),
+                })).filter(m => m.text).slice(0, 6)
+              : [],
+          })).filter(c => c.msgs.length > 0).slice(0, 3)
+        : [];
+      const normAlbums = Array.isArray(obj.albums)
+        ? obj.albums.map(a => ({
+            folder: String(a?.folder || '相册').trim().slice(0, 14),
+            time: String(a?.time || parsed.timeStr).slice(0, 24),
+            place: String(a?.place || '').trim().slice(0, 24),
+            caption: String(a?.caption || '').trim().slice(0, 180),
+          })).filter(a => a.caption).slice(0, 4)
+        : [];
+
+      if (!normSearches.length && !normMemos.length && !normChats.length && !normAlbums.length) {
+        throw new Error('生成的手机内容为空，请重试');
+      }
+
+      if (!state.snoopData || typeof state.snoopData !== 'object') state.snoopData = {};
+      state.snoopData[name] = {
+        updatedAt: Date.now(),
+        timeLabel: `${parsed.month}/${parsed.day} ${parsed.timeStr}`,
+        battery: Math.max(18, Math.min(96, Number(obj.battery) || (45 + Math.floor(Math.random() * 40)))),
+        searches: normSearches,
+        draft: normDraft,
+        memos: normMemos,
+        chats: normChats,
+        albums: normAlbums,
+      };
+      syncPhoneToChatMetadata();
+      showSnoopToast(`已翻看「${name}」的手机记录`);
+    } catch (err) {
+      showSnoopToast(`翻看失败：${err?.message || '请检查副API配置'}`);
+    } finally {
+      state.snoopLoading = false;
+      render();
+    }
+  }
+
+  function writeSnoopClueToStory(charName, clueSpec) {
+    const snap = state.snoopData?.[charName];
+    if (!snap || !clueSpec) return;
+    const [kind, idxStr] = String(clueSpec).split(':');
+    const idx = Number(idxStr) || 0;
+    let promptLine = '';
+    if (kind === 'search' && snap.searches?.[idx]) {
+      const it = snap.searches[idx];
+      promptLine = `（翻看「${charName}」的手机时，看到她浏览器里搜过「${it.query}」）`;
+    } else if (kind === 'draft' && snap.draft) {
+      promptLine = `（翻看「${charName}」的手机时，看到她对话框里留着一条没发出的草稿：「${snap.draft.text}」）`;
+    } else if (kind === 'memo' && snap.memos?.[idx]) {
+      const it = snap.memos[idx];
+      promptLine = `（翻看「${charName}」的手机备忘录时，看到一篇「${it.title}」：${it.body.replace(/\s+/g, ' ')}）`;
+    } else if (kind === 'chat' && snap.chats?.[idx]) {
+      const ch = snap.chats[idx];
+      const brief = ch.msgs.map(m => `${m.from === 'self' ? charName : ch.peer}：「${m.text}」`).join(' / ');
+      promptLine = `（翻看「${charName}」的手机时，看到她和「${ch.peer}」的私聊：${brief}）`;
+    } else if (kind === 'album' && snap.albums?.[idx]) {
+      const al = snap.albums[idx];
+      promptLine = `（翻看「${charName}」的手机相册「${al.folder}」时，看到一张照片${al.place ? `（${al.place}）` : ''}：${al.caption}）`;
+    }
+    if (!promptLine) return;
+    const ok = appendToTavernInput(promptLine);
+    showSnoopToast(ok ? '已将该线索写入酒馆输入框，可直接拿去套话/调戏' : '写入输入框失败，请切回聊天页');
+  }
+
+  function renderSnoopApp() {
+    const name = state.snoopCharName || state.selectedChar || FIXED_CHAR_NAMES[0] || '鹦川流衣';
+    const check = canSnoopCharPhone(name);
+    const avaUrl = state.avatars?.[name] || DEFAULT_AVATARS[name] || '';
+    const snap = state.snoopData?.[name] || null;
+    const tab = ['search', 'notes', 'chats', 'album'].includes(state.snoopTab) ? state.snoopTab : 'search';
+
+    if (!check.ok) {
+      return `
+        <div class="sn-app">
+          <div class="sn-header">
+            <div class="sn-head-left">
+              <button type="button" class="sn-back" data-snoop-back="1">${ICONS.back}</button>
+              <div>
+                <div class="sn-title">${esc(name)} 的手机</div>
+                <div class="sn-sub">🔒 锁屏保护中</div>
+              </div>
+            </div>
+          </div>
+          <div class="sn-scroll">
+            <div class="sn-lock-card">
+              <div class="sn-lock-ava" style="background:${getCharColor(name)};">
+                ${avaUrl ? `<img src="${esc(avaUrl)}" alt="${esc(name)}" data-fb-text="${esc(name[0] || '机')}">` : esc(name[0] || '机')}
+              </div>
+              <div style="font-size:15px;font-weight:800;color:#f8fafc;margin-bottom:5px;">屏幕已锁定</div>
+              <div style="font-size:11.5px;color:#cbd5e1;line-height:1.65;">
+                「${esc(name)}」此刻对手机仍有戒备，无法直接解锁翻看。<br/>
+                满足以下任意条件即可趁机解锁偷看：
+              </div>
+              <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px;">
+                <span class="sn-badge">催眠深度 ${check.depth}/30</span>
+                <span class="sn-badge purple">催眠度 ${check.hypno}/40</span>
+                <span class="sn-badge amber">好感度 ${check.favor}/60</span>
+              </div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:10px;">（或趁她处于催眠失神、熟睡等状态时直接开启）</div>
+            </div>
+          </div>
+          ${state.snoopToast ? `<div class="sn-toast">${esc(state.snoopToast)}</div>` : ''}
+        </div>`;
+    }
+
+    let bodyHtml = '';
+    if (state.snoopLoading) {
+      bodyHtml = `
+        <div class="sn-empty" style="margin-top:14px;">
+          <div style="font-size:22px;margin-bottom:8px;">📱</div>
+          <div style="font-weight:800;color:#fbcfe8;margin-bottom:4px;">正在悄悄翻看「${esc(name)}」的手机…</div>
+          <div>正在读取最近正文、当前暗示与她的隐私痕迹</div>
+        </div>`;
+    } else if (!snap) {
+      bodyHtml = `
+        <div class="sn-empty" style="margin-top:14px;">
+          <div style="font-size:22px;margin-bottom:8px;">🔓</div>
+          <div style="font-weight:800;color:#f8fafc;margin-bottom:6px;">已拿到「${esc(name)}」的解锁手机</div>
+          <div>点击右上角 <strong>「↻ 重新翻看」</strong> 查看她的搜索历史、未发出草稿、私密备忘录、闺蜜私聊与隐藏相册。</div>
+        </div>`;
+    } else if (tab === 'search') {
+      bodyHtml = snap.searches?.length
+        ? snap.searches.map((s, i) => `
+          <div class="sn-card">
+            <div class="sn-row-head">
+              <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+                <span style="font-size:12px;">🔍</span>
+                ${s.tag ? `<span class="sn-badge ${/隐私|反复/.test(s.tag) ? 'warn' : ''}">${esc(s.tag)}</span>` : ''}
+              </div>
+              <span class="sn-time">${esc(s.time)}</span>
+            </div>
+            <div class="sn-query-txt">${esc(s.query)}</div>
+            <div class="sn-clue-foot">
+              <button type="button" class="sn-clue-btn" data-snoop-clue="search:${i}">✍ 记入正文</button>
+            </div>
+          </div>`).join('')
+        : '<div class="sn-empty">浏览器历史记录一片空白</div>';
+    } else if (tab === 'notes') {
+      const draftHtml = snap.draft
+        ? `
+          <div class="sn-card draft">
+            <div class="sn-row-head">
+              <span class="sn-badge warn">[微信草稿] 发给 ${esc(snap.draft.target)}</span>
+              <span class="sn-time">${esc(snap.draft.time)}</span>
+            </div>
+            <div class="sn-body-txt" style="color:#ffe4e6;">${esc(snap.draft.text)}</div>
+            <div class="sn-clue-foot">
+              <button type="button" class="sn-clue-btn" data-snoop-clue="draft:0">✍ 记入正文</button>
+            </div>
+          </div>`
+        : '';
+      const memosHtml = snap.memos?.length
+        ? snap.memos.map((m, i) => `
+          <div class="sn-card memo">
+            <div class="sn-row-head">
+              <span style="font-size:12.5px;font-weight:800;color:#fde68a;">📝 ${esc(m.title)}</span>
+              <span class="sn-time">${esc(m.time)}</span>
+            </div>
+            <div class="sn-body-txt" style="color:#fef3c7;">${esc(m.body)}</div>
+            <div class="sn-clue-foot">
+              <button type="button" class="sn-clue-btn" data-snoop-clue="memo:${i}">✍ 记入正文</button>
+            </div>
+          </div>`).join('')
+        : '';
+      bodyHtml = (draftHtml + memosHtml) || '<div class="sn-empty">备忘录里还没有新记录</div>';
+    } else if (tab === 'chats') {
+      bodyHtml = snap.chats?.length
+        ? snap.chats.map((ch, i) => `
+          <div class="sn-card">
+            <div class="sn-row-head">
+              <span style="font-size:12.5px;font-weight:800;color:#f8fafc;">💬 与「${esc(ch.peer)}」的聊天</span>
+              <span class="sn-time">${esc(ch.time)}</span>
+            </div>
+            <div class="sn-chat-box">
+              ${ch.msgs.map(m => `
+                <div class="sn-bubble-row ${m.from === 'self' ? 'self' : 'peer'}">
+                  <div class="sn-bubble-who">${esc(m.from === 'self' ? name : ch.peer)}</div>
+                  <div class="sn-bubble">${esc(m.text)}</div>
+                </div>`).join('')}
+            </div>
+            <div class="sn-clue-foot">
+              <button type="button" class="sn-clue-btn" data-snoop-clue="chat:${i}">✍ 记入正文</button>
+            </div>
+          </div>`).join('')
+        : '<div class="sn-empty">最近没有翻到特别的新私聊</div>';
+    } else {
+      bodyHtml = snap.albums?.length
+        ? snap.albums.map((al, i) => `
+          <div class="sn-card album">
+            <div class="sn-row-head">
+              <span class="sn-badge ${/隐藏|删除/.test(al.folder) ? 'warn' : 'purple'}">${/隐藏/.test(al.folder) ? '🔒 ' : /删除/.test(al.folder) ? '🗑 ' : '📷 '}${esc(al.folder)}</span>
+              <span class="sn-time">${esc(al.time)}${al.place ? ' · ' + esc(al.place) : ''}</span>
+            </div>
+            <div class="sn-body-txt" style="color:#f3e8ff;">${esc(al.caption)}</div>
+            <div class="sn-clue-foot">
+              <button type="button" class="sn-clue-btn" data-snoop-clue="album:${i}">✍ 记入正文</button>
+            </div>
+          </div>`).join('')
+        : '<div class="sn-empty">相册里暂时没有翻到新照片</div>';
+    }
+
+    return `
+      <div class="sn-app">
+        <div class="sn-header">
+          <div class="sn-head-left">
+            <button type="button" class="sn-back" data-snoop-back="1" title="返回档案">${ICONS.back}</button>
+            <div style="min-width:0;">
+              <div class="sn-title">📱 ${esc(name)} 的手机</div>
+              <div class="sn-sub">🔓 已解锁${snap ? ` · 电量 ${snap.battery}% · ${esc(snap.timeLabel)}` : ''}</div>
+            </div>
+          </div>
+          <button type="button" class="sn-act-btn" data-snoop-refresh="1" ${state.snoopLoading ? 'disabled' : ''}>${state.snoopLoading ? '翻看中…' : '↻ 重新翻看'}</button>
+        </div>
+        <div class="sn-tabs">
+          <button type="button" class="sn-tab ${tab === 'search' ? 'active' : ''}" data-snoop-tab="search">🔍 搜索</button>
+          <button type="button" class="sn-tab ${tab === 'notes' ? 'active' : ''}" data-snoop-tab="notes">📝 备忘</button>
+          <button type="button" class="sn-tab ${tab === 'chats' ? 'active' : ''}" data-snoop-tab="chats">💬 私聊</button>
+          <button type="button" class="sn-tab ${tab === 'album' ? 'active' : ''}" data-snoop-tab="album">🖼️ 相册</button>
+        </div>
+        <div class="sn-scroll">${bodyHtml}</div>
+        ${state.snoopToast ? `<div class="sn-toast">${esc(state.snoopToast)}</div>` : ''}
+      </div>`;
+  }
+
   function renderCharacters() {
     if (state.selectedChar) return renderCharacterDetail(state.selectedChar);
     const dynamicMembers = getOtherCharNames().map(name => ({
@@ -7220,10 +7602,10 @@ ${raw}
               <div class="ch-sub-lbl">微博 @${esc(getWeiboHandle(name))}</div>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div style="display:flex;align-items:center;gap:5px;">
             <button type="button" class="ch-top-pill" style="background:#FDF2F8;color:#DB2777;border:1px solid #FBCFE8;" data-jump-peek="${esc(name)}">👁️ 窥视</button>
-            ${rec.已加微信 === true ? `<button type="button" class="ch-top-pill wx" data-char-jump-wx="${esc(name)}">💬 发微信</button>` : ''}
-            <span class="ch-stage-pill" style="background:${stagePillBg};color:${stagePillCol};padding:4px 9px;">${esc(stage.label)}</span>
+            <button type="button" class="ch-top-pill" style="background:#F5F3FF;color:#7C3AED;border:1px solid #DDD6FE;" data-jump-snoop="${esc(name)}">📱 手机</button>
+            ${rec.已加微信 === true ? `<button type="button" class="ch-top-pill wx" data-char-jump-wx="${esc(name)}">💬 微信</button>` : ''}
           </div>
         </div>
         <div class="ch-scroll">
@@ -7240,6 +7622,7 @@ ${raw}
               <div style="flex:1;min-width:0;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span style="font-size:16px;font-weight:800;color:#0F172A;">${esc(name)}</span>
+                  <span class="ch-stage-pill" style="background:${stagePillBg};color:${stagePillCol};padding:2px 8px;">${esc(stage.label)}</span>
                   <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#475569;">${esc( vigTag )}</span>
                 </div>
                 <div style="font-size:12px;color:#64748B;margin-top:4px;line-height:1.4;">当前状态：<strong style="color:#0F172A;">${esc(rec.当前状态 || '正常')}</strong></div>
@@ -8812,6 +9195,7 @@ ${raw}
       case 'gamehall': bodyHtml = renderGameHall(); break;
       case 'darknet': bodyHtml = renderDarknet(); break;
       case 'peek': bodyHtml = renderPeekApp(); break;
+      case 'snoop': bodyHtml = renderSnoopApp(); break;
       case 'characters': bodyHtml = renderCharacters(); break;
       case 'timetable': bodyHtml = renderTimetable(parsed); break;
       case 'map': bodyHtml = renderMap(); break;
@@ -8830,7 +9214,7 @@ ${raw}
     const isGameHall = state.activeApp === 'gamehall';
     const isDarknet = state.activeApp === 'darknet';
     const isWish = state.activeApp === 'wish';
-    const isQuests = state.activeApp === 'quests';
+    const isQuests = state.activeApp === 'quests' || state.activeApp === 'snoop';
     const isChars = state.activeApp === 'characters' || state.activeApp === 'peek';
     const isRealLight = state.activeApp === 'settings' || state.activeApp === 'calendar' || state.activeApp === 'timetable' || state.activeApp === 'map' || state.activeApp === 'visitor';
     const pfThemeNow = (state.config.profileTheme === 'neon' || state.config.profileTheme === 'journal') ? state.config.profileTheme : 'glass';
@@ -8855,6 +9239,7 @@ ${raw}
       wishScroll: $q('.wish-scroll')?.scrollTop || 0,
       sqScroll: $q('.sq-scroll')?.scrollTop || 0,
       chScroll: $q('.ch-scroll')?.scrollTop || 0,
+      snScroll: $q('.sn-scroll')?.scrollTop || 0,
       pkScroll: $q('.pk-scroll')?.scrollTop || 0,
       pkStripScroll: $q('.pk-char-strip')?.scrollLeft || 0,
       realScroll: $q('.real-app-scroll')?.scrollTop || 0,
@@ -8952,6 +9337,8 @@ ${raw}
       if (sqs && prevScroll.sqScroll > 0) sqs.scrollTop = prevScroll.sqScroll;
       const chs = $q('.ch-scroll');
       if (chs && prevScroll.chScroll > 0) chs.scrollTop = prevScroll.chScroll;
+      const sns = $q('.sn-scroll');
+      if (sns && prevScroll.snScroll > 0) sns.scrollTop = prevScroll.snScroll;
       const pks = $q('.pk-scroll');
       if (pks && prevScroll.pkScroll > 0) pks.scrollTop = prevScroll.pkScroll;
       const pkStrip = $q('.pk-char-strip');
@@ -9471,7 +9858,7 @@ ${raw}
 
     // 5) 全局点击事件委托（明确排除文本输入框，防止松开鼠标误触发整树重绘；远程子 App 点击自洽解耦）
     const CORE_CLICK_SELECTOR =
-      '[data-toggle-phone],[data-toggle-island],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-visitor-page],[data-visitor-clear-search],[data-visitor-reload],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
+      '[data-toggle-phone],[data-toggle-island],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-visitor-page],[data-visitor-clear-search],[data-visitor-reload],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
 
     uiDoc.addEventListener('click', async e => {
       const rawTarget = e.target;
@@ -9725,6 +10112,36 @@ ${raw}
         state.peekSyncNotice = '';
         state.activeApp = 'peek';
         render(); return;
+      }
+      if (target.dataset.jumpSnoop) {
+        if (state.activeApp !== 'snoop') notifyExtAppUnmount(state.activeApp);
+        const targetName = target.dataset.jumpSnoop;
+        state.snoopCharName = targetName;
+        state.snoopTab = 'search';
+        state.snoopToast = '';
+        state.activeApp = 'snoop';
+        render();
+        if (canSnoopCharPhone(targetName).ok && !state.snoopData?.[targetName] && !state.snoopLoading) {
+          void generateCharPhoneSnoop(targetName);
+        }
+        return;
+      }
+      if (target.dataset.snoopBack) {
+        state.activeApp = 'characters';
+        if (state.snoopCharName) state.selectedChar = state.snoopCharName;
+        render(); return;
+      }
+      if (target.dataset.snoopTab) {
+        state.snoopTab = target.dataset.snoopTab;
+        render(); return;
+      }
+      if (target.dataset.snoopRefresh) {
+        void generateCharPhoneSnoop(state.snoopCharName || state.selectedChar);
+        return;
+      }
+      if (target.dataset.snoopClue) {
+        writeSnoopClueToStory(state.snoopCharName || state.selectedChar, target.dataset.snoopClue);
+        return;
       }
 
       if (target.dataset.pfTab) {

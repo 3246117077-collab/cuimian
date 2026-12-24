@@ -2672,3 +2672,124 @@
     .android-screen.quests-modern-mode .gesture-bar { background: rgba(7, 13, 26, 0.96); }
     .android-screen.quests-modern-mode .gesture-pill { background: rgba(56, 189, 248, 0.4); }
 
+    /* === 翻看她的手机（私密偷窥子界面） === */
+    .sn-app {
+      position: relative; width: 100%; height: 100%;
+      display: flex; flex-direction: column; overflow: hidden;
+      background: linear-gradient(180deg, #161526 0%, #0f101d 100%);
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .sn-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 11px; flex-shrink: 0;
+      background: rgba(24, 24, 42, 0.92);
+      border-bottom: 1px solid rgba(244, 114, 182, 0.22);
+    }
+    .sn-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .sn-back {
+      width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+      border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(30, 41, 59, 0.75);
+      color: #e2e8f0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .sn-title { font-size: 13.5px; font-weight: 800; color: #f8fafc; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sn-sub { font-size: 10px; color: #f472b6; margin-top: 1px; }
+    .sn-act-btn {
+      border: 1px solid rgba(244, 114, 182, 0.42); border-radius: 999px;
+      background: rgba(236, 72, 153, 0.16); color: #fbcfe8;
+      font-size: 10.5px; font-weight: 800; padding: 4px 10px; cursor: pointer; flex-shrink: 0;
+    }
+    .sn-act-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .sn-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      padding: 8px 10px 6px; flex-shrink: 0;
+    }
+    .sn-tab {
+      border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px;
+      background: rgba(30, 32, 54, 0.72); color: #94a3b8;
+      font-size: 10.5px; font-weight: 800; padding: 6px 3px; cursor: pointer;
+    }
+    .sn-tab.active {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.26), rgba(168, 85, 247, 0.22));
+      border-color: #f472b6; color: #fdf2f8;
+    }
+    .sn-scroll {
+      flex: 1; overflow-y: auto; padding: 4px 11px 16px;
+      scrollbar-width: none;
+    }
+    .sn-scroll::-webkit-scrollbar { display: none; }
+    .sn-lock-card {
+      margin: 26px 6px; padding: 26px 16px; border-radius: 18px; text-align: center;
+      background: radial-gradient(circle at 50% 0%, rgba(236, 72, 153, 0.18), rgba(22, 24, 42, 0.94) 68%);
+      border: 1px solid rgba(244, 114, 182, 0.28);
+    }
+    .sn-lock-ava {
+      width: 60px; height: 60px; border-radius: 20px; margin: 0 auto 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 800; color: #fff; overflow: hidden;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    }
+    .sn-lock-ava img { width: 100%; height: 100%; object-fit: cover; }
+    .sn-card {
+      border-radius: 13px; padding: 10px 11px; margin-bottom: 8px;
+      background: rgba(28, 30, 50, 0.9); border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .sn-card.draft {
+      background: linear-gradient(145deg, rgba(64, 22, 42, 0.9), rgba(28, 24, 44, 0.94));
+      border-color: rgba(244, 63, 94, 0.42);
+    }
+    .sn-card.memo {
+      background: linear-gradient(160deg, rgba(46, 40, 26, 0.92), rgba(28, 26, 22, 0.94));
+      border-color: rgba(251, 191, 36, 0.32);
+    }
+    .sn-card.album {
+      background: linear-gradient(155deg, rgba(36, 26, 56, 0.94), rgba(20, 20, 38, 0.96));
+      border-color: rgba(192, 132, 252, 0.34);
+    }
+    .sn-row-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-bottom: 5px;
+    }
+    .sn-time { font-size: 10px; color: #94a3b8; flex-shrink: 0; }
+    .sn-badge {
+      font-size: 9.5px; font-weight: 800; padding: 1.5px 7px; border-radius: 999px;
+      background: rgba(244, 114, 182, 0.18); color: #f9a8d4; border: 1px solid rgba(244, 114, 182, 0.35);
+    }
+    .sn-badge.warn { background: rgba(244, 63, 94, 0.22); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    .sn-badge.amber { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.36); }
+    .sn-badge.purple { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.4); }
+    .sn-query-txt { font-size: 12.5px; font-weight: 700; color: #f8fafc; line-height: 1.45; }
+    .sn-body-txt { font-size: 11.5px; color: #cbd5e1; line-height: 1.58; white-space: pre-wrap; }
+    .sn-chat-box { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .sn-bubble-row { display: flex; flex-direction: column; max-width: 86%; }
+    .sn-bubble-row.self { align-self: flex-end; align-items: flex-end; }
+    .sn-bubble-row.peer { align-self: flex-start; align-items: flex-start; }
+    .sn-bubble-who { font-size: 9.5px; color: #94a3b8; margin-bottom: 2px; padding: 0 4px; }
+    .sn-bubble {
+      padding: 6px 9px; border-radius: 11px; font-size: 11.5px; line-height: 1.48;
+      word-break: break-word;
+    }
+    .sn-bubble-row.self .sn-bubble { background: #07c160; color: #052e16; font-weight: 600; border-bottom-right-radius: 3px; }
+    .sn-bubble-row.peer .sn-bubble { background: rgba(51, 65, 85, 0.85); color: #f1f5f9; border-bottom-left-radius: 3px; }
+    .sn-clue-foot {
+      display: flex; align-items: center; justify-content: flex-end; margin-top: 7px;
+      padding-top: 6px; border-top: 1px dashed rgba(148, 163, 184, 0.16);
+    }
+    .sn-clue-btn {
+      border: 1px solid rgba(56, 189, 248, 0.38); background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc; border-radius: 8px; padding: 3px 9px;
+      font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    .sn-clue-btn:hover { background: rgba(56, 189, 248, 0.24); }
+    .sn-empty {
+      text-align: center; padding: 32px 16px; color: #94a3b8; font-size: 12px; line-height: 1.65;
+      border-radius: 14px; border: 1px dashed rgba(148, 163, 184, 0.24); background: rgba(24, 26, 44, 0.5);
+    }
+    .sn-toast {
+      position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid #f472b6; color: #fdf2f8;
+      font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); white-space: nowrap; max-width: 92%;
+      overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+    }
+
