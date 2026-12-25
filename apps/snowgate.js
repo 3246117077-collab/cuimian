@@ -1,9 +1,12 @@
 'use strict';
 
 // =========================================================================
-// 【雪扉秘境 · 3.0 旗舰重制版】
-// 无限雪夜大地图探索 × 三角洲空间网格摸金 × 横屏电影级回合制性斗 × 完整战报正文
+// 【雪扉秘境 · 4.0 终极全服排行版】
+// 无限雪夜探索 × 三角洲空间摸金 × 19技深度回合性斗 × 第4层拉闸Boss × 云端全服排行 & 失落行囊
 // =========================================================================
+
+// ★ 已直连云端 Cloudflare Workers 全服雪渊榜与第 4 层失落行囊后端
+const DEFAULT_RANK_API_URL = 'https://snowgate-rank.3246117077.workers.dev';
 
 const {
   GH_REPO_BASE,
@@ -54,6 +57,8 @@ const SG_SVG = {
   flame:    `<svg class="sg-svg" viewBox="0 0 24 24"><path d="M12 3c2.5 3 6 6.2 6 10.5a6 6 0 0 1-12 0c0-2.4 1.2-4.6 2.5-6.2.4 1.5 1.3 2.5 2.3 2.7C10.5 7.4 11.2 5 12 3z"/></svg>`,
   sparkle:  `<svg class="sg-svg" viewBox="0 0 24 24"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/><path d="M19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8L19 3z"/></svg>`,
   gem:      `<svg class="sg-svg" viewBox="0 0 24 24"><polygon points="6,3 18,3 22,9 12,21 2,9"/><path d="M2 9h20M12 21L8.5 9 12 3l3.5 6L12 21z"/></svg>`,
+  trophy:   `<svg class="sg-svg" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>`,
+  bell:     `<svg class="sg-svg" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>`,
   fastFwd:  `<svg class="sg-svg" viewBox="0 0 24 24"><polygon points="4,6 12,12 4,18"/><polygon points="13,6 21,12 13,18"/></svg>`,
   slashArc: `<svg viewBox="0 0 200 200" fill="none"><defs><linearGradient id="sgSlashGrad" x1="18" y1="172" x2="184" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.08"/><stop offset="45%" stop-color="#7dd3fc" stop-opacity="0.96"/><stop offset="100%" stop-color="#ffffff" stop-opacity="1"/></linearGradient></defs><path d="M18 164 C66 130, 124 76, 182 18 C136 86, 86 142, 32 178 C24 174, 20 169, 18 164 Z" fill="url(#sgSlashGrad)"/><path d="M34 170 C84 128, 134 78, 180 22" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/><path d="M62 162 C98 128, 136 90, 168 50" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/><path d="M126 68 L134 52 L139 66 L154 70 L140 77 L144 92 L132 80 L118 85 L127 74 L117 63 Z" fill="#ffffff" opacity="0.95"/><circle cx="94" cy="112" r="2.6" fill="#e0f2fe"/><circle cx="152" cy="48" r="2.2" fill="#ffffff"/><circle cx="68" cy="144" r="2" fill="#7dd3fc"/></svg>`,
   enemySlash: `<svg viewBox="0 0 200 200" fill="none"><path d="M174 30 C134 78, 86 126, 26 164 C78 118, 126 70, 162 22 Z" fill="#fb7185" opacity="0.92"/><path d="M184 56 C144 102, 98 144, 42 180 C94 138, 140 96, 174 48 Z" fill="#f43f5e" opacity="0.82"/><path d="M168 28 C126 78, 82 122, 30 160" stroke="#ffe4e6" stroke-width="2.6" stroke-linecap="round"/><path d="M148 22 C110 64, 68 106, 20 140" stroke="#fda4af" stroke-width="1.8" stroke-linecap="round" opacity="0.78"/></svg>`,
@@ -300,83 +305,83 @@ const BATTLE_SPRITE_KEY = {
 
 const CHAR_BATTLE_META = {
   '日高舞夜': {
-    title: '寒樱剑姬', outfit: '深紫蓝白蕾丝战斗装 · 冰光长剑', baseHp: 120, baseAtk: 17, basePleasureAtk: 14,
+    title: '寒樱剑姬', outfit: '深紫蓝白蕾丝战斗装 · 冰光长剑', baseHp: 120, baseAtk: 17, basePleasureAtk: 14, baseCrit: 14, baseDodge: 10,
     skills: [
-      { id: 'maya_1', name: '雪樱拔刀斩', kind: 'hp', effect: 'dmg_hp', power: 38, cd: 0, desc: '挥动冰光长剑正攻退治，造成 38 点伤害。' },
-      { id: 'maya_2', name: '冷艳贴身反榨', kind: 'pleasure', effect: 'dmg_pleasure', power: 54, cd: 2, selfPleasure: 10, desc: '强忍羞耻贴近敌方逆向挑逗，造成 54 点欲念伤害。' },
-      { id: 'maya_3', name: '凛心结界', kind: 'guard', effect: 'calm', power: 36, repair: 24, cd: 3, desc: '深呼吸平复心神，自身快感 -36、衣着耐久 +24%。' },
+      { id: 'maya_1', name: '雪樱破甲斩', kind: 'hp', effect: 'break_hp', power: 38, cd: 0, desc: '挥动冰光长剑斩出破绽，造成 38 伤害并挂 2 回合【破甲×1.35】。' },
+      { id: 'maya_2', name: '冷艳贴身反榨', kind: 'pleasure', effect: 'dmg_pleasure', power: 54, cd: 2, selfPleasure: 10, desc: '强忍羞耻贴近敌方逆向挑逗，造成 54 点高暴击欲念伤害。' },
+      { id: 'maya_3', name: '见切凛心势', kind: 'guard', effect: 'counter_stance', power: 26, calm: 26, repair: 20, cd: 3, desc: '展开剑姬见切！护盾+26、降快感-26、闪避+25%且 2 回合【闪避/受击必反击】！' },
     ],
   },
   '鹦川流衣': {
-    title: '苍蓝灵师', outfit: '深灰蓝高叉修身战裙 · 灵光教鞭', baseHp: 126, baseAtk: 15, basePleasureAtk: 18,
+    title: '苍蓝灵师', outfit: '深灰蓝高叉修身战裙 · 灵光教鞭', baseHp: 126, baseAtk: 15, basePleasureAtk: 18, baseCrit: 10, baseDodge: 8,
     skills: [
-      { id: 'rui_1', name: '苍雷鞭挞', kind: 'hp', effect: 'dmg_hp', power: 35, cd: 0, desc: '甩出蓝白灵光教鞭抽击，造成 35 点退治伤害。' },
-      { id: 'rui_2', name: '熟女魅惑压制', kind: 'pleasure', effect: 'dmg_pleasure', power: 60, cd: 2, selfPleasure: 10, desc: '以成熟端庄的压迫感逆推反榨，造成 60 点高额欲念伤害！' },
-      { id: 'rui_3', name: '师道威压', kind: 'util', effect: 'stun_enemy', power: 30, cd: 3, desc: '造成 30 点伤害并震慑敌方，直接打断蓄力跳过下回合！' },
+      { id: 'rui_1', name: '苍雷二连鞭', kind: 'hp', effect: 'multi_hp', hits: 2, power: 21, cd: 0, desc: '甩出蓝白灵光教鞭连抽 2 段（每段独立判暴击），共 42 点伤害。' },
+      { id: 'rui_2', name: '熟女摄魄反榨', kind: 'pleasure', effect: 'weaken_enemy', power: 56, cd: 2, selfPleasure: 9, desc: '成熟端庄贴身压榨！造成 56 欲念伤害并令敌方【虚弱 -35% 攻】2 回合！' },
+      { id: 'rui_3', name: '师道威压', kind: 'util', effect: 'stun_enemy', power: 32, cd: 3, desc: '造成 32 点伤害并震慑打断敌方蓄力跳过下回合！' },
     ],
   },
   '静内萤火': {
-    title: '星焰枪姬', outfit: '橙黄黑短款机能战斗装 · 炽光长枪', baseHp: 112, baseAtk: 19, basePleasureAtk: 13,
+    title: '星焰枪姬', outfit: '橙黄黑短款机能战斗装 · 炽光长枪', baseHp: 112, baseAtk: 19, basePleasureAtk: 13, baseCrit: 16, baseDodge: 11,
     skills: [
-      { id: 'hotaru_1', name: '烈阳突刺', kind: 'hp', effect: 'dmg_hp', power: 42, cd: 0, desc: '元气爆发高速突刺，造成 42 点高额退治伤害。' },
-      { id: 'hotaru_2', name: '炽热挣脱连踢', kind: 'util', effect: 'unbind', power: 36, cd: 1, desc: '立刻挣脱【拘束】并反击 36 点伤害。' },
-      { id: 'hotaru_3', name: '羞怯贴贴反攻', kind: 'pleasure', effect: 'dmg_pleasure', power: 48, cd: 2, selfPleasure: 12, desc: '红着脸大胆反击，造成 48 点欲念伤害。' },
+      { id: 'hotaru_1', name: '烈阳三连刺', kind: 'hp', effect: 'multi_hp', hits: 3, power: 15, cd: 0, desc: '元气爆发高速 3 连突刺！每段独立判定暴击，专克高防强敌。' },
+      { id: 'hotaru_2', name: '炽热挣脱连踢', kind: 'util', effect: 'unbind', power: 38, cd: 1, desc: '立刻挣脱【拘束】并反击 38 点高额伤害。' },
+      { id: 'hotaru_3', name: '星焰催情熏', kind: 'pleasure', effect: 'incense_burn', power: 44, cd: 2, selfPleasure: 10, desc: '红着脸释放炽热甜香！造成 44 欲念并挂 3 回合【绯焰催情】（持续掉血+涨欲）！' },
     ],
   },
   '丰乡沙流': {
-    title: '魅影双枪姬', outfit: '露肩短夹克紧身胸衣 · 吊带黑丝双枪', baseHp: 114, baseAtk: 15, basePleasureAtk: 19,
+    title: '魅影双枪姬', outfit: '露肩短夹克紧身胸衣 · 吊带黑丝双枪', baseHp: 114, baseAtk: 15, basePleasureAtk: 19, baseCrit: 15, baseDodge: 12,
     skills: [
-      { id: 'saryu_1', name: '银弹连射', kind: 'hp', effect: 'dmg_hp', power: 36, cd: 0, desc: '双银魔导枪交替速射，造成 36 点退治伤害。' },
-      { id: 'saryu_2', name: '辣妹胸压反榨', kind: 'pleasure', effect: 'dmg_pleasure', power: 58, cd: 2, selfPleasure: 11, desc: '主动挺胸贴身撩拨反榨，造成 58 点高额欲念伤害！' },
-      { id: 'saryu_3', name: '促狭飞吻', kind: 'pleasure', effect: 'arouse_enemy', power: 40, cd: 3, selfPleasure: 6, desc: '令敌方进入【发情易伤】2 回合，并造成 40 点欲念伤害。' },
+      { id: 'saryu_1', name: '银弹双连射', kind: 'hp', effect: 'multi_hp', hits: 2, power: 20, cd: 0, desc: '双银魔导枪交替 2 连速射，高暴击加成！' },
+      { id: 'saryu_2', name: '辣妹胸压连榨', kind: 'pleasure', effect: 'multi_pleasure', hits: 2, power: 31, cd: 2, selfPleasure: 10, desc: '主动挺胸贴身 2 段连环撩拨反榨，每段独立暴击！' },
+      { id: 'saryu_3', name: '促狭飞吻', kind: 'pleasure', effect: 'arouse_enemy', power: 42, cd: 3, selfPleasure: 6, desc: '令敌方陷入【发情易伤 ×1.4】2 回合，并造成 42 点欲念伤害。' },
     ],
   },
   '富川紫云': {
-    title: '冥花镰使', outfit: '黑紫哥特蕾丝战裙 · 幽紫巨镰', baseHp: 104, baseAtk: 20, basePleasureAtk: 12,
+    title: '冥花镰使', outfit: '黑紫哥特蕾丝战裙 · 幽紫巨镰', baseHp: 104, baseAtk: 20, basePleasureAtk: 12, baseCrit: 18, baseDodge: 10,
     skills: [
-      { id: 'shion_1', name: '冥火镰斩', kind: 'hp', effect: 'dmg_hp', power: 43, cd: 0, desc: '挥下幽紫巨镰，造成 43 点高额退治伤害。' },
-      { id: 'shion_2', name: '幽晶震慑', kind: 'util', effect: 'stun_enemy', power: 34, cd: 3, desc: '造成 34 点伤害并震慑打断敌方蓄力！' },
-      { id: 'shion_3', name: '冷哼挣开', kind: 'util', effect: 'unbind', power: 30, cd: 1, desc: '恼羞成怒甩开束缚，解除【拘束】并反击 30 点伤害。' },
+      { id: 'shion_1', name: '冥火裂镰', kind: 'hp', effect: 'bleed_hp', power: 38, bleed: 2, cd: 0, desc: '挥下幽紫巨镰造成 38 伤害，并叠 2 层【霜裂流血】（每回合持续溶血）！' },
+      { id: 'shion_2', name: '死樱绝命斩', kind: 'hp', effect: 'execute_hp', power: 48, cd: 2, desc: '斩杀神技！造成 48 伤害；若敌方体力低于 45% 则威力暴涨至 ×1.85！' },
+      { id: 'shion_3', name: '幽晶震慑', kind: 'util', effect: 'stun_enemy', power: 34, cd: 3, desc: '造成 34 点伤害并震慑打断敌方蓄力！' },
     ],
   },
   '田浦汐见': {
-    title: '暖雪圣愈师', outfit: '暖白毛边和风斗篷 · 晶雪灵杖', baseHp: 126, baseAtk: 13, basePleasureAtk: 14,
+    title: '暖雪圣愈师', outfit: '暖白毛边和风斗篷 · 晶雪灵杖', baseHp: 126, baseAtk: 13, basePleasureAtk: 14, baseCrit: 8, baseDodge: 8,
     skills: [
-      { id: 'shiomi_1', name: '软雪星击', kind: 'hp', effect: 'dmg_hp', power: 34, cd: 0, desc: '挥舞灵杖洒下暖光星屑，造成 34 点退治伤害。' },
-      { id: 'shiomi_2', name: '暖团治愈术', kind: 'guard', effect: 'heal_hp', power: 48, calm: 26, cd: 2, desc: '恢复自身 48 点体力并安抚 26 点快感值。' },
-      { id: 'shiomi_3', name: '迷糊软蹭', kind: 'pleasure', effect: 'dmg_pleasure', power: 46, cd: 2, selfPleasure: 9, desc: '软乎乎蹭近卸下防备，造成 46 点欲念伤害。' },
+      { id: 'shiomi_1', name: '软雪汲灵击', kind: 'hp', effect: 'vamp_hp', power: 34, cd: 0, desc: '挥舞灵杖造成 34 点伤害，并将 45% 伤害转化为自身体力回复！' },
+      { id: 'shiomi_2', name: '暖团圣愈阵', kind: 'guard', effect: 'heal_hp', power: 50, calm: 26, regen: 2, cd: 2, desc: '恢复 50 体力、降 26 快感，并挂 2 回合【雪露再生】（每回合持续回血补衣）！' },
+      { id: 'shiomi_3', name: '迷糊软蹭', kind: 'pleasure', effect: 'weaken_enemy', power: 46, cd: 2, selfPleasure: 8, desc: '软乎乎蹭近令敌方分心【虚弱 -35%】，同时造成 46 点欲念伤害。' },
     ],
   },
   '西园寺爱丽莎': {
-    title: '白银蔷薇骑士', outfit: '白银蓝金贵族胸甲礼服 · 吊带白丝骑士剑', baseHp: 128, baseAtk: 17, basePleasureAtk: 18,
+    title: '白银蔷薇骑士', outfit: '白银蓝金贵族胸甲礼服 · 吊带白丝骑士剑', baseHp: 128, baseAtk: 17, basePleasureAtk: 18, baseCrit: 13, baseDodge: 9,
     skills: [
-      { id: 'alisa_1', name: '蔷薇圣剑', kind: 'hp', effect: 'dmg_hp', power: 41, cd: 0, desc: '优雅凌厉的贵族剑技，造成 41 点退治伤害。' },
-      { id: 'alisa_2', name: '千金傲慢榨取', kind: 'pleasure', effect: 'dmg_pleasure', power: 58, cd: 2, selfPleasure: 10, desc: '以傲人曲线与蔑视目光强势反榨，造成 58 点欲念伤害。' },
-      { id: 'alisa_3', name: '银铠礼装护持', kind: 'guard', effect: 'repair_cloth', power: 38, shield: 28, cd: 3, desc: '重整白银战裙，恢复 38% 衣着耐久并获得 28 点护盾。' },
+      { id: 'alisa_1', name: '蔷薇破甲剑', kind: 'hp', effect: 'break_hp', power: 41, cd: 0, desc: '优雅凌厉的贵族刺剑，造成 41 伤害并挂 2 回合【破甲 ×1.35】！' },
+      { id: 'alisa_2', name: '千金傲慢榨取', kind: 'pleasure', effect: 'dmg_pleasure', power: 60, cd: 2, selfPleasure: 10, desc: '以傲人曲线与蔑视目光强势反榨，造成 60 点高暴击欲念伤害。' },
+      { id: 'alisa_3', name: '银铠见切礼装', kind: 'guard', effect: 'counter_stance', power: 34, repair: 34, cd: 3, desc: '重整白银战裙！补衣+34%、护盾+34，且 2 回合【受击/闪避立刻反击】！' },
     ],
   },
   '犬冢夏美': {
-    title: '疾风拳斗士', outfit: '深绿白条纹高叉运动轻战衣 · 战术拳套', baseHp: 118, baseAtk: 19, basePleasureAtk: 12,
+    title: '疾风拳斗士', outfit: '深绿白条纹高叉运动轻战衣 · 战术拳套', baseHp: 118, baseAtk: 19, basePleasureAtk: 12, baseCrit: 14, baseDodge: 18,
     skills: [
-      { id: 'natsumi_1', name: '爆冲连拳', kind: 'hp', effect: 'dmg_hp', power: 42, cd: 0, desc: '田径王牌的爆发直拳连打，造成 42 点退治伤害。' },
-      { id: 'natsumi_2', name: '野性爆挣', kind: 'util', effect: 'unbind', power: 38, cd: 1, desc: '瞬间挣脱【拘束】，反击 38 点高额伤害。' },
-      { id: 'natsumi_3', name: '热汗贴身缠斗', kind: 'pleasure', effect: 'dmg_pleasure', power: 46, cd: 2, selfPleasure: 11, desc: '带着小麦肌热汗紧贴压制，造成 46 点欲念伤害。' },
+      { id: 'natsumi_1', name: '疾风三连拳', kind: 'hp', effect: 'multi_hp', hits: 3, power: 15, cd: 0, desc: '田径王牌的爆发 3 连直拳！每段独立暴击，高频触发流血与吸血！' },
+      { id: 'natsumi_2', name: '雪影幻步心眼', kind: 'util', effect: 'evasion_focus', power: 24, cd: 3, desc: '进入极致闪避与暴击专注！2 回合【闪避+40% · 暴击+35% · 爆伤+40%】！' },
+      { id: 'natsumi_3', name: '野性爆挣', kind: 'util', effect: 'unbind', power: 38, cd: 1, desc: '瞬间挣脱【拘束】，反击 38 点高额伤害。' },
     ],
   },
   '雪织': {
-    title: '霜华灵巫·姊', outfit: '红白雪纹改良战斗巫女服 · 冰晶御币杖', baseHp: 124, baseAtk: 16, basePleasureAtk: 16,
+    title: '霜华灵巫·姊', outfit: '红白雪纹改良战斗巫女服 · 冰晶御币杖', baseHp: 124, baseAtk: 16, basePleasureAtk: 16, baseCrit: 12, baseDodge: 10,
     skills: [
-      { id: 'xuezhi_1', name: '霜华祓除', kind: 'hp', effect: 'dmg_hp', power: 39, cd: 0, desc: '挥动冰晶御币杖降下纯白霜雪，造成 39 点退治伤害。' },
-      { id: 'xuezhi_2', name: '雪泉净心咒', kind: 'guard', effect: 'calm', power: 44, repair: 32, cd: 3, desc: '引动天生神力涤荡燥热，自身快感 -44、衣着 +32%。' },
-      { id: 'xuezhi_3', name: '素足雪露点化', kind: 'pleasure', effect: 'dmg_pleasure', power: 54, cd: 2, selfPleasure: 8, desc: '以纯洁无垢的雪白赤足点化欲魔，造成 54 点欲念伤害。' },
+      { id: 'xuezhi_1', name: '霜华破冰斩', kind: 'hp', effect: 'break_hp', power: 39, cd: 0, desc: '挥动冰晶御币杖降下霜雪，造成 39 伤害并挂 2 回合【破甲 ×1.35】。' },
+      { id: 'xuezhi_2', name: '雪泉净心咒', kind: 'guard', effect: 'calm', power: 44, repair: 32, regen: 2, cd: 3, desc: '引动天生神力涤荡燥热，快感 -44、衣着 +32% 并附带 2 回合再生。' },
+      { id: 'xuezhi_3', name: '素足雪露点化', kind: 'pleasure', effect: 'weaken_enemy', power: 54, cd: 2, selfPleasure: 8, desc: '以纯洁雪白赤足点化欲魔，造成 54 欲念并令敌方【虚弱】2 回合！' },
     ],
   },
   '雪铃': {
-    title: '雪铃灵巫·妹', outfit: '红白飘逸灵装巫女服 · 脚踝银铃与雪灵符', baseHp: 116, baseAtk: 15, basePleasureAtk: 17,
+    title: '雪铃灵巫·妹', outfit: '红白飘逸灵装巫女服 · 脚踝银铃与雪灵符', baseHp: 116, baseAtk: 15, basePleasureAtk: 17, baseCrit: 13, baseDodge: 16,
     skills: [
-      { id: 'xueling_1', name: '雪符飞刃', kind: 'hp', effect: 'dmg_hp', power: 37, cd: 0, desc: '抛洒两道发光灵符交错切裂，造成 37 点退治伤害。' },
-      { id: 'xueling_2', name: '叮铃惑梦曲', kind: 'pleasure', effect: 'arouse_enemy', power: 52, cd: 2, selfPleasure: 8, desc: '摇响银铃令敌方陷入【发情易伤】2 回合，造成 52 点欲念伤害。' },
-      { id: 'xueling_3', name: '灵铃唤雪愈', kind: 'guard', effect: 'heal_hp', power: 48, calm: 28, cd: 3, desc: '清脆铃音响彻雪夜，恢复 48 点体力并降低 28 点快感。' },
+      { id: 'xueling_1', name: '雪符连刃', kind: 'hp', effect: 'bleed_hp', power: 35, bleed: 2, cd: 0, desc: '抛洒发光灵符切裂敌躯，造成 35 伤害并叠 2 层【霜裂流血】！' },
+      { id: 'xueling_2', name: '叮铃惑梦曲', kind: 'pleasure', effect: 'incense_burn', power: 50, cd: 2, selfPleasure: 8, desc: '摇响银铃挂 3 回合【绯焰催情】并造成 50 欲念，每回合持续燃欲！' },
+      { id: 'xueling_3', name: '灵铃幻步愈', kind: 'guard', effect: 'evasion_focus', power: 42, heal: 38, cd: 3, desc: '清脆铃音回血 +38、降快感 -24，并获 2 回合【闪避+40% · 暴击+35%】！' },
     ],
   },
 };
@@ -394,9 +399,11 @@ const EQUIP_SLOT_KEYS = EQUIP_SLOTS.map(s => s.key);
 
 const EQUIP_SETS = {
   frost:   { id: 'frost',   name: '霜雪清心', b2: '护衣+15% · 回合末快感-5', b4: '回合末补衣+6% · 每战首回高潮免失神(落回55)' },
-  crimson: { id: 'crimson', name: '绯夜媚舞', b2: '反榨欲念威力 +20%', b4: '战损(衣<50%)或高敏(快≥60%)时反榨再 +35%' },
+  crimson: { id: 'crimson', name: '绯夜媚舞', b2: '反榨欲念威力 +20% · 暴击率 +8%', b4: '战损(衣<50%)或高敏(快≥60%)时反榨再 +35%' },
   slayer:  { id: 'slayer',  name: '斩魔退治', b2: '正攻威力 +20% · 弱点再 +15%', b4: '每次攻击额外给雪契奥义槽 +10%' },
-  agile:   { id: 'agile',   name: '灵动挣脱', b2: '体力上限 +18% · 挣脱反击 +50%', b4: '战术换人登场自动解拘束并获 25 护盾' },
+  agile:   { id: 'agile',   name: '灵动挣脱', b2: '体力上限 +18% · 闪避率 +10%', b4: '战术换人登场自动解拘束并获 25 护盾' },
+  phantom: { id: 'phantom', name: '雪影幻步', b2: '闪避率 +16% · 闪避时奥义 +12%', b4: '每次成功闪避立刻自动反击敌方并回血 +14！' },
+  sakura:  { id: 'sakura',  name: '绯樱暴斩', b2: '暴击率 +18% · 暴击伤害 +25%', b4: '触发暴击时附带 1 层流血与 20% 吸血回复！' },
 };
 const EQUIP_SET_KEYS = Object.keys(EQUIP_SETS);
 
@@ -449,6 +456,13 @@ const CONSUMABLE_CATALOG = [
   { id: 'calm_incense', iconKey: 'item_calm_incense', w: 1, h: 1, name: '清心凝霜香囊', price: 60, desc: '解除【拘束】并降低全队 25 快感（不耗回合）。' },
 ];
 
+// 神社商店专属【升级卡】目录（战败全队掉回 Lv.1 后可秒速拉升等级！）
+const LEVEL_CARD_CATALOG = [
+  { id: 'lv_card_1',    iconKey: 'loot_sakura_magatama', name: '雪灵经验卡（+1级）',     levels: 1, teamWide: false, price: 85,  desc: '立刻令任意 1 位女伴直升 +1 级，战败掉级后快速重整战力！' },
+  { id: 'lv_card_3',    iconKey: 'loot_gs_tearbox',      name: '绯月跃阶卡（+3级）',     levels: 3, teamWide: false, price: 230, desc: '立刻令任意 1 位女伴连升 +3 级，直接速成核心王牌！' },
+  { id: 'lv_card_team', iconKey: 'loot_gs_goldbell',     name: '双子神恩升级卡（全队+1）', levels: 1, teamWide: true,  price: 210, desc: '立刻令当前出战三人小队全体直升 +1 级！性价比爆表！' },
+];
+
 // 严格按 1格 / 2格 / 4格 / 6格 / 9格 分级的三角洲风格战利品池
 const LOOT_POOL = [
   // 白·小物件（1×1）
@@ -476,10 +490,60 @@ const LOOT_POOL = [
   // 小红（2×2 / 2×3）
   { iconKey: 'loot_rs_rosary',       w: 2, h: 2, name: '【小红】绯渊赤玉念珠', rarity: 'red_small',  baseToken: 1220, desc: '极品 4 格小红（2×2）！高单格天价秘宝，闭眼锁安全箱！' },
   { iconKey: 'loot_rs_ribbon',       w: 2, h: 3, name: '【小红】赤雪结缘神缎', rarity: 'red_small',  baseToken: 1380, desc: '罕见 6 格小红（2×3）！红月神力浸润的绝品织物！' },
-  // 绝世大红（3×3 = 9格镇馆神宝！！）
-  { iconKey: 'mythic_snow_heart',    w: 3, h: 3, name: '【大红】无垢双生雪心', rarity: 'red_big',    baseToken: 1850, desc: '镇馆 9 格绝世大红（3×3）！双生冰晶中燃着绯红神核，带出去一夜暴富！' },
-  { iconKey: 'mythic_mirror_shard',  w: 3, h: 3, name: '【大红】绯夜古神镜片', rarity: 'red_big',    baseToken: 2100, desc: '镇馆 9 格绝世大红（3×3）！与神秘小手机同源的传世圣物！' },
-  { iconKey: 'mythic_maiden_crown',  w: 3, h: 3, name: '【大红】初代巫女霜冠', rarity: 'red_big',    baseToken: 2380, desc: '镇馆 9 格绝世大红（3×3）！封存于漆黑雪渊最深处的至宝王冠！' },
+  // 绝世大红（3×3 = 9格镇馆神宝！！可卖天价，或永久供奉神社宝殿激活永久全局光环！）
+  { iconKey: 'mythic_snow_heart',    w: 3, h: 3, name: '【大红】无垢双生雪心',       rarity: 'red_big', baseToken: 1850, desc: '镇馆 9 格绝世大红（3×3）！双生冰晶中燃着绯红神核，带出去一夜暴富或永久供奉！' },
+  { iconKey: 'mythic_mirror_shard',  w: 3, h: 3, name: '【大红】绯夜古神镜片',       rarity: 'red_big', baseToken: 2100, desc: '镇馆 9 格绝世大红（3×3）！与神秘小手机同源的传世圣物！' },
+  { iconKey: 'mythic_maiden_crown',  w: 3, h: 3, name: '【大红】初代巫女霜冠',       rarity: 'red_big', baseToken: 2380, desc: '镇馆 9 格绝世大红（3×3）！封存于漆黑雪渊最深处的至宝王冠！' },
+  // 硬核第 4 层专属暗黑 3×3 绝世大红（关闭纯爱保护并在第 4 层摸金方有概率掉落！）
+  { iconKey: 'mythic_snow_heart',    w: 3, h: 3, name: '【大红·硬核】深渊绯缚神锁', rarity: 'red_big', baseToken: 2650, hardcoreOnly: true, desc: '硬核漆黑雪渊专属 3×3 暗黑大红！缠绕着不灭绯红神链的禁忌重宝！' },
+  { iconKey: 'mythic_mirror_shard',  w: 3, h: 3, name: '【大红·硬核】红月欲魔圣杯', rarity: 'red_big', baseToken: 2880, hardcoreOnly: true, desc: '硬核漆黑雪渊专属 3×3 暗黑大红！盈满滚烫绯雾的古老神杯！' },
+  { iconKey: 'mythic_maiden_crown',  w: 3, h: 3, name: '【大红·硬核】终焉暗雪新娘冠', rarity: 'red_big', baseToken: 3200, hardcoreOnly: true, desc: '硬核漆黑雪渊终极 3×3 镇殿大红！传说中的雪渊之主加冕圣冠！' },
+];
+
+// 绝世大红「永久供奉神社陈列柜」全局光环表
+const MYTHIC_ALTAR_AURAS = {
+  '【大红】无垢双生雪心':         { key: 'critRate',    val: 8,  label: '全队永久暴击率 +8%' },
+  '【大红】绯夜古神镜片':         { key: 'dodgeRate',   val: 8,  label: '全队永久闪避率 +8%' },
+  '【大红】初代巫女霜冠':         { key: 'lootValPct',  val: 12, label: '全队撤离估值永久 +12%' },
+  '【大红·硬核】深渊绯缚神锁':     { key: 'atkPct',      val: 10, label: '全队永久正攻 +10%' },
+  '【大红·硬核】红月欲魔圣杯':     { key: 'pleasurePct', val: 14, label: '全队永久反榨 +14%' },
+  '【大红·硬核】终焉暗雪新娘冠':   { key: 'startShield', val: 25, label: '每战开局主战自动 +25 雪盾' },
+};
+
+// 女伴隐藏队内羁绊（编队上场即刻自动点亮生效！）
+function computePartySynergies(partyNames) {
+  const names = Array.isArray(partyNames) ? partyNames : [];
+  const has = n => names.includes(n);
+  const list = [];
+  if (has('雪织') && has('雪铃')) {
+    list.push({ id: 'twins', name: '双子神恩', desc: '回合末全队补衣 +6% · 奥义额外 +8%', clothEnd: 6, ultEnd: 8 });
+  }
+  if (has('日高舞夜') && has('西园寺爱丽莎')) {
+    list.push({ id: 'noble', name: '名门双璧', desc: '暴伤 +25% · 战术换人自动触发连携追击斩！', critDmg: 25, switchStrike: true });
+  }
+  if (has('丰乡沙流') && has('高城紫云')) {
+    list.push({ id: 'thunder', name: '热忱奔雷', desc: '全队闪避率 +10% · 二段追击率 +12%', dodgeRate: 10, comboRate: 12 });
+  }
+  if (has('神谷萤火') && has('织田流衣')) {
+    list.push({ id: 'quiet_blade', name: '清幽剑韵', desc: '全队正攻 +14% · 攻击附带 10% 吸血', atkPct: 14, lifesteal: 10 });
+  }
+  if (names.length >= 3) {
+    const allHyp = names.every(n => (Number(getCharRecord(n)?.催眠度) || 0) >= 80);
+    const allLove = names.every(n => (Number(getCharRecord(n)?.好感度) || 0) >= 80);
+    if (allHyp) {
+      list.push({ id: 'crimson_res', name: '绯夜共鸣', desc: '三人深层开发！反榨暴击伤害 +30%', critDmg: 30, pleasurePct: 12 });
+    } else if (allLove) {
+      list.push({ id: 'pure_heart', name: '纯雪同心', desc: '三人真爱羁绊！护衣/抗快 +12% · 开局+20盾', clothResAdd: 12, pleasureResAdd: 12, startShield: 20 });
+    }
+  }
+  return list;
+}
+
+// 离线/首局保底「雪渊漂流遗骸」彩蛋池（联网后会优先捞取真实其他玩家遗落的失落行囊！）
+const OFFLINE_LOST_PACKS = [
+  { nickname: '雪夜单刷佬', killer: '深渊吞欲魔主', note: '贪那只 3×3 大红多走了一格，兄弟替我带出去啊！！', item: { name: '【小红】绯渊赤玉念珠', rarity: 'red_small', iconKey: 'loot_rs_rosary', w: 2, h: 2, tokenVal: 2680, desc: '前辈摸金客在第4层战败时遗落的稀世小红！' } },
+  { nickname: '纯爱战神007', killer: '缚衣魅藤妖', note: '忘带清心香囊被缠死了，这把金铃杖送给有缘人！', item: { name: '【大金】天霜神乐金铃杖', rarity: 'gold_big', iconKey: 'loot_gb_kagura', w: 2, h: 3, tokenVal: 1960, desc: '前辈在漆黑雪渊战败遗落的 6 格传世大金！' } },
+  { nickname: '爱丽莎的狗', killer: '欲雾梦魔影', note: '关了纯爱护去看战败CG，东西掉这了随便拿哈哈哈！', item: { name: '【小金】双生鎏金神铃', rarity: 'gold_small', iconKey: 'loot_gs_goldbell', w: 2, h: 2, tokenVal: 1480, desc: '前辈故意赴死留下的璀璨小金神铃！' } },
 ];
 
 const ENEMY_TEMPLATES_PURE = [
@@ -498,30 +562,109 @@ const ENEMY_TEMPLATES_HARDCORE = [
 ];
 
 const FALLBACK_SHOP_POOL = [
-  { type: 'equip', slot: 'weapon',    setId: 'slayer',  rarity: 'uncommon',   w: 1, h: 2, name: '霜纹短银刃',       atk: 10, pleasureAtk: 4, price: 115, desc: '刃身覆霜的轻巧退治短刃，正攻 +10、反榨 +4。' },
-  { type: 'equip', slot: 'weapon',    setId: 'crimson', rarity: 'rare',       w: 1, h: 2, name: '绯月魅影权杖',     atk: 6,  pleasureAtk: 17, price: 210, desc: '专为性斗反榨流打造的瑰丽法杖，反榨 +17。' },
-  { type: 'equip', slot: 'armor',     setId: 'frost',   rarity: 'uncommon',   w: 2, h: 2, name: '冰丝抗裂战衣芯',   hp: 26, clothRes: 15, price: 125, desc: '贴合战斗装的雪灵核心，体力 +26、护衣减损 +15%。' },
-  { type: 'equip', slot: 'armor',     setId: 'frost',   rarity: 'epic',       w: 2, h: 2, name: '织雪神女圣装芯',   hp: 46, clothRes: 22, pleasureRes: 12, price: 360, desc: '浸润双子雪泉神力的战衣核心，极强防爆衣与生存。' },
-  { type: 'equip', slot: 'lingerie',  setId: 'frost',   rarity: 'uncommon',   w: 1, h: 2, name: '纯白霜丝蕾丝内衣', hp: 14, pleasureRes: 16, clothRes: 8, price: 130, desc: '冰凉丝滑的贴身护敏内衬，外衣破损后也能稳住心神。' },
-  { type: 'equip', slot: 'lingerie',  setId: 'crimson', rarity: 'rare',       w: 1, h: 2, name: '绯黑透纱诱惑束衣', pleasureAtk: 13, pleasureRes: 12, hp: 16, price: 205, desc: '若隐若现的深殿蕾丝束衣，越贴身越能反榨击溃魔物。' },
-  { type: 'equip', slot: 'legwear',   setId: 'agile',   rarity: 'uncommon',   w: 1, h: 2, name: '黑丝吊带疾步袜',   atk: 5, pleasureAtk: 10, clothRes: 6, price: 135, desc: '紧致微弹的战术吊带过膝黑丝，提升反榨与挣脱爆发。' },
-  { type: 'equip', slot: 'legwear',   setId: 'frost',   rarity: 'rare',       w: 1, h: 2, name: '朱砂赤足银铃环',   pleasureAtk: 11, pleasureRes: 15, price: 195, desc: '系于雪白脚踝的古韵红绳银铃，抗快感 +15%、反榨 +11。' },
-  { type: 'equip', slot: 'accessory', setId: 'slayer',  rarity: 'rare',       w: 1, h: 1, name: '雪樱定心勾玉坠',   atk: 7, pleasureRes: 14, ultBonus: 6, price: 190, desc: '贴近心口的清凉勾玉，提升正攻、抗快感并加速奥义充能。' },
-  { type: 'equip', slot: 'accessory', setId: 'agile',   rarity: 'epic',       w: 1, h: 1, name: '双子祈愿银铃簪',   hp: 28, pleasureRes: 16, ultBonus: 8, price: 310, desc: '摇响时灵光护体，大幅增强生存与团队奥义积攒速度。' },
-  { type: 'equip', slot: 'toy',       setId: 'crimson', rarity: 'rare',       w: 1, h: 1, name: '温热微震绯灵蛋',   pleasureAtk: 22, toySelfPl: 5, ultBonus: 10, price: 245, desc: '【特殊道具】暗藏战衣内的微震灵玉！每回合快感+5，换取极高反榨 +22 与奥义加速！' },
-  { type: 'equip', slot: 'toy',       setId: 'frost',   rarity: 'epic',       w: 1, h: 1, name: '霜纹锁敏冰玉环',   pleasureRes: 22, pleasureAtk: 14, clothRes: 10, toySelfPl: 0, price: 350, desc: '【特殊道具】冰凉锁敏灵环！显著压制快感攀升，同时让反榨威力稳步飙升！' },
-  { type: 'equip', slot: 'toy',       setId: 'crimson', rarity: 'gold_small', w: 1, h: 1, name: '双子共振红月灵珠', pleasureAtk: 30, atk: 10, toySelfPl: 7, ultBonus: 14, price: 490, desc: '【小金特殊道具】随战况共振升温的绯红灵珠，高敏下爆发恐怖反榨与全队奥义！' },
-  { type: 'skill', rarity: 'uncommon', w: 1, h: 2, name: '雪影连踏',     kind: 'pleasure', effect: 'dmg_pleasure', power: 54, cd: 2, selfPleasure: 9,  price: 135, desc: '【技能书】以玉足踩踏压制敌方弱点，造成 54 点欲念伤害（CD 2）。' },
-  { type: 'skill', rarity: 'rare',     w: 1, h: 2, name: '绯华爆裂斩',   kind: 'hp',       effect: 'dmg_hp',       power: 70, cd: 3, price: 190, desc: '【技能书】蓄力释放雪樱剑弧，造成 70 点高额退治伤害（CD 3）。' },
-  { type: 'skill', rarity: 'rare',     w: 1, h: 2, name: '灵纱复原诀',   kind: 'guard',    effect: 'repair_cloth', power: 46, calm: 24, cd: 3, price: 175, desc: '【技能书】修补 46% 衣着耐久并降低 24 点快感值（CD 3）。' },
-  { type: 'skill', rarity: 'epic',     w: 1, h: 2, name: '极欲逆推榨干', kind: 'pleasure', effect: 'dmg_pleasure', power: 86, cd: 3, selfPleasure: 14, price: 320, desc: '【技能书】高危高回报性斗绝技，对敌方造成 86 点爆发欲念伤害（CD 3）。' },
+  { type: 'equip', slot: 'weapon',    setId: 'sakura',  rarity: 'uncommon',   w: 1, h: 2, name: '绯樱暴裂短刃',     atk: 11, critRate: 14, critDmg: 22, price: 130, desc: '专叠暴击流！正攻 +11、暴击率 +14%、暴击伤害 +22%。' },
+  { type: 'equip', slot: 'weapon',    setId: 'crimson', rarity: 'rare',       w: 1, h: 2, name: '绯月魅影权杖',     atk: 6,  pleasureAtk: 17, critRate: 10, lifesteal: 10, price: 215, desc: '反榨暴击吸血杖！反榨 +17、暴击 +10%、吸血 +10%。' },
+  { type: 'equip', slot: 'armor',     setId: 'frost',   rarity: 'uncommon',   w: 2, h: 2, name: '冰丝抗裂战衣芯',   hp: 26, clothRes: 15, dodgeRate: 6, price: 125, desc: '贴合战斗装的雪灵核心，体力 +26、护衣 +15%、闪避 +6%。' },
+  { type: 'equip', slot: 'armor',     setId: 'phantom', rarity: 'epic',       w: 2, h: 2, name: '雪影幻纱轻甲芯',   hp: 36, dodgeRate: 18, clothRes: 14, comboRate: 12, price: 345, desc: '闪避反击流神甲！闪避 +18%、连击追击 +12%、护衣 +14%。' },
+  { type: 'equip', slot: 'lingerie',  setId: 'frost',   rarity: 'uncommon',   w: 1, h: 2, name: '纯白霜丝蕾丝内衣', hp: 14, pleasureRes: 16, clothRes: 8, dodgeRate: 5, price: 130, desc: '冰凉丝滑的贴身护敏内衬，防敏抗快感 +16%、闪避 +5%。' },
+  { type: 'equip', slot: 'lingerie',  setId: 'crimson', rarity: 'rare',       w: 1, h: 2, name: '绯黑透纱诱惑束衣', pleasureAtk: 14, critRate: 12, critDmg: 18, hp: 16, price: 210, desc: '深殿透纱蕾丝束衣，反榨 +14、暴击 +12%、爆伤 +18%。' },
+  { type: 'equip', slot: 'legwear',   setId: 'phantom', rarity: 'uncommon',   w: 1, h: 2, name: '黑丝吊带幻步袜',   atk: 5, pleasureAtk: 10, dodgeRate: 14, comboRate: 10, price: 145, desc: '轻盈紧致吊带黑丝！闪避 +14%、连击追击 +10%、反榨 +10。' },
+  { type: 'equip', slot: 'legwear',   setId: 'sakura',  rarity: 'rare',       w: 1, h: 2, name: '朱砂赤足暴击银铃', pleasureAtk: 12, critRate: 15, critDmg: 25, pleasureRes: 12, price: 215, desc: '系于雪白脚踝的绯红银铃，暴击 +15%、爆伤 +25%！' },
+  { type: 'equip', slot: 'accessory', setId: 'slayer',  rarity: 'rare',       w: 1, h: 1, name: '雪樱心眼勾玉坠',   atk: 8, critRate: 12, lifesteal: 12, ultBonus: 6, price: 195, desc: '清凉心眼勾玉！正攻 +8、暴击 +12%、吸血 +12%、奥义 +6%。' },
+  { type: 'equip', slot: 'accessory', setId: 'phantom', rarity: 'epic',       w: 1, h: 1, name: '双子残影银铃簪',   hp: 26, dodgeRate: 16, comboRate: 16, ultBonus: 8, price: 315, desc: '极品残影发簪！闪避 +16%、连击率 +16%、奥义 +8%。' },
+  { type: 'equip', slot: 'toy',       setId: 'crimson', rarity: 'rare',       w: 1, h: 1, name: '温热微震绯灵蛋',   pleasureAtk: 22, critRate: 14, toySelfPl: 5, ultBonus: 10, price: 245, desc: '【特殊道具】暗藏战衣内的微震灵玉！回合快感+5，换反榨 +22、暴击 +14%、奥义+10%！' },
+  { type: 'equip', slot: 'toy',       setId: 'sakura',  rarity: 'epic',       w: 1, h: 1, name: '绯樱嗜欲震动环',   pleasureAtk: 18, critDmg: 35, lifesteal: 16, toySelfPl: 4, price: 355, desc: '【特殊道具】高爆伤+吸血灵环！爆伤 +35%、吸血 +16%、反榨 +18！' },
+  { type: 'equip', slot: 'toy',       setId: 'crimson', rarity: 'gold_small', w: 1, h: 1, name: '双子共振红月灵珠', pleasureAtk: 30, atk: 10, critRate: 16, comboRate: 18, toySelfPl: 7, ultBonus: 14, price: 495, desc: '【小金特殊道具】高敏共振爆发！反榨+30、暴击+16%、二段追击+18%！' },
+  { type: 'skill', rarity: 'uncommon', w: 1, h: 2, name: '雪影三连踏',   kind: 'pleasure', effect: 'multi_pleasure', hits: 3, power: 22, cd: 2, selfPleasure: 9, price: 145, desc: '【技能书】以玉足 3 连踩踏敏感弱点！每段独立暴击（CD 2）。' },
+  { type: 'skill', rarity: 'rare',     w: 1, h: 2, name: '樱刃断魂斩',   kind: 'hp',       effect: 'execute_hp',     power: 56, cd: 2, price: 195, desc: '【技能书】残血收割绝技！敌血<45% 时威力暴涨 ×1.85（CD 2）！' },
+  { type: 'skill', rarity: 'rare',     w: 1, h: 2, name: '霜裂血樱舞',   kind: 'hp',       effect: 'bleed_hp',       power: 46, bleed: 3, cd: 2, price: 185, desc: '【技能书】斩击并瞬间叠 3 层【霜裂流血】，持续溶血（CD 2）！' },
+  { type: 'skill', rarity: 'rare',     w: 1, h: 2, name: '雪影见切反击', kind: 'guard',    effect: 'counter_stance', power: 34, repair: 28, cd: 3, price: 190, desc: '【技能书】获护盾+补衣且 2 回合【闪避+25% + 受击/闪避必反击】！' },
+  { type: 'skill', rarity: 'epic',     w: 1, h: 2, name: '极欲绯焰催情', kind: 'pleasure', effect: 'incense_burn',   power: 68, cd: 3, selfPleasure: 12, price: 295, desc: '【技能书】轰出 68 欲念并挂 3 回合【绯焰催情】持续烧血涨欲（CD 3）！' },
+  { type: 'skill', rarity: 'epic',     w: 1, h: 2, name: '幻步心眼觉醒', kind: 'util',     effect: 'evasion_focus',  power: 35, heal: 30, cd: 3, price: 285, desc: '【技能书】回血降欲并进入 2 回合【闪避+40% · 暴击+35% · 爆伤+40%】！' },
 ];
 
-const VALID_EFFECTS = new Set(['dmg_hp', 'dmg_pleasure', 'heal_hp', 'calm', 'repair_cloth', 'shield', 'arouse_enemy', 'stun_enemy', 'unbind']);
+const VALID_EFFECTS = new Set([
+  'dmg_hp', 'multi_hp', 'execute_hp', 'vamp_hp', 'bleed_hp', 'break_hp',
+  'dmg_pleasure', 'multi_pleasure', 'arouse_enemy', 'incense_burn', 'weaken_enemy',
+  'counter_stance', 'evasion_focus', 'heal_hp', 'calm', 'repair_cloth', 'shield', 'stun_enemy', 'unbind',
+]);
 
 // =========================================================================
-// 4. 图标与图片解析辅助
+// 4. 图标解析 + 进秘境即刻全量 93 份资源后台零等待预加载器
 // =========================================================================
+const sgPreloadState = { started: false, done: false, loaded: 0, total: 0, cache: [] };
+
+function preloadAllSnowgateAssets() {
+  if (sgPreloadState.started) return;
+  const ImgCtor = (uiWin && uiWin.Image) || (typeof Image !== 'undefined' ? Image : null);
+  if (!ImgCtor) return;
+  sgPreloadState.started = true;
+
+  const urls = [];
+  const add = u => { if (u && !urls.includes(u)) urls.push(u); };
+  const sd = state.snowgateData;
+  const party = Array.isArray(sd?.partyIds) ? sd.partyIds : [];
+  // 优先级 1：出战女伴立绘 + 6 张背景 + 全部 48 枚图标（开箱搜物品零等待！）
+  party.forEach(nm => {
+    const k = BATTLE_SPRITE_KEY[nm];
+    if (k) ['normal', 'damaged', 'defeated'].forEach(st => add(`${GH_REPO_BASE}assets/battle/${k}_${st}.webp`));
+  });
+  ['floor_1', 'floor_2', 'floor_3', 'floor_4', 'battle_normal', 'battle_elite'].forEach(bg => add(`${GH_REPO_BASE}assets/battle/bg/${bg}.webp`));
+  LOOT_POOL.forEach(x => add(getIconUrl(x.iconKey)));
+  CONSUMABLE_CATALOG.forEach(x => add(getIconUrl(x.iconKey)));
+  [
+    'eq_weapon_blade', 'eq_weapon_staff', 'eq_weapon_gun',
+    'eq_armor_plate', 'eq_armor_dress', 'eq_armor_silk',
+    'eq_lingerie_dark', 'eq_lingerie_strap', 'eq_lingerie_white',
+    'eq_leg_anklet', 'eq_leg_white', 'eq_leg_black',
+    'eq_acc_hairpin', 'eq_acc_bell', 'eq_acc_jade',
+    'eq_toy_beads', 'eq_toy_ring', 'eq_toy_vibe',
+    'skill_hp', 'skill_pleasure', 'skill_arouse', 'skill_heal', 'skill_guard', 'skill_util',
+  ].forEach(ik => add(getIconUrl(ik)));
+  // 优先级 2：9 只魔物大图 + 其余女伴战斗立绘
+  [...ENEMY_TEMPLATES_PURE, ...ENEMY_TEMPLATES_HARDCORE].forEach(e => add(`${GH_REPO_BASE}assets/battle/enemies/${e.img}.webp`));
+  Object.values(BATTLE_SPRITE_KEY).forEach(k => ['normal', 'damaged', 'defeated'].forEach(st => add(`${GH_REPO_BASE}assets/battle/${k}_${st}.webp`)));
+
+  sgPreloadState.total = urls.length;
+  sgPreloadState.loaded = 0;
+  let cursor = 0;
+  const CONCURRENCY = 8;
+
+  const updateBadgeDom = () => {
+    if (!uiDoc) return;
+    const pill = uiDoc.getElementById('sg-preload-pill');
+    if (!pill) return;
+    if (sgPreloadState.done) {
+      pill.style.display = 'none';
+    } else {
+      pill.textContent = `预载 ${sgPreloadState.loaded}/${sgPreloadState.total}`;
+    }
+  };
+
+  const next = () => {
+    if (cursor >= urls.length) {
+      if (sgPreloadState.loaded >= sgPreloadState.total) {
+        sgPreloadState.done = true;
+        updateBadgeDom();
+      }
+      return;
+    }
+    const u = urls[cursor++];
+    const img = new ImgCtor();
+    img.decoding = 'async';
+    const finish = () => {
+      sgPreloadState.loaded++;
+      if (sgPreloadState.loaded >= sgPreloadState.total) sgPreloadState.done = true;
+      updateBadgeDom();
+      next();
+    };
+    img.onload = finish;
+    img.onerror = finish;
+    img.src = u;
+    sgPreloadState.cache.push(img);
+  };
+  for (let i = 0; i < Math.min(CONCURRENCY, urls.length); i++) next();
+}
 function getBattleSpriteUrl(name, stateName = 'normal') {
   const key = BATTLE_SPRITE_KEY[name];
   return key ? `${GH_REPO_BASE}assets/battle/${key}_${stateName}.webp` : '';
@@ -569,11 +712,11 @@ function resolveEquipIconKey(item) {
 function resolveSkillIconKey(sk) {
   if (sk?.iconKey) return sk.iconKey;
   const eff = sk?.effect || '';
-  if (eff === 'dmg_pleasure') return 'skill_pleasure';
-  if (eff === 'arouse_enemy') return 'skill_arouse';
+  if (eff === 'dmg_pleasure' || eff === 'multi_pleasure') return 'skill_pleasure';
+  if (eff === 'arouse_enemy' || eff === 'incense_burn' || eff === 'weaken_enemy') return 'skill_arouse';
   if (eff === 'heal_hp' || eff === 'calm') return 'skill_heal';
-  if (eff === 'repair_cloth' || eff === 'shield') return 'skill_guard';
-  if (eff === 'stun_enemy' || eff === 'unbind') return 'skill_util';
+  if (eff === 'repair_cloth' || eff === 'shield' || eff === 'counter_stance') return 'skill_guard';
+  if (eff === 'stun_enemy' || eff === 'unbind' || eff === 'evasion_focus') return 'skill_util';
   return 'skill_hp';
 }
 function resolveAnyItemIcon(it) {
@@ -717,6 +860,14 @@ let sgUi = {
   showPureConfirm: false,
   selectedGridItem: null, // { zone: 'container'|'safe'|'bag', id }
   bigRedFlash: null,      // { name, tokenVal, seq }
+  showRankModal: false,
+  rankTab: 'wealth',      // 'wealth' | 'hardcore' | 'collector'
+  rankLoading: false,
+  rankData: null,         // { wealth, hardcore, collector, totalPlayers, updatedAt }
+  rankError: '',
+  showRankCfg: false,
+  inspectSlotFilter: 'all',
+  skillTipIdx: -1,
 };
 
 // 极速局部刷新：只更新 .screen-body，绝不销毁手机 90° 旋转层，不闪屏不重置滚动条！
@@ -829,12 +980,32 @@ function ensureSnowgateData() {
   if (!Array.isArray(sd.ownedEquips)) sd.ownedEquips = [];
   if (!Array.isArray(sd.ownedSkills)) sd.ownedSkills = [];
   if (!sd.consumables || typeof sd.consumables !== 'object') sd.consumables = { holy_water: 2, repair_silk: 2, calm_incense: 1 };
+  if (!sd.levelCards || typeof sd.levelCards !== 'object') sd.levelCards = { lv_card_1: 0, lv_card_3: 0, lv_card_team: 0 };
   if (!Array.isArray(sd.stash)) sd.stash = [];
+  if (!Array.isArray(sd.enshrinedMythics)) sd.enshrinedMythics = [];
+  if (!Array.isArray(sd.localRecords)) sd.localRecords = [];
+  if (!sd.rankCfg || typeof sd.rankCfg !== 'object') {
+    sd.rankCfg = {
+      apiUrl: DEFAULT_RANK_API_URL,
+      nickname: '',
+      playerId: `sg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    };
+  }
+  if (!sd.rankCfg.playerId) sd.rankCfg.playerId = `sg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  if (!sd.rankCfg.apiUrl && DEFAULT_RANK_API_URL) sd.rankCfg.apiUrl = DEFAULT_RANK_API_URL;
   if (!sd.stats || typeof sd.stats !== 'object') sd.stats = { runs: 0, extracts: 0, sexWins: 0, mythicNames: [] };
   if (!Array.isArray(sd.stats.mythicNames)) sd.stats.mythicNames = [];
   if (!Array.isArray(sd.shopStock) || !sd.shopStock.length) sd.shopStock = buildOfflineShopStock(sd.shopLevel);
   if (sd.activeRun) migrateRunIfLegacy(sd.activeRun, sd);
   return sd;
+}
+
+function makeEmptyRunBuffs() {
+  return {
+    atkPct: 0, pleasurePct: 0, clothResAdd: 0, pleasureResAdd: 0, ultPerTurn: 0, killHeal: 0,
+    critRate: 0, critDmg: 0, dodgeRate: 0, lifesteal: 0, comboRate: 0,
+    startShield: 0, bleedOnHit: 0, burnOnPl: 0,
+  };
 }
 
 function migrateRunIfLegacy(run, sd) {
@@ -858,9 +1029,7 @@ function migrateRunIfLegacy(run, sd) {
   if (!Array.isArray(run.highlights)) run.highlights = [];
   if (typeof run.crystals !== 'number') run.crystals = 80;
   if (!Array.isArray(run.relics)) run.relics = [];
-  if (!run.buffs || typeof run.buffs !== 'object') {
-    run.buffs = { atkPct: 0, pleasurePct: 0, clothResAdd: 0, pleasureResAdd: 0, ultPerTurn: 0, killHeal: 0 };
-  }
+  run.buffs = Object.assign(makeEmptyRunBuffs(), run.buffs || {});
   if (!Array.isArray(run.prefetchedEncounters)) run.prefetchedEncounters = [];
 }
 
@@ -888,37 +1057,321 @@ function ensureRosterEntry(name) {
 }
 function getExpNeedForLevel(lv) { return 60 + (Math.max(1, lv) - 1) * 45; }
 
+function getEnshrinedBonuses(sd) {
+  const b = { critRate: 0, dodgeRate: 0, lootValPct: 0, atkPct: 0, pleasurePct: 0, startShield: 0 };
+  (sd?.enshrinedMythics || []).forEach(nm => {
+    const aura = MYTHIC_ALTAR_AURAS[nm];
+    if (aura && typeof b[aura.key] === 'number') b[aura.key] += aura.val;
+  });
+  return b;
+}
+
+function getEquipEnhanceCost(eq) {
+  const lv = Math.max(0, Number(eq?.enhLv) || 0);
+  if (lv >= 5) return 0;
+  return 70 + lv * 65;
+}
+
+function getEquipDismantleVal(eq) {
+  const rm = RARITY_META[eq?.rarity] || RARITY_META.common;
+  const enh = Math.max(0, Number(eq?.enhLv) || 0);
+  return Math.max(25, Math.round((Number(eq?.price) || (65 * rm.mult)) * 0.42 + enh * 35));
+}
+
+async function enhanceEquippedItem(charName, slotKey) {
+  const sd = ensureSnowgateData();
+  const r = ensureRosterEntry(charName);
+  const eq = r.equips?.[slotKey];
+  if (!eq) return;
+  const lv = Math.max(0, Number(eq.enhLv) || 0);
+  if (lv >= 5) { showSgToast(`「${eq.name}」已强化至满级 +5！`); return; }
+  const cost = getEquipEnhanceCost(eq);
+  const pf = getProfileDataFromMvu();
+  if (pf.tokens < cost) { showSgToast(`系统代币不足（强化需 ✦${cost}）！`); return; }
+  await mutateMvuPlayer(p => { p.系统代币 = Math.max(0, (Number(p.系统代币) || 0) - cost); });
+  eq.enhLv = lv + 1;
+  SnowgateSFX.reveal('gold_small');
+  saveSnowgateData();
+  showSgToast(`⚒️ 强化成功！「${eq.name}」跃升至 +${eq.enhLv}（基础属性 +${eq.enhLv * 15}%）！`);
+}
+
+async function dismantleOwnedEquip(eqId) {
+  const sd = ensureSnowgateData();
+  const idx = sd.ownedEquips.findIndex(x => x.id === eqId);
+  if (idx < 0) return;
+  const eq = sd.ownedEquips.splice(idx, 1)[0];
+  const val = getEquipDismantleVal(eq);
+  await mutateMvuPlayer(p => { p.系统代币 = (Number(p.系统代币) || 0) + val; });
+  SnowgateSFX.reveal('uncommon');
+  saveSnowgateData();
+  showSgToast(`♻️ 分解闲置装备「${eq.name}」，回收 ✦${val} 系统代币！`);
+}
+
+async function batchDismantleLowEquips() {
+  const sd = ensureSnowgateData();
+  const lowSet = new Set(['common', 'uncommon', 'rare']);
+  let cnt = 0, total = 0;
+  sd.ownedEquips = sd.ownedEquips.filter(eq => {
+    if (lowSet.has(eq.rarity || 'common') && !(Number(eq.enhLv) > 0)) {
+      cnt++;
+      total += getEquipDismantleVal(eq);
+      return false;
+    }
+    return true;
+  });
+  if (!cnt) { showSgToast('装备库中没有未强化的白/绿/蓝低阶闲置装备可分解！'); return; }
+  await mutateMvuPlayer(p => { p.系统代币 = (Number(p.系统代币) || 0) + total; });
+  SnowgateSFX.reveal('gold_small');
+  saveSnowgateData();
+  showSgToast(`♻️ 一键分解 ${cnt} 件低阶装备，净赚 +✦${total.toLocaleString()} 系统代币！`);
+}
+
+function enshrineMythicFromStash(stashId) {
+  const sd = ensureSnowgateData();
+  const idx = sd.stash.findIndex(x => x.id === stashId);
+  if (idx < 0) return;
+  const it = sd.stash[idx];
+  const aura = MYTHIC_ALTAR_AURAS[it.name];
+  if (!aura) { showSgToast('仅限 3×3 绝世大红可供奉入神社陈列柜！'); return; }
+  if (sd.enshrinedMythics.includes(it.name)) { showSgToast(`「${it.name}」已在陈列柜供奉生效，这件拿去卖天价吧！`); return; }
+  sd.stash.splice(idx, 1);
+  sd.enshrinedMythics.push(it.name);
+  if (!sd.stats.mythicNames.includes(it.name)) sd.stats.mythicNames.push(it.name);
+  SnowgateSFX.ultimate();
+  saveSnowgateData();
+  showSgToast(`⛩️ 供奉成功！「${it.name}」永久入驻神社宝殿：${aura.label}！`);
+}
+
+// =========================================================================
+// 6.5 云端全服雪渊排行榜（Cloudflare Workers + KV）& 异步失落行囊客户端
+// =========================================================================
+function getEffectiveRankApiUrl(sd) {
+  const raw = String(sd?.rankCfg?.apiUrl || DEFAULT_RANK_API_URL || '').trim().replace(/\/+$/, '');
+  return /^https?:\/\//i.test(raw) ? raw : '';
+}
+
+async function fetchOnlineLeaderboard(forceToast = false) {
+  const sd = ensureSnowgateData();
+  const base = getEffectiveRankApiUrl(sd);
+  if (!base) {
+    sgUi.rankData = null;
+    sgUi.rankError = '尚未配置云端排行榜网址，当前展示「本地个人雪渊殿堂」（点右上角【联网设置】填入 Worker 网址即可直连全服榜）。';
+    sgUi.rankLoading = false;
+    sgRender();
+    return;
+  }
+  sgUi.rankLoading = true;
+  sgUi.rankError = '';
+  sgRender();
+  try {
+    const resp = await fetch(`${base}/api/rank`, { method: 'GET', cache: 'no-store' });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) throw new Error(data?.error || `HTTP ${resp.status}`);
+    sgUi.rankData = data;
+    sgUi.rankError = '';
+    if (forceToast) showSgToast('全服雪渊排行榜已刷新！');
+  } catch (err) {
+    sgUi.rankError = `云端拉取失败（${err?.message || '网络不可达'}），已切换显示本地记录。`;
+  } finally {
+    sgUi.rankLoading = false;
+    sgRender();
+  }
+}
+
+async function testRankApiConnection(urlInput) {
+  const sd = ensureSnowgateData();
+  const clean = String(urlInput || '').trim().replace(/\/+$/, '');
+  sd.rankCfg.apiUrl = clean;
+  saveSnowgateData();
+  if (!clean) {
+    sgUi.rankData = null;
+    sgUi.rankError = '已清空云端地址，当前使用本地殿堂模式。';
+    showSgToast('已切回本地殿堂模式');
+    return;
+  }
+  if (!/^https?:\/\//i.test(clean)) { showSgToast('网址请以 https:// 开头！'); return; }
+  sgUi.rankLoading = true;
+  sgRender();
+  try {
+    const resp = await fetch(`${clean}/api/ping`, { method: 'GET', cache: 'no-store' });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) throw new Error(data?.error || `HTTP ${resp.status}`);
+    sgUi.showRankCfg = false;
+    showSgToast('🎉 云端雪渊排行榜连通成功！');
+    await fetchOnlineLeaderboard(false);
+  } catch (err) {
+    sgUi.rankLoading = false;
+    sgUi.rankError = `连接测试失败：${err?.message || '无法访问该地址，请确认 Worker 已部署并绑定 SNOWGATE_KV'}`;
+    sgRender();
+  }
+}
+
+async function submitFloor4ResultToLeaderboard(res, nicknameInput) {
+  const sd = ensureSnowgateData();
+  if (!res || res.outcome !== 'extract' || res.floor < 4) {
+    showSgToast('仅限第 4 层【漆黑雪渊】成功撤离的收获可上传冲榜！');
+    return;
+  }
+  const nick = String(nicknameInput || sd.rankCfg.nickname || '').trim().slice(0, 14) || '雪渊摸金客';
+  sd.rankCfg.nickname = nick;
+  saveSnowgateData();
+
+  const base = getEffectiveRankApiUrl(sd);
+  if (!base) {
+    sgUi.showRankModal = true;
+    sgUi.showRankCfg = true;
+    sgUi.rankError = '本趟第 4 层战绩已存入本地殿堂！填入 Cloudflare Worker 网址后即可一键传上全服榜。';
+    sgRender();
+    return;
+  }
+  sgUi.rankLoading = true;
+  sgRender();
+  try {
+    const mythicNames = (res.securedLoot || []).filter(x => isBigRedRarity(x.rarity)).map(x => x.name);
+    const payload = {
+      floor: res.floor,
+      playerId: sd.rankCfg.playerId,
+      runId: res.runId || `run_${Date.now()}`,
+      nickname: nick,
+      totalTokens: res.totalTokens,
+      bountyMult: res.bountyMult || 1,
+      bossKilled: Boolean(res.bossKilled),
+      hardcore: !res.pureLoveGuard,
+      mythicCount: mythicNames.length,
+      mythicNames,
+      party: (res.teamSnap || []).map(t => t.name).slice(0, 3),
+      kills: res.kills || 0,
+      sexWins: res.sexWins || 0,
+      steps: res.steps || 1,
+      durationSec: res.durationSec || 60,
+      itemsDigest: (res.securedLoot || []).map(x => ({ name: x.name, rarity: x.rarity, tokenVal: x.tokenVal })),
+    };
+    const resp = await fetch(`${base}/api/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) throw new Error(data?.error || `HTTP ${resp.status}`);
+    res.rankSubmitted = true;
+    res.submittedRanks = data.ranks || {};
+    sgUi.rankData = {
+      wealth: data.wealth || [],
+      hardcore: data.hardcore || [],
+      collector: data.collector || [],
+      totalPlayers: (data.collector || []).length,
+      updatedAt: Date.now(),
+    };
+    SnowgateSFX.ultimate();
+    saveSnowgateData();
+    const rw = data.ranks?.wealth || '?';
+    const rh = data.ranks?.hardcore ? ` · 硬核榜 #${data.ranks.hardcore}` : '';
+    showSgToast(`🏆 上传成功！全服单局暴富榜第 #${rw} 名${rh}！`);
+  } catch (err) {
+    showSgToast(`上传失败：${err?.message || '网络异常'}`);
+  } finally {
+    sgUi.rankLoading = false;
+    sgRender();
+  }
+}
+
+async function dropFloor4LostPack(res, noteInput) {
+  const sd = ensureSnowgateData();
+  if (!res || res.outcome !== 'defeated' || !res.lostLoot?.length) return;
+  const bestLost = [...res.lostLoot].sort((a, b) => (b.tokenVal || 0) - (a.tokenVal || 0))[0];
+  const note = String(noteInput || '').trim().slice(0, 48) || '兄弟帮我把宝贝带出漆黑雪渊啊！';
+  const nick = String(sd.rankCfg?.nickname || '雪渊勇者').trim().slice(0, 14);
+  const base = getEffectiveRankApiUrl(sd);
+  if (!base) {
+    res.lostPackDropped = true;
+    saveSnowgateData();
+    showSgToast('已记入本地雪渊漂流日志（配置云端榜网址后其他玩家也能捡到你的遗物哦）！');
+    return;
+  }
+  try {
+    const killer = res.battleRecords?.[res.battleRecords.length - 1]?.enemyName || '深渊魔主';
+    const resp = await fetch(`${base}/api/lostpack`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerId: sd.rankCfg.playerId, nickname: nick, killer, note, item: bestLost }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) throw new Error(data?.error || '失败');
+    res.lostPackDropped = true;
+    SnowgateSFX.portal();
+    saveSnowgateData();
+    showSgToast(`📦 已将遗落的「${bestLost.name}」连同遗言投入全服雪渊漂流池！`);
+  } catch (err) {
+    showSgToast(`投入失败：${err?.message || '网络异常'}`);
+  }
+}
+
+function prefetchLostPackInBg(run) {
+  if (!run || run.map?.floor < 4 || run.lostPackCache) return;
+  const sd = ensureSnowgateData();
+  const base = getEffectiveRankApiUrl(sd);
+  if (!base) {
+    run.lostPackCache = Object.assign({}, OFFLINE_LOST_PACKS[Math.floor(Math.random() * OFFLINE_LOST_PACKS.length)]);
+    return;
+  }
+  fetch(`${base}/api/lostpack/random?exclude=${encodeURIComponent(sd.rankCfg.playerId || '')}`, { method: 'GET', cache: 'no-store' })
+    .then(r => r.json())
+    .then(d => {
+      if (d?.ok && d.pack?.item) run.lostPackCache = d.pack;
+      else run.lostPackCache = Object.assign({}, OFFLINE_LOST_PACKS[Math.floor(Math.random() * OFFLINE_LOST_PACKS.length)]);
+    })
+    .catch(() => {
+      run.lostPackCache = Object.assign({}, OFFLINE_LOST_PACKS[Math.floor(Math.random() * OFFLINE_LOST_PACKS.length)]);
+    });
+}
+
 function computeMemberStats(name) {
+  const sd = ensureSnowgateData();
   const r = ensureRosterEntry(name);
   const meta = getDefaultMetaForChar(name);
   const rec = getCharRecord(name) || {};
   const aff = Number(rec.好感度) || 0;
   const hyp = Number(rec.催眠度) || 0;
+  const shrine = getEnshrinedBonuses(sd);
 
   const lvBonusHp = (r.lv - 1) * 14;
   const lvBonusAtk = (r.lv - 1) * 3;
   let eqHp = 0, eqAtk = 0, eqPleasure = 0, clothRes = 0, pleasureRes = 0, ultBonus = 0, toySelfPl = 0;
+  let critRate = (Number(meta.baseCrit) || 10) + shrine.critRate;
+  let critDmg = 155;
+  let dodgeRate = (Number(meta.baseDodge) || 8) + shrine.dodgeRate;
+  let lifesteal = 0;
+  let comboRate = 0;
   const setCounts = {};
   const equippedBrief = [];
   EQUIP_SLOT_KEYS.forEach(slot => {
     const eq = r.equips?.[slot];
     if (!eq) return;
-    eqHp += Number(eq.hp) || 0;
-    eqAtk += Number(eq.atk) || 0;
-    eqPleasure += Number(eq.pleasureAtk) || 0;
-    clothRes += Number(eq.clothRes) || 0;
-    pleasureRes += Number(eq.pleasureRes) || 0;
+    const enhLv = Math.max(0, Math.min(5, Number(eq.enhLv) || 0));
+    const em = 1 + enhLv * 0.15;
+    eqHp += Math.round((Number(eq.hp) || 0) * em);
+    eqAtk += Math.round((Number(eq.atk) || 0) * em);
+    eqPleasure += Math.round((Number(eq.pleasureAtk) || 0) * em);
+    clothRes += Math.round((Number(eq.clothRes) || 0) * (1 + enhLv * 0.08));
+    pleasureRes += Math.round((Number(eq.pleasureRes) || 0) * (1 + enhLv * 0.08));
     ultBonus += Number(eq.ultBonus) || 0;
     toySelfPl += Number(eq.toySelfPl) || 0;
+    critRate += Math.round((Number(eq.critRate) || 0) * (1 + enhLv * 0.1));
+    critDmg += Math.round((Number(eq.critDmg) || 0) * (1 + enhLv * 0.1));
+    dodgeRate += Math.round((Number(eq.dodgeRate) || 0) * (1 + enhLv * 0.1));
+    lifesteal += Math.round((Number(eq.lifesteal) || 0) * (1 + enhLv * 0.1));
+    comboRate += Math.round((Number(eq.comboRate) || 0) * (1 + enhLv * 0.1));
     if (eq.setId && EQUIP_SETS[eq.setId]) setCounts[eq.setId] = (setCounts[eq.setId] || 0) + 1;
-    equippedBrief.push(`${EQUIP_SLOT_MAP[slot].label}「${eq.name}」`);
+    equippedBrief.push(`${EQUIP_SLOT_MAP[slot].label}「${eq.name}${enhLv > 0 ? `+${enhLv}` : ''}」`);
   });
 
   const activeSets = [];
-  if ((setCounts.frost || 0) >= 2)   { clothRes += 15; activeSets.push({ id: 'frost', tier: setCounts.frost >= 4 ? 4 : 2 }); }
-  if ((setCounts.crimson || 0) >= 2) { activeSets.push({ id: 'crimson', tier: setCounts.crimson >= 4 ? 4 : 2 }); }
-  if ((setCounts.slayer || 0) >= 2)  { activeSets.push({ id: 'slayer', tier: setCounts.slayer >= 4 ? 4 : 2 }); }
-  if ((setCounts.agile || 0) >= 2)   { activeSets.push({ id: 'agile', tier: setCounts.agile >= 4 ? 4 : 2 }); }
+  if ((setCounts.frost || 0) >= 2)   { clothRes += 15; activeSets.push({ id: 'frost', tier: setCounts.frost >= 4 ? 4 : 2, count: setCounts.frost }); }
+  if ((setCounts.crimson || 0) >= 2) { critRate += 8; activeSets.push({ id: 'crimson', tier: setCounts.crimson >= 4 ? 4 : 2, count: setCounts.crimson }); }
+  if ((setCounts.slayer || 0) >= 2)  { activeSets.push({ id: 'slayer', tier: setCounts.slayer >= 4 ? 4 : 2, count: setCounts.slayer }); }
+  if ((setCounts.agile || 0) >= 2)   { dodgeRate += 10; activeSets.push({ id: 'agile', tier: setCounts.agile >= 4 ? 4 : 2, count: setCounts.agile }); }
+  if ((setCounts.phantom || 0) >= 2) { dodgeRate += 16; activeSets.push({ id: 'phantom', tier: setCounts.phantom >= 4 ? 4 : 2, count: setCounts.phantom }); }
+  if ((setCounts.sakura || 0) >= 2)  { critRate += 18; critDmg += 25; activeSets.push({ id: 'sakura', tier: setCounts.sakura >= 4 ? 4 : 2, count: setCounts.sakura }); }
 
   const pureLoveBonus = aff >= 80;
   const hypnoBonus = hyp >= 80;
@@ -934,6 +1387,11 @@ function computeMemberStats(name) {
   return {
     lv: r.lv, exp: r.exp, expNeed: getExpNeedForLevel(r.lv),
     maxHp, atk, pleasureAtk,
+    critRate: Math.min(85, Math.round(critRate + (r.lv - 1) * 1)),
+    critDmg: Math.round(critDmg),
+    dodgeRate: Math.min(65, Math.round(dodgeRate)),
+    lifesteal: Math.min(55, Math.round(lifesteal)),
+    comboRate: Math.min(55, Math.round(comboRate)),
     clothRes: Math.min(72, clothRes),
     pleasureRes: Math.min(72, pleasureRes),
     ultBonus: Math.min(25, ultBonus),
@@ -942,6 +1400,36 @@ function computeMemberStats(name) {
     pureLoveBonus, hypnoBonus,
     title: meta.title, outfit: meta.outfit,
   };
+}
+
+function applyLevelCardToTarget(cardId, charName = '') {
+  const sd = ensureSnowgateData();
+  const card = LEVEL_CARD_CATALOG.find(c => c.id === cardId);
+  if (!card) return false;
+  if ((sd.levelCards[cardId] || 0) <= 0) { showSgToast(`尚未持有「${card.name}」，去神社商店购买吧！`); return false; }
+  if (card.teamWide) {
+    if (!sd.partyIds.length) { showSgToast('请先编入出战小队女伴！'); return false; }
+    sd.levelCards[cardId] -= 1;
+    const ups = [];
+    sd.partyIds.forEach(n => {
+      const r = ensureRosterEntry(n);
+      r.lv += card.levels;
+      ups.push(`${n}→Lv.${r.lv}`);
+    });
+    SnowgateSFX.victory(false);
+    saveSnowgateData();
+    showSgToast(`全队升级卡生效！${ups.join(' · ')}`);
+    return true;
+  }
+  const target = charName || sgUi.inspectChar || sd.partyIds[0];
+  if (!target) { showSgToast('请先选择要升级的女伴！'); return false; }
+  sd.levelCards[cardId] -= 1;
+  const r = ensureRosterEntry(target);
+  r.lv += card.levels;
+  SnowgateSFX.victory(false);
+  saveSnowgateData();
+  showSgToast(`${target} 使用「${card.name}」，立刻升至 Lv.${r.lv}！`);
+  return true;
 }
 
 // =========================================================================
@@ -978,17 +1466,25 @@ function clampGeneratedStockItem(raw, shopLv, idx) {
 
   if (isSkill) {
     const eff = VALID_EFFECTS.has(raw?.effect) ? raw.effect : (idx % 2 === 0 ? 'dmg_pleasure' : 'dmg_hp');
-    const kind = eff === 'dmg_hp' ? 'hp' : (eff === 'dmg_pleasure' || eff === 'arouse_enemy') ? 'pleasure' : (eff === 'heal_hp' || eff === 'calm' || eff === 'repair_cloth' || eff === 'shield') ? 'guard' : 'util';
-    const maxPow = Math.round(52 + shopLv * 14 + rMult * 8);
-    const power = Math.max(26, Math.min(maxPow, Math.round(Number(raw?.power) || (36 + shopLv * 8))));
+    const isHpEff = ['dmg_hp', 'multi_hp', 'execute_hp', 'vamp_hp', 'bleed_hp', 'break_hp'].includes(eff);
+    const isPlEff = ['dmg_pleasure', 'multi_pleasure', 'arouse_enemy', 'incense_burn', 'weaken_enemy'].includes(eff);
+    const isGuardEff = ['heal_hp', 'calm', 'repair_cloth', 'shield', 'counter_stance'].includes(eff);
+    const kind = isHpEff ? 'hp' : isPlEff ? 'pleasure' : isGuardEff ? 'guard' : 'util';
+    const isMulti = eff === 'multi_hp' || eff === 'multi_pleasure';
+    const hits = isMulti ? Math.max(2, Math.min(4, Math.round(Number(raw?.hits) || 3))) : 1;
+    const maxPow = isMulti ? Math.round((24 + shopLv * 6) * (rMult * 0.65)) : Math.round(56 + shopLv * 14 + rMult * 8);
+    const power = Math.max(isMulti ? 14 : 26, Math.min(maxPow, Math.round(Number(raw?.power) || (isMulti ? 18 + shopLv * 3 : 38 + shopLv * 8))));
     const cd = Math.max(1, Math.min(4, Math.round(Number(raw?.cd) || (power > 62 ? 3 : 2))));
-    const selfPleasure = (eff === 'dmg_pleasure' || eff === 'arouse_enemy') ? Math.max(4, Math.min(18, Number(raw?.selfPleasure) || 10)) : 0;
+    const selfPleasure = isPlEff ? Math.max(4, Math.min(18, Number(raw?.selfPleasure) || 10)) : 0;
     return {
       id: `api_sk_${Date.now()}_${idx}`, type: 'skill', rarity, w: 1, h: 2,
       name: String(raw?.name || '雪夜秘技').slice(0, 14),
-      kind, effect: eff, power, cd, selfPleasure,
-      repair: eff === 'calm' ? Math.round(power * 0.5) : 0,
-      calm: eff === 'heal_hp' ? Math.round(power * 0.5) : 0,
+      kind, effect: eff, power, hits, cd, selfPleasure,
+      bleed: eff === 'bleed_hp' ? Math.max(1, Math.min(4, Math.round(Number(raw?.bleed) || 2))) : 0,
+      regen: (eff === 'heal_hp' || eff === 'calm') ? 2 : 0,
+      heal: eff === 'evasion_focus' ? Math.max(0, Math.min(45, Math.round(Number(raw?.heal) || 26))) : 0,
+      repair: (eff === 'calm' || eff === 'counter_stance') ? Math.round(power * 0.55) : 0,
+      calm: (eff === 'heal_hp' || eff === 'counter_stance') ? Math.round(power * 0.5) : 0,
       price, desc: String(raw?.desc || `异境秘传技能，威力 ${power}（CD ${cd}）。`).slice(0, 68), aiGen: true,
     };
   }
@@ -1004,6 +1500,11 @@ function clampGeneratedStockItem(raw, shopLv, idx) {
     hp: (slot === 'armor' || slot === 'lingerie' || slot === 'accessory') ? Math.max(slot === 'armor' ? 16 : 0, Math.min(capStat * 3, Math.round(Number(raw?.hp) || (slot === 'armor' ? capStat * 2 : 12)))) : 0,
     clothRes: (slot === 'armor' || slot === 'lingerie' || slot === 'legwear') ? Math.max(slot === 'armor' ? 8 : 0, Math.min(32, Math.round(Number(raw?.clothRes) || (slot === 'armor' ? 10 + shopLv * 3 : 6)))) : 0,
     pleasureRes: (slot === 'lingerie' || slot === 'legwear' || slot === 'accessory' || slot === 'toy') ? Math.max(slot === 'lingerie' || slot === 'accessory' ? 8 : 0, Math.min(32, Math.round(Number(raw?.pleasureRes) || (slot === 'toy' ? 0 : 10 + shopLv * 3)))) : 0,
+    critRate: Math.max(0, Math.min(26, Math.round(Number(raw?.critRate) || (setId === 'sakura' || slot === 'weapon' ? 8 + shopLv * 2 : 0)))),
+    critDmg: Math.max(0, Math.min(48, Math.round(Number(raw?.critDmg) || (setId === 'sakura' ? 18 + shopLv * 3 : 0)))),
+    dodgeRate: Math.max(0, Math.min(24, Math.round(Number(raw?.dodgeRate) || (setId === 'phantom' || slot === 'legwear' ? 8 + shopLv * 2 : 0)))),
+    lifesteal: Math.max(0, Math.min(24, Math.round(Number(raw?.lifesteal) || 0))),
+    comboRate: Math.max(0, Math.min(24, Math.round(Number(raw?.comboRate) || (setId === 'phantom' ? 8 + shopLv * 2 : 0)))),
     ultBonus: (slot === 'accessory' || slot === 'toy') ? Math.max(4, Math.min(16, Math.round(Number(raw?.ultBonus) || (slot === 'toy' ? 10 : 6)))) : 0,
     toySelfPl: slot === 'toy' ? Math.max(0, Math.min(9, Math.round(Number(raw?.toySelfPl) ?? 5))) : 0,
     price, desc: String(raw?.desc || '由神社禁门深处凝结的异境灵物。').slice(0, 68), aiGen: true,
@@ -1020,11 +1521,11 @@ async function refreshShopBySubApi() {
   sgRender();
 
   const prompt = [
-    `你是日式二次元和风雪夜搜打撤回合制性斗RPG【雪扉秘境】的装备与技能书生成器。当前神社商店等级 Lv.${sd.shopLevel}/5。`,
-    `请构思 6 件富有和风奇幻与色气反差感的商品：4 件装备（从 weapon武器 / armor外装战衣 / lingerie贴身内衣 / legwear足部袜饰 / accessory饰品 / toy情趣特殊道具 分散部位，含至少1件 lingerie/legwear/toy）+ 2 本性斗技能书（skill）。`,
-    `每件装备需分配套装标签 setId：frost（霜雪清心）、crimson（绯夜媚舞）、slayer（斩魔退治）、agile（灵动挣脱）。`,
-    `技能 effect 严格从白名单挑选：dmg_hp、dmg_pleasure、heal_hp、calm、repair_cloth、shield、arouse_enemy、stun_enemy、unbind。`,
-    `只输出合法 JSON 数组：[{"type":"equip","slot":"weapon|armor|lingerie|legwear|accessory|toy","setId":"frost|crimson|slayer|agile","rarity":"uncommon|rare|epic|gold_small","name":"简短名","atk":整数,"pleasureAtk":整数,"hp":整数,"clothRes":整数,"pleasureRes":整数,"ultBonus":0到14,"toySelfPl":0到8,"desc":"40字以内说明"},{"type":"skill","rarity":"uncommon|rare|epic|gold_small","name":"简短技能名","effect":"白名单值","power":30到88整数,"cd":1到4整数,"selfPleasure":0到15整数,"desc":"40字以内说明"}]`,
+    `你是日式二次元和风雪夜搜打撤深度策略性斗RPG【雪扉秘境】的装备与技能书生成器。当前神社商店等级 Lv.${sd.shopLevel}/5。`,
+    `请构思 6 件鲜明流派商品：4 件装备（从 weapon/armor/lingerie/legwear/accessory/toy 选，含至少1件 lingerie/legwear/toy，自由叠加暴击率critRate、爆伤critDmg、闪避率dodgeRate、吸血lifesteal、二段追击comboRate！）+ 2 本特色技能书（skill）。`,
+    `套装 setId 选其一：frost(护衣静心)、crimson(反榨暴击)、slayer(正攻奥义)、agile(血量闪避)、phantom(闪避反击)、sakura(暴击流血吸血)。`,
+    `技能 effect 从17种白名单挑选：dmg_hp(正攻)、multi_hp(多段连斩,配hits:2~4)、execute_hp(残血斩杀×1.85)、vamp_hp(吸血45%)、bleed_hp(叠流血,配bleed:2~3)、break_hp(破甲×1.35)、dmg_pleasure(反榨)、multi_pleasure(多段反榨,配hits:2~3)、arouse_enemy(发情易伤)、incense_burn(绯焰催情灼烧3回合)、weaken_enemy(虚弱-35%攻)、counter_stance(护盾+闪避+受击必反击)、evasion_focus(闪避+40%/暴击+35%/爆伤+40%)、heal_hp(回血再生)、calm(降快感补衣)、repair_cloth(补衣护盾)、stun_enemy(震慑打断)、unbind(挣脱反击)。`,
+    `只输出合法 JSON 数组：[{"type":"equip","slot":"weapon|armor|lingerie|legwear|accessory|toy","setId":"6选1","rarity":"uncommon|rare|epic|gold_small","name":"简短名","atk":0~25,"pleasureAtk":0~30,"hp":0~50,"clothRes":0~25,"pleasureRes":0~25,"critRate":0~22,"critDmg":0~40,"dodgeRate":0~20,"lifesteal":0~20,"comboRate":0~20,"ultBonus":0~14,"toySelfPl":0~8,"desc":"45字内"},{"type":"skill","rarity":"uncommon|rare|epic|gold_small","name":"技能名","effect":"白名单","power":16~88,"hits":1~4,"bleed":0~3,"cd":1~4,"selfPleasure":0~15,"desc":"45字内"}]`,
   ].join('\n');
 
   let items = null;
@@ -1064,6 +1565,13 @@ function createInfiniteMap(floorNum) {
   };
 }
 
+const EMPTY_PATH_FLAVORS = [
+  '踏过覆盖新雪的朱红回廊，风铃在远方轻轻摇响，全队借机平稳呼吸（体力+4、快感-5）。',
+  '四周只有落雪簌簌声，冷风掠过女伴裙摆与丝袜，紧绷的心神稍稍松弛（体力+4、快感-5）。',
+  '这是一条寂静的空雪廊，石灯笼映出长长脚印，没有魔物潜伏（体力+4、快感-5）。',
+  '绯红灯影在积雪上晃动，短暂的宁静让众人缓过一口气（体力+4、快感-5）。',
+];
+
 function rollInfiniteTileType(map, erosion) {
   // 终点撤离门概率 + 硬保底机制（前 5 步不刷，6~17 步概率渐升，第 18 步 100% 保底必出！）
   if (!map.exitPos && map.discovered >= 6) {
@@ -1074,32 +1582,43 @@ function rollInfiniteTileType(map, erosion) {
     }
   }
   const r = Math.random();
-  const eliteBoost = erosion >= 60 ? 0.03 : 0;
-  if (r < 0.18) return 'chest';
-  if (r < 0.39) return 'enemy';
-  if (r < 0.46 + eliteBoost) return 'elite';
-  if (r < 0.56 + eliteBoost) return 'merchant';  // 杀戮尖塔式秘境行商
-  if (r < 0.70) return 'encounter';              // 杀戮尖塔式多分支奇遇（支持副API动态生成）
-  if (r < 0.78) return 'campfire';               // 灵锻雪火营地（休整/技能淬火/冥想遗物）
-  if (r < 0.84) return 'vault';
-  if (r < 0.89) return 'altar';
-  if (r < 0.94) return 'spring';
-  if (r < 0.98) return 'trap';
-  return 'empty';
+  const eliteBoost = erosion >= 60 ? 0.025 : 0;
+  // 留足 ~28% 自然寂静空雪廊，张弛有度，不再步步弹窗/连战！
+  if (r < 0.28) return 'empty';
+  if (r < 0.42) return 'chest';
+  if (r < 0.59) return map.lastTileWasBattle && Math.random() < 0.55 ? 'empty' : 'enemy';
+  if (r < 0.64 + eliteBoost) return map.lastTileWasBattle && Math.random() < 0.6 ? 'chest' : 'elite';
+  if (r < 0.74) return 'encounter';              // 杀戮尖塔式多分支奇遇（支持副API动态生成）
+  if (r < 0.81) return 'merchant';               // 杀戮尖塔式秘境行商
+  if (r < 0.87) return 'campfire';               // 灵锻雪火营地（休整/技能淬火/冥想遗物）
+  if (r < 0.92) return 'vault';
+  if (r < 0.96) return 'altar';
+  if (r < 0.985) return 'spring';
+  return 'trap';
 }
 
 // =========================================================================
-// 8.5 杀戮尖塔式局内遗物池 + 秘境行商 + 多分支奇遇库 + 副 API 动态生成
+// 8.5 杀戮尖塔式 18 件局内遗物池 + 秘境行商 + 多分支奇遇库 + 副 API 动态生成
 // =========================================================================
 const RUN_RELIC_POOL = [
-  { id: 'r_frost_edge',   name: '凛霜刃印',   buffKey: 'atkPct',         val: 20, desc: '本次出征全队正攻伤害 +20%' },
-  { id: 'r_crimson_ring', name: '绯月吮欲戒', buffKey: 'pleasurePct',    val: 24, desc: '本次出征全队性斗反榨伤害 +24%' },
-  { id: 'r_silk_ward',    name: '织雪护衣纹', buffKey: 'clothResAdd',    val: 18, desc: '本次出征全队护衣抗破 +18%' },
-  { id: 'r_calm_jade',    name: '冰心澄明玉', buffKey: 'pleasureResAdd', val: 16, desc: '本次出征全队抗快感 +16%' },
-  { id: 'r_twin_chime',   name: '双子聚灵铃', buffKey: 'ultPerTurn',     val: 10, desc: '每回合额外回复 10% 雪契合体奥义槽' },
-  { id: 'r_blood_blossom',name: '樱露汲生簪', buffKey: 'killHeal',       val: 22, desc: '每击败 1 名敌人全队恢复 22 体力并降 14 快感' },
-  { id: 'r_moon_blade',   name: '断雪残锋',   buffKey: 'atkPct',         val: 28, desc: '高阶遗物！本次出征全队正攻伤害 +28%' },
-  { id: 'r_succubus_bell',name: '魅夜颤音铃', buffKey: 'pleasurePct',    val: 32, desc: '高阶遗物！本次出征全队反榨威力 +32%' },
+  { id: 'r_frost_edge',    name: '凛霜刃印',   buffKey: 'atkPct',         val: 20, desc: '全队本局正攻伤害 +20%' },
+  { id: 'r_crimson_ring',  name: '绯月吮欲戒', buffKey: 'pleasurePct',    val: 24, desc: '全队本局性斗反榨伤害 +24%' },
+  { id: 'r_crit_eye',      name: '寒樱心眼瞳', buffKey: 'critRate',       val: 18, desc: '全队本局暴击率 +18%！' },
+  { id: 'r_crit_fang',     name: '断月暴裂牙', buffKey: 'critDmg',        val: 40, desc: '全队本局暴击伤害 +40%！' },
+  { id: 'r_phantom_step',  name: '雪影残步符', buffKey: 'dodgeRate',      val: 16, desc: '全队本局闪避率 +16%（闪避免伤免碎衣！）' },
+  { id: 'r_vamp_drop',     name: '绯露嗜血珠', buffKey: 'lifesteal',      val: 16, desc: '全队攻击/反榨附带 16% 吸血回复体力！' },
+  { id: 'r_combo_ribbon',  name: '双影连击缎', buffKey: 'comboRate',      val: 22, desc: '出手时 22% 概率触发【二段追击】补打 45% 威力！' },
+  { id: 'r_bleed_thorn',   name: '霜棘裂血刺', buffKey: 'bleedOnHit',     val: 1,  desc: '每次正攻命中额外给敌方叠 1 层【霜裂流血】！' },
+  { id: 'r_incense_ember', name: '暗香催情烬', buffKey: 'burnOnPl',       val: 2,  desc: '每次反榨命中额外挂 2 回合【绯焰催情灼烧】！' },
+  { id: 'r_start_ward',    name: '初雪御守阵', buffKey: 'startShield',    val: 32, desc: '每场战斗开局全队主战自动获 32 点雪盾！' },
+  { id: 'r_silk_ward',     name: '织雪护衣纹', buffKey: 'clothResAdd',    val: 18, desc: '全队本局护衣抗破 +18%' },
+  { id: 'r_calm_jade',     name: '冰心澄明玉', buffKey: 'pleasureResAdd', val: 16, desc: '全队本局抗快感 +16%' },
+  { id: 'r_twin_chime',    name: '双子聚灵铃', buffKey: 'ultPerTurn',     val: 10, desc: '每回合额外回复 10% 雪契合体奥义槽' },
+  { id: 'r_blood_blossom', name: '樱露汲生簪', buffKey: 'killHeal',       val: 22, desc: '每击败 1 名敌人全队恢复 22 体力并降 14 快感' },
+  { id: 'r_moon_blade',    name: '断雪残锋',   buffKey: 'atkPct',         val: 28, desc: '高阶遗物！全队本局正攻伤害 +28%' },
+  { id: 'r_succubus_bell', name: '魅夜颤音铃', buffKey: 'pleasurePct',    val: 32, desc: '高阶遗物！全队本局反榨威力 +32%' },
+  { id: 'r_mirage_fan',    name: '白狐幻舞扇', buffKey: 'dodgeRate',      val: 22, desc: '高阶遗物！全队闪避率 +22%！' },
+  { id: 'r_cherry_heart',  name: '绯樱极暴核', buffKey: 'critRate',       val: 24, desc: '高阶遗物！全队暴击率 +24%！' },
 ];
 
 const STS_ENCOUNTER_POOL = [
@@ -1162,7 +1681,7 @@ const STS_ENCOUNTER_POOL = [
 function applyRelicToRun(run, relic) {
   if (!run || !relic) return;
   if (!run.relics) run.relics = [];
-  if (!run.buffs) run.buffs = { atkPct: 0, pleasurePct: 0, clothResAdd: 0, pleasureResAdd: 0, ultPerTurn: 0, killHeal: 0 };
+  run.buffs = Object.assign(makeEmptyRunBuffs(), run.buffs || {});
   run.relics.push(Object.assign({}, relic));
   if (relic.buffKey && typeof run.buffs[relic.buffKey] === 'number') {
     run.buffs[relic.buffKey] += Number(relic.val) || 0;
@@ -1194,7 +1713,11 @@ function buildMerchantModalData(floorNum, cellKeyStr, run) {
 }
 
 function sanitizeApiEncounter(raw, floorNum, cellKeyStr) {
-  const allowedEff = new Set(['buff_atk', 'buff_pleasure', 'forge_armor', 'upgrade_skill', 'grant_relic', 'grant_crystals', 'grant_consumable', 'grant_skill', 'grant_equip', 'heal_team', 'gamble_sts', 'calm_and_crystal']);
+  const allowedEff = new Set([
+    'buff_atk', 'buff_pleasure', 'buff_crit', 'buff_dodge', 'buff_combo', 'buff_lifesteal',
+    'forge_armor', 'upgrade_skill', 'grant_relic', 'grant_crystals', 'grant_consumable',
+    'grant_skill', 'grant_equip', 'heal_team', 'gamble_sts', 'calm_and_crystal',
+  ]);
   const choices = Array.isArray(raw?.choices) && raw.choices.length >= 2
     ? raw.choices.slice(0, 3).map((c, idx) => {
         const eff = allowedEff.has(c?.effect) ? c.effect : (idx === 0 ? 'buff_atk' : idx === 1 ? 'grant_relic' : 'grant_crystals');
@@ -1233,7 +1756,7 @@ async function prefetchSubApiEncounterInBg(run) {
       `你是日式和风雪夜 Roguelite 搜打撤回合制性斗RPG【雪扉秘境】的杀戮尖塔风格奇遇事件策划。`,
       `当前楼层：第 ${run.map.floor} 层【${run.map.themeName}】；队内女伴：${run.team.map(t => `${t.name}(衣${t.cloth}%/快${t.pleasure}%)`).join('、')}；局内灵晶：${run.crystals}。`,
       `请创作 1 个极具画面感、带风险收益权衡的杀戮尖塔式三选一奇遇事件！`,
-      `effect 严格从白名单选：buff_atk(全队正攻+val%)、buff_pleasure(全队反榨+val%)、forge_armor(护衣+val%且修衣)、upgrade_skill(技能淬火+val%)、grant_relic(随机遗物)、grant_crystals(得val灵晶)、grant_consumable(得补给)、grant_skill(得技能书)、grant_equip(得装备)、heal_team(全队回血降快感)、gamble_sts(60%赌大礼/40%精英战)。`,
+      `effect 严格从白名单选：buff_atk(正攻+val%)、buff_pleasure(反榨+val%)、buff_crit(暴击率+val%)、buff_dodge(闪避率+val%)、buff_combo(二段追击+val%)、buff_lifesteal(吸血+val%)、forge_armor(护衣+val%且修衣)、upgrade_skill(技能淬火+val%)、grant_relic(随机遗物)、grant_crystals(得val灵晶)、grant_consumable(得补给)、grant_skill(得技能书)、grant_equip(得装备)、heal_team(全队回血降快感)、gamble_sts(60%赌大礼/40%精英战)。`,
       `只返回合法 JSON 对象：{"title":"8字内标题","story":"60-100字和风雪夜奇遇情境","choices":[{"label":"按钮名","tag":"收益简标","tone":"bless|risk|","effect":"白名单值","val":15到80整数,"costHp":0到20,"costCloth":0到25,"costPl":0到20,"costCrystals":0到60,"desc":"45字内明确效果说明"}]}`,
     ].join('\n');
     const rawText = await callSubApi('你是严谨的 JSON 肉鸽奇遇策划，只返回合法 JSON 对象。', prompt, state.config.questModel || state.config.model, { maxTokens: 650, temperature: 0.92 });
@@ -1254,7 +1777,7 @@ async function regenerateCurrentEncounterBySubApi() {
       `你是日式和风雪夜 Roguelite 搜打撤回合制性斗RPG【雪扉秘境】的杀戮尖塔风格奇遇事件策划。`,
       `当前楼层：第 ${run.map.floor} 层【${run.map.themeName}】；出战女伴：${run.team.map(t => `${t.name}(体${t.hp}/${t.maxHp} 衣${t.cloth}% 快${t.pleasure}%)`).join('、')}；灵晶：${run.crystals}。`,
       `请立即生成 1 个全新且脑洞大开的杀戮尖塔三选一奇遇事件（可涉及增伤祝福、破衣换力、技能强化、神秘装备或补给）。`,
-      `effect 严格从白名单选：buff_atk、buff_pleasure、forge_armor、upgrade_skill、grant_relic、grant_crystals、grant_consumable、grant_skill、grant_equip、heal_team、gamble_sts。`,
+      `effect 严格从白名单选：buff_atk、buff_pleasure、buff_crit、buff_dodge、buff_combo、buff_lifesteal、forge_armor、upgrade_skill、grant_relic、grant_crystals、grant_consumable、grant_skill、grant_equip、heal_team、gamble_sts。`,
       `只返回合法 JSON 对象：{"title":"8字内标题","story":"60-100字和风情境","choices":[{"label":"选项名","tag":"收益简标","tone":"bless|risk|","effect":"白名单值","val":18到80整数,"costHp":0到20,"costCloth":0到25,"costPl":0到20,"costCrystals":0到60,"desc":"45字内明确效果说明"}]}`,
     ].join('\n');
     const rawText = await callSubApi('你是严谨的 JSON 肉鸽奇遇策划，只返回合法 JSON 对象。', prompt, state.config.questModel || state.config.model, { maxTokens: 700, temperature: 0.95 });
@@ -1283,17 +1806,18 @@ async function refreshMerchantBySubApi() {
     const prompt = [
       `你是日式和风雪夜 Roguelite【雪扉秘境】第 ${floor} 层【${run.map.themeName}】的异境雪市行商商品生成器（参考杀戮尖塔商店）。`,
       `请生成 4 件特色货品：2 件局内祝福遗物(kind:"relic") + 1 件实战装备(kind:"equip") + 1 本实战技能书(kind:"skill")。`,
-      `relic 的 buffKey 只能是：atkPct(正攻+15~32%)、pleasurePct(反榨+18~36%)、clothResAdd(护衣+14~26%)、pleasureResAdd(抗快感+14~24%)、ultPerTurn(回合奥义+8~15%)、killHeal(击杀回血18~30)。`,
-      `只返回合法 JSON 数组：[{"kind":"relic","name":"遗物名","buffKey":"白名单","val":整数,"priceCrystals":70到150,"desc":"35字内效果"},{"kind":"equip","slot":"weapon|armor|lingerie|legwear|accessory|toy","setId":"frost|crimson|slayer|agile","rarity":"rare|epic|gold_small","name":"装备名","atk":整数,"pleasureAtk":整数,"hp":整数,"clothRes":整数,"pleasureRes":整数,"desc":"35字内"},{"kind":"skill","rarity":"rare|epic|gold_small","name":"技能名","effect":"dmg_hp|dmg_pleasure|heal_hp|calm|repair_cloth|shield|arouse_enemy|stun_enemy|unbind","power":40到88,"cd":1到3,"selfPleasure":0到14,"desc":"35字内"}]`,
+      `relic 的 buffKey 只能是：atkPct(正攻+15~32%)、pleasurePct(反榨+18~36%)、critRate(暴击+12~24%)、critDmg(爆伤+25~48%)、dodgeRate(闪避+12~22%)、lifesteal(吸血+12~22%)、comboRate(连击追击+15~28%)、startShield(开局护盾25~45)、bleedOnHit(攻击叠流血1~2层)、burnOnPl(反榨挂催情灼烧2回合)、clothResAdd(护衣+14~26%)、pleasureResAdd(抗快感+14~24%)、ultPerTurn(回合奥义+8~15%)、killHeal(击杀回血18~30)。`,
+      `只返回合法 JSON 数组：[{"kind":"relic","name":"遗物名","buffKey":"白名单","val":整数,"priceCrystals":70到150,"desc":"35字内效果"},{"kind":"equip","slot":"weapon|armor|lingerie|legwear|accessory|toy","setId":"frost|crimson|slayer|agile|phantom|sakura","rarity":"rare|epic|gold_small","name":"装备名","atk":0~25,"pleasureAtk":0~30,"hp":0~50,"critRate":0~22,"critDmg":0~40,"dodgeRate":0~20,"lifesteal":0~20,"comboRate":0~20,"clothRes":0~25,"pleasureRes":0~25,"desc":"35字内"},{"kind":"skill","rarity":"rare|epic|gold_small","name":"技能名","effect":"dmg_hp|multi_hp|execute_hp|vamp_hp|bleed_hp|break_hp|dmg_pleasure|multi_pleasure|arouse_enemy|incense_burn|weaken_enemy|counter_stance|evasion_focus|heal_hp|calm|repair_cloth|stun_enemy|unbind","power":18~88,"hits":1~4,"bleed":0~3,"cd":1~3,"selfPleasure":0~14,"desc":"35字内"}]`,
     ].join('\n');
-    const rawText = await callSubApi('你是严谨的 JSON 肉鸽商店策划，只返回合法 JSON 数组。', prompt, state.config.questModel || state.config.model, { maxTokens: 850, temperature: 0.92 });
+    const rawText = await callSubApi('你是严谨的 JSON 肉鸽商店策划，只返回合法 JSON 数组。', prompt, state.config.questModel || state.config.model, { maxTokens: 900, temperature: 0.92 });
     const parsed = tryParseJsonSafe(rawText);
     if (Array.isArray(parsed) && parsed.length >= 2) {
-      const validKeys = new Set(['atkPct', 'pleasurePct', 'clothResAdd', 'pleasureResAdd', 'ultPerTurn', 'killHeal']);
+      const validKeys = new Set(['atkPct', 'pleasurePct', 'critRate', 'critDmg', 'dodgeRate', 'lifesteal', 'comboRate', 'startShield', 'bleedOnHit', 'burnOnPl', 'clothResAdd', 'pleasureResAdd', 'ultPerTurn', 'killHeal']);
       const offers = parsed.slice(0, 4).map((x, i) => {
         if (x.kind === 'relic' || validKeys.has(x.buffKey)) {
           const bk = validKeys.has(x.buffKey) ? x.buffKey : 'atkPct';
-          const val = Math.max(8, Math.min(35, Math.round(Number(x.val) || 20)));
+          const cap = bk === 'bleedOnHit' || bk === 'burnOnPl' ? 2 : bk === 'critDmg' || bk === 'startShield' ? 48 : 35;
+          const val = Math.max(1, Math.min(cap, Math.round(Number(x.val) || (cap <= 2 ? 1 : 20))));
           const relic = { id: `api_rel_${Date.now()}_${i}`, name: String(x.name || '异境秘印').slice(0, 12), buffKey: bk, val, desc: String(x.desc || '强力局内秘境祝福').slice(0, 48) };
           const pc = Math.max(60, Math.min(180, Math.round(Number(x.priceCrystals) || (85 + floor * 15))));
           return { id: `mo_r_${Date.now()}_${i}`, kind: 'relic', name: relic.name, relic, priceCrystals: pc, priceTokens: Math.round(pc * 0.8), desc: `【副API遗物】${relic.desc}`, aiGen: true };
@@ -1331,8 +1855,12 @@ function startNewExpedition(startFloor = 1) {
       name, lv: st.lv, maxHp: st.maxHp, hp: st.maxHp,
       pleasure: 0, cloth: 100, shield: 0, bound: false, stunned: false, out: false,
       atk: st.atk, pleasureAtk: st.pleasureAtk, clothRes: st.clothRes, pleasureRes: st.pleasureRes,
+      critRate: st.critRate, critDmg: st.critDmg, dodgeRate: st.dodgeRate,
+      lifesteal: st.lifesteal, comboRate: st.comboRate,
       ultBonus: st.ultBonus, toySelfPl: st.toySelfPl, setCounts: st.setCounts, activeSets: st.activeSets,
       equippedBrief: st.equippedBrief, frostShieldUsed: false,
+      counterTurns: 0, evasionTurns: 0, critBuffTurns: 0, regenTurns: 0,
+      climaxCount: 0, wasBound: false, fatalBlow: '',
       pureLoveBonus: st.pureLoveBonus, hypnoBonus: st.hypnoBonus,
       title: st.title, outfit: st.outfit,
       skills: r.skills.slice(0, 4).map(s => Object.assign({}, s, { curCd: 0 })),
@@ -1342,8 +1870,27 @@ function startNewExpedition(startFloor = 1) {
   const hypLv = Math.max(1, Math.min(5, Number(state.statData?.主角?.催眠术等级) || 1));
   const sbTier = getSafeBoxTier(sd.safeBoxLv);
   const bgTier = getBagTier(sd.bagLv);
+  const synergies = computePartySynergies(validParty);
+  const shrine = getEnshrinedBonuses(sd);
+  const initBuffs = makeEmptyRunBuffs();
+  initBuffs.atkPct += shrine.atkPct;
+  initBuffs.pleasurePct += shrine.pleasurePct;
+  initBuffs.startShield += shrine.startShield;
+  synergies.forEach(sy => {
+    if (sy.atkPct) initBuffs.atkPct += sy.atkPct;
+    if (sy.pleasurePct) initBuffs.pleasurePct += sy.pleasurePct;
+    if (sy.critDmg) initBuffs.critDmg += sy.critDmg;
+    if (sy.dodgeRate) initBuffs.dodgeRate += sy.dodgeRate;
+    if (sy.comboRate) initBuffs.comboRate += sy.comboRate;
+    if (sy.lifesteal) initBuffs.lifesteal += sy.lifesteal;
+    if (sy.clothResAdd) initBuffs.clothResAdd += sy.clothResAdd;
+    if (sy.pleasureResAdd) initBuffs.pleasureResAdd += sy.pleasureResAdd;
+    if (sy.startShield) initBuffs.startShield += sy.startShield;
+  });
+
   sd.stats.runs = (Number(sd.stats.runs) || 0) + 1;
   sd.activeRun = {
+    runId: `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     startedAt: Date.now(),
     map: createInfiniteMap(startFloor),
     team,
@@ -1353,7 +1900,12 @@ function startNewExpedition(startFloor = 1) {
     keys: 0,
     crystals: 60 + startFloor * 25,
     relics: [],
-    buffs: { atkPct: 0, pleasurePct: 0, clothResAdd: 0, pleasureResAdd: 0, ultPerTurn: 0, killHeal: 0 },
+    synergies,
+    buffs: initBuffs,
+    bountyMult: 1.0,
+    bossKilled: false,
+    lostPackFoundOnFloor: false,
+    lostPackCache: null,
     prefetchedEncounters: [],
     erosion: 0,
     ultGauge: 35,
@@ -1368,7 +1920,10 @@ function startNewExpedition(startFloor = 1) {
     showBagDrawer: false,
     battleRecords: [], // 完整逐场战斗细节记录（写进正文绝不省略！）
     highlights: [],    // 摸金高光（大金/小红/绝世大红/金库/祭坛）
-    log: [`踏入【第 ${startFloor} 层 · ${FLOOR_THEMES[startFloor - 1].name}】，${validParty.join('、')}在灵光中换上战斗装，步入无尽雪夜迷雾。`],
+    log: [
+      `踏入【第 ${startFloor} 层 · ${FLOOR_THEMES[startFloor - 1].name}】，${validParty.join('、')}在灵光中换上战斗装，步入无尽雪夜迷雾。`,
+      ...(synergies.length ? [`✨ 队内专属羁绊激活：${synergies.map(s => `【${s.name}】`).join(' · ')}！`] : []),
+    ],
   };
   sd.lastResult = null;
   sgUi.battleSubMenu = '';
@@ -1376,6 +1931,7 @@ function startNewExpedition(startFloor = 1) {
   SnowgateSFX.portal();
   saveSnowgateData();
   prefetchSubApiEncounterInBg(sd.activeRun);
+  if (startFloor >= 4) prefetchLostPackInBg(sd.activeRun);
   sgRender();
 }
 
@@ -1436,8 +1992,9 @@ function rollLootItem(floorNum, erosion = 0, bonusBoost = false) {
     if (roll <= 0) { pickedRarity = rk; break; }
   }
 
-  const cands = LOOT_POOL.filter(x => x.rarity === pickedRarity);
-  const picked = (cands.length ? cands : LOOT_POOL)[Math.floor(Math.random() * (cands.length || LOOT_POOL.length))];
+  const sdNow = ensureSnowgateData();
+  const cands = LOOT_POOL.filter(x => x.rarity === pickedRarity && (!x.hardcoreOnly || (!sdNow.pureLoveGuard && f >= 4)));
+  const picked = (cands.length ? cands : LOOT_POOL.filter(x => !x.hardcoreOnly))[Math.floor(Math.random() * (cands.length || LOOT_POOL.filter(x => !x.hardcoreOnly).length))];
   const tokenVal = Math.round(picked.baseToken * theme.lootMult * (0.92 + Math.random() * 0.2));
   return {
     id: `loot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1670,6 +2227,23 @@ function movePlayerTo(nx, ny) {
   if (!cell.cleared) {
     if (cell.type === 'chest') {
       cell.cleared = true;
+      // 第 4 层异步联机彩蛋：16% 概率偶遇其他玩家战败遗落的【雪渊失落行囊】！
+      if (map.floor >= 4 && !run.lostPackFoundOnFloor && run.lostPackCache?.item && Math.random() < 0.16) {
+        run.lostPackFoundOnFloor = true;
+        const lp = run.lostPackCache;
+        const dropped = Object.assign({
+          id: `lp_${Date.now()}`, lootKind: 'treasure', yenVal: (lp.item.tokenVal || 500) * 100,
+        }, lp.item);
+        const bonus = rollLootItem(map.floor, run.erosion, true);
+        run.highlights.push(`在第4层捡到玩家「${lp.nickname}」战败遗落的失落行囊（内藏「${dropped.name}」）`);
+        run.log.unshift(`📦 坐标 (${nx},${ny}) 发现【雪渊漂流遗骸】！玩家「${lp.nickname}」被 ${lp.killer} 击败前留言：「${lp.note}」`);
+        openLootContainer(
+          `📦 玩家「${lp.nickname}」遗落的战损行囊`,
+          [dropped, bonus],
+          `临终留言：「${lp.note}」（击败者：${lp.killer}）`
+        );
+        return;
+      }
       const cnt = Math.random() < 0.35 + run.erosion * 0.003 ? 3 : 2;
       const items = [];
       for (let i = 0; i < cnt; i++) items.push(rollLootItem(map.floor, run.erosion, i === 0 && Math.random() < 0.22));
@@ -1738,13 +2312,23 @@ function movePlayerTo(nx, ny) {
         run.log.unshift(`⚠️ 触发【绯雾碎衣陷阱】！${m.name}战斗装受损 -${clothDmg}%、快感骤升 +${pGain}！`);
       }
     } else if (cell.type === 'enemy' || cell.type === 'elite') {
+      map.lastTileWasBattle = true;
       startBattle(cell.type === 'elite', k);
       return;
     } else {
       cell.cleared = true;
-      run.log.unshift(`❄️ 穿过坐标 (${nx},${ny}) 的寂静雪廊，风雪更深了。`);
+      map.lastTileWasBattle = false;
+      run.team.forEach(m => {
+        if (!m.out) {
+          m.hp = Math.min(m.maxHp, m.hp + 4);
+          m.pleasure = Math.max(0, m.pleasure - 5);
+        }
+      });
+      const flavor = EMPTY_PATH_FLAVORS[Math.floor(Math.random() * EMPTY_PATH_FLAVORS.length)];
+      run.log.unshift(`❄️ (${nx},${ny}) ${flavor}`);
     }
   }
+  if (cell.type !== 'enemy' && cell.type !== 'elite') map.lastTileWasBattle = false;
   saveSnowgateData();
   sgRender();
 }
@@ -1805,6 +2389,9 @@ async function resolveMerchantPurchase(offerId, payWith = 'crystals') {
       const st = computeMemberStats(lead.name);
       lead.maxHp = st.maxHp; lead.atk = st.atk; lead.pleasureAtk = st.pleasureAtk;
       lead.clothRes = st.clothRes; lead.pleasureRes = st.pleasureRes;
+      lead.critRate = st.critRate; lead.critDmg = st.critDmg; lead.dodgeRate = st.dodgeRate;
+      lead.lifesteal = st.lifesteal; lead.comboRate = st.comboRate;
+      lead.ultBonus = st.ultBonus; lead.toySelfPl = st.toySelfPl;
       lead.setCounts = st.setCounts; lead.activeSets = st.activeSets; lead.equippedBrief = st.equippedBrief;
     } else {
       sd.ownedEquips.push(eq);
@@ -1896,6 +2483,26 @@ function resolveStsEncounterChoice(choiceIdx) {
     run.highlights.push(`在奇遇【${ev.title}】获得全队反榨 +${val}% 强力增幅`);
     run.log.unshift(`💖 【${ev.title}】抉择成功！全队本局反榨威力永久 +${val}%！`);
     SnowgateSFX.pleasureHit(true);
+  } else if (eff === 'buff_crit') {
+    applyRelicToRun(run, { id: `enc_cr_${Date.now()}`, name: `${ev.title.slice(0, 5)}·心眼`, buffKey: 'critRate', val, desc: `全队暴击率 +${val}%` });
+    run.highlights.push(`在奇遇【${ev.title}】获得全队暴击率 +${val}% 强力增幅`);
+    run.log.unshift(`🎯 【${ev.title}】抉择成功！全队本局暴击率永久 +${val}%！`);
+    SnowgateSFX.reveal('gold_small');
+  } else if (eff === 'buff_dodge') {
+    applyRelicToRun(run, { id: `enc_dg_${Date.now()}`, name: `${ev.title.slice(0, 5)}·幻步`, buffKey: 'dodgeRate', val, desc: `全队闪避率 +${val}%` });
+    run.highlights.push(`在奇遇【${ev.title}】获得全队闪避率 +${val}% 强力增幅`);
+    run.log.unshift(`💨 【${ev.title}】抉择成功！全队本局闪避率永久 +${val}%！`);
+    SnowgateSFX.reveal('epic');
+  } else if (eff === 'buff_combo') {
+    applyRelicToRun(run, { id: `enc_cb_${Date.now()}`, name: `${ev.title.slice(0, 5)}·连影`, buffKey: 'comboRate', val, desc: `全队二段追击 +${val}%` });
+    run.highlights.push(`在奇遇【${ev.title}】获得全队二段追击率 +${val}%`);
+    run.log.unshift(`⚡ 【${ev.title}】抉择成功！全队本局二段追击率永久 +${val}%！`);
+    SnowgateSFX.reveal('epic');
+  } else if (eff === 'buff_lifesteal') {
+    applyRelicToRun(run, { id: `enc_ls_${Date.now()}`, name: `${ev.title.slice(0, 5)}·汲血`, buffKey: 'lifesteal', val, desc: `全队攻击吸血 +${val}%` });
+    run.highlights.push(`在奇遇【${ev.title}】获得全队攻击吸血 +${val}%`);
+    run.log.unshift(`🩸 【${ev.title}】抉择成功！全队本局攻击吸血永久 +${val}%！`);
+    SnowgateSFX.heal();
   } else if (eff === 'forge_armor') {
     applyRelicToRun(run, { id: `enc_arm_${Date.now()}`, name: `${ev.title.slice(0, 5)}·护衣`, buffKey: 'clothResAdd', val, desc: `全队护衣 +${val}%` });
     run.team.forEach(t => { if (!t.out) t.cloth = 100; });
@@ -1950,6 +2557,10 @@ function resolveStsEncounterChoice(choiceIdx) {
       const st = computeMemberStats(lead.name);
       lead.maxHp = st.maxHp; lead.atk = st.atk; lead.pleasureAtk = st.pleasureAtk;
       lead.clothRes = st.clothRes; lead.pleasureRes = st.pleasureRes;
+      lead.critRate = st.critRate; lead.critDmg = st.critDmg; lead.dodgeRate = st.dodgeRate;
+      lead.lifesteal = st.lifesteal; lead.comboRate = st.comboRate;
+      lead.ultBonus = st.ultBonus; lead.toySelfPl = st.toySelfPl;
+      lead.setCounts = st.setCounts; lead.activeSets = st.activeSets; lead.equippedBrief = st.equippedBrief;
     }
     run.log.unshift(`🎁 【${ev.title}】为${lead?.name}即刻装备「${eq.name}」，并附赠 ${val} 灵晶！`);
     SnowgateSFX.reveal('rare');
@@ -2149,8 +2760,13 @@ function startBattle(isElite, cellKeyStr, bonusVaultLoot = false) {
 
   run.team.forEach(m => {
     m.bound = false; m.stunned = false; m.shield = 0; m.frostShieldUsed = false;
+    m.counterTurns = 0; m.evasionTurns = 0; m.critBuffTurns = 0; m.regenTurns = 0;
     m.skills.forEach(s => { s.curCd = 0; });
   });
+  const initLead = run.team[run.activeIdx];
+  if (initLead && !initLead.out && (run.buffs?.startShield || 0) > 0) {
+    initLead.shield += run.buffs.startShield;
+  }
 
   const enemy = {
     img: tpl.img || 'snow_wisp',
@@ -2162,7 +2778,9 @@ function startBattle(isElite, cellKeyStr, bonusVaultLoot = false) {
     maxPleasure: Math.round(tpl.maxPleasure * scale), pleasure: 0,
     atk: Math.round(tpl.atk * scale), pleasureAtk: Math.round(tpl.pleasureAtk * scale),
     clothAtk: Math.round(tpl.clothAtk * (1 + (floor - 1) * 0.16) * (erosionMult > 1 ? 1.12 : 1)),
-    canBind: Boolean(tpl.canBind), arousedTurns: 0, stunned: false, charging: false, intent: null,
+    canBind: Boolean(tpl.canBind), arousedTurns: 0, stunned: false, charging: false,
+    bleed: 0, burnTurns: 0, defBreakTurns: 0, weakenTurns: 0,
+    intent: null,
   };
   enemy.intent = rollEnemyIntent(enemy, run.team[run.activeIdx]);
 
@@ -2171,6 +2789,8 @@ function startBattle(isElite, cellKeyStr, bonusVaultLoot = false) {
     floor,
     themeName: run.map.themeName,
     enemyName: enemy.name,
+    enemyTag: enemy.tag,
+    enemyImg: enemy.img,
     enemyDesc: enemy.desc,
     isElite,
     leadName: lead?.name || '',
@@ -2204,6 +2824,34 @@ function startBattle(isElite, cellKeyStr, bonusVaultLoot = false) {
   sgRender();
 }
 
+function startFloor4ExitBoss() {
+  const sd = ensureSnowgateData();
+  const run = sd.activeRun;
+  if (!run) return;
+  startBattle(true, cellKey(run.map.pos.x, run.map.pos.y), true);
+  const b = run.battle;
+  if (!b) return;
+  b.isExitBoss = true;
+  const e = b.enemy;
+  e.name = sd.pureLoveGuard ? '漆黑雪渊·终极鸟居魔神' : '漆黑雪渊·红月噬神欲主';
+  e.tag = '第4层撤离守门Boss';
+  e.img = sd.pureLoveGuard ? 'torii_warden' : 'abyss_lord';
+  e.maxHp = Math.round(e.maxHp * 1.42);
+  e.hp = e.maxHp;
+  e.maxPleasure = Math.round(e.maxPleasure * 1.35);
+  e.atk = Math.round(e.atk * 1.18);
+  e.pleasureAtk = Math.round(e.pleasureAtk * 1.18);
+  e.canBind = true;
+  e.desc = '响应绯红撤离铃苏醒的漆黑雪渊终极镇守！击败它即可赢得全箱 ×1.35 冲榜赏金加成！';
+  b.record.enemyName = e.name;
+  b.record.enemyTag = e.tag;
+  b.record.enemyDesc = e.desc;
+  b.logs.unshift(`🔔 拉响绯红撤离铃！【${e.name}】降临阻截——击溃它即可享受全箱估值 ×1.35 冲榜赏金！！`);
+  SnowgateSFX.ultimate();
+  saveSnowgateData();
+  sgRender();
+}
+
 function resetStageAnims(b) {
   if (!b) return;
   b.camClass = '';
@@ -2223,7 +2871,7 @@ function grantBattleExp(run, baseExp) {
       r.lv += 1;
       const newSt = computeMemberStats(m.name);
       m.lv = r.lv; m.maxHp = newSt.maxHp; m.hp = Math.min(m.maxHp, m.hp + 20);
-      m.atk = newSt.atk; m.pleasureAtk = newSt.pleasureAtk;
+      m.atk = newSt.atk; m.pleasureAtk = newSt.pleasureAtk; m.critRate = newSt.critRate;
       lvUps.push(`${m.name} 升至 Lv.${r.lv}`);
     }
   });
@@ -2254,6 +2902,11 @@ function enterBattleVictoryShowcase(winType) {
   }
   let keyDrop = false;
   if (b.isElite) { run.keys = (run.keys || 0) + 1; keyDrop = true; }
+  if (b.isExitBoss) {
+    run.bountyMult = 1.35;
+    run.bossKilled = true;
+    run.highlights.push(`拉响绯红撤离铃并成功斩破终极关底 Boss【${b.enemy.name}】，全箱估值暴涨 ×1.35 冲榜赏金！`);
+  }
 
   // 组装本场战利品箱（点“开启战利品箱”直接进入三角洲逐格搜索！）
   const dropCount = b.bonusVaultLoot ? 3 : b.isElite ? 3 : 2;
@@ -2296,13 +2949,17 @@ function proceedAfterVictoryToLoot() {
   const b = run?.battle;
   if (!b || !b.victoryState) return;
   const vs = b.victoryState;
-  const title = b.bonusVaultLoot ? `强破金库 & ${b.enemy.name} 战利品箱` : `【${b.enemy.name}】战利品箱`;
+  const wasExitBoss = Boolean(b.isExitBoss);
+  const title = wasExitBoss
+    ? `🔔 终极Boss战利品匣（×1.35 冲榜赏金已激活！）`
+    : b.bonusVaultLoot ? `强破金库 & ${b.enemy.name} 战利品箱` : `【${b.enemy.name}】战利品箱`;
   run.team.forEach(m => {
     m.bound = false; m.stunned = false; m.shield = 0;
     m.skills.forEach(s => { s.curCd = 0; });
   });
   run.battle = null;
   sgUi.battleSubMenu = '';
+  if (wasExitBoss) run.exitPrompt = true;
   openLootContainer(title, vs.pendingLoot);
 }
 
@@ -2310,6 +2967,14 @@ function tickCooldownsAndBench(run) {
   run.team.forEach((m, idx) => {
     m.skills.forEach(s => { if (s.curCd > 0) s.curCd -= 1; });
     if (idx === run.activeIdx && !m.out) {
+      if (m.counterTurns > 0) m.counterTurns -= 1;
+      if (m.evasionTurns > 0) m.evasionTurns -= 1;
+      if (m.critBuffTurns > 0) m.critBuffTurns -= 1;
+      if (m.regenTurns > 0) {
+        m.regenTurns -= 1;
+        m.hp = Math.min(m.maxHp, m.hp + 18);
+        m.cloth = Math.min(100, m.cloth + 8);
+      }
       const frostCnt = m.setCounts?.frost || 0;
       if (frostCnt >= 2) m.pleasure = Math.max(0, m.pleasure - 5);
       if (frostCnt >= 4) m.cloth = Math.min(100, m.cloth + 6);
@@ -2325,6 +2990,11 @@ function tickCooldownsAndBench(run) {
   if ((run.buffs?.ultPerTurn || 0) > 0) {
     run.ultGauge = Math.min(100, (run.ultGauge || 0) + run.buffs.ultPerTurn);
   }
+  const twinSyn = (run.synergies || []).find(s => s.id === 'twins');
+  if (twinSyn) {
+    run.team.forEach(t => { if (!t.out) t.cloth = Math.min(100, t.cloth + (twinSyn.clothEnd || 6)); });
+    run.ultGauge = Math.min(100, (run.ultGauge || 0) + (twinSyn.ultEnd || 8));
+  }
   if (run.battle && run.battle.overdriveTurns > 0) run.battle.overdriveTurns -= 1;
 }
 
@@ -2337,6 +3007,26 @@ function runEnemyTurnAnimated() {
   const m = run.team[run.activeIdx];
   if (!m || m.out) { b.animLock = false; sgRender(); return; }
 
+  // 敌方回合初结算持续异常（霜裂流血 / 绯焰催情灼烧）
+  if ((e.bleed || 0) > 0) {
+    const bDmg = e.bleed * 12;
+    e.hp = Math.max(0, e.hp - bDmg);
+    e.bleed = Math.max(0, e.bleed - 1);
+    b.logs.unshift(`🩸 【${e.name}】受【霜裂流血】撕裂，损失 ${bDmg} 点体力！`);
+    if (e.hp <= 0) { enterBattleVictoryShowcase('hp'); return; }
+  }
+  if ((e.burnTurns || 0) > 0) {
+    e.burnTurns -= 1;
+    e.hp = Math.max(0, e.hp - 14);
+    e.pleasure = Math.min(e.maxPleasure, e.pleasure + 16);
+    b.logs.unshift(`🔥 【${e.name}】受【绯焰催情灼烧】煎熬，体力 -14、欲念 +16！`);
+    if (e.hp <= 0) { enterBattleVictoryShowcase('hp'); return; }
+    if (e.pleasure >= e.maxPleasure) { enterBattleVictoryShowcase('pleasure'); return; }
+  }
+
+  const weakenMult = (e.weakenTurns || 0) > 0 ? 0.65 : 1.0;
+  if (e.weakenTurns > 0) e.weakenTurns -= 1;
+  if (e.defBreakTurns > 0) e.defBreakTurns -= 1;
   if (e.arousedTurns > 0) e.arousedTurns -= 1;
   if (e.stunned) {
     e.stunned = false; e.charging = false;
@@ -2365,17 +3055,60 @@ function runEnemyTurnAnimated() {
   b.vfx = { kind: 'cutin', cutIn: `${e.name} · ${actLabel}`, cutInCls: '', seq: b.fxSeq };
   sgRender();
 
-  // 第二段：220ms 后结算命中伤害、破衣/失神反馈与受击震屏
+  // 第二段：220ms 后结算闪避/反击/命中伤害、破衣/失神反馈与受击震屏
   pushBattleTimer(() => {
     if (!ensureSnowgateData().activeRun?.battle) return;
     const clothMult = m.cloth <= 0 ? 1.65 : m.cloth < 45 ? 1.32 : 1.0;
     const effClothRes = Math.min(82, (Number(m.clothRes) || 0) + (Number(run.buffs?.clothResAdd) || 0));
     const effPlRes = Math.min(82, (Number(m.pleasureRes) || 0) + (Number(run.buffs?.pleasureResAdd) || 0));
     const prevVis = getCharVisualState(m);
-    run.ultGauge = Math.min(100, (run.ultGauge || 0) + 16);
     b.fxSeq += 1;
     b.enemyAnim = '';
 
+    // 闪避率判定（被拘束或失神时闪避折损 60%；蓄力回合不可闪避）
+    if (act !== 'charge') {
+      let effDodge = Math.min(78, (Number(m.dodgeRate) || 0) + (Number(run.buffs?.dodgeRate) || 0) + (m.evasionTurns > 0 ? 40 : 0) + (m.counterTurns > 0 ? 25 : 0));
+      if (m.bound || m.stunned) effDodge = Math.round(effDodge * 0.4);
+      if (effDodge > 0 && Math.random() * 100 < effDodge) {
+        if (act === 'burst') e.charging = false;
+        const ultAdd = 10 + ((m.setCounts?.phantom || 0) >= 2 ? 12 : 0);
+        run.ultGauge = Math.min(100, (run.ultGauge || 0) + ultAdd);
+        const canCounter = m.counterTurns > 0 || (m.setCounts?.phantom || 0) >= 4;
+        if (canCounter) {
+          const cDmg = Math.round((24 + m.atk * 1.15) * (e.defBreakTurns > 0 ? 1.35 : 1) * (1 + (Number(run.buffs?.atkPct) || 0) / 100));
+          e.hp = Math.max(0, e.hp - cDmg);
+          if ((m.setCounts?.phantom || 0) >= 4) m.hp = Math.min(m.maxHp, m.hp + 14);
+          b.heroAnim = 'anim-lunge';
+          b.enemyAnim = 'anim-hit';
+          b.camClass = 'cam-shake-sm';
+          b.vfx = { kind: 'slash', onHero: false, dmgText: `💨 闪避反击 -${cDmg}!`, dmgCls: 'crit', seq: b.fxSeq };
+          b.logs.unshift(`💨 【灵巧闪避 & 反击！】${m.name}轻盈侧身避开攻击，顺势反手斩出 ${cDmg} 伤害（奥义+${ultAdd}%）！`);
+          b.record.moments.push(`第${b.turn}回合：${m.name}灵巧闪避【${e.name}】的扑击并瞬间反击(-${cDmg}HP)！`);
+          SnowgateSFX.slash(true);
+          sgRender();
+          if (e.hp <= 0) { pushBattleTimer(() => enterBattleVictoryShowcase('hp'), 320); return; }
+        } else {
+          b.heroAnim = 'anim-lunge';
+          b.vfx = { kind: 'heal', onHero: true, dmgText: '💨 闪避 MISS!', dmgCls: 'heal', seq: b.fxSeq };
+          b.logs.unshift(`💨 【灵巧闪避！】${m.name}翩然避开【${e.name}】的攻击，免伤免碎衣（奥义+${ultAdd}%）！`);
+          b.record.moments.push(`第${b.turn}回合：${m.name}精准闪避开【${e.name}】的袭击，衣衫分毫不损。`);
+          SnowgateSFX.rotate();
+          sgRender();
+        }
+        pushBattleTimer(() => {
+          if (!ensureSnowgateData().activeRun?.battle) return;
+          e.intent = rollEnemyIntent(e, run.team[run.activeIdx]);
+          b.turn += 1;
+          b.animLock = false;
+          resetStageAnims(b);
+          saveSnowgateData();
+          sgRender();
+        }, 400);
+        return;
+      }
+    }
+
+    run.ultGauge = Math.min(100, (run.ultGauge || 0) + 16);
     let clothBrokenNow = false;
     if (act === 'charge') {
       e.charging = true;
@@ -2385,51 +3118,66 @@ function runEnemyTurnAnimated() {
       SnowgateSFX.searchTick(3);
     } else if (act === 'burst') {
       e.charging = false;
-      const rawHp = Math.round(e.atk * 1.35);
+      const rawHp = Math.round(e.atk * 1.35 * weakenMult);
       const abs = Math.min(m.shield, rawHp); m.shield -= abs;
       const realHp = Math.max(5, rawHp - abs);
-      const cDmg = Math.max(10, Math.round(e.clothAtk * 1.45 * (1 - effClothRes / 100)));
-      const pDmg = Math.max(14, Math.round(e.pleasureAtk * 1.45 * clothMult * (1 - effPlRes / 100)));
+      const cDmg = Math.max(10, Math.round(e.clothAtk * 1.45 * weakenMult * (1 - effClothRes / 100)));
+      const pDmg = Math.max(14, Math.round(e.pleasureAtk * 1.45 * weakenMult * clothMult * (1 - effPlRes / 100)));
       m.hp = Math.max(0, m.hp - realHp); m.cloth = Math.max(0, m.cloth - cDmg); m.pleasure = Math.min(100, m.pleasure + pDmg);
       clothBrokenNow = cDmg >= 12;
       b.heroAnim = 'anim-hit'; b.camClass = 'cam-shake-lg';
       b.vfx = { kind: 'slash', onHero: true, dmgText: `-${realHp} / 衣-${cDmg}% / 快+${pDmg}`, dmgCls: 'on-hero crit', seq: b.fxSeq };
       b.logs.unshift(`💥 【${e.name}】必杀重创${m.name}！体力 -${realHp}、衣着 -${cDmg}%、快感 +${pDmg}！`);
-      b.record.moments.push(`第${b.turn}回合：【${e.name}】轰出极欲必杀，${m.name}战衣骤损-${cDmg}%、快感飙升至${m.pleasure}%！`);
+      b.record.moments.push(`第${b.turn}回合：【${e.name}】轰出极欲必杀，将${m.name}重创、战衣撕损-${cDmg}%（残余${m.cloth}%）、快感骤升至${m.pleasure}%！`);
+      if (m.hp <= 0) m.fatalBlow = `被【${e.name}】蓄满的深渊极欲必杀当场击溃碎衣`;
       SnowgateSFX.enemyHit(true);
     } else if (act === 'bind') {
-      m.bound = true;
-      const cDmg = Math.max(6, Math.round(e.clothAtk * (1 - effClothRes / 100)));
-      const pDmg = Math.max(8, Math.round(e.pleasureAtk * 0.9 * clothMult * (1 - effPlRes / 100)));
+      m.bound = true; m.wasBound = true;
+      const cDmg = Math.max(6, Math.round(e.clothAtk * weakenMult * (1 - effClothRes / 100)));
+      const pDmg = Math.max(8, Math.round(e.pleasureAtk * 0.9 * weakenMult * clothMult * (1 - effPlRes / 100)));
       m.cloth = Math.max(0, m.cloth - cDmg); m.pleasure = Math.min(100, m.pleasure + pDmg);
       clothBrokenNow = cDmg >= 10;
       b.heroAnim = 'anim-hit'; b.camClass = 'cam-shake-sm';
       b.vfx = { kind: 'ring', onHero: true, dmgText: `拘束! 衣-${cDmg}% 快+${pDmg}`, dmgCls: 'on-hero', seq: b.fxSeq };
       b.logs.unshift(`🕸️ 【${e.name}】缠绕拘束住${m.name}！衣着 -${cDmg}%、快感 +${pDmg}！`);
-      b.record.moments.push(`第${b.turn}回合：【${e.name}】将${m.name}牢牢缠绕拘束并上下挑逗，战衣耐久跌至${m.cloth}%、快感升至${m.pleasure}%。`);
+      b.record.moments.push(`第${b.turn}回合：【${e.name}】死死缠绕拘束住${m.name}四肢并贴身抚弄敏感带，战衣跌至${m.cloth}%、快感攀至${m.pleasure}%。`);
       SnowgateSFX.enemyHit(clothBrokenNow);
     } else if (act === 'strip') {
-      const cDmg = Math.max(6, Math.round(e.clothAtk * (0.95 + Math.random() * 0.2) * (1 - effClothRes / 100)));
-      const pDmg = Math.max(9, Math.round(e.pleasureAtk * (0.95 + Math.random() * 0.2) * clothMult * (1 - effPlRes / 100)));
-      const hpDmg = Math.max(4, Math.round(e.atk * 0.45));
+      const cDmg = Math.max(6, Math.round(e.clothAtk * weakenMult * (0.95 + Math.random() * 0.2) * (1 - effClothRes / 100)));
+      const pDmg = Math.max(9, Math.round(e.pleasureAtk * weakenMult * (0.95 + Math.random() * 0.2) * clothMult * (1 - effPlRes / 100)));
+      const hpDmg = Math.max(4, Math.round(e.atk * 0.45 * weakenMult));
       const abs = Math.min(m.shield, hpDmg); m.shield -= abs;
       m.hp = Math.max(0, m.hp - (hpDmg - abs)); m.cloth = Math.max(0, m.cloth - cDmg); m.pleasure = Math.min(100, m.pleasure + pDmg);
       clothBrokenNow = cDmg >= 10;
       b.heroAnim = 'anim-hit'; b.camClass = 'cam-shake-sm';
       b.vfx = { kind: 'slash', onHero: true, dmgText: `碎衣-${cDmg}% · 快感+${pDmg}`, dmgCls: 'on-hero', seq: b.fxSeq };
       b.logs.unshift(`✂️ 【${e.name}】撕扯${m.name}战斗装并挑逗！衣着 -${cDmg}%、快感 +${pDmg}`);
-      b.record.moments.push(`第${b.turn}回合：【${e.name}】猛攻${m.name}衣衫破绽，战衣撕裂至${m.cloth}%、快感攀升至${m.pleasure}%。`);
+      b.record.moments.push(`第${b.turn}回合：【${e.name}】撕开${m.name}战衣并肆意撩拨敏感处，衣着跌至${m.cloth}%、快感攀升至${m.pleasure}%。`);
+      if (m.hp <= 0) m.fatalBlow = `被【${e.name}】在反复碎衣敏感挑逗中彻底磨尽气力`;
       SnowgateSFX.enemyHit(true);
     } else {
-      const rawHp = Math.round(e.atk * (0.95 + Math.random() * 0.22));
+      const rawHp = Math.round(e.atk * weakenMult * (0.95 + Math.random() * 0.22));
       const abs = Math.min(m.shield, rawHp); m.shield -= abs;
       const realHp = Math.max(3, rawHp - abs);
-      const cDmg = Math.max(4, Math.round(e.clothAtk * 0.65 * (1 - effClothRes / 100)));
+      const cDmg = Math.max(4, Math.round(e.clothAtk * 0.65 * weakenMult * (1 - effClothRes / 100)));
       m.hp = Math.max(0, m.hp - realHp); m.cloth = Math.max(0, m.cloth - cDmg);
       b.heroAnim = 'anim-hit'; b.camClass = 'cam-shake-sm';
       b.vfx = { kind: 'slash', onHero: true, dmgText: `-${realHp} HP`, dmgCls: 'on-hero', seq: b.fxSeq };
       b.logs.unshift(`💢 【${e.name}】正面强袭${m.name}！体力 -${realHp}、衣着 -${cDmg}%`);
+      if (m.hp <= 0) m.fatalBlow = `被【${e.name}】正面狂猛重击压倒制伏`;
       SnowgateSFX.enemyHit(false);
+    }
+
+    // 见切架势受击自动反斩！
+    if (act !== 'charge' && m.counterTurns > 0 && m.hp > 0 && !m.stunned) {
+      const cDmg = Math.round((20 + m.atk) * (e.defBreakTurns > 0 ? 1.35 : 1) * (1 + (Number(run.buffs?.atkPct) || 0) / 100));
+      e.hp = Math.max(0, e.hp - cDmg);
+      b.logs.unshift(`⚔️ 【见切反击！】${m.name}硬扛攻势当场反斩【${e.name}】${cDmg} 点伤害！`);
+      if (e.hp <= 0) {
+        sgRender();
+        pushBattleTimer(() => enterBattleVictoryShowcase('hp'), 320);
+        return;
+      }
     }
 
     const nextVis = getCharVisualState(m);
@@ -2438,7 +3186,7 @@ function runEnemyTurnAnimated() {
       b.record.moments.push(`【战损名场面】${m.name}的「${m.outfit}」被撕开大片破口进入半裸战损态！`);
     } else if (prevVis !== 'defeated' && nextVis === 'defeated' && m.hp > 0) {
       b.logs.unshift(`😳 ${m.name}战斗装彻底爆裂化为全裸！浑身绯红喘息不止！`);
-      b.record.moments.push(`【爆衣名场面】${m.name}战斗装彻底碎裂归零、陷入赤身羞耻的极高敏感状态！`);
+      b.record.moments.push(`【爆衣名场面】${m.name}战斗装彻底碎裂归零、沦为赤身羞耻的高敏状态！`);
     }
 
     if (m.pleasure >= 100 && m.hp > 0) {
@@ -2448,10 +3196,12 @@ function runEnemyTurnAnimated() {
         b.record.moments.push(`【套装护体】${m.name}在绝顶失神边缘触发「霜雪清心」4件套雪盾，勉强稳住神智！`);
         SnowgateSFX.heal();
       } else {
+        m.climaxCount = (m.climaxCount || 0) + 1;
         m.pleasure = 42; m.cloth = Math.max(0, m.cloth - 25); m.hp = Math.max(0, m.hp - Math.round(m.maxHp * 0.2)); m.stunned = true;
+        if (m.hp <= 0) m.fatalBlow = `在【${e.name}】持续敏感玩弄下连续绝顶失神、腿软彻底失力`;
         b.camClass = 'cam-break';
-        b.logs.unshift(`💥 ${m.name}快感槽满溢当场高潮失神！下回合僵直！`);
-        b.record.moments.push(`【高潮失神】${m.name}快感满溢当场浑身颤抖失神喘息、战衣进一步破碎！`);
+        b.logs.unshift(`💥 ${m.name}快感槽满溢当场高潮失神（本局第${m.climaxCount}次）！下回合僵直！`);
+        b.record.moments.push(`【高潮失神】${m.name}快感满溢当场浑身痉挛绝顶失神喘息、残余衣片进一步崩裂！`);
         SnowgateSFX.weakBreak();
       }
     }
@@ -2460,9 +3210,9 @@ function runEnemyTurnAnimated() {
       m.hp = 0; m.out = true; m.cloth = 0;
       const outMsg = sd.pureLoveGuard
         ? `${m.name}体力透支衣衫尽破，雪织与雪铃立刻挥洒圣水光幕将她护回后方安全区！`
-        : `${m.name}战衣碎裂彻底力竭失神，浑身绯红颤抖着被拖离前线！`;
+        : `${m.name}战衣碎裂殆尽、浑身绯红颤抖着在【${e.name}】的拘束挑弄中彻底失神瘫软！`;
       b.logs.unshift(outMsg);
-      b.record.moments.push(`【败退退场】${outMsg}`);
+      b.record.moments.push(`【败退失守】${outMsg}`);
       const nextIdx = run.team.findIndex(x => !x.out);
       if (nextIdx >= 0) {
         run.activeIdx = nextIdx;
@@ -2470,12 +3220,14 @@ function runEnemyTurnAnimated() {
         b.record.moments.push(`【紧急顶替】${run.team[nextIdx].name}迅速冲上前线接替主战位！`);
       } else {
         // 全队败退：先播完整舞台败退过场，不突兀跳转！
-        b.record.outcome = sd.pureLoveGuard ? '全队力竭爆衣，被雪织与雪铃以双子圣水结界紧急传送护回神社内殿' : '全队战败失神，被迫弹出禁门退回神社内殿';
+        b.record.outcome = sd.pureLoveGuard
+          ? '全队力竭爆衣，被雪织与雪铃以双子圣水结界紧急传送护回神社内殿'
+          : `全队在【${e.name}】的压制与拘束玩弄下战衣尽碎、相继绝顶失神，最终被神社禁门强制弹出`;
         run.battleRecords.push(b.record);
         b.defeatState = {
           msg: sd.pureLoveGuard
-            ? '全队体力透支！雪织与雪铃及时展开【纯爱圣水结界】将你们无损护送回神社内殿（虚空安全箱物品 100% 保底带回）。'
-            : '全队战衣尽碎彻底失神败退！禁门强制将你们弹出回神社内殿（虚空安全箱物品 100% 保底带回）。',
+            ? '全队体力透支！雪织与雪铃及时展开【纯爱圣水结界】将你们护回神社内殿（虚空安全箱 100% 保底，出战女伴等级回落至 Lv.1）。'
+            : `全队在【${e.name}】的缠绕拘束与敏感玩弄下彻底失神败退！禁门强制将你们弹出回神社内殿（虚空安全箱 100% 保底，出战女伴等级回落至 Lv.1）。`,
         };
         saveSnowgateData();
         sgRender();
@@ -2517,25 +3269,27 @@ function useBattleSkill(skillIdx) {
     return;
   }
   if (sk.curCd > 0) { showSgToast(`「${sk.name}」还需冷却 ${sk.curCd} 回合！`); return; }
-  if (m.bound && sk.effect !== 'unbind' && sk.effect !== 'dmg_pleasure' && sk.effect !== 'arouse_enemy' && sk.effect !== 'calm') {
-    showSgToast('处于【拘束】状态！请用挣脱技、反榨技、换人或清心香囊化解！'); return;
+  const boundAllowed = ['unbind', 'dmg_pleasure', 'multi_pleasure', 'arouse_enemy', 'incense_burn', 'weaken_enemy', 'calm', 'evasion_focus', 'counter_stance'];
+  if (m.bound && !boundAllowed.includes(sk.effect)) {
+    showSgToast('处于【拘束】状态！请用挣脱技、反榨技、见切/闪避、换人或清心香囊化解！'); return;
   }
 
   // 第一段：锁操作 + 女伴冲刺 + 技能横幅
   b.animLock = true;
   tickCooldownsAndBench(run);
   sk.curCd = Number(sk.cd) || 0;
-  const slayer4Ult = (m.setCounts?.slayer || 0) >= 4 && ['dmg_hp', 'dmg_pleasure', 'stun_enemy', 'unbind'].includes(sk.effect) ? 10 : 0;
+  const offEffects = ['dmg_hp', 'multi_hp', 'execute_hp', 'vamp_hp', 'bleed_hp', 'break_hp', 'dmg_pleasure', 'multi_pleasure', 'incense_burn', 'weaken_enemy', 'stun_enemy', 'unbind'];
+  const slayer4Ult = (m.setCounts?.slayer || 0) >= 4 && offEffects.includes(sk.effect) ? 10 : 0;
   run.ultGauge = Math.min(100, (run.ultGauge || 0) + 22 + (Number(m.ultBonus) || 0) + slayer4Ult);
 
-  const isGuard = ['heal_hp', 'calm', 'repair_cloth', 'shield'].includes(sk.effect);
+  const isGuard = ['heal_hp', 'calm', 'repair_cloth', 'shield', 'counter_stance', 'evasion_focus'].includes(sk.effect);
   b.fxSeq += 1;
   b.heroAnim = isGuard ? '' : 'anim-lunge';
   b.enemyAnim = '';
   b.vfx = { kind: 'cutin', cutIn: `${m.name} · 「${sk.name}」`, cutInCls: sk.kind === 'hp' || isGuard ? 'ice' : '', seq: b.fxSeq };
   sgRender();
 
-  // 第二段：200ms 后技能命中爆发 + 特效 + 镜头震动 + 音效
+  // 第二段：190ms 后技能命中爆发（全面支持暴击/爆伤/吸血/二段追击/流血/灼烧/破甲/虚弱/见切/闪避专注！）
   pushBattleTimer(() => {
     if (!ensureSnowgateData().activeRun?.battle) return;
     const overMult = b.overdriveTurns > 0 ? 1.45 : 1.0;
@@ -2545,48 +3299,162 @@ function useBattleSkill(skillIdx) {
     const hpWeakMult = e.weakness === 'hp' ? (1.35 + slayerWeakBonus) : 1.0;
     const plWeakMult = e.weakness === 'pleasure' ? (1.35 + slayerWeakBonus) : 1.0;
     const crimson4Mult = (m.setCounts?.crimson || 0) >= 4 && (m.cloth < 50 || m.pleasure >= 60) ? 1.35 : 1.0;
+    const defBreakMult = (e.defBreakTurns || 0) > 0 ? 1.35 : 1.0;
+    const effCritRate = Math.min(95, (Number(m.critRate) || 10) + (Number(run.buffs?.critRate) || 0) + (m.critBuffTurns > 0 ? 35 : 0));
+    const effCritMult = ((Number(m.critDmg) || 155) + (Number(run.buffs?.critDmg) || 0) + (m.critBuffTurns > 0 ? 40 : 0)) / 100;
+    const effLifesteal = Math.min(65, (Number(m.lifesteal) || 0) + (Number(run.buffs?.lifesteal) || 0));
+    const effComboRate = Math.min(70, (Number(m.comboRate) || 0) + (Number(run.buffs?.comboRate) || 0));
+    const effPlRes = Math.min(82, (Number(m.pleasureRes) || 0) + (Number(run.buffs?.pleasureResAdd) || 0));
+
+    const rollCrit = (bonusRate = 0) => Math.random() * 100 < Math.min(98, effCritRate + bonusRate);
+    const applyAftermath = (baseDmg, isPl, didCrit, extraVampPct = 0) => {
+      const notes = [];
+      let totalVampPct = effLifesteal + extraVampPct;
+      if (didCrit && (m.setCounts?.sakura || 0) >= 4) {
+        e.bleed = (e.bleed || 0) + 1;
+        totalVampPct += 20;
+        notes.push('绯樱暴流血');
+      }
+      if (!isPl && (run.buffs?.bleedOnHit || 0) > 0) {
+        e.bleed = (e.bleed || 0) + run.buffs.bleedOnHit;
+        notes.push(`流血+${run.buffs.bleedOnHit}`);
+      }
+      if (isPl && (run.buffs?.burnOnPl || 0) > 0) {
+        e.burnTurns = Math.max(e.burnTurns || 0, run.buffs.burnOnPl);
+        notes.push('绯焰灼烧');
+      }
+      if (totalVampPct > 0 && baseDmg > 0) {
+        const healAmt = Math.max(3, Math.round(baseDmg * totalVampPct / 100));
+        m.hp = Math.min(m.maxHp, m.hp + healAmt);
+        notes.push(`吸血+${healAmt}`);
+      }
+      if (effComboRate > 0 && Math.random() * 100 < effComboRate) {
+        const bonusHit = Math.max(6, Math.round(baseDmg * 0.45));
+        if (isPl) e.pleasure = Math.min(e.maxPleasure, e.pleasure + bonusHit);
+        else e.hp = Math.max(0, e.hp - bonusHit);
+        notes.push(`二段追击+${bonusHit}`);
+      }
+      return notes;
+    };
 
     b.fxSeq += 1;
     b.heroAnim = '';
 
-    if (sk.effect === 'dmg_hp') {
-      const dmg = Math.round((sk.power + m.atk) * hpWeakMult * relicAtkMult * (0.94 + Math.random() * 0.14));
+    if (sk.effect === 'dmg_hp' || sk.effect === 'execute_hp' || sk.effect === 'vamp_hp' || sk.effect === 'bleed_hp' || sk.effect === 'break_hp') {
+      const isExec = sk.effect === 'execute_hp' && (e.hp / Math.max(1, e.maxHp) < 0.45);
+      const execMult = isExec ? 1.85 : 1.0;
+      const didCrit = rollCrit(isExec ? 25 : 0);
+      const critMult = didCrit ? effCritMult : 1.0;
+      const dmg = Math.round((sk.power + m.atk) * hpWeakMult * defBreakMult * relicAtkMult * execMult * critMult * (0.94 + Math.random() * 0.12));
       e.hp = Math.max(0, e.hp - dmg);
-      const isCrit = hpWeakMult > 1;
+      const extraTags = [];
+      if (isExec) extraTags.push('残血斩杀!');
+      if (sk.effect === 'bleed_hp') {
+        const st = Math.max(1, Number(sk.bleed) || 2);
+        e.bleed = (e.bleed || 0) + st;
+        extraTags.push(`流血+${st}`);
+      }
+      if (sk.effect === 'break_hp') {
+        e.defBreakTurns = Math.max(e.defBreakTurns || 0, 3);
+        extraTags.push('破甲3回合');
+      }
+      if (sk.effect === 'vamp_hp') {
+        m.pleasure = Math.max(0, m.pleasure - 8);
+      }
+      const afterNotes = applyAftermath(dmg, false, didCrit, sk.effect === 'vamp_hp' ? 45 : 0);
+      const allTags = [...(didCrit ? ['暴击!'] : []), ...(hpWeakMult > 1 ? ['弱点'] : []), ...extraTags, ...afterNotes];
+      const isBig = didCrit || hpWeakMult > 1 || isExec;
       b.enemyAnim = 'anim-hit';
-      b.camClass = isCrit ? 'cam-break' : 'cam-shake-sm';
-      b.vfx = { kind: 'slash', onHero: false, dmgText: `-${dmg}${isCrit ? ' 弱点击破!' : ''}`, dmgCls: isCrit ? 'crit' : 'hp', seq: b.fxSeq };
-      b.logs.unshift(`⚔️ ${m.name}施展「${sk.name}」，造成 ${dmg} 点退治伤害${isCrit ? '（弱点暴击！）' : ''}！`);
-      b.record.moments.push(`第${b.turn}回合：${m.name}施展「${sk.name}」正面重创【${e.name}】(-${dmg}HP${isCrit ? '，精准击破弱点' : ''})。`);
-      if (isCrit) SnowgateSFX.weakBreak(); else SnowgateSFX.slash(false);
-    } else if (sk.effect === 'dmg_pleasure') {
+      b.camClass = isBig ? 'cam-break' : 'cam-shake-sm';
+      b.vfx = { kind: 'slash', onHero: false, dmgText: `-${dmg}${didCrit ? ' 💥暴击!' : isExec ? ' 斩杀!' : hpWeakMult > 1 ? ' 弱点!' : ''}`, dmgCls: isBig ? 'crit' : 'hp', seq: b.fxSeq };
+      b.logs.unshift(`⚔️ ${m.name}施展「${sk.name}」，造成 ${dmg} 点伤害${allTags.length ? `（${allTags.join(' · ')}）` : ''}！`);
+      b.record.moments.push(`第${b.turn}回合：${m.name}施展「${sk.name}」重创【${e.name}】(-${dmg}HP${didCrit ? '，暴击爆发' : ''})。`);
+      if (isBig) SnowgateSFX.weakBreak(); else SnowgateSFX.slash(false);
+    } else if (sk.effect === 'multi_hp') {
+      const hits = Math.max(2, Math.min(5, Number(sk.hits) || 3));
+      let total = 0, crits = 0;
+      for (let i = 0; i < hits; i++) {
+        const dc = rollCrit();
+        if (dc) crits++;
+        total += Math.round((sk.power + m.atk * 0.65) * hpWeakMult * defBreakMult * relicAtkMult * (dc ? effCritMult : 1.0) * (0.92 + Math.random() * 0.14));
+      }
+      e.hp = Math.max(0, e.hp - total);
+      const afterNotes = applyAftermath(total, false, crits > 0, 0);
+      b.enemyAnim = 'anim-hit';
+      b.camClass = crits > 0 || hpWeakMult > 1 ? 'cam-break' : 'cam-shake-lg';
+      b.vfx = { kind: 'slash', onHero: false, dmgText: `${hits}连斩 -${total}${crits ? ` (${crits}暴!)` : ''}`, dmgCls: crits ? 'crit' : 'hp', seq: b.fxSeq };
+      b.logs.unshift(`⚡ ${m.name}「${sk.name}」疾风 ${hits} 连击！总伤 ${total}${crits ? `（暴击×${crits}）` : ''}${afterNotes.length ? ` [${afterNotes.join('·')}]` : ''}！`);
+      b.record.moments.push(`第${b.turn}回合：${m.name}以「${sk.name}」打出${hits}段连击(-${total}HP${crits ? `，触发${crits}次暴击` : ''})。`);
+      if (crits > 0) SnowgateSFX.weakBreak(); else SnowgateSFX.slash(true);
+    } else if (sk.effect === 'dmg_pleasure' || sk.effect === 'multi_pleasure' || sk.effect === 'incense_burn' || sk.effect === 'weaken_enemy') {
       const arouseMult = e.arousedTurns > 0 ? 1.4 : 1.0;
-      const dmg = Math.round((sk.power + m.pleasureAtk) * arouseMult * plWeakMult * overMult * crimson4Mult * relicPlMult * (0.94 + Math.random() * 0.14));
+      let dmg = 0, crits = 0;
+      if (sk.effect === 'multi_pleasure') {
+        const hits = Math.max(2, Math.min(5, Number(sk.hits) || 3));
+        for (let i = 0; i < hits; i++) {
+          const dc = rollCrit();
+          if (dc) crits++;
+          dmg += Math.round((sk.power + m.pleasureAtk * 0.65) * arouseMult * plWeakMult * defBreakMult * overMult * crimson4Mult * relicPlMult * (dc ? effCritMult : 1.0) * (0.92 + Math.random() * 0.14));
+        }
+      } else {
+        const dc = rollCrit();
+        if (dc) crits = 1;
+        const baseScale = sk.effect === 'weaken_enemy' ? 0.78 : 1.0;
+        dmg = Math.round((sk.power + m.pleasureAtk * baseScale) * arouseMult * plWeakMult * defBreakMult * overMult * crimson4Mult * relicPlMult * (dc ? effCritMult : 1.0) * (0.94 + Math.random() * 0.12));
+      }
       e.pleasure = Math.min(e.maxPleasure, e.pleasure + dmg);
-      const sp = Math.max(0, Math.round((Number(sk.selfPleasure) || 8) * (1 - Math.min(82, m.pleasureRes + (run.buffs?.pleasureResAdd || 0)) / 100)));
+      if (sk.effect === 'incense_burn') e.burnTurns = Math.max(e.burnTurns || 0, 3);
+      if (sk.effect === 'weaken_enemy') {
+        e.weakenTurns = Math.max(e.weakenTurns || 0, 2);
+        const sideHp = Math.round((sk.power * 0.45 + m.atk * 0.4) * defBreakMult);
+        e.hp = Math.max(0, e.hp - sideHp);
+      }
+      const sp = Math.max(0, Math.round((Number(sk.selfPleasure) || 8) * (1 - effPlRes / 100)));
       m.pleasure = Math.min(99, m.pleasure + sp);
-      const isCrit = plWeakMult > 1 || arouseMult > 1 || crimson4Mult > 1;
+      const afterNotes = applyAftermath(dmg, true, crits > 0, 0);
+      const extraTag = sk.effect === 'incense_burn' ? '绯焰催情3回合'
+        : sk.effect === 'weaken_enemy' ? '敌方虚弱-35%攻击'
+        : sk.effect === 'multi_pleasure' ? `${sk.hits || 3}连反榨` : '';
+      const isBig = crits > 0 || plWeakMult > 1 || arouseMult > 1 || crimson4Mult > 1;
       b.enemyAnim = 'anim-hit';
-      b.camClass = isCrit ? 'cam-break' : 'cam-shake-sm';
-      b.vfx = { kind: 'ring', onHero: false, dmgText: `+${dmg} 欲念${isCrit ? ' 反榨暴击!' : ''}`, dmgCls: isCrit ? 'crit' : 'pleasure', seq: b.fxSeq };
-      b.logs.unshift(`💖 ${m.name}使出「${sk.name}」反榨【${e.name}】！敌欲念 +${dmg}（自身快感+${sp}）！`);
-      b.record.moments.push(`第${b.turn}回合：${m.name}主动施展性斗反榨技「${sk.name}」（${sk.desc}），令【${e.name}】欲念猛涨+${dmg}，自己也羞红升起+${sp}快感。`);
-      SnowgateSFX.pleasureHit(isCrit);
+      b.camClass = isBig ? 'cam-break' : 'cam-shake-sm';
+      b.vfx = { kind: 'ring', onHero: false, dmgText: `+${dmg} 欲念${crits ? ' 💥暴榨!' : extraTag ? ` ${extraTag}` : ''}`, dmgCls: isBig ? 'crit' : 'pleasure', seq: b.fxSeq };
+      b.logs.unshift(`💖 ${m.name}使出「${sk.name}」反榨【${e.name}】！敌欲念 +${dmg}${crits ? `（暴击×${crits}）` : ''}${extraTag ? ` · ${extraTag}` : ''}${afterNotes.length ? ` [${afterNotes.join('·')}]` : ''}（自快+${sp}）！`);
+      b.record.moments.push(`第${b.turn}回合：${m.name}施展性斗反榨技「${sk.name}」（${sk.desc}），令【${e.name}】欲念猛涨+${dmg}${extraTag ? `并附加${extraTag}` : ''}，自己也羞红升起+${sp}快感。`);
+      SnowgateSFX.pleasureHit(isBig);
     } else if (sk.effect === 'arouse_enemy') {
-      const dmg = Math.round((sk.power + m.pleasureAtk * 0.8) * plWeakMult * overMult * crimson4Mult * relicPlMult);
+      const didCrit = rollCrit();
+      const dmg = Math.round((sk.power + m.pleasureAtk * 0.8) * plWeakMult * defBreakMult * overMult * crimson4Mult * relicPlMult * (didCrit ? effCritMult : 1.0));
       e.pleasure = Math.min(e.maxPleasure, e.pleasure + dmg); e.arousedTurns = 2;
-      const sp = Math.max(0, Math.round((Number(sk.selfPleasure) || 6) * (1 - Math.min(82, m.pleasureRes + (run.buffs?.pleasureResAdd || 0)) / 100)));
+      const sp = Math.max(0, Math.round((Number(sk.selfPleasure) || 6) * (1 - effPlRes / 100)));
       m.pleasure = Math.min(99, m.pleasure + sp);
-      b.enemyAnim = 'anim-hit'; b.camClass = 'cam-shake-sm';
-      b.vfx = { kind: 'ring', onHero: false, dmgText: `发情易伤 +${dmg}`, dmgCls: 'pleasure', seq: b.fxSeq };
+      applyAftermath(dmg, true, didCrit, 0);
+      b.enemyAnim = 'anim-hit'; b.camClass = didCrit ? 'cam-break' : 'cam-shake-sm';
+      b.vfx = { kind: 'ring', onHero: false, dmgText: `发情易伤 +${dmg}${didCrit ? ' 暴!' : ''}`, dmgCls: didCrit ? 'crit' : 'pleasure', seq: b.fxSeq };
       b.logs.unshift(`🌸 ${m.name}施展「${sk.name}」，敌方陷入【发情易伤】2 回合，欲念 +${dmg}！`);
       b.record.moments.push(`第${b.turn}回合：${m.name}以「${sk.name}」令【${e.name}】陷入发情易伤，欲念+${dmg}。`);
       SnowgateSFX.pleasureHit(true);
+    } else if (sk.effect === 'counter_stance') {
+      const sh = Math.round(sk.power || 28), rep = Math.round(sk.repair || 24);
+      m.shield += sh; m.cloth = Math.min(100, m.cloth + rep); m.counterTurns = 2; m.bound = false;
+      b.vfx = { kind: 'heal', onHero: true, dmgText: `⚔️ 见切反击架势 · 盾+${sh}`, dmgCls: 'heal', seq: b.fxSeq };
+      b.logs.unshift(`🛡️ ${m.name}摆出「${sk.name}」架势！护盾 +${sh}、补衣 +${rep}%，2 回合闪避+25%且受击/闪避必自动反斩！`);
+      b.record.moments.push(`第${b.turn}回合：${m.name}摆出「${sk.name}」见切反击架势，随时准备反斩敌方破绽。`);
+      SnowgateSFX.heal();
+    } else if (sk.effect === 'evasion_focus') {
+      const heal = Math.round(sk.heal || sk.power || 26), calm = 20;
+      m.hp = Math.min(m.maxHp, m.hp + heal); m.pleasure = Math.max(0, m.pleasure - calm);
+      m.evasionTurns = 2; m.critBuffTurns = 2; m.bound = false;
+      b.vfx = { kind: 'heal', onHero: true, dmgText: `💨 幻步心眼 · 闪+40% 暴+35%`, dmgCls: 'heal', seq: b.fxSeq };
+      b.logs.unshift(`✨ ${m.name}开启「${sk.name}」！回血 +${heal}、降欲 -${calm}，2 回合【闪避+40% · 暴击+35% · 爆伤+40%】！`);
+      b.record.moments.push(`第${b.turn}回合：${m.name}开启「${sk.name}」幻步心眼，身姿化作残影蓄势暴击！`);
+      SnowgateSFX.heal();
     } else if (sk.effect === 'heal_hp') {
       const heal = Math.round(sk.power), calm = Number(sk.calm) || 18;
       m.hp = Math.min(m.maxHp, m.hp + heal); m.pleasure = Math.max(0, m.pleasure - calm);
-      b.vfx = { kind: 'heal', onHero: true, dmgText: `+${heal} HP / 快感-${calm}`, dmgCls: 'heal', seq: b.fxSeq };
-      b.logs.unshift(`💚 ${m.name}施展「${sk.name}」，恢复 ${heal} 体力、安抚 ${calm} 快感！`);
+      if (sk.power >= 45) m.regenTurns = 2;
+      b.vfx = { kind: 'heal', onHero: true, dmgText: `+${heal} HP / 快-${calm}${sk.power >= 45 ? ' · 再生' : ''}`, dmgCls: 'heal', seq: b.fxSeq };
+      b.logs.unshift(`💚 ${m.name}施展「${sk.name}」，恢复 ${heal} 体力、安抚 ${calm} 快感${sk.power >= 45 ? '并挂 2 回合【雪露再生】' : ''}！`);
       SnowgateSFX.heal();
     } else if (sk.effect === 'calm') {
       const calm = Math.round(sk.power), rep = Number(sk.repair) || 20;
@@ -2603,19 +3471,23 @@ function useBattleSkill(skillIdx) {
       b.logs.unshift(`🛡️ ${m.name}展开「${sk.name}」，护盾 +${sh}、衣着 +${rep}%！`);
       SnowgateSFX.heal();
     } else if (sk.effect === 'stun_enemy') {
-      const dmg = Math.round((sk.power + m.atk * 0.6) * hpWeakMult);
+      const didCrit = rollCrit();
+      const dmg = Math.round((sk.power + m.atk * 0.6) * hpWeakMult * defBreakMult * (didCrit ? effCritMult : 1.0));
       e.hp = Math.max(0, e.hp - dmg); e.stunned = true; e.charging = false;
+      applyAftermath(dmg, false, didCrit, 0);
       b.enemyAnim = 'anim-hit'; b.camClass = 'cam-break';
-      b.vfx = { kind: 'slash', onHero: false, dmgText: `⚡ 震慑打断 -${dmg}`, dmgCls: 'crit', seq: b.fxSeq };
+      b.vfx = { kind: 'slash', onHero: false, dmgText: `⚡ 震慑打断 -${dmg}${didCrit ? ' 暴!' : ''}`, dmgCls: 'crit', seq: b.fxSeq };
       b.logs.unshift(`⚡ ${m.name}发动「${sk.name}」，造成 ${dmg} 伤害并震慑打断【${e.name}】！`);
       b.record.moments.push(`第${b.turn}回合：${m.name}以「${sk.name}」成功打断并震慑【${e.name}】(-${dmg}HP)。`);
       SnowgateSFX.weakBreak();
     } else if (sk.effect === 'unbind') {
+      const didCrit = rollCrit();
       const agileMult = (m.setCounts?.agile || 0) >= 2 && m.bound ? 1.5 : 1.0;
-      const dmg = Math.round((sk.power + m.atk * 0.7) * hpWeakMult * agileMult);
+      const dmg = Math.round((sk.power + m.atk * 0.7) * hpWeakMult * defBreakMult * agileMult * (didCrit ? effCritMult : 1.0));
       m.bound = false; e.hp = Math.max(0, e.hp - dmg);
+      applyAftermath(dmg, false, didCrit, 0);
       b.enemyAnim = 'anim-hit'; b.camClass = 'cam-shake-lg';
-      b.vfx = { kind: 'slash', onHero: false, dmgText: `挣脱反击 -${dmg}`, dmgCls: 'hp', seq: b.fxSeq };
+      b.vfx = { kind: 'slash', onHero: false, dmgText: `挣脱反击 -${dmg}${didCrit ? ' 暴!' : ''}`, dmgCls: didCrit ? 'crit' : 'hp', seq: b.fxSeq };
       b.logs.unshift(`💨 ${m.name}发动「${sk.name}」强势挣脱拘束，反击 ${dmg} 点伤害！`);
       b.record.moments.push(`第${b.turn}回合：${m.name}施展「${sk.name}」强势挣脱束缚并凌厉反击(-${dmg}HP)。`);
       SnowgateSFX.slash(true);
@@ -2691,6 +3563,19 @@ function switchActiveMember(targetIdx) {
   run.ultGauge = Math.min(100, (run.ultGauge || 0) + 15);
   let agileNote = '';
   if ((target.setCounts?.agile || 0) >= 4) { target.bound = false; target.shield += 25; agileNote = '（灵动4件套护盾+25）'; }
+  // 队内羁绊【名门双璧】：战术换人登场立刻触发一次免费连携斩击！
+  const nobleSyn = (run.synergies || []).find(s => s.switchStrike);
+  if (nobleSyn && b.enemy && b.enemy.hp > 0) {
+    const bonusDmg = Math.round((20 + prev.atk) * (1 + (Number(run.buffs?.atkPct) || 0) / 100));
+    b.enemy.hp = Math.max(0, b.enemy.hp - bonusDmg);
+    b.logs.unshift(`✨ 【名门双璧·连携换阵！】${prev.name}退场瞬间与${target.name}交叉斩击，免费追伤 ${bonusDmg} HP！`);
+    if (b.enemy.hp <= 0) {
+      sgUi.battleSubMenu = '';
+      SnowgateSFX.weakBreak();
+      enterBattleVictoryShowcase('hp');
+      return;
+    }
+  }
   sgUi.battleSubMenu = '';
   b.animLock = true;
   b.logs.unshift(`🔄 战术换人！${prev.name}退回后排平复，${target.name}接管主战位${agileNote}！`);
@@ -2776,18 +3661,35 @@ function finishRunSettlement(outcome) {
   const run = sd.activeRun;
   if (!run) return;
   const isExtract = outcome === 'extract';
+  const levelDrops = [];
   if (isExtract) {
     sd.stats.extracts = (Number(sd.stats.extracts) || 0) + 1;
     if (run.map.floor >= sd.maxClearedFloor && sd.maxClearedFloor < 4) {
       sd.maxClearedFloor = Math.min(4, run.map.floor + 1);
     }
     SnowgateSFX.victory(false);
+  } else {
+    // 战败惩罚：所有参战女伴等级直接掉回 Lv.1（可去神社商店买升级卡快速拉回！）
+    run.team.forEach(m => {
+      const r = ensureRosterEntry(m.name);
+      const fromLv = r.lv;
+      r.lv = 1;
+      r.exp = 0;
+      levelDrops.push({ name: m.name, fromLv, toLv: 1 });
+    });
   }
 
   const safeItems = [...(run.safeBoxGrid?.items || [])];
   const bagItems = [...(run.bagGrid?.items || [])];
   const securedAll = isExtract ? [...safeItems, ...bagItems] : safeItems;
   const lostCount = isExtract ? 0 : bagItems.length;
+  const lostLoot = isExtract ? [] : bagItems.filter(x => x.lootKind === 'treasure').map(x => ({
+    name: x.name, rarity: x.rarity, iconKey: x.iconKey, w: x.w, h: x.h, tokenVal: x.tokenVal, desc: x.desc,
+  }));
+
+  const shrineBonus = getEnshrinedBonuses(sd);
+  const bountyMult = isExtract ? (Number(run.bountyMult) || 1.0) : 1.0;
+  const finalValMult = bountyMult * (1 + (shrineBonus.lootValPct || 0) / 100);
 
   const securedTreasures = [];
   const securedGears = [];
@@ -2797,6 +3699,10 @@ function finishRunSettlement(outcome) {
     if (clean.lootKind === 'gear') { sd.ownedEquips.push(clean); securedGears.push(clean); }
     else if (clean.lootKind === 'skill_book') { sd.ownedSkills.push(clean); securedGears.push(clean); }
     else {
+      if (finalValMult > 1.001) {
+        clean.tokenVal = Math.round((Number(clean.tokenVal) || 0) * finalValMult);
+        clean.yenVal = clean.tokenVal * 100;
+      }
       sd.stash.push(clean);
       securedTreasures.push(clean);
       if (isBigRedRarity(clean.rarity) && !sd.stats.mythicNames.includes(clean.name)) {
@@ -2806,7 +3712,32 @@ function finishRunSettlement(outcome) {
   });
 
   const totalTokens = securedTreasures.reduce((s, x) => s + (Number(x.tokenVal) || 0), 0);
+  const durationSec = Math.max(1, Math.round((Date.now() - (run.startedAt || Date.now())) / 1000));
+  const mythicInRun = securedTreasures.filter(x => isBigRedRarity(x.rarity)).map(x => x.name);
+
+  if (isExtract && run.map.floor >= 4 && totalTokens > 0) {
+    sd.localRecords.push({
+      runId: run.runId || `run_${Date.now()}`,
+      nickname: sd.rankCfg?.nickname || '我（本地纪录）',
+      totalTokens,
+      totalYen: totalTokens * 100,
+      bountyMult,
+      bossKilled: Boolean(run.bossKilled),
+      hardcore: !sd.pureLoveGuard,
+      mythicCount: mythicInRun.length,
+      mythicNames: mythicInRun,
+      party: run.team.map(m => m.name),
+      kills: run.kills,
+      sexWins: run.sexWins,
+      steps: run.map.steps,
+      ts: Date.now(),
+    });
+    sd.localRecords.sort((a, b) => (b.totalTokens - a.totalTokens) || (a.ts - b.ts));
+    sd.localRecords = sd.localRecords.slice(0, 30);
+  }
+
   sd.lastResult = {
+    runId: run.runId || `run_${Date.now()}`,
     outcome,
     pureLoveGuard: sd.pureLoveGuard,
     floor: run.map.floor,
@@ -2815,22 +3746,40 @@ function finishRunSettlement(outcome) {
     kills: run.kills,
     sexWins: run.sexWins,
     expEarned: run.expEarned,
+    durationSec,
+    bountyMult,
+    shrineValPct: shrineBonus.lootValPct || 0,
+    bossKilled: Boolean(run.bossKilled),
+    levelDrops,
     securedLoot: securedTreasures,
     securedIds: securedTreasures.map(x => x.id),
     securedGears,
     lostCount,
+    lostLoot,
     totalTokens,
     totalYen: totalTokens * 100,
     settledCurrency: false,
+    rankSubmitted: false,
+    submittedRanks: null,
+    lostPackDropped: false,
     battleRecords: run.battleRecords || [],
     highlights: run.highlights || [],
     relics: (run.relics || []).map(r => `${r.name}(${r.desc})`),
-    teamSnap: run.team.map(m => ({
-      name: m.name, lv: m.lv, hp: m.hp, maxHp: m.maxHp,
-      cloth: m.cloth, pleasure: m.pleasure, out: m.out,
-      visual: getCharVisualState(m), outfit: m.outfit,
-      equippedBrief: m.equippedBrief || [],
-    })),
+    teamSnap: run.team.map(m => {
+      const r = ensureRosterEntry(m.name);
+      return {
+        name: m.name, lv: m.lv, hp: m.hp, maxHp: m.maxHp,
+        cloth: m.cloth, pleasure: m.pleasure, out: m.out,
+        visual: getCharVisualState(m), outfit: m.outfit,
+        equippedBrief: m.equippedBrief || [],
+        climaxCount: Number(m.climaxCount) || 0,
+        wasBound: Boolean(m.wasBound),
+        fatalBlow: m.fatalBlow || '',
+        lingerieName: r.equips?.lingerie?.name || '',
+        legwearName: r.equips?.legwear?.name || '',
+        toyName: r.equips?.toy?.name || '',
+      };
+    }),
   };
 
   sd.activeRun = null;
@@ -2841,6 +3790,70 @@ function finishRunSettlement(outcome) {
 }
 
 function buildDetailedStoryReport(res) {
+  const lootSummary = res.securedLoot.length
+    ? res.securedLoot.map(x => `${x.name}[${(RARITY_META[x.rarity] || RARITY_META.common).label} · ✦${x.tokenVal}]`).join('、')
+    : '暂无秘宝';
+
+  // ==================== 战败专属剧本（绝不塞入前面赢过的战斗！） ====================
+  if (res.outcome === 'defeated') {
+    const fatalBattle = (res.battleRecords && res.battleRecords.length)
+      ? res.battleRecords[res.battleRecords.length - 1]
+      : null;
+    const fatalMoments = fatalBattle?.moments?.length
+      ? fatalBattle.moments.map(x => `  · ${x}`).join('\n')
+      : '  · 在压倒性的碎衣与快感猛攻下节节败退，彻底陷入无力反抗的拘束失神态。';
+
+    if (!res.pureLoveGuard) {
+      // 硬核战败模式：100% 篇幅聚焦本场战败的拘束、碎衣全裸、敏感玩弄与羞耻失神细写！
+      const defeatedRoster = res.teamSnap.map(t => {
+        const intimateItems = [
+          t.lingerieName ? `撕裂半挂的内衣【${t.lingerieName}】` : '',
+          t.legwearName ? `勾丝凌乱的丝袜/腿饰【${t.legwearName}】` : '',
+          t.toyName ? `仍在体内/敏处持续微震共振的特殊道具【${t.toyName}】` : '',
+        ].filter(Boolean).join('、') || '战斗装已化作满地碎布，通体赤裸毫无遮蔽';
+        return [
+          `- **${t.name}**（原着「${t.outfit}」→ 现已 0% 彻底爆衣全裸）`,
+          `  · 贴身与情趣状态：${intimateItems}`,
+          `  · 战败受创实况：${t.wasBound ? '曾被魔物死死缠绕拘束悬空/压制，四肢无力挣脱；' : ''}${t.climaxCount > 0 ? `战中快感满溢连续绝顶失神 ${t.climaxCount} 次；` : '快感飙升至失神边缘；'}${t.fatalBlow || '彻底力竭瘫软、眼眸失焦喘息不止'}`,
+        ].join('\n');
+      }).join('\n');
+
+      return [
+        `【雪扉秘境 · 硬核战败拘束涩气专属实录（切勿描写前面赢过的杂兵战！仅聚焦本场致命战败！）】`,
+        `战败地点：第 ${res.floor} 层【${res.themeName}】`,
+        `致命强敌：【${fatalBattle?.enemyName || '深渊异境妖魔'}】（${fatalBattle?.enemyTag || '拘束欲魔'} · ${fatalBattle?.enemyDesc || '擅长缠绕拘束、撕裂衣衫与反复刺激敏感带'}）`,
+        ``,
+        `【致命一战 · 拘束与失守全过程】`,
+        fatalMoments,
+        `  · 终局：${fatalBattle?.outcome || '全队衣衫尽碎彻底失神，沦陷在拘束与快感余韵中，直到禁门安全机制强制将她们弹出回神社内殿'}`,
+        ``,
+        `【战败女伴全裸拘束与敏感状态清单（核心涩气刻画对象）】`,
+        defeatedRoster,
+        ``,
+        `【硬核战败专属写作指令（极高优先级）】：`,
+        `1. **严格跳过此前所有探索与获胜战斗**，开篇直接切入第 ${res.floor} 层【${res.themeName}】面对【${fatalBattle?.enemyName || '深渊妖魔'}】陷入绝境的致命一战！`,
+        `2. **将全部笔墨深度倾注在细腻涩气的战败拘束与凌辱感官描写上**：细写魔物触手/藤蔓/欲雾如何层层撕碎每位女伴的战斗装（从半破战损到彻底 0% 赤裸）、如何死死捆缚锁死她们的双腕、脚踝与腰肢使之无力挣扎、如何精准揉搓拉扯裸露的敏感部位与勾丝丝袜/残留情趣道具，迫使平日矜持或傲气的她们在主角眼前羞耻喘息、娇躯弓颤、泪眼失神高潮并求饶/嘴硬崩防！`,
+        `3. 写足战败屈辱与香艳失神张力后，再描写在彻底被吞没前的临界刹那，雪扉禁门发出猩红警报将浑身赤裸、浑身沾满冷汗与爱液香津的女伴们强行弹回神社内殿地板（行囊遗失 ${res.lostCount} 件，虚空安全箱保底留住：${lootSummary}；货币已由小手机记账，正文请勿改钱），让主角与闻声赶来的雪织、雪铃在余韵未散的羞耻氛围中替发抖瘫软的她们善后安抚。`,
+      ].join('\n');
+    }
+
+    // 纯爱保护败退模式：同样只写本场致命战败 + 双子圣水紧急护回，绝不冗余前战
+    const pureRoster = res.teamSnap.map(t => `- ${t.name}（${t.outfit}）：战斗装碎裂爆衣（衣着 ${t.cloth}%、快感余韵 ${t.pleasure}%），在力竭边缘被双子圣水结界护回。`).join('\n');
+    return [
+      `【雪扉秘境 · 致命一战紧急败退实录（仅写本场致命战与双子圣水救援，无需写前几场杂兵战！）】`,
+      `战败地点：第 ${res.floor} 层【${res.themeName}】 ｜ 致命强敌：【${fatalBattle?.enemyName || '深渊灵体'}】（${fatalBattle?.enemyDesc || ''}）`,
+      ``,
+      `【致命一战危急过程】`,
+      fatalMoments,
+      ``,
+      `【出战女伴战损状态】`,
+      pureRoster,
+      ``,
+      `【写作指令】：跳过前面赢过的战斗，直接描写第 ${res.floor} 层遭遇【${fatalBattle?.enemyName || '强敌'}】陷入绝境、战斗装大片碎裂与敏感吃紧的惊险场面；在全队即将力竭倒下的瞬间，雪织与雪铃在禁门外展开耀眼的【纯爱双子圣水结界】（严格零 NTR）将衣衫凌乱羞红的女伴与主角平安护送回神社内殿（安全箱保底留住：${lootSummary}，行囊遗失 ${res.lostCount} 件；小手机已记账请勿改钱），着重写回殿后众人惊魂未定、战损羞涩与亲密安抚的温情收尾。`,
+    ].join('\n');
+  }
+
+  // ==================== 成功撤离完整剧本 ====================
   const teamDesc = res.teamSnap.map(t => {
     const visLabel = t.visual === 'defeated' ? '战斗装彻底爆裂全裸、满身绯红喘息'
       : t.visual === 'damaged' ? '战斗装战损半破、肌肤微露带着热汗与红晕' : '战斗装基本完好、呼吸略微急促';
@@ -2855,18 +3868,11 @@ function buildDetailedStoryReport(res) {
       }).join('\n')
     : '（本趟主要进行潜行搜刮，未发生激烈正面对决）';
 
-  const lootSummary = res.securedLoot.length
-    ? res.securedLoot.map(x => `${x.name}[${(RARITY_META[x.rarity] || RARITY_META.common).label} · ✦${x.tokenVal}]`).join('、')
-    : '暂无秘宝';
   const highLines = res.highlights?.length ? `\n【摸金与尖塔奇遇高光】\n- ${res.highlights.join('\n- ')}` : '';
   const relicLine = res.relics?.length ? `\n【本趟激活局内秘境祝福遗物】：${res.relics.join('、')}` : '';
   const gearLine = res.securedGears?.length ? `\n【带出实战装备/技能书】：${res.securedGears.map(g => g.name).join('、')}` : '';
 
-  const endLine = res.outcome === 'extract'
-    ? `全队在探索 ${res.steps} 步、激战 ${res.kills} 场（其中性斗反榨制胜 ${res.sexWins} 场）后，穿过朱红鸟居成功撤离返回神社本殿内室！`
-    : res.pureLoveGuard
-      ? `激战至全队力竭瞬间，守候在禁门外的雪织与雪铃立刻挥洒双子冰雪圣水结界，将众人平安护送回神社内殿（严格零 NTR 纯爱保护生效，仅行囊遗失 ${res.lostCount} 件，安全箱保底带回珍宝）。`
-      : `激战中全队战衣尽碎失神败退，被禁门强行弹出回神社内殿（行囊遗失 ${res.lostCount} 件，安全箱保底带回珍宝）。`;
+  const endLine = `全队在探索 ${res.steps} 步、激战 ${res.kills} 场（其中性斗反榨制胜 ${res.sexWins} 场）后，穿过朱红鸟居成功撤离返回神社本殿内室！`;
 
   return [
     `【雪扉秘境 · 完整实战与摸金出征实录（请按过程细写，严禁一笔带过跳过战斗！）】`,
@@ -3077,6 +4083,8 @@ function renderCampView(sd) {
     });
   });
 
+  const activeSynergies = computePartySynergies(party);
+  const enshrinedCount = (sd.enshrinedMythics || []).length;
   const prepCardHtml = `
     <div class="sg-card" style="margin-bottom:0;">
       <div class="sg-card-head" style="margin-bottom:4px;">
@@ -3087,10 +4095,15 @@ function renderCampView(sd) {
         <span class="sg-prep-pill">总正攻 ${sumAtk}</span>
         <span class="sg-prep-pill pink">总反榨 ${sumPl}</span>
         <span class="sg-prep-pill">总生命 ${sumHp}</span>
+        ${enshrinedCount > 0 ? `<span class="sg-prep-pill gold">供奉光环 ×${enshrinedCount}</span>` : ''}
         ${activeSetLabels.length
           ? activeSetLabels.map(lb => `<span class="sg-prep-pill gold">羁绊·${esc(lb)}</span>`).join('')
           : `<span class="sg-prep-pill" style="color:#94a3b8;">点上方立绘装配6格套装</span>`}
       </div>
+      ${activeSynergies.length ? `
+        <div class="sg-synergy-strip">
+          ${activeSynergies.map(sy => `<span class="sg-synergy-pill" title="${esc(sy.desc)}">${svgIcon('heart')} ${esc(sy.name)}：${esc(sy.desc)}</span>`).join('')}
+        </div>` : ''}
       <div class="sg-prep-grid">
         ${CONSUMABLE_CATALOG.map(c => `
           <div class="sg-prep-chip">
@@ -3115,13 +4128,16 @@ function renderCampView(sd) {
   const heroBg = `${GH_REPO_BASE}assets/battle/bg/floor_1.webp`;
   const leftCol = `
     <div class="sg-camp-hero" style="--sg-hero-bg:url('${esc(heroBg)}');">
-      <div class="sg-hero-kicker">${svgIcon('torii')} SNOWGATE EXTRACTION · 神社里界禁门</div>
+      <div class="sg-hero-kicker" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span>${svgIcon('torii')} SNOWGATE EXTRACTION · 神社里界禁门</span>
+        <button type="button" class="sg-btn gold xs" data-sg-open-rank="1">${svgIcon('trophy')} 第4层全服雪渊榜</button>
+      </div>
       <div class="sg-hero-h1">雪扉秘境 · 无限迷雾搜打撤</div>
-      <div class="sg-hero-desc">步入无尽问号雪夜大地图，逐格检索 1~9 格稀世大红，随时灵符回传撤离门带宝归还。</div>
+      <div class="sg-hero-desc">步入无尽问号雪夜大地图，逐格检索 1~9 格稀世大红，第 4 层拉铃斩 Boss 冲全服摸金榜！</div>
       <div class="sg-hero-metrics">
         <div class="sg-metric-box"><div class="sg-metric-val" style="color:#7dd3fc;">${sd.stats.extracts}/${sd.stats.runs}</div><div class="sg-metric-lbl">撤离 / 出征</div></div>
         <div class="sg-metric-box"><div class="sg-metric-val" style="color:#f472b6;">${sd.stats.sexWins}</div><div class="sg-metric-lbl">反榨制胜</div></div>
-        <div class="sg-metric-box"><div class="sg-metric-val" style="color:#fda4af;">${sd.stats.mythicNames.length}/3</div><div class="sg-metric-lbl">3×3大红录</div></div>
+        <div class="sg-metric-box"><div class="sg-metric-val" style="color:#fda4af;">${sd.stats.mythicNames.length}/6</div><div class="sg-metric-lbl">3×3大红 · 供奉${enshrinedCount}</div></div>
         <div class="sg-metric-box"><div class="sg-metric-val" style="color:#fde68a;">${sbTier.cols}×${sbTier.rows}</div><div class="sg-metric-lbl">安全箱·包${bgTier.cols}×${bgTier.rows}</div></div>
       </div>
     </div>
@@ -3138,6 +4154,14 @@ function renderCampView(sd) {
 
   return `<div class="sg-camp-grid"><div>${leftCol}</div><div>${rightCol}</div></div>`;
 }
+
+const SKILL_EFFECT_LABELS = {
+  dmg_hp: '正攻斩击', multi_hp: '多段连斩', execute_hp: '残血斩杀', vamp_hp: '嗜血回复',
+  bleed_hp: '霜裂流血', break_hp: '破甲增伤', dmg_pleasure: '性斗反榨', multi_pleasure: '多段反榨',
+  arouse_enemy: '发情易伤', incense_burn: '绯焰催情', weaken_enemy: '魅惑虚弱',
+  counter_stance: '见切反击', evasion_focus: '幻步心眼', heal_hp: '治愈再生',
+  calm: '清心补衣', repair_cloth: '补衣护盾', shield: '雪盾防护', stun_enemy: '震慑打断', unbind: '挣脱反击',
+};
 
 function renderShopView(sd, pf) {
   const shopUpCost = SHOP_UPGRADE_COSTS[sd.shopLevel];
@@ -3156,7 +4180,7 @@ function renderShopView(sd, pf) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <div>
             <div style="font-size:11px;font-weight:800;">神社商店等级：Lv.${sd.shopLevel} / 5</div>
-            <div style="font-size:9.4px;color:#94a3b8;">解锁紫/小金 6 格装备与高阶性斗技能书刷新</div>
+            <div style="font-size:9.4px;color:#94a3b8;">解锁紫/小金 6 格暴击闪避装备与高阶性斗技能书刷新</div>
           </div>
           ${shopUpCost ? `<button type="button" class="sg-btn gold sm" data-sg-up="shop" ${pf.tokens < shopUpCost ? 'disabled' : ''}>升级 ✦${shopUpCost}</button>` : '<span class="sg-badge cyan">已满级</span>'}
         </div>
@@ -3177,6 +4201,25 @@ function renderShopView(sd, pf) {
       </div>
     </div>`;
 
+  const lvCardsHtml = LEVEL_CARD_CATALOG.map(c => {
+    const owned = sd.levelCards?.[c.id] || 0;
+    const useLabel = c.teamWide ? '给全队用' : (sd.partyIds[0] ? `给${sd.partyIds[0].slice(-2)}用` : '去配装用');
+    return `
+      <div class="sg-card sg-r-gold-small" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          ${renderItemIconHtml(c.iconKey, 'sparkle')}
+          <div style="min-width:0;">
+            <div style="font-size:11px;font-weight:900;color:#fef3c7;">${esc(c.name)} <span style="color:#7dd3fc;">(持有 ${owned})</span></div>
+            <div style="font-size:9.3px;color:#cbd5e1;">${esc(c.desc)}</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+          <button type="button" class="sg-btn gold sm" data-sg-buy-lvcard="${esc(c.id)}" ${pf.tokens < c.price ? 'disabled' : ''}>购买 ✦${c.price}</button>
+          ${owned > 0 && sd.partyIds.length ? `<button type="button" class="sg-btn emerald xs" data-sg-use-lvcard="${esc(c.id)}:${esc(c.teamWide ? '' : sd.partyIds[0])}">${esc(useLabel)}</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
   const consHtml = CONSUMABLE_CATALOG.map(c => `
     <div class="sg-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
@@ -3195,6 +4238,23 @@ function renderShopView(sd, pf) {
     const setMeta = it.setId ? EQUIP_SETS[it.setId] : null;
     const icoKey = it.type === 'skill' ? resolveSkillIconKey(it) : resolveEquipIconKey(it);
     const tag = it.type === 'skill' ? `技能书 · CD ${it.cd}` : `${slotMeta.label}${setMeta ? ` · ${setMeta.name}` : ''}`;
+    const effLabel = SKILL_EFFECT_LABELS[it.effect] || it.effect;
+    const statLine = it.type === 'skill'
+      ? `效果：${effLabel} · 威力 ${it.power}${it.hits ? ` ×${it.hits}段` : ''}${it.bleed ? ` · 流血+${it.bleed}` : ''}`
+      : [
+          it.atk ? `正攻+${it.atk}` : '',
+          it.pleasureAtk ? `反榨+${it.pleasureAtk}` : '',
+          it.hp ? `体力+${it.hp}` : '',
+          it.critRate ? `暴击+${it.critRate}%` : '',
+          it.critDmg ? `爆伤+${it.critDmg}%` : '',
+          it.dodgeRate ? `闪避+${it.dodgeRate}%` : '',
+          it.lifesteal ? `吸血+${it.lifesteal}%` : '',
+          it.comboRate ? `追击+${it.comboRate}%` : '',
+          it.clothRes ? `护衣+${it.clothRes}%` : '',
+          it.pleasureRes ? `抗快+${it.pleasureRes}%` : '',
+          it.ultBonus ? `奥义+${it.ultBonus}%` : '',
+          it.toySelfPl ? `自快+${it.toySelfPl}` : '',
+        ].filter(Boolean).join(' · ');
     return `
       <div class="sg-card ${rm.cls}" style="border-width:1.5px;">
         <div style="display:flex;gap:8px;align-items:flex-start;">
@@ -3206,11 +4266,7 @@ function renderShopView(sd, pf) {
             </div>
             <div style="font-size:9.5px;color:#cbd5e1;margin-bottom:6px;line-height:1.4;">${esc(it.desc)}</div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <span style="font-size:9.2px;color:#94a3b8;">
-                ${it.type === 'skill'
-                  ? `效果：${esc(it.effect)} · 威力 ${it.power}`
-                  : [it.atk ? `正攻+${it.atk}` : '', it.pleasureAtk ? `反榨+${it.pleasureAtk}` : '', it.hp ? `体力+${it.hp}` : '', it.clothRes ? `护衣+${it.clothRes}%` : '', it.pleasureRes ? `抗快感+${it.pleasureRes}%` : '', it.ultBonus ? `奥义+${it.ultBonus}%` : '', it.toySelfPl ? `回合快感+${it.toySelfPl}` : ''].filter(Boolean).join(' · ')}
-              </span>
+              <span style="font-size:9.2px;color:#94a3b8;">${esc(statLine)}</span>
               <button type="button" class="sg-btn gold sm" data-sg-buy-stock="${esc(it.id)}" ${pf.tokens < it.price ? 'disabled' : ''}>购买 ✦${it.price}</button>
             </div>
           </div>
@@ -3220,15 +4276,17 @@ function renderShopView(sd, pf) {
 
   return `
     ${facilitiesHtml}
+    <div class="sg-sec-label">${svgIcon('sparkle')} 女伴升级卡（战败全队掉回 Lv.1 后秒速拉级！点女伴配装页可精准指定）</div>
+    <div class="sg-shop-grid">${lvCardsHtml}</div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0 5px;">
-      <span class="sg-sec-label" style="margin:0;">${svgIcon('scroll')} 秘境装备与技能书（副API动态生成）</span>
+      <span class="sg-sec-label" style="margin:0;">${svgIcon('scroll')} 秘境装备与技能书（副API动态生成 · 支持暴击/闪避/连击/流血）</span>
       <button type="button" class="sg-btn primary sm" data-sg-api-shop="1" ${sgUi.shopLoading ? 'disabled' : ''}>
         ${svgIcon('refresh')} ${sgUi.shopLoading ? '生成中...' : '副API刷新 (✦40)'}
       </button>
     </div>
-    ${stockHtml}
+    <div class="sg-shop-grid">${stockHtml}</div>
     <div class="sg-sec-label">${svgIcon('spring')} 双子圣水与战地补给</div>
-    ${consHtml}`;
+    <div class="sg-shop-grid">${consHtml}</div>`;
 }
 
 function renderVaultView(sd) {
@@ -3238,11 +4296,16 @@ function renderVaultView(sd) {
 
   const mythicHtml = bigReds.map(m => {
     const got = sd.stats.mythicNames.includes(m.name);
+    const enshrined = (sd.enshrinedMythics || []).includes(m.name);
+    const aura = MYTHIC_ALTAR_AURAS[m.name];
     return `
-      <div class="sg-card sg-r-red-big" style="margin:0;padding:7px 5px;text-align:center;opacity:${got ? 1 : 0.42};display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <div class="sg-altar-card ${enshrined ? 'enshrined' : ''}" style="opacity:${got || enshrined ? 1 : 0.45};">
         ${renderItemIconHtml(m.iconKey, 'vault', 'big')}
-        <div style="font-size:9.4px;font-weight:900;line-height:1.25;">${got ? '' : '[未获] '}${esc(m.name.replace('【大红】', ''))}</div>
-        <div style="font-size:8.5px;color:#fde68a;">3×3 · ✦${m.baseToken}+</div>
+        <div style="font-size:9px;font-weight:900;line-height:1.25;color:${enshrined ? '#fef08a' : '#f8fafc'};">
+          ${enshrined ? '⛩️ ' : got ? '' : '[未获] '}${esc(m.name.replace(/^【[^】]+】/, ''))}
+        </div>
+        <div class="sg-altar-aura">${esc(aura ? aura.label : '3×3 绝世珍藏')}</div>
+        <div style="font-size:7.8px;color:${m.hardcoreOnly ? '#fda4af' : '#94a3b8'};">${enshrined ? '✓ 永久光环生效中' : m.hardcoreOnly ? '硬核第4层限定' : `3×3 · ✦${m.baseToken}+`}</div>
       </div>`;
   }).join('');
 
@@ -3250,6 +4313,7 @@ function renderVaultView(sd) {
     ? sd.stash.map(it => {
       const rm = RARITY_META[it.rarity] || RARITY_META.common;
       const isBig = isBigRedRarity(it.rarity);
+      const canEnshrine = Boolean(MYTHIC_ALTAR_AURAS[it.name]) && !(sd.enshrinedMythics || []).includes(it.name);
       return `
         <div class="sg-card ${rm.cls}" style="padding:7px 9px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
@@ -3265,7 +4329,8 @@ function renderVaultView(sd) {
               <div style="font-size:9px;color:#6ee7b7;">¥${it.yenVal.toLocaleString()}</div>
             </div>
           </div>
-          <div style="display:flex;gap:5px;justify-content:flex-end;">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;">
+            ${canEnshrine ? `<button type="button" class="sg-btn primary sm" data-sg-enshrine="${esc(it.id)}">${svgIcon('torii')} 永久供奉 (${esc(MYTHIC_ALTAR_AURAS[it.name].label)})</button>` : ''}
             <button type="button" class="sg-btn gold sm" data-sg-sell-one="${esc(it.id)}:tokens">换 ✦${it.tokenVal}</button>
             <button type="button" class="sg-btn emerald sm" data-sg-sell-one="${esc(it.id)}:yen">折 ¥${it.yenVal.toLocaleString()}</button>
           </div>
@@ -3285,8 +4350,11 @@ function renderVaultView(sd) {
       </div>
     </div>
     <div class="sg-card">
-      <div class="sg-card-title" style="margin-bottom:6px;">${svgIcon('vault')} 绝世 3×3 大红藏品图鉴（${sd.stats.mythicNames.length}/${bigReds.length}）</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">${mythicHtml}</div>
+      <div class="sg-card-head" style="margin-bottom:6px;">
+        <span class="sg-card-title">${svgIcon('torii')} 绝世 3×3 大红神社陈列柜（已供奉 ${(sd.enshrinedMythics || []).length}/${bigReds.length}）</span>
+        <button type="button" class="sg-btn gold xs" data-sg-open-rank="1">${svgIcon('trophy')} 雪渊榜</button>
+      </div>
+      <div class="sg-altar-grid">${mythicHtml}</div>
     </div>
     <div class="sg-sec-label">${svgIcon('backpack')} 仓库待售秘宝 · 营地闲置装备 (${sd.ownedEquips.length}) · 技能书 (${sd.ownedSkills.length})</div>
     ${lootHtml}`;
@@ -3548,12 +4616,13 @@ function renderRunExploreView(sd) {
         <div class="sg-card-title" style="font-size:14px;color:#fda4af;margin-bottom:6px;">${svgIcon('torii')} 第 ${map.floor} 层 · 朱红撤离鸟居</div>
         <div style="font-size:10.5px;color:#cbd5e1;line-height:1.5;margin-bottom:10px;">
           安全箱已装 <strong>${run.safeBoxGrid.items.length}</strong> 件、行囊已装 <strong>${run.bagGrid.items.length}</strong> 件、深渊侵蚀 <strong>${er}%</strong>。<br/>
-          若想继续摸金，可点下方「继续探索」，之后随时点 HUD 上的【回传撤离门】一键传回！
+          ${run.bossKilled ? '<span style="color:#fde047;font-weight:900;">🔔 终极镇守 Boss 已斩破！现在撤离全箱秘宝自动享 ×1.35 冲榜赏金！！</span>' : '若想继续摸金，可点下方「继续探索」，之后随时点 HUD 上的【回传撤离门】一键传回！'}
         </div>
         <div style="display:flex;flex-direction:column;gap:7px;">
-          <button type="button" class="sg-btn emerald full" data-sg-exit-act="extract">${svgIcon('portal')} 见好就收 · 立刻撤离并结算</button>
+          <button type="button" class="sg-btn emerald full" data-sg-exit-act="extract">${svgIcon('portal')} ${run.bossKilled ? '带着 ×1.35 冲榜赏金立刻撤离结算！' : '见好就收 · 立刻撤离并结算'}</button>
+          ${map.floor === 4 && !run.bossKilled ? `<button type="button" class="sg-btn gold full" data-sg-exit-act="boss_exit">${svgIcon('bell')} 拉响绯红撤离铃 · 迎战终极守门Boss（胜则全箱估值 ×1.35 冲榜！）</button>` : ''}
           <button type="button" class="sg-btn ice full" data-sg-exit-act="save">${svgIcon('safebox')} 临时存档（退回营地随时续打）</button>
-          ${map.floor < 4 ? `<button type="button" class="sg-btn primary full" data-sg-exit-act="next">${svgIcon('swords')} 深入第 ${map.floor + 1} 层继续冒险（爆率暴涨！）</button>` : '<div style="font-size:10px;color:#fde68a;text-align:center;">已抵达当前最深层【漆黑雪渊】！</div>'}
+          ${map.floor < 4 ? `<button type="button" class="sg-btn primary full" data-sg-exit-act="next">${svgIcon('swords')} 深入第 ${map.floor + 1} 层继续冒险（爆率暴涨！）</button>` : '<div style="font-size:10px;color:#fde68a;text-align:center;">已抵达最深层【漆黑雪渊】！撤离后可将总收获上传全服雪渊榜！</div>'}
           <button type="button" class="sg-btn full" data-sg-exit-act="stay">暂不撤离 · 继续在本层大地图探索</button>
         </div>
       </div>
@@ -3568,6 +4637,22 @@ function renderRunExploreView(sd) {
 
   const relicsHtml = (run.relics && run.relics.length)
     ? `<div class="sg-relic-strip">${run.relics.map(r => `<span class="sg-relic-pill" title="${esc(r.desc)}">${svgIcon('sparkle')} ${esc(r.name)}</span>`).join('')}</div>`
+    : '';
+
+  // 未清理的高价值地标雷达（金库 / 雪市 / 灵锻雪火 / 祭坛），绝不迷路！
+  const lmTypes = { vault: { lbl: '金库', cls: 'vault' }, merchant: { lbl: '雪市', cls: 'merchant' }, campfire: { lbl: '雪火', cls: 'campfire' }, altar: { lbl: '祭坛', cls: '' } };
+  const landmarks = Object.values(map.cells || {})
+    .filter(c => c && !c.cleared && lmTypes[c.type])
+    .map(c => {
+      const ldx = c.x - px, ldy = c.y - py;
+      const dist = Math.abs(ldx) + Math.abs(ldy);
+      const arr = dist === 0 ? '●' : (ldy < 0 && ldx > 0) ? '↗' : (ldy < 0 && ldx < 0) ? '↖' : (ldy > 0 && ldx > 0) ? '↘' : (ldy > 0 && ldx < 0) ? '↙' : ldy < 0 ? '↑' : ldy > 0 ? '↓' : ldx > 0 ? '→' : '←';
+      return { type: c.type, dist, arr, meta: lmTypes[c.type] };
+    })
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 4);
+  const landmarkBarHtml = landmarks.length
+    ? `<div class="sg-landmark-bar"><span style="color:#94a3b8;font-weight:800;">未探地标</span>${landmarks.map(l => `<span class="sg-lm-chip ${l.meta.cls}">${l.meta.lbl} ${l.arr}${l.dist}格</span>`).join('')}</div>`
     : '';
 
   return `
@@ -3591,6 +4676,7 @@ function renderRunExploreView(sd) {
           </div>
           <div class="sg-bar-track"><div class="sg-bar-fill pleasure" style="width:${er}%;"></div></div>
         </div>
+        ${landmarkBarHtml}
 
         <div class="sg-inf-viewport" style="--sg-floor-bg:url('${esc(floorBgUrl)}');--sg-bg-x:${bgX}%;--sg-bg-y:${bgY}%;">
           <div class="sg-inf-grid ${map.lastDir ? `dir-${map.lastDir}` : ''}" data-mseq="${map.moveSeq}" style="grid-template-columns:repeat(${viewCols}, 1fr);">
@@ -3734,11 +4820,17 @@ function renderBattleView(sd) {
             <div class="sg-status-badges">
               <span class="sg-badge cyan">${esc(m.name)} · Lv.${m.lv}</span>
               <span class="sg-badge ${m.cloth < 45 ? 'red' : ''}">衣着：${clothText}</span>
+              <span class="sg-badge">暴${Math.min(95, (Number(m.critRate) || 10) + (Number(run.buffs?.critRate) || 0) + (m.critBuffTurns > 0 ? 35 : 0))}% · 闪${Math.min(78, (Number(m.dodgeRate) || 8) + (Number(run.buffs?.dodgeRate) || 0) + (m.evasionTurns > 0 ? 40 : 0) + (m.counterTurns > 0 ? 25 : 0))}%</span>
               ${m.bound ? '<span class="sg-badge red">被拘束压制</span>' : ''}
               ${m.stunned ? '<span class="sg-badge pink">高潮失神</span>' : ''}
               ${m.shield > 0 ? `<span class="sg-badge cyan">护盾 ${m.shield}</span>` : ''}
+              ${m.counterTurns > 0 ? `<span class="sg-badge amber">见切反击 ${m.counterTurns}回</span>` : ''}
+              ${m.evasionTurns > 0 ? `<span class="sg-badge purple">雪影闪避+40%</span>` : ''}
+              ${m.critBuffTurns > 0 ? `<span class="sg-badge amber">心眼暴击+35%</span>` : ''}
+              ${m.regenTurns > 0 ? `<span class="sg-badge green">雪露再生 ${m.regenTurns}回</span>` : ''}
               ${b.overdriveTurns > 0 ? '<span class="sg-badge pink">反榨超频 +45%</span>' : ''}
-              ${(run.relics?.length || 0) > 0 ? `<span class="sg-badge" style="border-color:rgba(251,191,36,0.65);color:#fde68a;">遗物祝福 ×${run.relics.length}</span>` : ''}
+              ${(run.synergies?.length || 0) > 0 ? `<span class="sg-badge pink">${esc(run.synergies[0].name)}</span>` : ''}
+              ${(run.relics?.length || 0) > 0 ? `<span class="sg-badge" style="border-color:rgba(251,191,36,0.65);color:#fde68a;">遗物 ×${run.relics.length}</span>` : ''}
             </div>
             <div class="sg-ground-shadow"></div>
             ${spriteUrl
@@ -3757,6 +4849,15 @@ function renderBattleView(sd) {
                   <div class="sg-bar-row"><span class="sg-bar-lbl">敌体</span><div class="sg-bar-track"><div class="sg-bar-fill enemy-hp" style="width:${enemyHpPct}%;"></div></div><span class="sg-bar-val">${e.hp}/${e.maxHp}</span></div>
                   <div class="sg-bar-row"><span class="sg-bar-lbl" style="color:#f472b6;">敌欲</span><div class="sg-bar-track"><div class="sg-bar-fill pleasure" style="width:${enemyPlPct}%;"></div></div><span class="sg-bar-val" style="color:#fbcfe8;">${e.pleasure}/${e.maxPleasure}</span></div>
                 </div>
+                ${(e.bleed > 0 || e.burnTurns > 0 || e.defBreakTurns > 0 || e.weakenTurns > 0 || e.arousedTurns > 0 || e.stunned) ? `
+                  <div class="sg-enemy-debuffs">
+                    ${e.bleed > 0 ? `<span class="sg-badge red">流血×${e.bleed}</span>` : ''}
+                    ${e.burnTurns > 0 ? `<span class="sg-badge pink">绯焰催情 ${e.burnTurns}回</span>` : ''}
+                    ${e.defBreakTurns > 0 ? `<span class="sg-badge amber">破甲×1.35 (${e.defBreakTurns}回)</span>` : ''}
+                    ${e.weakenTurns > 0 ? `<span class="sg-badge purple">虚弱-35% (${e.weakenTurns}回)</span>` : ''}
+                    ${e.arousedTurns > 0 ? `<span class="sg-badge pink">发情易伤 ${e.arousedTurns}回</span>` : ''}
+                    ${e.stunned ? `<span class="sg-badge cyan">震慑僵直</span>` : ''}
+                  </div>` : ''}
               </div>
               <div class="sg-enemy-stage-unit">
                 <div class="sg-enemy-aura ${b.isElite ? 'elite' : ''}"></div>
@@ -3829,6 +4930,16 @@ function renderBattleView(sd) {
         </div>
       </div>
     </div>
+    ${sgUi.skillTipIdx >= 0 && m.skills[sgUi.skillTipIdx] ? (() => {
+      const tsk = m.skills[sgUi.skillTipIdx];
+      return `<div class="sg-skill-tip-pop">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+          <strong style="font-size:11.5px;color:#f8fafc;">${esc(tsk.name)}</strong>
+          <span class="sg-badge cyan">${esc(SKILL_EFFECT_LABELS[tsk.effect] || tsk.effect)} · 威力 ${tsk.power} · CD ${tsk.cd || 0}</span>
+        </div>
+        <div style="font-size:10px;color:#cbd5e1;line-height:1.48;">${esc(tsk.desc || '')}</div>
+      </div>`;
+    })() : ''}
     ${subPanelHtml}`;
 }
 
@@ -3837,10 +4948,13 @@ function renderResultView(sd) {
   const isWin = res.outcome === 'extract';
   const teamCards = res.teamSnap.map(t => {
     const sp = getBattleSpriteUrl(t.name, t.visual);
+    const lvText = !isWin && t.lv > 1
+      ? `Lv.${t.lv} <span style="color:#fb7185;">→ Lv.1</span>`
+      : `Lv.${isWin ? t.lv : 1}`;
     return `
       <div class="sg-slot-card filled" style="cursor:default;">
         ${sp ? `<img class="sg-slot-sprite" src="${esc(sp)}" alt="${esc(t.name)}" />` : ''}
-        <div style="font-size:10.5px;font-weight:800;">${esc(t.name)} · Lv.${t.lv}</div>
+        <div style="font-size:10.5px;font-weight:800;">${esc(t.name)} · ${lvText}</div>
         <div style="font-size:9px;color:${t.cloth < 45 ? '#fda4af' : '#7dd3fc'};">衣着 ${t.cloth}% · 快感 ${t.pleasure}%</div>
       </div>`;
   }).join('');
@@ -3851,17 +4965,70 @@ function renderResultView(sd) {
       </div>` : '';
 
   const recCount = res.battleRecords?.length || 0;
+  const lvDropHtml = !isWin
+    ? `<div style="margin-top:5px;padding:6px 9px;border-radius:8px;background:rgba(159,18,57,0.34);border:1px solid rgba(251,113,133,0.55);font-size:10px;color:#fecdd3;text-align:left;">
+        ⚠️ <strong>战败等级回落惩罚：</strong>参战女伴已全部掉回 <strong>Lv.1</strong>${res.levelDrops?.some(d => d.fromLv > 1) ? `（${res.levelDrops.filter(d => d.fromLv > 1).map(d => `${esc(d.name)} Lv.${d.fromLv}→Lv.1`).join(' · ')}）` : ''}！可回【神社商店】购买 <strong>升级卡</strong> 快速重铸战力！
+      </div>` : '';
+  const storyTipHtml = isWin
+    ? `<strong>${svgIcon('scroll')} 完整战斗实录已记录（${recCount} 场交锋细节）：</strong>点下方「写入输入框」将自动填入逐场招式、破衣/拘束/反榨过程、大红出货与撤离余韵，让主 AI 细写全过程绝不跳戏！`
+    : !res.pureLoveGuard
+      ? `<strong>${svgIcon('abyss')} 硬核战败涩气专属实录已就绪：</strong>已自动剔除前面赢过的战斗，仅发送本场致命战败的拘束/碎衣全裸/情趣道具震动/高潮失神细节，让主 AI 把全部笔墨专心倾注在细腻涩气的战败拘束描写上！`
+      : `<strong>${svgIcon('shield')} 纯爱战败紧急护回实录已就绪：</strong>已自动跳过前面赢过的战斗，仅发送本场致命危机与双子圣水结界零 NTR 护回的温情善后！`;
+  const writeBtnLabel = isWin
+    ? '写入完整战斗与撤离正文'
+    : !res.pureLoveGuard ? '写入硬核战败专属正文' : '写入战败救援正文';
+
+  // 第 4 层撤离专属：全服雪渊冲榜卡片
+  const floor4RankHtml = isWin && res.floor >= 4
+    ? `<div class="sg-card sg-r-gold-small" style="border-width:1.5px;">
+        <div class="sg-card-head">
+          <span class="sg-card-title" style="color:#fde047;">${svgIcon('trophy')} 第 4 层【漆黑雪渊】全服撤离冲榜</span>
+          <span style="font-size:9.5px;color:#fef08a;font-weight:900;">
+            ${res.bossKilled ? '🔔 Boss赏金 ×1.35 · ' : ''}${!res.pureLoveGuard ? '🔥 硬核猛男资格 · ' : ''}本趟总值 ✦${res.totalTokens.toLocaleString()}
+          </span>
+        </div>
+        ${res.rankSubmitted ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;color:#6ee7b7;font-weight:800;">
+            <span>✓ 已登榜！单局暴富榜第 #${res.submittedRanks?.wealth || '?'} 名${res.submittedRanks?.hardcore ? ` · 硬核猛男榜 #${res.submittedRanks.hardcore}` : ''}</span>
+            <button type="button" class="sg-btn gold sm" data-sg-open-rank="1">${svgIcon('trophy')} 查看全服排名</button>
+          </div>` : `
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="sg-rank-nick-input" class="sg-rank-input" style="flex:1;" maxlength="14" placeholder="输入上榜昵称（如：雪夜战神）" value="${esc(sd.rankCfg?.nickname || '')}" />
+            <button type="button" class="sg-btn gold sm" data-sg-rank-submit="1" ${sgUi.rankLoading ? 'disabled' : ''}>${sgUi.rankLoading ? '上传中...' : '上传冲榜'}</button>
+            <button type="button" class="sg-btn sm" data-sg-open-rank="1">看榜</button>
+          </div>`}
+      </div>` : '';
+
+  // 第 4 层战败异步轻联机彩蛋：将遗失物+遗言投入全服雪渊漂流池！
+  const bestLost = (!isWin && res.floor >= 4 && res.lostLoot?.length)
+    ? [...res.lostLoot].sort((a, b) => (b.tokenVal || 0) - (a.tokenVal || 0))[0]
+    : null;
+  const lostPackHtml = bestLost && !res.lostPackDropped
+    ? `<div class="sg-card" style="border-color:rgba(167,139,250,0.45);">
+        <div class="sg-card-head" style="margin-bottom:4px;">
+          <span class="sg-card-title" style="color:#c4b5fd;">${svgIcon('chest')} 雪渊漂流彩蛋 · 遗落物留给有缘人</span>
+          <span style="font-size:9px;color:#fde68a;">将投入「${esc(bestLost.name)}」</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="sg-lostpack-note-input" class="sg-rank-input" style="flex:1;" maxlength="48" placeholder="留一句临终吐槽（例：贪大红多走一格，兄弟帮我报仇！）" />
+          <button type="button" class="sg-btn primary sm" data-sg-drop-lostpack="1">投入漂流池</button>
+        </div>
+      </div>` : '';
+
   return `
     <div class="sg-camp-hero" style="text-align:center;--sg-hero-bg:url('${esc(`${GH_REPO_BASE}assets/battle/bg/floor_${res.floor}.webp`)}');">
       <div style="font-size:17px;font-weight:900;color:${isWin ? '#6ee7b7' : '#fda4af'};margin-bottom:4px;">
-        ${isWin ? '撤离成功 · 满载而归！' : (res.pureLoveGuard ? '双子圣水紧急护回（纯爱保护生效）' : '全队失神败退 · 强制弹出禁门')}
+        ${isWin ? (res.bossKilled ? '🔔 斩破终极 Boss · ×1.35 冲榜大撤离！' : '撤离成功 · 满载而归！') : (res.pureLoveGuard ? '双子圣水紧急护回（纯爱保护生效）' : '全队失神败退 · 强制弹出禁门')}
       </div>
       <div style="font-size:10.5px;color:#cbd5e1;">
-        第 ${res.floor} 层【${esc(res.themeName)}】 · 探索 ${res.steps || 0} 步 · 激战 ${res.kills} 场（反榨胜 ${res.sexWins} 次）· 经验 +${res.expEarned}
+        第 ${res.floor} 层【${esc(res.themeName)}】 · 探索 ${res.steps || 0} 步 · 激战 ${res.kills} 场（反榨胜 ${res.sexWins} 次）· 经验 +${res.expEarned}${res.shrineValPct ? ` · 供奉估值+${res.shrineValPct}%` : ''}
       </div>
       ${res.lostCount > 0 ? `<div style="font-size:10px;color:#fda4af;margin-top:3px;">行囊遗失 ${res.lostCount} 件，虚空安全箱保底带回 ${res.securedLoot.length + (res.securedGears?.length || 0)} 件！</div>` : ''}
+      ${lvDropHtml}
     </div>
 
+    ${floor4RankHtml}
+    ${lostPackHtml}
     <div class="sg-party-slots">${teamCards}</div>
 
     <div class="sg-card highlight">
@@ -3881,11 +5048,11 @@ function renderResultView(sd) {
     </div>
 
     <div class="sg-card" style="font-size:10px;color:#cbd5e1;line-height:1.45;">
-      <strong>${svgIcon('scroll')} 完整战斗实录已记录（${recCount} 场交锋细节）：</strong>点下方「写入输入框」将自动填入逐场招式、破衣/拘束/反榨过程、大红出货与撤离余韵，让主 AI 细写全过程绝不跳戏！
+      ${storyTipHtml}
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
-      <button type="button" class="sg-btn primary" data-sg-write-story="1" style="padding:10px 8px;">${svgIcon('scroll')} 写入完整战斗与撤离正文</button>
+      <button type="button" class="sg-btn primary" data-sg-write-story="1" style="padding:10px 8px;">${svgIcon('scroll')} ${writeBtnLabel}</button>
       <button type="button" class="sg-btn ice" data-sg-skip-story="1" style="padding:10px 8px;">${svgIcon('swords')} 不生成正文 · 直接接着玩</button>
     </div>`;
 }
@@ -3902,51 +5069,74 @@ function renderInspectModal(sd) {
         const sm = EQUIP_SETS[a.id];
         return `<div class="sg-set-chip">${svgIcon('snow')} <strong>${sm.name} (${a.tier}件)</strong>：${a.tier >= 4 ? `${sm.b2} ｜ ${sm.b4}` : sm.b2}</div>`;
       }).join('')}</div>`
-    : `<div style="font-size:9.3px;color:#94a3b8;margin-bottom:6px;">穿戴 2件 / 4件 同流派装备激活套装羁绊（霜雪清心 / 绯夜媚舞 / 斩魔退治 / 灵动挣脱）。</div>`;
+    : `<div style="font-size:9.3px;color:#94a3b8;margin-bottom:6px;">穿戴 2件/4件 同流派装备激活套装羁绊（霜雪清心 / 绯夜媚舞 / 斩魔退治 / 灵动挣脱 / 雪影幻步 / 绯樱暴斩）。</div>`;
+
+  const pfNow = getProfileDataFromMvu();
+  const filteredEquips = sgUi.inspectSlotFilter === 'all'
+    ? sd.ownedEquips
+    : sd.ownedEquips.filter(eq => eq.slot === sgUi.inspectSlotFilter);
+  const lowCount = sd.ownedEquips.filter(eq => ['common', 'uncommon', 'rare'].includes(eq.rarity || 'common') && !(Number(eq.enhLv) > 0)).length;
 
   const tabBody = sgUi.inspectTab === 'equips'
     ? `
-      <div class="sg-sec-label">${svgIcon('shield')} 6 格完整配装（含情趣特殊道具栏）</div>
+      <div class="sg-sec-label">${svgIcon('shield')} 6 格完整配装（支持 +1~+5 淬火强化，每级基础属性 +15%）</div>
       ${activeSetHtml}
       <div class="sg-eq-grid6">
         ${EQUIP_SLOTS.map(s => {
           const eq = r.equips[s.key];
           const rm = eq ? (RARITY_META[eq.rarity] || RARITY_META.common) : null;
           const sm = eq?.setId ? EQUIP_SETS[eq.setId] : null;
+          const enhLv = Math.max(0, Number(eq?.enhLv) || 0);
+          const enhCost = eq ? getEquipEnhanceCost(eq) : 0;
           return `
             <div class="sg-eq-cell ${eq ? rm.cls : 'empty'}">
               <div class="sg-eq-cell-top">
                 <span class="sg-eq-slot-lbl">${svgIcon(s.svg)} ${s.label}</span>
-                ${eq ? `<button type="button" class="sg-eq-unbtn" data-sg-unequip="${s.key}">卸下</button>` : ''}
+                ${eq ? `<span style="display:inline-flex;gap:3px;">
+                  ${enhLv < 5 ? `<button type="button" class="sg-eq-enh" data-sg-enhance-slot="${s.key}" ${pfNow.tokens < enhCost ? 'disabled' : ''}>+${enhLv + 1} ✦${enhCost}</button>` : '<span style="font-size:8px;color:#fde047;font-weight:900;">MAX+5</span>'}
+                  <button type="button" class="sg-eq-unbtn" data-sg-unequip="${s.key}">卸下</button>
+                </span>` : ''}
               </div>
               ${eq ? `
                 <div class="sg-eq-cell-body">
                   ${renderItemIconHtml(resolveEquipIconKey(eq), s.svg, 'sm')}
                   <div style="min-width:0;flex:1;">
-                    <div class="sg-eq-name">${esc(eq.name)}</div>
+                    <div class="sg-eq-name">${esc(eq.name)}${enhLv > 0 ? ` <span style="color:#fde047;">+${enhLv}</span>` : ''}</div>
                     <div class="sg-eq-meta">${sm ? sm.name : rm.label}</div>
                   </div>
                 </div>` : `<div class="sg-eq-empty">${esc(s.hint)}</div>`}
             </div>`;
         }).join('')}
       </div>
-      <div class="sg-sec-label">${svgIcon('backpack')} 营地装备库</div>
-      ${sd.ownedEquips.length ? sd.ownedEquips.map(eq => {
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0 4px;">
+        <span class="sg-sec-label" style="margin:0;">${svgIcon('backpack')} 营地装备库 (${filteredEquips.length}/${sd.ownedEquips.length})</span>
+        ${lowCount > 0 ? `<button type="button" class="sg-btn gold xs" data-sg-batch-dismantle="1">${svgIcon('trash')} 一键分解白绿蓝 (${lowCount}件)</button>` : ''}
+      </div>
+      <div class="sg-filter-bar">
+        <button type="button" class="sg-filter-chip ${sgUi.inspectSlotFilter === 'all' ? 'active' : ''}" data-sg-eq-filter="all">全部</button>
+        ${EQUIP_SLOTS.map(s => `<button type="button" class="sg-filter-chip ${sgUi.inspectSlotFilter === s.key ? 'active' : ''}" data-sg-eq-filter="${s.key}">${s.label}</button>`).join('')}
+      </div>
+      ${filteredEquips.length ? filteredEquips.map(eq => {
         const rm = RARITY_META[eq.rarity] || RARITY_META.common;
         const slotMeta = EQUIP_SLOT_MAP[eq.slot] || EQUIP_SLOTS[0];
         const sm = eq.setId ? EQUIP_SETS[eq.setId] : null;
+        const enhLv = Math.max(0, Number(eq.enhLv) || 0);
+        const disVal = getEquipDismantleVal(eq);
         return `
           <div class="sg-card ${rm.cls}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;">
             <div style="display:flex;align-items:center;gap:7px;min-width:0;">
               ${renderItemIconHtml(resolveEquipIconKey(eq), slotMeta.svg, 'sm')}
               <div style="font-size:10px;min-width:0;">
-                <div style="font-weight:800;">${esc(eq.name)} <span style="color:#7dd3fc;">[${slotMeta.label}${sm ? `·${sm.name}` : ''}]</span></div>
+                <div style="font-weight:800;">${esc(eq.name)}${enhLv > 0 ? ` <span style="color:#fde047;">+${enhLv}</span>` : ''} <span style="color:#7dd3fc;">[${slotMeta.label}${sm ? `·${sm.name}` : ''}]</span></div>
                 <div style="color:#94a3b8;">${esc(eq.desc)}</div>
               </div>
             </div>
-            <button type="button" class="sg-btn ice sm" data-sg-equip="${esc(eq.id)}">穿戴</button>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button type="button" class="sg-btn xs" data-sg-dismantle-eq="${esc(eq.id)}" title="分解换代币">拆✦${disVal}</button>
+              <button type="button" class="sg-btn ice sm" data-sg-equip="${esc(eq.id)}">穿戴</button>
+            </div>
           </div>`;
-      }).join('') : '<div style="font-size:10px;color:#94a3b8;">暂无闲置装备，去神社商店或进秘境开金库获取吧！</div>'}`
+      }).join('') : '<div style="font-size:10px;color:#94a3b8;">该分类下暂无闲置装备，去神社商店或进秘境开金库获取吧！</div>'}`
     : `
       <div class="sg-sec-label">${svgIcon('scroll')} 已装配技能（最多 4 格）</div>
       ${r.skills.map((sk, idx) => `
@@ -3981,12 +5171,17 @@ function renderInspectModal(sd) {
           <button type="button" class="sg-btn sm" data-sg-close-inspect="1">关闭</button>
         </div>
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
-          ${spNormal ? `<img src="${esc(spNormal)}" style="height:108px;width:80px;object-fit:contain;background:rgba(15,23,42,0.75);border-radius:10px;padding:4px;" />` : ''}
-          <div style="font-size:10px;line-height:1.55;color:#cbd5e1;">
+          ${spNormal ? `<img src="${esc(spNormal)}" style="height:112px;width:80px;object-fit:contain;background:rgba(15,23,42,0.75);border-radius:10px;padding:4px;" />` : ''}
+          <div style="font-size:10px;line-height:1.52;color:#cbd5e1;flex:1;min-width:0;">
             <div><strong>战斗装：</strong>${esc(st.outfit)}</div>
             <div>体力上限：<strong style="color:#6ee7b7;">${st.maxHp}</strong> ｜ 经验：${st.exp}/${st.expNeed}</div>
-            <div>正攻：<strong>${st.atk}</strong> ｜ 反榨：<strong>${st.pleasureAtk}</strong> ｜ 护衣：${st.clothRes}% ｜ 抗快感：${st.pleasureRes}%</div>
+            <div>正攻：<strong>${st.atk}</strong> ｜ 反榨：<strong>${st.pleasureAtk}</strong> ｜ 护衣：${st.clothRes}% ｜ 抗快：${st.pleasureRes}%</div>
+            <div style="color:#7dd3fc;">暴击：<strong>${st.critRate}%</strong>（爆伤${st.critDmg}%）｜ 闪避：<strong>${st.dodgeRate}%</strong>${st.lifesteal ? ` ｜ 吸血+${st.lifesteal}%` : ''}${st.comboRate ? ` ｜ 追击+${st.comboRate}%` : ''}</div>
             <div style="color:#fde68a;">${[st.pureLoveBonus ? '纯爱护心(+15体/+15%护衣)' : '', st.hypnoBonus ? '深层开发(反榨×1.22)' : ''].filter(Boolean).join(' · ') || '普通契约状态'}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+              <button type="button" class="sg-btn gold xs" data-sg-use-lvcard="lv_card_1:${esc(name)}" ${(sd.levelCards?.lv_card_1 || 0) <= 0 ? 'disabled' : ''}>+1级卡 (余${sd.levelCards?.lv_card_1 || 0})</button>
+              <button type="button" class="sg-btn gold xs" data-sg-use-lvcard="lv_card_3:${esc(name)}" ${(sd.levelCards?.lv_card_3 || 0) <= 0 ? 'disabled' : ''}>+3级卡 (余${sd.levelCards?.lv_card_3 || 0})</button>
+            </div>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
@@ -3998,8 +5193,90 @@ function renderInspectModal(sd) {
     </div>`;
 }
 
+function renderLeaderboardModal(sd) {
+  if (!sgUi.showRankModal) return '';
+  const apiUrl = getEffectiveRankApiUrl(sd);
+  const isOnline = Boolean(apiUrl && sgUi.rankData);
+  const tab = sgUi.rankTab || 'wealth';
+
+  let rows = [];
+  if (isOnline) {
+    rows = (tab === 'hardcore' ? sgUi.rankData.hardcore : tab === 'collector' ? sgUi.rankData.collector : sgUi.rankData.wealth) || [];
+  } else {
+    const locals = sd.localRecords || [];
+    rows = tab === 'hardcore' ? locals.filter(x => x.hardcore) : locals;
+  }
+
+  const listHtml = sgUi.rankLoading
+    ? '<div style="text-align:center;padding:24px;color:#7dd3fc;font-size:11px;">正在连接雪渊云端榜……</div>'
+    : rows.length
+      ? rows.map((row, idx) => {
+          const isMe = row.playerId ? row.playerId === sd.rankCfg?.playerId : true;
+          const posCls = idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : '';
+          const valNum = tab === 'collector' && isOnline ? (row.lifetimeTokens || 0) : (row.totalTokens || 0);
+          const subLine = tab === 'collector' && isOnline
+            ? `累计第4层撤离 ${row.extracts || 1} 次 · 3×3大红 ×${row.totalMythics || 0} · 单局最高 ✦${(row.bestSingle || 0).toLocaleString()}`
+            : `${(row.party || []).join('·') || '未知小队'} ｜ 激战${row.kills || 0}场 · ${row.steps || 0}步${row.mythicCount ? ` · 🔴大红×${row.mythicCount}` : ''}`;
+          return `
+            <div class="sg-rank-row ${isMe ? 'me' : ''}">
+              <span class="sg-rank-pos ${posCls}">#${idx + 1}</span>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <strong style="font-size:11px;color:#f8fafc;">${esc(row.nickname || '无名摸金客')}</strong>
+                  ${row.hardcore ? '<span class="sg-badge red">🔥硬核</span>' : '<span class="sg-badge green">纯爱护</span>'}
+                  ${row.bossKilled ? '<span class="sg-badge amber">🔔斩Boss×1.35</span>' : ''}
+                  ${isMe ? '<span class="sg-badge cyan">我</span>' : ''}
+                </div>
+                <div style="font-size:9px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(subLine)}</div>
+              </div>
+              <div style="text-align:right;flex-shrink:0;">
+                <div style="font-size:12px;font-weight:900;color:#fde047;">✦${valNum.toLocaleString()}</div>
+                <div style="font-size:8.6px;color:#6ee7b7;">¥${(valNum * 100).toLocaleString()}</div>
+              </div>
+            </div>`;
+        }).join('')
+      : `<div class="sg-card" style="text-align:center;padding:20px;color:#94a3b8;font-size:10.5px;">
+          ${tab === 'hardcore' ? '尚无关闭纯爱保护的硬核第 4 层通关记录，快来做全服首位硬核猛男！' : '尚无第 4 层【漆黑雪渊】撤离纪录！打通第 4 层撤离即可自动登榜！'}
+        </div>`;
+
+  const cfgHtml = sgUi.showRankCfg
+    ? `<div class="sg-card" style="border-color:rgba(56,189,248,0.5);margin-bottom:8px;">
+        <div style="font-size:10.5px;font-weight:900;color:#7dd3fc;margin-bottom:4px;">Cloudflare Workers 联网排行榜配置（免费云端托管，无需挂机）</div>
+        <div style="font-size:9.2px;color:#cbd5e1;line-height:1.45;margin-bottom:6px;">
+          按仓库内 <code>server/DEPLOY_LEADERBOARD.md</code> 2 分钟部署好 Worker 后，粘贴网址并点击测试连通即可全服同步排行榜与第 4 层失落行囊！
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:5px;">
+          <input id="sg-rank-url-input" class="sg-rank-input" style="flex:1;" placeholder="https://snowgate-rank.你的名字.workers.dev" value="${esc(sd.rankCfg?.apiUrl || '')}" />
+          <button type="button" class="sg-btn ice sm" data-sg-rank-save-cfg="1">保存并测试</button>
+        </div>
+      </div>` : '';
+
+  return `
+    <div class="sg-modal-mask" data-sg-close-rank="1">
+      <div class="sg-modal wide">
+        <div class="sg-card-head">
+          <span class="sg-card-title" style="color:#fde047;">${svgIcon('trophy')} 第 4 层「漆黑雪渊」${isOnline ? '全服联网排行' : '本地个人殿堂'}</span>
+          <div style="display:flex;gap:5px;">
+            <button type="button" class="sg-btn xs" data-sg-rank-toggle-cfg="1">${sgUi.showRankCfg ? '收起设置' : '联网设置'}</button>
+            <button type="button" class="sg-btn ice xs" data-sg-rank-refresh="1" ${sgUi.rankLoading ? 'disabled' : ''}>${svgIcon('refresh')} 刷新</button>
+            <button type="button" class="sg-btn sm" data-sg-close-rank="1">关闭</button>
+          </div>
+        </div>
+        ${cfgHtml}
+        ${sgUi.rankError ? `<div style="font-size:9.2px;color:#fde68a;background:rgba(120,53,15,0.34);border:1px solid rgba(251,191,36,0.4);padding:5px 8px;border-radius:8px;margin-bottom:7px;">${esc(sgUi.rankError)}</div>` : ''}
+        <div class="sg-rank-tabs">
+          <button type="button" class="sg-btn sm ${tab === 'wealth' ? 'gold' : ''}" data-sg-rank-tab="wealth">${svgIcon('trophy')} 单局暴富榜</button>
+          <button type="button" class="sg-btn sm ${tab === 'hardcore' ? 'primary' : ''}" data-sg-rank-tab="hardcore">${svgIcon('flame')} 硬核猛男榜</button>
+          <button type="button" class="sg-btn sm ${tab === 'collector' ? 'ice' : ''}" data-sg-rank-tab="collector">${svgIcon('gem')} 大红总资产榜</button>
+        </div>
+        ${listHtml}
+      </div>
+    </div>`;
+}
+
 function renderSnowgate() {
   const sd = ensureSnowgateData();
+  preloadAllSnowgateAssets();
   const pf = getProfileDataFromMvu();
   const inRun = Boolean(sd.activeRun);
   const inBattle = Boolean(sd.activeRun?.battle);
@@ -4048,6 +5325,8 @@ function renderSnowgate() {
           </div>
         </div>
         <div class="sg-top-right">
+          ${!sgPreloadState.done && sgPreloadState.total > 0 ? `<span id="sg-preload-pill" class="sg-preload-pill">预载 ${sgPreloadState.loaded}/${sgPreloadState.total}</span>` : ''}
+          ${(!inRun && !hasRes) ? `<button type="button" class="sg-circle-btn" style="color:#fde047;border-color:rgba(250,204,21,0.48);" data-sg-open-rank="1" title="第4层全服雪渊排行榜">${svgIcon('trophy')}</button>` : ''}
           <button type="button" class="sg-pill ${sd.pureLoveGuard ? 'pure-on' : 'pure-off'}" data-sg-toggle-pure="1" title="切换零NTR纯爱保护模式">
             ${svgIcon('shield')} ${sd.pureLoveGuard ? '纯爱护' : '硬核'}
           </button>
@@ -4062,11 +5341,11 @@ function renderSnowgate() {
           <button type="button" class="sg-tab ${sgUi.tab === 'camp' ? 'active' : ''}" data-sg-tab="camp">${svgIcon('torii')} 编队出征</button>
           <button type="button" class="sg-tab ${sgUi.tab === 'shop' ? 'active' : ''}" data-sg-tab="shop">${svgIcon('shop')} 神社商店</button>
           <button type="button" class="sg-tab ${sgUi.tab === 'vault' ? 'active' : ''}" data-sg-tab="vault">${svgIcon('vault')} 宝库 (${sd.stash.length})</button>
-          <button type="button" class="sg-tab" data-sg-quick-help="1">${svgIcon('book')} 指南</button>
         </div>` : ''}
 
       <div class="sg-scroll ${useFixedStage ? 'no-pad' : ''}">${mainHtml}</div>
       ${renderInspectModal(sd)}
+      ${renderLeaderboardModal(sd)}
       ${pureModal}
       ${bigRedHtml}
       ${sgUi.toast ? `<div class="sg-toast">${esc(sgUi.toast)}</div>` : ''}
@@ -4078,10 +5357,12 @@ function renderSnowgate() {
 // =========================================================================
 const SG_CLICK_SELECTOR = [
   '[data-sg-tab]', '[data-sg-toggle-fs]', '[data-sg-toggle-sfx]', '[data-sg-toggle-pure]', '[data-sg-pure-cancel]', '[data-sg-pure-confirm]',
+  '[data-sg-open-rank]', '[data-sg-close-rank]', '[data-sg-rank-tab]', '[data-sg-rank-refresh]', '[data-sg-rank-toggle-cfg]', '[data-sg-rank-save-cfg]', '[data-sg-rank-submit]', '[data-sg-drop-lostpack]',
   '[data-sg-toggle-party]', '[data-sg-rm-party]', '[data-sg-inspect]', '[data-sg-close-inspect]', '[data-sg-it]',
-  '[data-sg-equip]', '[data-sg-unequip]', '[data-sg-learn-sk]', '[data-sg-forget-sk]',
-  '[data-sg-start-floor]', '[data-sg-resume]', '[data-sg-drop-save]', '[data-sg-quick-help]',
-  '[data-sg-up]', '[data-sg-buy-cons]', '[data-sg-buy-stock]', '[data-sg-api-shop]', '[data-sg-sell-all]', '[data-sg-sell-one]', '[data-sg-sell-run]',
+  '[data-sg-equip]', '[data-sg-unequip]', '[data-sg-enhance-slot]', '[data-sg-dismantle-eq]', '[data-sg-batch-dismantle]', '[data-sg-eq-filter]',
+  '[data-sg-learn-sk]', '[data-sg-forget-sk]', '[data-sg-enshrine]',
+  '[data-sg-start-floor]', '[data-sg-resume]', '[data-sg-drop-save]',
+  '[data-sg-up]', '[data-sg-buy-cons]', '[data-sg-buy-lvcard]', '[data-sg-use-lvcard]', '[data-sg-buy-stock]', '[data-sg-api-shop]', '[data-sg-sell-all]', '[data-sg-sell-one]', '[data-sg-sell-run]',
   '[data-sg-move]', '[data-sg-tp-exit]', '[data-sg-set-lead]', '[data-sg-ev]', '[data-sg-exit-act]', '[data-sg-toggle-bag]',
   '[data-sg-merchant-buy]', '[data-sg-merchant-selljunk]', '[data-sg-merchant-api]', '[data-sg-merchant-close]',
   '[data-sg-enc-choice]', '[data-sg-enc-api]', '[data-sg-camp-act]', '[data-sg-camp-upg]',
@@ -4117,10 +5398,39 @@ async function handleClick(e) {
     return true;
   }
   if (target.dataset.sgTab) { sgUi.tab = target.dataset.sgTab; sgRender(); return true; }
-  if (target.dataset.sgQuickHelp) {
-    showSgToast('攻略：长按拖动背包物品可直放空格；探索路上可遇雪市行商、杀戮尖塔奇遇与灵锻雪火！');
+
+  // 全服雪渊排行榜 & 失落行囊交互
+  if (target.dataset.sgOpenRank) {
+    sgUi.showRankModal = true;
+    sgUi.showRankCfg = false;
+    await fetchOnlineLeaderboard(false);
     return true;
   }
+  if (target.dataset.sgCloseRank) {
+    if (elTarget.classList.contains('sg-modal-mask') || target.classList.contains('sg-btn')) {
+      sgUi.showRankModal = false; sgRender();
+    }
+    return true;
+  }
+  if (target.dataset.sgRankTab) { sgUi.rankTab = target.dataset.sgRankTab; sgRender(); return true; }
+  if (target.dataset.sgRankRefresh) { await fetchOnlineLeaderboard(true); return true; }
+  if (target.dataset.sgRankToggleCfg) { sgUi.showRankCfg = !sgUi.showRankCfg; sgRender(); return true; }
+  if (target.dataset.sgRankSaveCfg) {
+    const inp = uiDoc?.getElementById?.('sg-rank-url-input');
+    await testRankApiConnection(inp ? inp.value : '');
+    return true;
+  }
+  if (target.dataset.sgRankSubmit && sd.lastResult) {
+    const inp = uiDoc?.getElementById?.('sg-rank-nick-input');
+    await submitFloor4ResultToLeaderboard(sd.lastResult, inp ? inp.value : '');
+    return true;
+  }
+  if (target.dataset.sgDropLostpack && sd.lastResult) {
+    const inp = uiDoc?.getElementById?.('sg-lostpack-note-input');
+    await dropFloor4LostPack(sd.lastResult, inp ? inp.value : '');
+    return true;
+  }
+  if (target.dataset.sgEnshrine) { enshrineMythicFromStash(target.dataset.sgEnshrine); return true; }
 
   // 营地编队与 6 格配装
   if (target.dataset.sgRmParty) {
@@ -4161,6 +5471,23 @@ async function handleClick(e) {
     const slot = target.dataset.sgUnequip;
     const r = ensureRosterEntry(sgUi.inspectChar);
     if (r.equips[slot]) { sd.ownedEquips.push(r.equips[slot]); r.equips[slot] = null; SnowgateSFX.drop(); saveSnowgateData(); sgRender(); }
+    return true;
+  }
+  if (target.dataset.sgEnhanceSlot && sgUi.inspectChar) {
+    await enhanceEquippedItem(sgUi.inspectChar, target.dataset.sgEnhanceSlot);
+    return true;
+  }
+  if (target.dataset.sgDismantleEq) {
+    await dismantleOwnedEquip(target.dataset.sgDismantleEq);
+    return true;
+  }
+  if (target.dataset.sgBatchDismantle) {
+    await batchDismantleLowEquips();
+    return true;
+  }
+  if (target.dataset.sgEqFilter) {
+    sgUi.inspectSlotFilter = target.dataset.sgEqFilter;
+    sgRender();
     return true;
   }
   if (target.dataset.sgLearnSk && sgUi.inspectChar) {
@@ -4217,6 +5544,19 @@ async function handleClick(e) {
     sd.consumables[c.id] = (sd.consumables[c.id] || 0) + 1;
     SnowgateSFX.place();
     saveSnowgateData(); showSgToast(`已购入「${c.name}」×1`); return true;
+  }
+  if (target.dataset.sgBuyLvcard) {
+    const c = LEVEL_CARD_CATALOG.find(x => x.id === target.dataset.sgBuyLvcard);
+    if (!c || pf.tokens < c.price) { showSgToast('系统代币不足！'); return true; }
+    await mutateMvuPlayer(p => { p.系统代币 = Math.max(0, (Number(p.系统代币) || 0) - c.price); });
+    sd.levelCards[c.id] = (sd.levelCards[c.id] || 0) + 1;
+    SnowgateSFX.reveal('gold_small');
+    saveSnowgateData(); showSgToast(`已购入「${c.name}」×1！可直接使用或点女伴配装页指定升级！`); return true;
+  }
+  if (target.dataset.sgUseLvcard) {
+    const [cardId, charName] = String(target.dataset.sgUseLvcard).split(':');
+    applyLevelCardToTarget(cardId, charName || '');
+    return true;
   }
   if (target.dataset.sgBuyStock) {
     const idx = sd.shopStock.findIndex(x => x.id === target.dataset.sgBuyStock);
@@ -4309,6 +5649,7 @@ async function handleClick(e) {
     const act = target.dataset.sgExitAct;
     run.exitPrompt = false;
     if (act === 'extract') { finishRunSettlement('extract'); return true; }
+    if (act === 'boss_exit') { startFloor4ExitBoss(); return true; }
     if (act === 'save') {
       sd.savedRun = JSON.parse(JSON.stringify(run));
       sd.activeRun = null;
@@ -4319,12 +5660,14 @@ async function handleClick(e) {
       if (run.map.floor >= sd.maxClearedFloor) sd.maxClearedFloor = nextF;
       run.map = createInfiniteMap(nextF);
       run.keys = 0;
+      run.lostPackFoundOnFloor = false;
       run.erosion = Math.max(0, Math.round((run.erosion || 0) * 0.45));
       run.team.forEach(m => { if (!m.out) { m.hp = Math.min(m.maxHp, m.hp + 25); m.pleasure = Math.max(0, m.pleasure - 20); } });
       SnowgateSFX.portal();
       run.log.unshift(`深入【第 ${nextF} 层 · ${run.map.themeName}】！全新无尽迷雾开启，爆率暴涨！`);
       saveSnowgateData();
       prefetchSubApiEncounterInBg(run);
+      if (nextF >= 4) prefetchLostPackInBg(run);
       sgRender(); return true;
     }
     saveSnowgateData(); sgRender(); return true;
@@ -4632,9 +5975,91 @@ function onGridPointerUp(e) {
   sgRender();
 }
 
+// =========================================================================
+// 16.5 手机 90° 旋转横屏专属 60FPS 惯性触控滚动器（解决安卓 Chrome 旋转后无法滑动商店/宝库/弹窗！）
+// =========================================================================
+const ROT_SCROLL_SEL = '.sg-scroll:not(.no-pad), .sg-explore-side, .sg-modal, .sg-log-box';
+let rotScrollState = null;
+let rotScrollRaf = 0;
+
+function stopRotScrollMomentum() {
+  if (rotScrollRaf && uiWin?.cancelAnimationFrame) {
+    try { uiWin.cancelAnimationFrame(rotScrollRaf); } catch {}
+  }
+  rotScrollRaf = 0;
+}
+
+function findRotatedScrollHost(startNode) {
+  let node = startNode?.nodeType === 1 ? startNode : startNode?.parentElement;
+  while (node && node !== uiDoc?.body) {
+    if (node.matches?.(ROT_SCROLL_SEL) && node.scrollHeight > node.clientHeight + 2) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
+function onRotScrollDown(e) {
+  if (state.activeApp !== 'snowgate' || !state.isOpen || !uiDoc) return;
+  if (!uiDoc.querySelector('.sg-mobile-rotated')) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.target?.closest?.('.sg-delta-item[data-sg-grid-sel]')) return;
+  const host = findRotatedScrollHost(e.target);
+  if (!host) return;
+  stopRotScrollMomentum();
+  rotScrollState = {
+    pointerId: e.pointerId,
+    el: host,
+    startX: e.clientX,
+    lastX: e.clientX,
+    vel: 0,
+    active: false,
+  };
+}
+
+function onRotScrollMove(e) {
+  if (!rotScrollState || e.pointerId !== rotScrollState.pointerId) return;
+  if (dragState?.active) { rotScrollState = null; return; }
+  const dx = e.clientX - rotScrollState.lastX;
+  const totalDx = e.clientX - rotScrollState.startX;
+  if (!rotScrollState.active) {
+    if (Math.abs(totalDx) < 7) return;
+    rotScrollState.active = true;
+  }
+  // 顺时针旋转 90° 容器：屏幕 +X 方向即为横屏视觉“由下向上滑动”，对应增大 scrollTop！
+  rotScrollState.el.scrollTop += dx;
+  rotScrollState.vel = rotScrollState.vel * 0.45 + dx * 0.55;
+  rotScrollState.lastX = e.clientX;
+}
+
+function onRotScrollUp(e) {
+  if (!rotScrollState || e.pointerId !== rotScrollState.pointerId) return;
+  const rs = rotScrollState;
+  rotScrollState = null;
+  if (!rs.active) return;
+  suppressNextClickUntil = Date.now() + 260;
+  let v = rs.vel;
+  const el = rs.el;
+  const rafFn = uiWin?.requestAnimationFrame;
+  if (rafFn && Math.abs(v) > 1.2) {
+    const glide = () => {
+      if (!el || !el.isConnected || Math.abs(v) < 0.4) { rotScrollRaf = 0; return; }
+      const before = el.scrollTop;
+      el.scrollTop += v;
+      if (Math.abs(el.scrollTop - before) < 0.1) { rotScrollRaf = 0; return; }
+      v *= 0.91;
+      rotScrollRaf = rafFn(glide);
+    };
+    rotScrollRaf = rafFn(glide);
+  }
+}
+
 let keyHandlerBound = false;
 function onSnowgateKeydown(e) {
   if (state.activeApp !== 'snowgate' || !state.isOpen) return;
+  const tag = String(e.target?.tagName || '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   const k = String(e.key || '').toLowerCase();
   // 拖拽中按 R 键实时旋转 90°！
   if (k === 'r' && dragState?.active && dragState.w !== dragState.h) {
@@ -4658,7 +6083,35 @@ function onSnowgateKeydown(e) {
   else if (k === 'd' || k === 'arrowright') { e.preventDefault(); movePlayerTo(px + 1, py); }
 }
 
+// 长按技能按钮 320ms 弹出完整说明浮窗（松手自动关闭且不误触释放，专治手机横屏技能描述折叠！）
+let skillTipTimer = null;
+function clearSkillTipTimer() {
+  if (skillTipTimer) { clearTimeout(skillTipTimer); skillTipTimer = null; }
+}
+function onSkillTipDown(e) {
+  if (state.activeApp !== 'snowgate' || !state.isOpen) return;
+  const btn = e.target?.closest?.('[data-sg-skill]');
+  if (!btn) return;
+  const idx = Number(btn.dataset.sgSkill);
+  if (Number.isNaN(idx)) return;
+  clearSkillTipTimer();
+  skillTipTimer = setTimeout(() => {
+    skillTipTimer = null;
+    sgUi.skillTipIdx = idx;
+    sgRender();
+  }, 320);
+}
+function onSkillTipUp() {
+  clearSkillTipTimer();
+  if (sgUi.skillTipIdx >= 0) {
+    sgUi.skillTipIdx = -1;
+    suppressNextClickUntil = Date.now() + 260;
+    if (state.activeApp === 'snowgate') sgRender();
+  }
+}
+
 function bindEvents() {
+  preloadAllSnowgateAssets();
   if (!keyHandlerBound && uiWin) {
     uiWin.addEventListener('keydown', onSnowgateKeydown);
     keyHandlerBound = true;
@@ -4668,6 +6121,13 @@ function bindEvents() {
     uiDoc.addEventListener('pointermove', onGridPointerMove);
     uiDoc.addEventListener('pointerup', onGridPointerUp);
     uiDoc.addEventListener('pointercancel', onGridPointerUp);
+    uiDoc.addEventListener('pointerdown', onRotScrollDown);
+    uiDoc.addEventListener('pointermove', onRotScrollMove);
+    uiDoc.addEventListener('pointerup', onRotScrollUp);
+    uiDoc.addEventListener('pointercancel', onRotScrollUp);
+    uiDoc.addEventListener('pointerdown', onSkillTipDown);
+    uiDoc.addEventListener('pointerup', onSkillTipUp);
+    uiDoc.addEventListener('pointercancel', onSkillTipUp);
     dragHandlersBound = true;
   }
   // 若重新切回时容器搜索尚未完成，自动续跑搜索旋转动画
@@ -4679,7 +6139,11 @@ function cleanupSnowgate() {
   clearSearchTimer();
   clearBattleTimers();
   clearDragVisuals();
+  clearSkillTipTimer();
+  stopRotScrollMomentum();
   dragState = null;
+  rotScrollState = null;
+  sgUi.skillTipIdx = -1;
   if (sgUi.toastTimer) { clearTimeout(sgUi.toastTimer); sgUi.toastTimer = null; }
   if (keyHandlerBound && uiWin) {
     try { uiWin.removeEventListener('keydown', onSnowgateKeydown); } catch {}
@@ -4691,6 +6155,13 @@ function cleanupSnowgate() {
       uiDoc.removeEventListener('pointermove', onGridPointerMove);
       uiDoc.removeEventListener('pointerup', onGridPointerUp);
       uiDoc.removeEventListener('pointercancel', onGridPointerUp);
+      uiDoc.removeEventListener('pointerdown', onRotScrollDown);
+      uiDoc.removeEventListener('pointermove', onRotScrollMove);
+      uiDoc.removeEventListener('pointerup', onRotScrollUp);
+      uiDoc.removeEventListener('pointercancel', onRotScrollUp);
+      uiDoc.removeEventListener('pointerdown', onSkillTipDown);
+      uiDoc.removeEventListener('pointerup', onSkillTipUp);
+      uiDoc.removeEventListener('pointercancel', onSkillTipUp);
     } catch {}
     dragHandlersBound = false;
   }
