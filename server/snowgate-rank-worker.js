@@ -19,8 +19,8 @@ const CORS_HEADERS = {
 
 const MAX_BOARD_SIZE = 100;
 const MAX_LOST_PACKS = 40;
-const MAX_SINGLE_ITEM_TOKEN = 18000;
-const MAX_RUN_TOTAL_TOKEN = 220000;
+const MAX_SINGLE_ITEM_TOKEN = 80000;
+const MAX_RUN_TOTAL_TOKEN = 500000;
 
 function jsonResp(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: CORS_HEADERS });
