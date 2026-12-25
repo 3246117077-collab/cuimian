@@ -7291,7 +7291,7 @@ ${raw}
       isCharWechatUnlocked, formatRichCharStateForSocial, getTavernUserIdentity,
       getVisitorMembers, esc, getCharColor, getGameDateKey, appendToTavernInput,
       getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted, grantHypnosisExp,
-      getSharedAudioCtx, loadAppCss, render, getMvuSnapshotSafe,
+      getSharedAudioCtx, loadAppCss, render, patchAppBody, getMvuSnapshotSafe,
       renderPersonAvatar, getCurrentPeriod, getPrimaryEventNameForDate, sliceStoryKeepEnding,
       compressImageFile, uiAlert, uiConfirm, releaseInputLock, reclaimInputFocus, focusShield,
       openCharWechatChat, getShrineQuestCardHtml,
@@ -9830,6 +9830,28 @@ ${raw}
     });
   }
 
+  function patchAppBody(appName, html) {
+    if (!uiMounted || !rootEl || !uiDoc || !state.isOpen || state.activeApp !== appName) {
+      render();
+      return false;
+    }
+    const sb = $q('.screen-body');
+    if (!sb) { render(); return false; }
+    const sTop = {
+      sgScroll: sb.querySelector('.sg-scroll')?.scrollTop || 0,
+      sgExploreSide: sb.querySelector('.sg-explore-side')?.scrollTop || 0,
+      sgModal: sb.querySelector('.sg-modal')?.scrollTop || 0,
+      sgLogBox: sb.querySelector('.sg-log-box')?.scrollTop || 0,
+    };
+    sb.innerHTML = html;
+    const n1 = sb.querySelector('.sg-scroll'); if (n1 && sTop.sgScroll > 0) n1.scrollTop = sTop.sgScroll;
+    const n2 = sb.querySelector('.sg-explore-side'); if (n2 && sTop.sgExploreSide > 0) n2.scrollTop = sTop.sgExploreSide;
+    const n3 = sb.querySelector('.sg-modal'); if (n3 && sTop.sgModal > 0) n3.scrollTop = sTop.sgModal;
+    const n4 = sb.querySelector('.sg-log-box'); if (n4 && sTop.sgLogBox > 0) n4.scrollTop = sTop.sgLogBox;
+    if (EXT_APPS[appName]?.bindEvents) EXT_APPS[appName].bindEvents(rootEl);
+    return true;
+  }
+
   function render() {
     if (peekAnimRaf) { cancelAnimationFrame(peekAnimRaf); peekAnimRaf = 0; }
     if (typeof _homeDragCleanup === 'function') {
@@ -9934,6 +9956,9 @@ ${raw}
       pkStripScroll: $q('.pk-char-strip')?.scrollLeft || 0,
       realScroll: $q('.real-app-scroll')?.scrollTop || 0,
       sgScroll: $q('.sg-scroll')?.scrollTop || 0,
+      sgExploreSide: $q('.sg-explore-side')?.scrollTop || 0,
+      sgModal: $q('.sg-modal')?.scrollTop || 0,
+      sgLogBox: $q('.sg-log-box')?.scrollTop || 0,
     };
 
     const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? pfScreenCls : isChars ? 'char-light-mode' : isRealLight ? 'real-light-app' : isJobs ? 'jobs-modern-mode' : isGameHall ? 'gamehall-modern-mode' : isSnowgate ? 'snowgate-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
@@ -10059,6 +10084,12 @@ ${raw}
       if (ras && prevScroll.realScroll > 0) ras.scrollTop = prevScroll.realScroll;
       const sgs = $q('.sg-scroll');
       if (sgs && prevScroll.sgScroll > 0) sgs.scrollTop = prevScroll.sgScroll;
+      const sges = $q('.sg-explore-side');
+      if (sges && prevScroll.sgExploreSide > 0) sges.scrollTop = prevScroll.sgExploreSide;
+      const sgm = $q('.sg-modal');
+      if (sgm && prevScroll.sgModal > 0) sgm.scrollTop = prevScroll.sgModal;
+      const sgl = $q('.sg-log-box');
+      if (sgl && prevScroll.sgLogBox > 0) sgl.scrollTop = prevScroll.sgLogBox;
       if (prevWbTab === `${state.weiboBottomTab}_${state.weiboTab}`) {
         const wbf = $q('.wb-feed');
         if (wbf && prevScroll.wbFeed > 0) wbf.scrollTop = prevScroll.wbFeed;
