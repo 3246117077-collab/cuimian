@@ -5171,14 +5171,51 @@ ${raw}
     const check = r => r && ((Number(r.好感度) || 0) >= 60 || (Number(r.催眠度) || 0) >= 80);
     return Boolean(check(r1) || check(r2));
   }
+  let _shrineIntroBlobUrl = '';
+  let _shrineIntroPreloadPromise = null;
+  function preloadShrineIntroVideo() {
+    if (_shrineIntroBlobUrl || _shrineIntroPreloadPromise) return;
+    const videoUrl = GH_REPO_BASE + 'assets/shrine_intro.mp4';
+    // 先挂 preload hint 加速底层连接
+    try {
+      const targetDoc = uiDoc || parentDoc;
+      if (targetDoc && targetDoc.head && !targetDoc.querySelector('link[data-shrine-preload="1"]')) {
+        const lk = targetDoc.createElement('link');
+        lk.rel = 'preload';
+        lk.as = 'video';
+        lk.href = videoUrl;
+        lk.dataset.shrinePreload = '1';
+        targetDoc.head.appendChild(lk);
+      }
+    } catch {}
+    _shrineIntroPreloadPromise = fetch(videoUrl)
+      .then(r => (r.ok ? r.blob() : null))
+      .then(blob => {
+        if (blob && blob.size > 10000) {
+          _shrineIntroBlobUrl = URL.createObjectURL(blob);
+          // 顺便在内存里预解码首帧，保证开屏 0 毫秒起播
+          try {
+            const v = document.createElement('video');
+            v.muted = true;
+            v.preload = 'auto';
+            v.src = _shrineIntroBlobUrl;
+            v.load();
+          } catch {}
+        }
+      })
+      .catch(() => {})
+      .finally(() => { _shrineIntroPreloadPromise = null; });
+  }
+
   function evaluateShrineProgression({ onPhoneOpen = false } = {}) {
     const ss = ensureShrineState();
     let changed = false;
 
-    // 阶段 1：任意 >= 2 位女角色满足好感>=80 或 催眠>=80 -> 下次开小手机触发雪夜开屏视频
+    // 阶段 1：任意 >= 2 位女角色满足好感>=80 或 催眠>=80 -> 立刻后台静默预加载开屏动画，下次开小手机 0ms 秒播！
     const conquered = getConqueredHeroinesForShrine();
     if (!ss.introPlayed && conquered.length >= 2) {
       ss.pairNames = conquered.slice(0, 2).map(x => x.name);
+      preloadShrineIntroVideo();
       if (onPhoneOpen && !state.shrineIntroOverlay) {
         state.shrineIntroOverlay = true;
       }
@@ -5455,10 +5492,10 @@ ${raw}
     const ss = ensureShrineState();
     const p0 = ss.pairNames[0] || '第一位女伴';
     const p1 = ss.pairNames[1] || '第二位女伴';
-    const videoUrl = GH_REPO_BASE + 'assets/shrine_intro.mp4';
+    const videoUrl = _shrineIntroBlobUrl || (GH_REPO_BASE + 'assets/shrine_intro.mp4');
     return `
       <div class="shrine-intro-overlay">
-        <video class="shrine-intro-video" src="${esc(videoUrl)}" autoplay muted playsinline></video>
+        <video class="shrine-intro-video" src="${esc(videoUrl)}" autoplay muted playsinline preload="auto"></video>
         <div class="shrine-intro-vignette"></div>
         <button type="button" class="shrine-intro-skip" data-shrine-intro-done="1">跳过 ✕</button>
         <div class="shrine-intro-card">
@@ -9674,13 +9711,13 @@ ${raw}
       applyHostPos(w, h, 'fabX', 'fabY', (W, fw) => W - fw - 16, (H, fh) => H - fh - 88);
     } else if ((state.activeApp === 'gamehall' || state.activeApp === 'snowgate') && state.gamehallFullscreen) {
       const isDesktop = vw >= 700;
-      const w = isDesktop ? Math.min(1080, Math.max(660, vw - 28)) : vw;
-      const h = isDesktop ? Math.min(760, Math.max(520, vh - 28)) : vh;
+      const w = isDesktop ? Math.min(1180, Math.max(760, vw - 24)) : vw;
+      const h = isDesktop ? Math.min(720, Math.max(500, vh - 24)) : vh;
       host.style.opacity = '1';
       host.style.pointerEvents = 'auto';
       host.style.borderRadius = isDesktop ? '18px' : '0px';
       host.style.background = 'transparent';
-      host.style.boxShadow = isDesktop ? '0 24px 70px rgba(0, 0, 0, 0.72)' : 'none';
+      host.style.boxShadow = isDesktop ? '0 24px 72px rgba(0, 0, 0, 0.78)' : 'none';
       host.style.width = `${w}px`;
       host.style.height = `${h}px`;
       host.style.left = `${isDesktop ? Math.round((vw - w) / 2) : 0}px`;
@@ -9941,9 +9978,12 @@ ${raw}
       </div>` : '';
 
     const isGameHallFs = (isGameHall || isSnowgate) && Boolean(state.gamehallFullscreen);
+    const _fsVw = parentWin.innerWidth || 390;
+    const _fsVh = parentWin.innerHeight || 800;
+    const isMobileRotatedFs = isGameHallFs && _fsVw < 700 && _fsVh > _fsVw;
     const shrineIntroHtml = renderShrineIntroOverlayHtml();
     rootEl.innerHTML = `
-      <div class="phone-shell-stage${isGameHallFs ? ' gh-fs-mode' : ''}">
+      <div class="phone-shell-stage${isGameHallFs ? ' gh-fs-mode' : ''}${isMobileRotatedFs ? ' sg-mobile-rotated' : ''}">
         <div id="st-phone-win" class="phone-window">
           <div class="phone-earpiece"></div>
           <div class="hw-btn mute"></div>
@@ -11556,7 +11596,10 @@ ${raw}
   };
 
   const onResize = () => {
-    if (!isTypingInPhone()) applyHostFrameLayout();
+    if (!isTypingInPhone()) {
+      applyHostFrameLayout();
+      if (state.gamehallFullscreen) render();
+    }
   };
 
   parentDoc.addEventListener('pointerdown', onParentPointerDown, true);
