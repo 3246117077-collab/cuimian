@@ -41,10 +41,10 @@ const {
       tags: ['日结现领', '包甜点', '零风险'],
       desc: '负责打包西点礼盒与迎宾结账，客流稳定，还能免费带走当日余下的泡芙。',
       encounters: [
-        { char: '西园寺爱丽莎', role: '甜品常客', scene: '放学后独自来买限量草莓千层，撞见系着围裙的你时微微挑眉端起架子' },
+        { char: '西园寺爱丽莎', role: '甜品常客', scene: '放学后独自来买限量草莓千层，撞见穿着店员工作服的你时微微挑眉端起架子' },
         { char: '田浦汐见', role: '闻香驻足', scene: '趴在橱窗前盯着刚出炉的泡芙挪不动步，眼巴巴等你打包完递出来' },
         { char: '静内萤火', role: '社团采购', scene: '替社团来订放学茶点盒，顺手拉你在试吃区兴致勃勃聊个不停' },
-        { char: '小麻吕', role: '红豆面包控', crossover: true, scene: '慢吞吞指着刚上架的红豆夹心点心，轻声问你今天还有没有热的' },
+        { char: '犬冢夏美', role: '训练后补糖', scene: '刚结束社团拉练冲进店里买奶油泡芙，看见在柜台后的你立刻挥手打招呼' },
       ],
     },
     {
@@ -62,7 +62,7 @@ const {
         { char: '日高舞夜', role: '留校自习', scene: '放学后仍在深处书架旁安静刷题，临近闭馆时偌大阅览室只剩你们两人' },
         { char: '鹦川流衣', role: '查阅教案', scene: '抱着几本古籍站在高书架前踮脚归书，正好需要你在身后顺手托一把' },
         { char: '富川紫云', role: '角落躲清静', scene: '靠在窗边死角戴着耳机翻看画册，听见推书车声懒洋洋抬眼看你' },
-        { char: '古见硝子', role: '静静还书', crossover: true, scene: '抱着厚厚一摞参考书站在还书台前，有点紧张地把笔记递给你看' },
+        { char: '西园寺爱丽莎', role: '借阅外文书', scene: '放学后独自来最里排书架找原版诗集，见你在整理书车便轻声让你帮忙拿顶层那本' },
       ],
     },
     {
@@ -80,7 +80,7 @@ const {
         { char: '西园寺爱丽莎', role: '偷偷吸猫', scene: '避开同学独自窝在软垫包厢里撸橘猫，被端饮品进来的你当场撞个正着' },
         { char: '静内萤火', role: '撸猫狂魔', scene: '被三只奶猫围在膝头笑成一团，立刻招呼你拿逗猫棒过来一起坐' },
         { char: '丰乡沙流', role: '打卡自拍', scene: '在窗边卡座里补完妆拍照，发现服务生是你后坏笑着勾手让你过来点单' },
-        { char: '宇崎花', role: '热闹包厢', crossover: true, scene: '盘腿坐在软垫上和布偶猫较劲，见你端来饮料立刻嚷嚷着凑过来调侃' },
+        { char: '田浦汐见', role: '被猫围住', scene: '手里捏着猫条被几只胖猫团团围住，满脸幸福又手忙脚乱地向你求助' },
       ],
     },
     {
@@ -97,8 +97,8 @@ const {
       encounters: [
         { char: '鹦川流衣', role: '挑选瓶花', scene: '俯身挑着摆在教员室里的白桔梗与百合，选花束时与你肩并肩站得很近' },
         { char: '日高舞夜', role: '替家订花', scene: '替家中晚宴核对预订礼花卡片，在安静的花房包装台前与你短暂独处' },
-        { char: '丰乡沙流', role: '顺路逛店', scene: '拎着购物袋进来买配饰小花，靠在柜台边饶有兴致地打量穿围裙的你' },
-        { char: '蕾姆', role: '挑选窗台花', crossover: true, scene: '认真挑着摆在窗台的新鲜白花，温柔礼貌地向你请教养护细节' },
+        { char: '丰乡沙流', role: '顺路逛店', scene: '拎着购物袋进来买干花装饰，靠在柜台边饶有兴致地打量穿店员马甲的你' },
+        { char: '犬冢夏美', role: '帮家里买花', scene: '骑着自行车急匆匆停在门口替妈妈挑康乃馨，见你在剪枝条好奇地凑过来帮忙' },
       ],
     },
     {
@@ -116,7 +116,7 @@ const {
         { char: '鹦川流衣', role: '晚间淘孤本', scene: '天黑后独自来翻找绝版文学注本，昏黄灯光下的狭窄书廊里静得只剩呼吸声' },
         { char: '富川紫云', role: '夜寻旧画册', scene: '窝在里间冷门艺术书架前翻找旧画集，夜深店里几乎没有其他客人' },
         { char: '日高舞夜', role: '晚归顺路', scene: '补习班散场后顺路来找绝版参考辞典，见店里只有你值晚班微怔片刻' },
-        { char: '小鸟游六花', role: '寻找魔导书', crossover: true, scene: '煞有介事地在深处书架翻找奇怪古籍，被你轻喊一声吓得一激灵' },
+        { char: '丰乡沙流', role: '避雨借灯', scene: '晚归路过旧书店顺脚进来翻旧时尚杂志，在安静昏黄的柜台旁故意凑近逗你说话' },
       ],
     },
   ];
@@ -131,18 +131,14 @@ const {
     return h >>> 0;
   }
 
-  // 按游戏日期为今日 6 份打工稳定轮换「今日偶遇角色」（联动角色仅在已解锁入档时参与，且尽量错开同日重复）
+  // 按游戏日期为今日 6 份打工稳定轮换「今日偶遇角色」（仅限樱川本土 8 位女主，绝不误拉异界来客，且尽量错开同日重复）
   function buildTodayJobEncounters(dateKey) {
     const usedChars = new Set();
     const map = {};
     const dk = String(dateKey || 'day0');
     DAILY_JOBS_LIST.forEach(job => {
       const list = Array.isArray(job.encounters) ? job.encounters : [];
-      const avail = list.filter(e => {
-        if (!e.crossover) return true;
-        return typeof getCharRecord === 'function' && Boolean(getCharRecord(e.char) || getCharRecord(`陆奥${e.char}`));
-      });
-      const pool = avail.length ? avail : list;
+      const pool = list.filter(e => e && !e.crossover);
       if (!pool.length) return;
       const start = hashJobKey(`${dk}|${job.id}`) % pool.length;
       let picked = pool[start];

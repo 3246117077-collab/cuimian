@@ -242,12 +242,258 @@ function checkSubApiReady() {
   return { ok: true };
 }
 
-function blockOnApiError(g, reason, retryFn) {
+function sanitizeWwGameForSave(g) {
+  if (!g || g.phase === 'ended') return null;
+  let copy = null;
+  try {
+    copy = JSON.parse(JSON.stringify({
+      ...g,
+      contextCache: null,
+      vfx: null,
+      pendingHunterNext: null,
+      pendingAfterLastWords: null,
+      aiBusy: false,
+      aiStatus: '',
+    }));
+  } catch {
+    return null;
+  }
+  // 若发牌动画中退出，恢复时直接处于已翻牌可确认状态
+  if (copy.phase === 'deal' && copy.roleModal && copy.roleModal.open) {
+    copy.roleModal.stage = 'revealed';
+    copy.roleModal.flipped = true;
+    copy.roleModal.unlocked = true;
+  }
+  return copy;
+}
+
+function persistWwGame(g, immediate = false) {
+  if (!g || g.phase === 'ended') return;
+  const clean = sanitizeWwGameForSave(g);
+  if (!clean) return;
+  const ww = ensureWwState();
+  if (typeof host.saveWwSnapshot === 'function') {
+    host.saveWwSnapshot({
+      boardSize: ww.boardSize,
+      myRolePref: ww.myRolePref,
+      selectedFriends: Array.isArray(ww.selectedFriends) ? ww.selectedFriends.slice() : [],
+      logTab: ww.logTab || 'public',
+      game: clean,
+    }, immediate);
+  }
+}
+
+function clearWwPersistedSave(immediate = false) {
+  if (typeof host.clearWwSave === 'function') host.clearWwSave(immediate);
+}
+
+function runAfterExileSettlement(g, exiledSeat) {
+  if (!g) return;
+  if (checkWinCondition(g)) return;
+  const exiled = exiledSeat ? g.players[exiledSeat - 1] : null;
+  const exiledLabel = exiled ? `${exiled.seat}号 ${exiled.displayName}` : '放逐对象';
+  g.actionDock = !g.players[0].alive
+    ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: `🌙 观战进入第 ${g.day + 1} 夜`, nextAction: 'next_night' }
+    : { prompt: `${exiledLabel} 已被放逐，准备入夜。`, mode: 'next_night' };
+  persistWwGame(g);
+  render();
+}
+
+function runAfterLastWords(g, exiledSeat) {
+  if (!g) return;
+  g.pendingLastWordsSeat = null;
+  g.pendingAiLastWordsSeat = null;
+  const exiled = exiledSeat ? g.players[exiledSeat - 1] : null;
+  if (exiled && exiled.role === 'hunter') {
+    triggerHunterShot(g, exiled.seat, 'after_exile', exiled.seat);
+    return;
+  }
+  runAfterExileSettlement(g, exiledSeat);
+}
+
+function runPendingHunterNext(g) {
+  if (!g) return;
+  const tag = g.pendingHunterNextTag;
+  const exileSeat = g.pendingExileSeat;
+  g.pendingHunterSeat = null;
+  g.pendingHunterNextTag = null;
+  g.pendingExileSeat = null;
+  if (tag === 'after_dawn') {
+    if (checkWinCondition(g)) return;
+    startDaySpeaking(g);
+  } else if (tag === 'after_exile') {
+    runAfterExileSettlement(g, exileSeat);
+  } else {
+    if (!checkWinCondition(g)) startDaySpeaking(g);
+  }
+}
+
+async function runAiExileLastWords(g, exiledSeat) {
+  const token = g.token;
+  const exiled = g.players[exiledSeat - 1];
+  if (!exiled) {
+    runAfterLastWords(g, exiledSeat);
+    return;
+  }
+  g.pendingAiLastWordsSeat = exiledSeat;
+  g.actionDock = { prompt: `${exiled.seat}号 ${exiled.displayName} 正在发表遗言...`, mode: 'wait' };
+  persistWwGame(g);
+  render();
+
+  const lwRes = await askAiSpeech(g, exiled, true);
+  if (!ensureWwState().game || ensureWwState().game.token !== token) return;
+  if (!lwRes.ok) {
+    if (!lwRes.aborted) {
+      blockOnApiError(g, lwRes.error, 'ai_last_words', { exiledSeat });
+    }
+    return;
+  }
+
+  g.pendingAiLastWordsSeat = null;
+  exiled.bubble = lwRes.speech;
+  addPublicLog(g, `${exiled.seat}号${exiled.displayName}（遗言）`, lwRes.speech, 'talk');
+  g.spotlight = { speaker: `${exiled.seat}号 ${exiled.displayName}`, tag: '遗言', text: lwRes.speech };
+  persistWwGame(g);
+  render();
+  runAfterLastWords(g, exiledSeat);
+}
+
+function blockOnApiError(g, reason, retryTag, retryPayload = null) {
   g.aiBusy = false;
   g.aiStatus = '';
-  g.apiBlocked = { reason, retryFn };
+  g.apiBlocked = {
+    reason: String(reason || '副 API 调用失败'),
+    retryTag: typeof retryTag === 'string' ? retryTag : '',
+    retryPayload: retryPayload || null,
+  };
+  persistWwGame(g, true);
   host.showGhToast(`副 API 异常：${String(reason || '').slice(0, 48)}`);
   render();
+}
+
+function retryBlockedAction(g) {
+  if (!g || !g.apiBlocked) return;
+  const { retryTag, retryPayload } = g.apiBlocked;
+  g.apiBlocked = null;
+  if (retryTag === 'night_wolf') {
+    stepNightWolf(g);
+  } else if (retryTag === 'night_seer') {
+    stepNightSeer(g);
+  } else if (retryTag === 'night_witch') {
+    stepNightWitch(g);
+  } else if (retryTag === 'hunter_shot') {
+    triggerHunterShot(g, retryPayload?.hunterSeat || g.pendingHunterSeat, retryPayload?.nextTag || g.pendingHunterNextTag, retryPayload?.exileSeat || g.pendingExileSeat);
+  } else if (retryTag === 'day_speak') {
+    advanceSpeaker(g);
+  } else if (retryTag === 'day_vote') {
+    collectAiVotesAndResolve(g);
+  } else if (retryTag === 'ai_last_words') {
+    runAiExileLastWords(g, retryPayload?.exiledSeat || g.pendingAiLastWordsSeat);
+  } else {
+    resumeWwLoop(g);
+  }
+}
+
+function resumeWwLoop(g) {
+  if (!g || g.phase === 'ended') return;
+  clearWwTimers();
+  g.token = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  g.aiBusy = false;
+  g.aiStatus = '';
+  g.vfx = null;
+
+  if (g.phase === 'deal' && g.roleModal && g.roleModal.open) {
+    g.roleModal.stage = 'revealed';
+    g.roleModal.flipped = true;
+    g.roleModal.unlocked = true;
+    persistWwGame(g);
+    render();
+    ensureWwContextCache(g).catch(() => {});
+    return;
+  }
+
+  // 若正等待玩家点重试副API，停在报错条上等待即可
+  if (g.apiBlocked) {
+    render();
+    ensureWwContextCache(g).catch(() => {});
+    return;
+  }
+
+  // 后台刷新上下文缓存
+  ensureWwContextCache(g).catch(() => {});
+
+  // 只要正停在玩家手动交互/按钮等待状态，原样恢复界面即可
+  const dockMode = g.actionDock?.mode || 'wait';
+  if (dockMode !== 'wait') {
+    render();
+    return;
+  }
+
+  // 离开时刚好卡在 AI 思考 / 过场动画中：按当前 phase 安全续跑
+  if (g.phase === 'night_wolf') {
+    if (g.nightKillSeat) stepNightSeer(g);
+    else stepNightWolf(g);
+  } else if (g.phase === 'night_seer') {
+    const seerDoneToday = Object.values(g.seerChecks || {}).some(list => Array.isArray(list) && list.some(c => c.day === g.day));
+    if (seerDoneToday) stepNightWitch(g);
+    else stepNightSeer(g);
+  } else if (g.phase === 'night_witch') {
+    if (g.nightSaved || g.nightPoisonSeat) resolveNightAndDawn(g);
+    else stepNightWitch(g);
+  } else if (g.phase === 'day_announce') {
+    if (!checkWinCondition(g)) {
+      g.actionDock = !g.players[0].alive
+        ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: '开始观战发言 →', nextAction: 'start_speak' }
+        : { prompt: '准备进入白天轮流发言。', mode: 'begin_speak' };
+      persistWwGame(g);
+      render();
+    }
+  } else if (g.phase === 'hunter_shot') {
+    if (g.pendingHunterSeat) {
+      triggerHunterShot(g, g.pendingHunterSeat, g.pendingHunterNextTag, g.pendingExileSeat);
+    } else {
+      runPendingHunterNext(g);
+    }
+  } else if (g.phase === 'day_speak') {
+    advanceSpeaker(g);
+  } else if (g.phase === 'day_vote') {
+    if (g.pendingAiLastWordsSeat) {
+      runAiExileLastWords(g, g.pendingAiLastWordsSeat);
+    } else {
+      collectAiVotesAndResolve(g);
+    }
+  } else {
+    render();
+  }
+}
+
+function resumeSavedGame() {
+  const saved = typeof host.getSavedWw === 'function' ? host.getSavedWw() : null;
+  if (!saved || !saved.game) {
+    host.showGhToast('没有可继续的狼人杀存档');
+    return false;
+  }
+  clearWwTimers();
+  let restored = null;
+  try {
+    restored = JSON.parse(JSON.stringify(saved.game));
+  } catch {
+    host.showGhToast('狼人杀存档损坏，请重新开局');
+    clearWwPersistedSave(true);
+    return false;
+  }
+  const ww = ensureWwState();
+  if (saved.boardSize) ww.boardSize = saved.boardSize;
+  if (saved.myRolePref) ww.myRolePref = saved.myRolePref;
+  if (Array.isArray(saved.selectedFriends)) ww.selectedFriends = saved.selectedFriends.slice();
+  ww.logTab = saved.logTab || 'public';
+  ww.logDrawerOpen = false;
+  ww.game = restored;
+  ww._pausedWw = false;
+  host.ensureGhState().view = 'ww_table';
+  resumeWwLoop(ww.game);
+  host.showGhToast(`已恢复狼人杀对局（第 ${restored.day || 1} 天）`);
+  return true;
 }
 
 async function callWwSubApiJson(g, sysPrompt, usrPrompt, statusText, maxAttempts = 2) {
@@ -866,7 +1112,10 @@ function startNewGame() {
     selectableSeats: [],
     selectedTarget: null,
     pendingHunterSeat: null,
-    pendingHunterNext: null,
+    pendingHunterNextTag: null,
+    pendingExileSeat: null,
+    pendingLastWordsSeat: null,
+    pendingAiLastWordsSeat: null,
     winner: null,
     winReason: '',
     spectateGodView: false,
@@ -900,6 +1149,7 @@ function startNewGame() {
   }
 
   WwSFX.flip();
+  persistWwGame(g, true);
   render();
 
   // 开局身份牌自动翻牌动画 + 解锁确认按钮
@@ -967,6 +1217,7 @@ function finishGame(g, winner, reason) {
   };
   g.actionDock = { prompt: '本局已结束，可查看复盘或写入酒馆输入框。', mode: 'ended' };
   addPublicLog(g, '系统', `🏆 对局结束！${winner === 'good' ? '好人阵营获胜' : '狼人阵营获胜'} —— ${reason}`, 'sys');
+  clearWwPersistedSave(true);
   render();
 }
 
@@ -1015,7 +1266,7 @@ async function stepNightWolf(g) {
       const sug = await askWolfPackDecision(g, aiMates, targets, true);
       if (!ensureWwState().game || ensureWwState().game.token !== token) return;
       if (!sug.ok) {
-        if (!sug.aborted) blockOnApiError(g, sug.error, () => stepNightWolf(g));
+        if (!sug.aborted) blockOnApiError(g, sug.error, 'night_wolf');
         return;
       }
       sug.discussions.forEach(d => {
@@ -1026,6 +1277,7 @@ async function stepNightWolf(g) {
       ensureWwState().logTab = 'wolf';
     }
     g.actionDock = { prompt: '点选上方存活玩家座位，确认今晚袭击目标：', mode: 'wolf_human' };
+    persistWwGame(g);
     render();
     return;
   }
@@ -1033,12 +1285,13 @@ async function stepNightWolf(g) {
   // 情况 B：玩家不是狼人（或已出局）——全部存活狼人合并仅调用 1 次副 API
   g.phaseHeader = { icon: '🌙', title: `第 ${g.day} 夜 · 狼人行动中`, sub: '闭眼静候，黑暗中传来低语……' };
   g.actionDock = { prompt: '天黑请闭眼，狼人正在商议袭击目标...', mode: 'wait' };
+  persistWwGame(g);
   render();
 
   const res = await askWolfPackDecision(g, aliveWolves, targets, false);
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (!res.ok) {
-    if (!res.aborted) blockOnApiError(g, res.error, () => stepNightWolf(g));
+    if (!res.aborted) blockOnApiError(g, res.error, 'night_wolf');
     return;
   }
 
@@ -1050,6 +1303,7 @@ async function stepNightWolf(g) {
   const victim = g.players[res.target - 1];
   addWolfLog(g, '系统', `狼人阵营最终锁定袭击 ${victim.seat}号${victim.displayName}。`);
   addSecretTimeline(g, `狼人袭击了 ${victim.seat}号${victim.displayName}（${res.reason}）`);
+  persistWwGame(g);
 
   if (!me.alive && g.spectateGodView) {
     await playVfx(g, 'wolf_kill', '狼人袭杀', `狼人锁定袭击了 ${victim.seat}号 ${victim.displayName}`, 1450);
@@ -1075,12 +1329,14 @@ async function stepNightSeer(g) {
     g.selectedTarget = null;
     g.phaseHeader = { icon: '🔮', title: `第 ${g.day} 夜 · 预言家请睁眼`, sub: '点击一名存活玩家查验他的真实阵营' };
     g.actionDock = { prompt: '点选一名存活玩家进行查验：', mode: 'seer_human' };
+    persistWwGame(g);
     render();
     return;
   }
 
   g.phaseHeader = { icon: '🔮', title: `第 ${g.day} 夜 · 预言家行动中`, sub: '水晶球在暗夜中泛起微光……' };
   g.actionDock = { prompt: '预言家正在查验一名玩家的身份...', mode: 'wait' };
+  persistWwGame(g);
   render();
 
   const checkedSet = new Set((g.seerChecks[seer.seat] || []).map(c => c.target));
@@ -1091,7 +1347,7 @@ async function stepNightSeer(g) {
   const res = await askSingleAiTarget(g, seer, '预言家查验', freshTargets.length ? freshTargets : targets, seerExtra);
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (!res.ok) {
-    if (!res.aborted) blockOnApiError(g, res.error, () => stepNightSeer(g));
+    if (!res.aborted) blockOnApiError(g, res.error, 'night_seer');
     return;
   }
 
@@ -1100,6 +1356,7 @@ async function stepNightSeer(g) {
   if (!g.seerChecks[seer.seat]) g.seerChecks[seer.seat] = [];
   g.seerChecks[seer.seat].push({ day: g.day, target: targetP.seat, isWolf });
   addSecretTimeline(g, `预言家 ${seer.seat}号${seer.displayName} 查验了 ${targetP.seat}号${targetP.displayName}（结果：${isWolf ? '狼人' : '好人'}）`);
+  persistWwGame(g);
 
   if (!me.alive && g.spectateGodView) {
     await playVfx(g, isWolf ? 'seer_wolf' : 'seer_good', '预言家查验', `${seer.seat}号查验 ${targetP.seat}号${targetP.displayName} → ${isWolf ? '查杀（狼人）' : '金水（好人）'}`, 1450);
@@ -1129,18 +1386,20 @@ async function stepNightWitch(g) {
       sub: victim ? `今晚 ${victim.seat}号 ${victim.displayName} 倒牌了，是否用药？` : '今晚无人倒牌',
     };
     g.actionDock = { prompt: '选择是否使用解药或毒药（点选座位可指定毒杀目标）：', mode: 'witch_human' };
+    persistWwGame(g);
     render();
     return;
   }
 
   g.phaseHeader = { icon: '🧪', title: `第 ${g.day} 夜 · 女巫行动中`, sub: '药剂瓶在暗处轻轻晃动……' };
   g.actionDock = { prompt: '女巫正在权衡是否使用解药或毒药...', mode: 'wait' };
+  persistWwGame(g);
   render();
 
   const dec = await askAiWitchDecision(g, witch, victim);
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (!dec.ok) {
-    if (!dec.aborted) blockOnApiError(g, dec.error, () => stepNightWitch(g));
+    if (!dec.aborted) blockOnApiError(g, dec.error, 'night_witch');
     return;
   }
 
@@ -1210,13 +1469,8 @@ async function resolveNightAndDawn(g) {
     if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   }
 
-  const proceedAfterDawn = () => {
-    if (checkWinCondition(g)) return;
-    startDaySpeaking(g);
-  };
-
   if (hunterCanShootSeat) {
-    triggerHunterShot(g, hunterCanShootSeat, proceedAfterDawn);
+    triggerHunterShot(g, hunterCanShootSeat, 'after_dawn');
     return;
   }
 
@@ -1225,18 +1479,20 @@ async function resolveNightAndDawn(g) {
   g.actionDock = !g.players[0].alive
     ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: '开始观战发言 →', nextAction: 'start_speak' }
     : { prompt: deadSeats.length ? `昨晚 ${deadSeats.map(s => s + '号').join('、')} 倒牌，准备进入白天轮流发言。` : '昨晚平安夜，准备进入白天轮流发言。', mode: 'begin_speak' };
+  persistWwGame(g);
   render();
 }
 
-async function triggerHunterShot(g, hunterSeat, onDone) {
+async function triggerHunterShot(g, hunterSeat, nextTag = 'after_dawn', exileSeat = null) {
   const token = g.token;
   const hunter = g.players[hunterSeat - 1];
   g.phase = 'hunter_shot';
   g.pendingHunterSeat = hunterSeat;
-  g.pendingHunterNext = onDone;
+  g.pendingHunterNextTag = nextTag;
+  g.pendingExileSeat = exileSeat || null;
 
   const targets = g.players.filter(p => p.alive);
-  if (!targets.length) { onDone?.(); return; }
+  if (!targets.length) { runPendingHunterNext(g); return; }
 
   addPublicLog(g, '法官', `🔫 ${hunter.seat}号${hunter.displayName} 亮出【猎人】底牌，发动反打技能！`, 'sys');
 
@@ -1245,34 +1501,37 @@ async function triggerHunterShot(g, hunterSeat, onDone) {
     g.selectedTarget = null;
     g.phaseHeader = { icon: '🔫', title: '猎人反打时刻', sub: '你已出局，点击一名存活玩家开枪带走他（或压枪不开）' };
     g.actionDock = { prompt: '点选一名存活玩家座位开枪带走他：', mode: 'hunter_human' };
+    persistWwGame(g);
     render();
     return;
   }
 
   g.phaseHeader = { icon: '🔫', title: `猎人 ${hunter.seat}号${hunter.displayName} 瞄准中`, sub: '等待猎人决定开枪目标' };
   g.actionDock = { prompt: '猎人正在举枪瞄准...', mode: 'wait' };
+  persistWwGame(g);
   render();
 
   const res = await askSingleAiTarget(g, hunter, '猎人开枪', targets, '你是猎人，即将出局，请开枪带走你认为最像狼人的玩家。');
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (!res.ok) {
-    if (!res.aborted) blockOnApiError(g, res.error, () => triggerHunterShot(g, hunterSeat, onDone));
+    if (!res.aborted) blockOnApiError(g, res.error, 'hunter_shot', { hunterSeat, nextTag, exileSeat });
     return;
   }
-  await executeHunterShot(g, hunter, res.target, onDone);
+  await executeHunterShot(g, hunter, res.target);
 }
 
-async function executeHunterShot(g, hunter, targetSeat, onDone) {
+async function executeHunterShot(g, hunter, targetSeat) {
   const token = g.token;
   const target = g.players[targetSeat - 1];
   target.alive = false;
   target.deathCause = `被猎人${hunter.seat}号开枪带走`;
   addPublicLog(g, '法官', `💥 枪声响起！猎人 ${hunter.seat}号${hunter.displayName} 开枪带走了 ${target.seat}号${target.displayName}！`, 'sys');
+  persistWwGame(g);
   render();
   await playVfx(g, 'hunter_shot', '猎人反打 · 一枪带走', `${hunter.seat}号 ${hunter.displayName} 开枪击倒了 ${target.seat}号 ${target.displayName}！`, 1750);
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (checkWinCondition(g)) return;
-  onDone?.();
+  runPendingHunterNext(g);
 }
 
 // -------------------- 白天轮流发言阶段 --------------------
@@ -1308,18 +1567,20 @@ async function advanceSpeaker(g) {
     ensureWwState().speechDraft = '';
     g.spotlight = { speaker: `${p.seat}号 ${p.displayName}`, tag: '轮到你发言', text: '请输入你的推理或发言内容。' };
     g.actionDock = { prompt: '轮到你发言：', mode: 'human_speech' };
+    persistWwGame(g);
     render();
     return;
   }
 
   g.spotlight = { speaker: `${p.seat}号 ${p.displayName}`, tag: '思考中...', text: '（正在结合人设与全场发言组织逻辑...）' };
   g.actionDock = { prompt: `${p.seat}号 ${p.displayName} 正在发言中...`, mode: 'wait' };
+  persistWwGame(g);
   render();
 
   const res = await askAiSpeech(g, p, false);
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (!res.ok) {
-    if (!res.aborted) blockOnApiError(g, res.error, () => advanceSpeaker(g));
+    if (!res.aborted) blockOnApiError(g, res.error, 'day_speak');
     return;
   }
 
@@ -1331,6 +1592,7 @@ async function advanceSpeaker(g) {
   g.actionDock = !g.players[0].alive
     ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel, nextAction: 'next_speaker' }
     : { prompt: `${p.seat}号 ${p.displayName} 发言完毕。`, mode: 'next_speaker', nextLabel };
+  persistWwGame(g);
   render();
 }
 
@@ -1346,6 +1608,7 @@ function startDayVoting(g) {
     g.selectableSeats = alive.map(p => p.seat);
     g.selectedTarget = null;
     g.actionDock = { prompt: '请点击上方存活玩家座位投票，或选择弃票：', mode: 'vote_human' };
+    persistWwGame(g);
     render();
   } else {
     g.selectableSeats = [];
@@ -1359,12 +1622,13 @@ async function collectAiVotesAndResolve(g) {
   const aiVoters = alive.filter(p => !p.isHuman);
 
   g.actionDock = { prompt: '正在统计全体好友投票（1次副API）...', mode: 'wait' };
+  persistWwGame(g);
   render();
 
   const res = await askAllAiVotesBatch(g, aiVoters, alive);
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (!res.ok) {
-    if (!res.aborted) blockOnApiError(g, res.error, () => collectAiVotesAndResolve(g));
+    if (!res.aborted) blockOnApiError(g, res.error, 'day_vote');
     return;
   }
   Object.assign(g.votes, res.votes);
@@ -1392,6 +1656,7 @@ async function collectAiVotesAndResolve(g) {
     g.actionDock = !g.players[0].alive
       ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: `🌙 观战进入第 ${g.day + 1} 夜`, nextAction: 'next_night' }
       : { prompt: '今天平票/平安日，无人出局，准备入夜。', mode: 'next_night' };
+    persistWwGame(g);
     render();
     return;
   }
@@ -1401,60 +1666,22 @@ async function collectAiVotesAndResolve(g) {
   exiled.alive = false;
   exiled.deathCause = `第${g.day}天被放逐`;
   addPublicLog(g, '法官', `🔨 ${exiled.seat}号${exiled.displayName} 得票最高（${sorted[0][1].length}票），被放逐出局！`, 'sys');
+  persistWwGame(g);
   render();
 
   await playVfx(g, 'vote_exile', '放逐出局', `${exiled.seat}号 ${exiled.displayName} 获得 ${sorted[0][1].length} 票，被公投放逐！`, 1700);
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
 
-  const afterLastWords = () => {
-    const afterExile = () => {
-      if (checkWinCondition(g)) return;
-      g.actionDock = !g.players[0].alive
-        ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: `🌙 观战进入第 ${g.day + 1} 夜`, nextAction: 'next_night' }
-        : { prompt: `${exiled.seat}号 ${exiled.displayName} 已被放逐，准备入夜。`, mode: 'next_night' };
-      render();
-    };
-    if (exiled.role === 'hunter') {
-      triggerHunterShot(g, exiled.seat, afterExile);
-      return;
-    }
-    afterExile();
-  };
-
   if (exiled.isHuman) {
     ensureWwState().lastWordsDraft = '';
-    g.pendingAfterLastWords = afterLastWords;
+    g.pendingLastWordsSeat = exiled.seat;
     g.actionDock = { prompt: '你被投票放逐了，请发表遗言：', mode: 'human_last_words' };
+    persistWwGame(g);
     render();
     return;
   }
 
-  const lwRes = await askAiSpeech(g, exiled, true);
-  if (!ensureWwState().game || ensureWwState().game.token !== token) return;
-  if (!lwRes.ok) {
-    if (!lwRes.aborted) {
-      blockOnApiError(g, lwRes.error, async () => {
-        const retryRes = await askAiSpeech(g, exiled, true);
-        if (!ensureWwState().game || ensureWwState().game.token !== token) return;
-        if (!retryRes.ok) {
-          if (!retryRes.aborted) blockOnApiError(g, retryRes.error, () => afterLastWords());
-          return;
-        }
-        exiled.bubble = retryRes.speech;
-        addPublicLog(g, `${exiled.seat}号${exiled.displayName}（遗言）`, retryRes.speech, 'talk');
-        g.spotlight = { speaker: `${exiled.seat}号 ${exiled.displayName}`, tag: '遗言', text: retryRes.speech };
-        render();
-        afterLastWords();
-      });
-    }
-    return;
-  }
-
-  exiled.bubble = lwRes.speech;
-  addPublicLog(g, `${exiled.seat}号${exiled.displayName}（遗言）`, lwRes.speech, 'talk');
-  g.spotlight = { speaker: `${exiled.seat}号 ${exiled.displayName}`, tag: '遗言', text: lwRes.speech };
-  render();
-  afterLastWords();
+  await runAiExileLastWords(g, exiled.seat);
 }
 
 // -------------------- 战报导出至酒馆输入框 --------------------
@@ -1647,6 +1874,27 @@ function renderWwLobby() {
   const apiCheck = checkSubApiReady();
   const wwCfg = getWwConfig();
   const canStart = ww.selectedFriends.length === need && apiCheck.ok;
+  const savedWw = typeof host.getSavedWw === 'function' ? host.getSavedWw() : null;
+  const savedBannerHtml = savedWw && savedWw.game ? (() => {
+    const sg = savedWw.game;
+    const aliveCnt = Array.isArray(sg.players) ? sg.players.filter(p => p.alive).length : 0;
+    const myRoleName = sg.players?.[0]?.role && ROLES[sg.players[0].role] ? ROLES[sg.players[0].role].name : '未知';
+    const tStr = typeof host.formatSaveTime === 'function' ? host.formatSaveTime(savedWw.savedAt) : '';
+    return `
+      <div class="gh-save-card ww">
+        <div class="gh-save-head">
+          <span class="gh-save-badge ww">💾 狼人杀未完存档</span>
+          <span class="gh-save-time">${esc(tStr)}</span>
+        </div>
+        <div class="gh-save-title">${esc(sg.title || '狼人杀')} · 第 ${sg.day || 1} 天（${esc(sg.phaseHeader?.title || '进行中')}）</div>
+        <div class="gh-save-sub">你的身份：${esc(myRoleName)} · 存活 ${aliveCnt}/${sg.size || 0} 人</div>
+        <div class="gh-save-actions">
+          <button type="button" class="gh-btn primary sm" data-ww-resume="1">▶ 继续对局</button>
+          <button type="button" class="gh-btn ghost sm" data-ww-drop="1">🗑 放弃存档</button>
+        </div>
+      </div>
+    `;
+  })() : '';
 
   return `
     <div class="gh-app ww-app" style="--ww-bg-url:url('${esc(WW_ASSET_BASE + 'bg_hall.jpg')}');">
@@ -1660,10 +1908,12 @@ function renderWwLobby() {
 
       <div class="gh-scroll ww-lobby-scroll">
         <div class="ww-hero-banner">
-          <div class="ww-hero-tag">仅微信好友 · 副API驱动</div>
+          <div class="ww-hero-tag">仅微信好友 · 副API驱动 · 自动存档</div>
           <div class="ww-hero-h1">血月庄园 · 面杀局</div>
-          <div class="ww-hero-sub">支持 5/6/7/8/9 人屠边局，每行动独立调用 1 次副 API，自动带入全员人设与好感/催眠状态</div>
+          <div class="ww-hero-sub">支持 5/6/7/8/9 人屠边局，每行动独立调用 1 次副 API，退出或关闭手机都会自动保存进度</div>
         </div>
+
+        ${savedBannerHtml}
 
         ${!apiCheck.ok ? `
           <div class="ww-api-warn">
@@ -1962,7 +2212,7 @@ function renderWwTable() {
       <div class="ww-bg-layer ${isNight ? 'night' : 'day'}"></div>
 
       <div class="gh-topbar ww-topbar">
-        <button type="button" class="gh-back-btn" data-ww-back-lobby="1" title="返回狼人杀大厅">${ICONS.back || '‹'}</button>
+        <button type="button" class="gh-back-btn" data-ww-back-lobby="1" title="${g.phase === 'ended' ? '返回狼人杀大厅' : '自动保存进度并暂离'}">${ICONS.back || '‹'}</button>
         <div class="gh-top-title">狼人杀 · 第${g.day}${isNight ? '夜' : '天'}</div>
         ${!me.alive && g.phase !== 'ended' ? `
           <button type="button" class="gh-sfx-btn ww-god-btn ${g.spectateGodView ? 'on' : ''}" data-ww-god-view="1" title="上帝视角">👁</button>
@@ -2036,17 +2286,18 @@ function submitHumanSpeech() {
 function submitHumanLastWords() {
   const ww = ensureWwState();
   const g = ww.game;
-  if (!g || !g.pendingAfterLastWords) return;
+  if (!g || !g.pendingLastWordsSeat) return;
   const p = g.players[0];
   const txt = String(ww.lastWordsDraft || '').trim() || '我没什么好说的了，祝好人好运。';
   ww.lastWordsDraft = '';
   p.bubble = txt;
   addPublicLog(g, `${p.seat}号${p.displayName}（遗言）`, txt, 'me');
   g.spotlight = { speaker: `${p.seat}号 ${p.displayName}`, tag: '遗言', text: txt };
-  const next = g.pendingAfterLastWords;
-  g.pendingAfterLastWords = null;
+  const exiledSeat = g.pendingLastWordsSeat;
+  g.pendingLastWordsSeat = null;
+  persistWwGame(g);
   render();
-  next();
+  runAfterLastWords(g, exiledSeat);
 }
 
 function sendQuickChat() {
@@ -2062,6 +2313,7 @@ function sendQuickChat() {
     }
     ww.chatDraft = '';
     addWolfLog(g, '你', txt);
+    persistWwGame(g);
     render();
     return;
   }
@@ -2073,6 +2325,7 @@ function sendQuickChat() {
   ww.chatDraft = '';
   g.players[0].bubble = txt;
   addPublicLog(g, '1号你（插话）', txt, 'me');
+  persistWwGame(g);
   render();
 }
 
@@ -2124,11 +2377,34 @@ function handleClick(target) {
     return true;
   }
 
-  if (target.dataset.wwBackLobby) {
+  if (target.dataset.wwResume) {
+    resumeSavedGame();
+    return true;
+  }
+
+  if (target.dataset.wwDrop) {
     clearWwTimers();
     ww.game = null;
-    host.ensureGhState().view = 'ww_lobby';
+    clearWwPersistedSave(true);
+    host.showGhToast('已放弃狼人杀存档');
     render();
+    return true;
+  }
+
+  if (target.dataset.wwBackLobby) {
+    clearWwTimers();
+    const unfinished = Boolean(ww.game && ww.game.phase !== 'ended');
+    if (unfinished) {
+      persistWwGame(ww.game, true);
+      ww.game = null;
+      host.ensureGhState().view = 'ww_lobby';
+      host.showGhToast('狼人杀进度已自动保存，随时可继续');
+    } else {
+      ww.game = null;
+      clearWwPersistedSave(true);
+      host.ensureGhState().view = 'ww_lobby';
+      render();
+    }
     return true;
   }
 
@@ -2237,6 +2513,8 @@ function handleClick(target) {
     g.selectedTarget = null;
     addWolfLog(g, '你', `锁定袭击 ${targetP.seat}号${targetP.displayName}。`);
     addSecretTimeline(g, `狼人袭击了 ${targetP.seat}号${targetP.displayName}`);
+    g.actionDock = { prompt: '袭击目标已锁定，夜幕流转中...', mode: 'wait' };
+    persistWwGame(g);
     playVfx(g, 'wolf_kill', '血月猎杀', `狼人锁定袭击 ${targetP.seat}号 ${targetP.displayName}`, 1450).then(() => {
       if (!ensureWwState().game || ensureWwState().game.token !== token) return;
       stepNightSeer(g);
@@ -2254,6 +2532,8 @@ function handleClick(target) {
     g.selectableSeats = [];
     g.selectedTarget = null;
     addSecretTimeline(g, `预言家 1号你 查验了 ${targetP.seat}号${targetP.displayName}（结果：${isWolf ? '狼人' : '好人'}）`);
+    g.actionDock = { prompt: '查验已完成，夜幕流转中...', mode: 'wait' };
+    persistWwGame(g);
     playVfx(
       g,
       isWolf ? 'seer_wolf' : 'seer_good',
@@ -2278,6 +2558,8 @@ function handleClick(target) {
     g.selectableSeats = [];
     g.selectedTarget = null;
     addSecretTimeline(g, `女巫 1号你 使用解药救起了 ${victim.seat}号${victim.displayName}`);
+    g.actionDock = { prompt: '药剂已生效，天色渐明...', mode: 'wait' };
+    persistWwGame(g);
     playVfx(g, 'witch_save', '解药生效', `你成功救活了今晚倒牌的 ${victim.seat}号 ${victim.displayName}`, 1550).then(() => {
       if (!ensureWwState().game || ensureWwState().game.token !== token) return;
       resolveNightAndDawn(g);
@@ -2294,6 +2576,8 @@ function handleClick(target) {
     g.selectableSeats = [];
     g.selectedTarget = null;
     addSecretTimeline(g, `女巫 1号你 使用毒药毒杀了 ${pt.seat}号${pt.displayName}`);
+    g.actionDock = { prompt: '毒药已生效，天色渐明...', mode: 'wait' };
+    persistWwGame(g);
     playVfx(g, 'witch_poison', '毒药降临', `你对 ${pt.seat}号 ${pt.displayName} 灌下了致命毒药`, 1550).then(() => {
       if (!ensureWwState().game || ensureWwState().game.token !== token) return;
       resolveNightAndDawn(g);
@@ -2315,7 +2599,7 @@ function handleClick(target) {
     const seat = g.selectedTarget;
     g.selectableSeats = [];
     g.selectedTarget = null;
-    executeHunterShot(g, g.players[g.pendingHunterSeat - 1], seat, g.pendingHunterNext);
+    executeHunterShot(g, g.players[g.pendingHunterSeat - 1], seat);
     return true;
   }
 
@@ -2324,7 +2608,7 @@ function handleClick(target) {
     g.selectableSeats = [];
     g.selectedTarget = null;
     addPublicLog(g, '法官', '猎人选择了压枪不开。', 'sys');
-    g.pendingHunterNext?.();
+    runPendingHunterNext(g);
     return true;
   }
 
@@ -2390,10 +2674,8 @@ function handleClick(target) {
   }
 
   if (target.dataset.wwRetryApi) {
-    if (g.apiBlocked && typeof g.apiBlocked.retryFn === 'function') {
-      const fn = g.apiBlocked.retryFn;
-      g.apiBlocked = null;
-      fn();
+    if (g.apiBlocked) {
+      retryBlockedAction(g);
     }
     return true;
   }
@@ -2512,8 +2794,27 @@ function bindEvents(rootEl) {
   }
 }
 
-function cleanupWw() {
+function onPauseWw() {
   clearWwTimers();
+  const ww = state.gamehall?.ww;
+  if (ww && ww.game && ww.game.phase !== 'ended') {
+    persistWwGame(ww.game, true);
+    ww._pausedWw = true;
+  }
+}
+
+function onResumeWw() {
+  const ww = ensureWwState();
+  if (ww.game && ww.game.phase !== 'ended' && ww._pausedWw) {
+    ww._pausedWw = false;
+    resumeWwLoop(ww.game);
+  } else if (!ww.game && typeof host.getSavedWw === 'function' && host.getSavedWw()) {
+    resumeSavedGame();
+  }
+}
+
+function cleanupWw() {
+  onPauseWw();
   if (WwSFX.ctx) {
     try { WwSFX.ctx.close(); } catch {}
     WwSFX.ctx = null;
@@ -2525,6 +2826,9 @@ return {
   renderWwTable,
   handleClick,
   bindEvents,
+  resumeSavedGame,
+  onPause: onPauseWw,
+  onResume: onResumeWw,
   clearTimers: clearWwTimers,
   cleanup: cleanupWw,
 };

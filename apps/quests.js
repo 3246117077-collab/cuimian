@@ -6,7 +6,7 @@ const {
   loadAllCharLorebookEntries, retrieveBrainMemories, tryParseJsonSafe, callSubApi,
   getVisitorMembers, esc, getGameDateKey, appendToTavernInput, getProfileDataFromMvu,
   mutateMvuPlayer, isMvuTaskCompleted, grantHypnosisExp, ensureJobsData, saveJobsData,
-  ensureDarknetData, saveDarknetData, render, $id
+  ensureDarknetData, saveDarknetData, render, $id, getShrineQuestCardHtml
 } = ctx;
 const getCrossoverVisitors = () => ctx.CROSSOVER_VISITORS || [];
 const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
@@ -300,6 +300,9 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
       const targetClothes = String(targetRec.当前穿着 || '日常校服/便服').trim();
       const targetUnderwear = String(targetRec.内衣 || '未暴露').trim();
       const targetTrace = String(targetRec.贴身痕迹 || '').trim();
+      const targetRolePos = String(targetRec.对主角定位 || '').trim();
+      const targetPrefs = Array.isArray(targetRec.已开发偏好) ? targetRec.已开发偏好.map(x => String(x || '').trim()).filter(Boolean) : [];
+      const curWeather = String(state.statData?.世界?.当前天气 || '').trim();
       const shortHintsStr = targetRec.短期暗示 && typeof targetRec.短期暗示 === 'object'
         ? Object.entries(targetRec.短期暗示).filter(([k]) => !k.startsWith('$')).map(([k, v]) => `${k}:${typeof v === 'object' && v ? (v.具体内容 || '') : v}`).filter(Boolean).join('；')
         : (typeof targetRec.短期暗示 === 'string' ? targetRec.短期暗示.trim() : '');
@@ -313,9 +316,9 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
 
       const systemPrompt = (qd.prompt || SQ_DEFAULT_PROMPT).replace(/\{\{目标角色\}\}/g, picked.name);
       const userPrompt = [
-        `【本次随机锁定目标角色】：${picked.name}（好感度：${picked.fav}/100，催眠度：${picked.hyp}/100，催眠深度：${picked.depth}/150${picked.status ? `，当前状态：${picked.status}` : ''}）`,
-        `【目标实时穿着与隐私状态】：当前穿着「${targetClothes}」｜内衣「${targetUnderwear}」${targetTrace ? `｜贴身痕迹「${targetTrace}」` : ''}${shortHintsStr ? `｜短期暗示「${shortHintsStr}」` : ''}${permHintsStr ? `｜永久暗示「${permHintsStr}」` : ''}`,
-        `【主角当前状态】：催眠术 Lv.${pf.level}（经验 ${pf.exp}），当前地点：${curLoc}，世界公众怀疑度：${curSusp}/100`,
+        `【本次随机锁定目标角色】：${picked.name}（${targetRolePos ? `对主角定位：${targetRolePos}，` : ''}好感度：${picked.fav}/100，催眠度：${picked.hyp}/100，催眠深度：${picked.depth}/150${picked.status ? `，当前状态：${picked.status}` : ''}）`,
+        `【目标实时穿着与隐私状态】：当前穿着「${targetClothes}」｜内衣「${targetUnderwear}」${targetTrace ? `｜贴身痕迹「${targetTrace}」` : ''}${targetPrefs.length ? `｜已开发偏好「${targetPrefs.join('、')}」` : ''}${shortHintsStr ? `｜短期暗示「${shortHintsStr}」` : ''}${permHintsStr ? `｜永久暗示「${permHintsStr}」` : ''}`,
+        `【主角当前状态】：催眠术 Lv.${pf.level}（经验 ${pf.exp}），当前地点：${curLoc}${curWeather ? `，当前天气：${curWeather}` : ''}，世界公众怀疑度：${curSusp}/100`,
         recentTitles.length ? `【近期已出过任务（请避开重复套路与同类玩法）】：${recentTitles.join('、')}` : '',
         `【目标世界书条目索引】：\n${wbSnippet}`,
         `【最近正文剧情摘录】：\n${String(storyCtx || '').slice(0, 2200)}`,
@@ -572,7 +575,9 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
               ? `🔄 付费重摇今日任务（消耗 ${costInfo.label}）`
               : '⚡ 免费抽取今日系统任务（随机锁定 1 位角色）');
 
+      const shrineCardHtml = typeof getShrineQuestCardHtml === 'function' ? getShrineQuestCardHtml() : '';
       mainHtml = `
+        ${shrineCardHtml}
         <div class="sq-scanner">
           <div class="sq-scan-top">
             <span style="color:#bae6fd;font-weight:700;">📅 ${parsed.year}年${parsed.month}月${parsed.day}日</span>
@@ -591,7 +596,8 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
         </div>
         ${offersHtml}`;
     } else if (state.questsTab === 'active') {
-      mainHtml = qd.activeQuests.length
+      const shrineCardHtml = typeof getShrineQuestCardHtml === 'function' ? getShrineQuestCardHtml() : '';
+      const activeListHtml = qd.activeQuests.length
         ? qd.activeQuests.map(q => `
           <div class="sq-card ${q.diff}">
             <div class="sq-card-head">
@@ -615,6 +621,7 @@ const getDailyJobsList = () => ctx.DAILY_JOBS_LIST || [];
             <button type="button" class="sq-btn ghost" data-sq-drop="${esc(q.id)}" style="margin-top:5px;">放弃任务</button>
           </div>`).join('')
         : '<div class="sq-empty">暂无进行中的系统任务，去「今日派发」抽取并接取吧！</div>';
+      mainHtml = shrineCardHtml + activeListHtml;
     } else {
       mainHtml = qd.completedQuests.length
         ? qd.completedQuests.map(q => `

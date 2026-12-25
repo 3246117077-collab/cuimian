@@ -282,15 +282,17 @@
     .ic-quests { background: linear-gradient(160deg, #0ea5e9 0%, #0f294a 100%); }
     .ic-map { background: linear-gradient(155deg, #34d399 0%, #0ea5e9 100%); }
 
-    /* ===== 樱川市四分区地图 App（手机端深度适配） ===== */
+    /* ===== 樱川市五分区地图 App（手机端深度适配） ===== */
     .map-zone-tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px;
+      display: flex; align-items: stretch; gap: 5px; margin-bottom: 8px;
+      overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
     }
+    .map-zone-tabs::-webkit-scrollbar { display: none; }
     .map-zone-tab {
-      position: relative; border: 1px solid rgba(255,255,255,0.14); background: rgba(15,23,42,0.72);
-      color: rgba(255,255,255,0.78); border-radius: 10px; padding: 6px 3px; font-size: 11px;
+      position: relative; flex: 0 0 auto; min-width: 66px; border: 1px solid rgba(255,255,255,0.14); background: rgba(15,23,42,0.72);
+      color: rgba(255,255,255,0.78); border-radius: 10px; padding: 6px 8px; font-size: 10.5px;
       font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center;
-      gap: 2px; transition: all 0.16s ease;
+      justify-content: center; gap: 2px; transition: all 0.16s ease; white-space: nowrap;
     }
     .map-zone-tab.active {
       background: #f8fafc; color: #0f172a; border-color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.28);
@@ -1319,9 +1321,10 @@
     .wx-ai-btn { height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid #07C160; background: #E8F8EE; color: #06AD56; font-size: 12.5px; font-weight: 600; white-space: nowrap; flex-shrink: 0; cursor: pointer; }
     .wx-ai-btn:hover { background: #D7F3E2; }
     .wx-ai-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .wx-tabbar { height: 52px; flex-shrink: 0; background: #F7F7F7; border-top: 1px solid #E2E2E2; display: grid; grid-template-columns: repeat(2, 1fr); }
-    .wx-tab { background: transparent; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; color: #555; cursor: pointer; }
+    .wx-tabbar { height: 52px; flex-shrink: 0; background: #F7F7F7; border-top: 1px solid #E2E2E2; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .wx-tab { position: relative; background: transparent; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; color: #555; cursor: pointer; }
     .wx-tab.active { color: #07C160; font-weight: 500; }
+    .wx-tab-badge { position: absolute; top: 3px; right: calc(50% - 21px); min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: #FA5151; color: #FFFFFF; font-size: 9.5px; font-weight: 700; line-height: 15px; text-align: center; box-shadow: 0 0 0 1.5px #F7F7F7; }
     .wx-form-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     .wx-form-card { background: #FFFFFF; border-radius: 8px; padding: 12px 14px; border: 1px solid #E5E5E5; }
     .wx-form-label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
@@ -2793,3 +2796,162 @@
       overflow: hidden; text-overflow: ellipsis; pointer-events: none;
     }
 
+
+/* =========================================================
+   神社双子开屏动画 / 主屏雪笺提示条 / 【雪扉秘境】App 图标
+   ========================================================= */
+.ic-snowgate {
+  background: linear-gradient(145deg, #0f172a 0%, #312e81 48%, #be123c 100%) !important;
+  box-shadow: 0 5px 14px rgba(190, 18, 60, 0.42), inset 0 0 0 1px rgba(186, 230, 253, 0.45);
+}
+
+.shrine-home-banner {
+  margin: 0 2px 9px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(186, 230, 253, 0.48);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(136, 19, 55, 0.72) 60%, rgba(12, 74, 110, 0.8));
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(8px);
+}
+.shrine-home-banner:active { transform: scale(0.985); }
+
+.shrine-quest-card {
+  border-radius: 13px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(136, 19, 55, 0.48) 65%, rgba(14, 116, 144, 0.38));
+  border: 1.5px solid rgba(186, 230, 253, 0.52);
+  box-shadow: 0 6px 18px rgba(190, 18, 60, 0.24);
+  color: #f8fafc;
+}
+.shrine-quest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.8px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(225, 29, 72, 0.35);
+  border: 1px solid rgba(254, 205, 211, 0.55);
+  color: #fecdd3;
+}
+.shrine-quest-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(254, 205, 211, 0.55);
+  background: linear-gradient(135deg, #be123c, #e11d48 55%, #0284c7);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.36);
+}
+.shrine-quest-btn:active { transform: scale(0.98); }
+
+/* 开屏雪夜红鸟居全屏视频覆盖层 */
+.shrine-intro-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  background: #040710;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.shrine-intro-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 轻微放大 7% 完美裁掉画面右下角微标 */
+  transform: scale(1.07);
+  transform-origin: center center;
+}
+.shrine-intro-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 8, 20, 0.12) 0%, rgba(4, 8, 20, 0.08) 42%, rgba(6, 11, 24, 0.84) 76%, rgba(5, 9, 20, 0.96) 100%);
+}
+.shrine-intro-skip {
+  position: absolute;
+  top: 42px;
+  right: 12px;
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(224, 242, 254, 0.45);
+  background: rgba(15, 23, 42, 0.65);
+  color: #e0f2fe;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.shrine-intro-card {
+  position: relative;
+  z-index: 3;
+  margin: 0 14px 28px;
+  padding: 14px 14px 13px;
+  border-radius: 15px;
+  background: rgba(10, 17, 36, 0.72);
+  border: 1px solid rgba(186, 230, 253, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  text-align: center;
+  animation: shrineCardFadeIn 1.4s ease 1.8s both;
+}
+@keyframes shrineCardFadeIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.shrine-intro-tag {
+  font-size: 9.8px;
+  letter-spacing: 1.6px;
+  color: #7dd3fc;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.shrine-intro-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #f8fafc;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+.shrine-intro-desc {
+  font-size: 11.2px;
+  color: #e2e8f0;
+  line-height: 1.6;
+  margin-bottom: 11px;
+}
+.shrine-intro-pair {
+  color: #fda4af;
+  font-weight: 900;
+}
+.shrine-intro-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(254, 205, 211, 0.55);
+  background: linear-gradient(135deg, #be123c, #e11d48 60%, #fb7185);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 5px 16px rgba(225, 29, 72, 0.42);
+}
+.shrine-intro-btn:active { transform: scale(0.98); }

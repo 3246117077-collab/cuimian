@@ -9,14 +9,185 @@ const {
   retrieveBrainMemories, retrieveAcuSummaries,
   callSubApi, tryParseJsonSafe,
   appendToTavernInput, getProfileDataFromMvu, mutateMvuPlayer,
-  getSharedAudioCtx, loadAppCss,
+  getSharedAudioCtx, loadAppCss, getCurrentSaveKey, syncPhoneToChatMetadata,
   render, $id, uiWin,
 } = ctx;
+
+// -------------------- 跨退出/刷新的小游戏自动存档系统（斗地主 & 狼人杀通用） --------------------
+const GH_LOCAL_SAVE_PREFIX = 'st_phone_gamehall_save_v1_';
+
+function getActiveSaveKeySafe() {
+  try {
+    if (typeof getCurrentSaveKey === 'function') return String(getCurrentSaveKey() || 'default');
+  } catch {}
+  return String(state.currentSaveKey || 'default');
+}
+
+function getGhLocalSaveStorageKey() {
+  return GH_LOCAL_SAVE_PREFIX + getActiveSaveKeySafe();
+}
+
+function readLocalGhSaveFallback() {
+  try {
+    const raw = (typeof localStorage !== 'undefined' && localStorage.getItem(getGhLocalSaveStorageKey())) || '';
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === 'object' ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+function ensureGhSaveBag() {
+  const curKey = getActiveSaveKeySafe();
+  if (!state.gamehallSave || typeof state.gamehallSave !== 'object' || state.gamehallSave._saveKey !== curKey) {
+    const fromMeta = (state.gamehallSave && typeof state.gamehallSave === 'object' && (!state.gamehallSave._saveKey || state.gamehallSave._saveKey === curKey))
+      ? state.gamehallSave
+      : null;
+    const fromLocal = readLocalGhSaveFallback();
+    const pick = (() => {
+      if (fromMeta && fromLocal) {
+        return (Number(fromLocal.updatedAt) || 0) > (Number(fromMeta.updatedAt) || 0) ? fromLocal : fromMeta;
+      }
+      return fromMeta || fromLocal || {};
+    })();
+    state.gamehallSave = {
+      _saveKey: curKey,
+      ddz: pick.ddz && typeof pick.ddz === 'object' ? pick.ddz : null,
+      ww: pick.ww && typeof pick.ww === 'object' ? pick.ww : null,
+      updatedAt: Number(pick.updatedAt) || 0,
+    };
+  }
+  return state.gamehallSave;
+}
+
+function flushGhSaveBag(immediate = false) {
+  const bag = ensureGhSaveBag();
+  bag._saveKey = getActiveSaveKeySafe();
+  bag.updatedAt = Date.now();
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (!bag.ddz && !bag.ww) {
+        localStorage.removeItem(getGhLocalSaveStorageKey());
+      } else {
+        localStorage.setItem(getGhLocalSaveStorageKey(), JSON.stringify(bag));
+      }
+    }
+  } catch {}
+  try {
+    if (typeof syncPhoneToChatMetadata === 'function') syncPhoneToChatMetadata(Boolean(immediate));
+  } catch {}
+}
+
+function formatSaveTime(ts) {
+  if (!ts) return '';
+  try {
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeDdzGameForSave(g) {
+  if (!g || g.phase === 'ended' || g.settled) return null;
+  let copy = null;
+  try {
+    copy = JSON.parse(JSON.stringify({
+      ...g,
+      contextCache: null,
+      aiBusy: false,
+      aiStatus: '',
+      redealLock: false,
+      apiBlocked: null,
+    }));
+  } catch {
+    return null;
+  }
+  // 若发牌动画尚未完成就退出，存盘时自动补齐 17 张手牌并进入叫分阶段
+  if (copy.phase === 'dealing') {
+    if (Array.isArray(copy.fullHands) && copy.fullHands[0]?.length === 17) {
+      copy.hands = [
+        copy.fullHands[0].slice(),
+        copy.fullHands[1].slice(),
+        copy.fullHands[2].slice(),
+      ];
+      copy.dealtCount = 17;
+      copy.phase = 'bidding';
+    } else {
+      return null;
+    }
+  }
+  return copy;
+}
+
+function saveDdzSnapshot(g, immediate = false) {
+  const clean = sanitizeDdzGameForSave(g);
+  if (!clean) return;
+  const bag = ensureGhSaveBag();
+  bag.ddz = {
+    savedAt: Date.now(),
+    roomTitle: clean.roomTitle || '斗地主',
+    mode: clean.mode || 'bot',
+    baseStake: clean.baseStake || 100,
+    multiplier: clean.multiplier || 1,
+    phase: clean.phase,
+    seatsSummary: (clean.seats || []).map((s, idx) => ({
+      name: s.name,
+      cards: (clean.hands?.[idx] || []).length,
+      isLandlord: clean.landlord === idx,
+    })),
+    game: clean,
+  };
+  flushGhSaveBag(immediate);
+}
+
+function clearDdzSave(immediate = false) {
+  const bag = ensureGhSaveBag();
+  if (!bag.ddz) return;
+  bag.ddz = null;
+  flushGhSaveBag(immediate);
+}
+
+function getSavedDdz() {
+  const bag = ensureGhSaveBag();
+  if (bag.ddz && bag.ddz.game && bag.ddz.game.phase !== 'ended' && !bag.ddz.game.settled) {
+    return bag.ddz;
+  }
+  return null;
+}
+
+function saveWwSnapshot(payload, immediate = false) {
+  if (!payload || !payload.game || payload.game.phase === 'ended') return;
+  const bag = ensureGhSaveBag();
+  bag.ww = {
+    savedAt: Date.now(),
+    ...payload,
+  };
+  flushGhSaveBag(immediate);
+}
+
+function clearWwSave(immediate = false) {
+  const bag = ensureGhSaveBag();
+  if (!bag.ww) return;
+  bag.ww = null;
+  flushGhSaveBag(immediate);
+}
+
+function getSavedWw() {
+  const bag = ensureGhSaveBag();
+  if (bag.ww && bag.ww.game && bag.ww.game.phase !== 'ended') {
+    return bag.ww;
+  }
+  return null;
+}
 
 // -------------------- 按需加载独立小游戏模块（狼人杀） --------------------
 let wwModule = null;
 let wwLoadingPromise = null;
 let wwLoadError = '';
+let pendingAutoResumeWw = false;
 function ensureWerewolfModule(forceRetry = false) {
   if (wwModule) return Promise.resolve(wwModule);
   if (wwLoadingPromise) return wwLoadingPromise;
@@ -41,10 +212,23 @@ function ensureWerewolfModule(forceRetry = false) {
         getPlayerDisplayName,
         getUnlockedWechatFriends,
         renderAvatarHtml,
+        saveWwSnapshot,
+        clearWwSave,
+        getSavedWw,
+        formatSaveTime,
       };
       wwModule = new Function('ctx', 'host', code)(ctx, host);
       wwLoadingPromise = null;
       wwLoadError = '';
+      if (pendingAutoResumeWw) {
+        pendingAutoResumeWw = false;
+        if (typeof wwModule.resumeSavedGame === 'function') {
+          wwModule.resumeSavedGame();
+          return wwModule;
+        }
+      } else if (ensureGhState().view === 'ww_table' && typeof wwModule.onResume === 'function') {
+        wwModule.onResume();
+      }
       if (state.activeApp === 'gamehall') render();
       return wwModule;
     })
@@ -822,6 +1006,7 @@ function beginRoundDeal() {
         isMe: false,
         kind: 'sys',
       });
+      saveDdzSnapshot(g);
       render();
       advanceBidTurn();
     }
@@ -874,6 +1059,7 @@ function applyBid(seat, bidVal) {
   }
 
   g.bidTurn = (seat + 1) % 3;
+  saveDdzSnapshot(g);
   render();
   advanceBidTurn();
 }
@@ -898,6 +1084,7 @@ function finalizeLandlord(landlordSeat, bidScore) {
     isMe: false,
     kind: 'sys',
   });
+  saveDdzSnapshot(g);
   render();
   scheduleNextPlayTurn();
 }
@@ -1362,6 +1549,7 @@ function executePlay(seatIdx, cards, combo, speech = '') {
   }
 
   g.turn = (seatIdx + 1) % 3;
+  saveDdzSnapshot(g);
   render();
   scheduleNextPlayTurn();
 }
@@ -1402,6 +1590,7 @@ function executePass(seatIdx, speech = '不要') {
 
   g.turn = (seatIdx + 1) % 3;
   if (seatIdx === 0) g.selectedIds = [];
+  saveDdzSnapshot(g);
   render();
   scheduleNextPlayTurn();
 }
@@ -1464,7 +1653,59 @@ function finishMatch(winnerSeat) {
     kind: 'sys',
   });
 
+  clearDdzSave(true);
   render();
+}
+
+function resumeDdzLoop(g) {
+  if (!g || g.phase === 'ended' || g.settled) return;
+  clearAllGameTimers();
+  g.token = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  g.aiBusy = false;
+  g.aiStatus = '';
+  g.redealLock = false;
+  g.apiBlocked = null;
+  if (g.phase === 'dealing') {
+    if (Array.isArray(g.fullHands) && g.fullHands[0]?.length === 17) {
+      g.hands = [g.fullHands[0].slice(), g.fullHands[1].slice(), g.fullHands[2].slice()];
+      g.dealtCount = 17;
+      g.phase = 'bidding';
+    } else {
+      beginRoundDeal();
+      return;
+    }
+  }
+  saveDdzSnapshot(g);
+  render();
+  if (g.phase === 'bidding') {
+    advanceBidTurn();
+  } else if (g.phase === 'playing') {
+    scheduleNextPlayTurn();
+  }
+}
+
+function resumeSavedDdz() {
+  const gh = ensureGhState();
+  const saved = getSavedDdz();
+  if (!saved || !saved.game) {
+    showGhToast('没有可继续的斗地主存档');
+    return false;
+  }
+  clearAllGameTimers();
+  let restored = null;
+  try {
+    restored = JSON.parse(JSON.stringify(saved.game));
+  } catch {
+    showGhToast('存档读取失败，请重新开局');
+    clearDdzSave(true);
+    return false;
+  }
+  gh.game = restored;
+  gh.view = 'ddz_table';
+  gh._pausedDdz = false;
+  resumeDdzLoop(gh.game);
+  showGhToast('已恢复未完的斗地主牌局');
+  return true;
 }
 
 function buildMatchReportText(g) {
@@ -1552,6 +1793,7 @@ function sendTableChat() {
   g.chatLog.push({ sender: '你', text, isMe: true, kind: 'talk' });
   g.speeches[0] = text;
   gh.chatDraft = '';
+  saveDdzSnapshot(g);
   render();
   const listEl = $id('st-gh-chat-list');
   if (listEl) listEl.scrollTop = listEl.scrollHeight;
@@ -1630,7 +1872,54 @@ function renderFsBtnHtml() {
   return `<button type="button" class="gh-fs-btn" data-gh-toggle-fs="1" title="${isFs ? '退出全屏' : '全屏放大'}">${isFs ? '⤡ 退出' : '⤢ 全屏'}</button>`;
 }
 
+function renderDdzSaveBanner(saved, compact = false) {
+  if (!saved || !saved.game) return '';
+  const phaseLabel = saved.phase === 'bidding' ? '叫分阶段' : '出牌进行中';
+  const summary = (saved.seatsSummary || [])
+    .map(s => `${s.name}${s.isLandlord ? '(地主)' : ''}·${s.cards}张`)
+    .join(' / ');
+  const timeStr = formatSaveTime(saved.savedAt);
+  return `
+    <div class="gh-save-card ddz ${compact ? 'compact' : ''}">
+      <div class="gh-save-head">
+        <span class="gh-save-badge">💾 斗地主未完存档</span>
+        <span class="gh-save-time">${esc(timeStr)}</span>
+      </div>
+      <div class="gh-save-title">${esc(saved.roomTitle || '斗地主')} · 底 ¥${saved.baseStake} × ${saved.multiplier}倍（${phaseLabel}）</div>
+      ${summary ? `<div class="gh-save-sub">${esc(summary)}</div>` : ''}
+      <div class="gh-save-actions">
+        <button type="button" class="gh-btn primary sm" data-gh-resume-ddz="1">▶ 继续牌局</button>
+        <button type="button" class="gh-btn ghost sm" data-gh-drop-ddz="1">🗑 放弃存档</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderWwSaveBannerHome(saved) {
+  if (!saved || !saved.game) return '';
+  const g = saved.game;
+  const aliveCnt = Array.isArray(g.players) ? g.players.filter(p => p.alive).length : 0;
+  const timeStr = formatSaveTime(saved.savedAt);
+  return `
+    <div class="gh-save-card ww compact">
+      <div class="gh-save-head">
+        <span class="gh-save-badge ww">💾 狼人杀未完存档</span>
+        <span class="gh-save-time">${esc(timeStr)}</span>
+      </div>
+      <div class="gh-save-title">${esc(g.title || '狼人杀')} · 第 ${g.day || 1} 天（${esc(g.phaseHeader?.title || '进行中')}）</div>
+      <div class="gh-save-sub">存活 ${aliveCnt}/${g.size || 0} 人 · 随时无缝续盘</div>
+      <div class="gh-save-actions">
+        <button type="button" class="gh-btn primary sm" data-gh-resume-ww="1">▶ 继续对局</button>
+        <button type="button" class="gh-btn ghost sm" data-gh-drop-ww="1">🗑 放弃存档</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderHallHome(gh, yen) {
+  const savedDdz = getSavedDdz();
+  const savedWw = getSavedWw();
+  const hasAnySave = Boolean(savedDdz || savedWw);
   return `
     <div class="gh-app">
       <div class="gh-topbar">
@@ -1643,14 +1932,20 @@ function renderHallHome(gh, yen) {
         <div class="gh-hero">
           <div class="gh-hero-badge">ARCADE &amp; CARD HALL</div>
           <div class="gh-hero-title">樱川游艺厅</div>
-          <div class="gh-hero-sub">既能去小牌坊打人机挣钱，也能喊上微信好友现实组局</div>
+          <div class="gh-hero-sub">既能去小牌坊打人机挣钱，也能喊上微信好友现实组局（牌局进度自动云端存档）</div>
         </div>
+
+        ${hasAnySave ? `
+          <div class="gh-section-label">未完成的牌局存档</div>
+          ${renderDdzSaveBanner(savedDdz, true)}
+          ${renderWwSaveBannerHome(savedWw)}
+        ` : ''}
 
         <div class="gh-section-label">棋牌与桌游入口</div>
         <div class="gh-game-card featured" data-gh-open-ddz="1">
           <div class="gh-game-icon ddz">♠</div>
           <div class="gh-game-info">
-            <div class="gh-game-name">斗地主 <span class="gh-tag live">已上线</span></div>
+            <div class="gh-game-name">斗地主 <span class="gh-tag live">${savedDdz ? '有存档' : '已上线'}</span></div>
             <div class="gh-game-desc">小牌坊人机挣钱（低/中/高级场） · 微信好友现实私房局（副API接入人设与暗示）</div>
           </div>
           <div class="gh-game-go">进入 ›</div>
@@ -1658,7 +1953,7 @@ function renderHallHome(gh, yen) {
         <div class="gh-game-card featured ww-entry" data-gh-open-ww="1" style="margin-top:10px;">
           <div class="gh-game-icon ww">🐺</div>
           <div class="gh-game-info">
-            <div class="gh-game-name">狼人杀 <span class="gh-tag live">仅好友</span></div>
+            <div class="gh-game-name">狼人杀 <span class="gh-tag live">${savedWw ? '有存档' : '仅好友'}</span></div>
             <div class="gh-game-desc">5/6/7/8/9人屠边局 · 微信好友现实面杀（副API驱动、3D翻牌、技能特效、战报写入）</div>
           </div>
           <div class="gh-game-go">进入 ›</div>
@@ -1747,6 +2042,8 @@ function renderDdzLobby(gh, yen) {
     `;
   }
 
+  const savedDdz = getSavedDdz();
+
   return `
     <div class="gh-app">
       <div class="gh-topbar">
@@ -1760,6 +2057,7 @@ function renderDdzLobby(gh, yen) {
         <button type="button" class="gh-tab ${!isBot ? 'active' : ''}" data-gh-lobby-tab="friend">微信好友 · 现实约局</button>
       </div>
       <div class="gh-scroll">
+        ${renderDdzSaveBanner(savedDdz)}
         ${bodyHtml}
       </div>
     </div>
@@ -1925,7 +2223,7 @@ function renderDdzTable(gh) {
   return `
     <div class="gh-app table-mode">
       <div class="gh-topbar table">
-        <button type="button" class="gh-back-btn" data-gh-exit-table="1">${ICONS.back || '‹'}</button>
+        <button type="button" class="gh-back-btn" data-gh-exit-table="1" title="${g.phase === 'ended' ? '返回大厅' : '自动保存进度并暂离'}">${ICONS.back || '‹'}</button>
         <div class="gh-table-meta">
           <div class="gh-table-title">${esc(g.roomTitle)}</div>
           <div class="gh-table-sub">底 ¥${g.baseStake} × ${g.multiplier}倍</div>
@@ -1981,7 +2279,7 @@ function renderDdzTable(gh) {
 }
 
 // -------------------- 点击与输入事件处理 --------------------
-const GH_CLICK_SELECTOR = '[data-gh-open-ddz],[data-gh-open-ww],[data-gh-nav],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-retry-api],[data-gh-open-prompt],[data-gh-close-prompt],[data-gh-reset-prompt],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-ww-board-size],[data-ww-toggle-friend],[data-ww-start],[data-ww-back-lobby],[data-ww-open-prompt],[data-ww-close-prompt],[data-ww-reset-prompt],[data-ww-toggle-sfx],[data-ww-toggle-log],[data-ww-log-tab],[data-ww-god-view],[data-ww-my-card],[data-ww-flip-card],[data-ww-close-role],[data-ww-confirm-role],[data-ww-seat],[data-ww-confirm-wolf],[data-ww-confirm-seer],[data-ww-witch-save],[data-ww-witch-poison],[data-ww-witch-skip],[data-ww-hunter-fire],[data-ww-hunter-hold],[data-ww-begin-speak],[data-ww-submit-speech],[data-ww-next-speaker],[data-ww-cast-vote],[data-ww-abstain-vote],[data-ww-submit-lw],[data-ww-next-night],[data-ww-spec-next],[data-ww-retry-api],[data-ww-send-chat],[data-ww-rematch],[data-ww-open-end],[data-ww-close-end],[data-ww-export-input]';
+const GH_CLICK_SELECTOR = '[data-gh-open-ddz],[data-gh-open-ww],[data-gh-nav],[data-gh-resume-ddz],[data-gh-drop-ddz],[data-gh-resume-ww],[data-gh-drop-ww],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-retry-api],[data-gh-open-prompt],[data-gh-close-prompt],[data-gh-reset-prompt],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-ww-board-size],[data-ww-toggle-friend],[data-ww-start],[data-ww-resume],[data-ww-drop],[data-ww-back-lobby],[data-ww-open-prompt],[data-ww-close-prompt],[data-ww-reset-prompt],[data-ww-toggle-sfx],[data-ww-toggle-log],[data-ww-log-tab],[data-ww-god-view],[data-ww-my-card],[data-ww-flip-card],[data-ww-close-role],[data-ww-confirm-role],[data-ww-seat],[data-ww-confirm-wolf],[data-ww-confirm-seer],[data-ww-witch-save],[data-ww-witch-poison],[data-ww-witch-skip],[data-ww-hunter-fire],[data-ww-hunter-hold],[data-ww-begin-speak],[data-ww-submit-speech],[data-ww-next-speaker],[data-ww-cast-vote],[data-ww-abstain-vote],[data-ww-submit-lw],[data-ww-next-night],[data-ww-spec-next],[data-ww-retry-api],[data-ww-send-chat],[data-ww-rematch],[data-ww-open-end],[data-ww-close-end],[data-ww-export-input]';
 
 function handleClick(targetOrEvent) {
   let target = targetOrEvent;
@@ -2004,9 +2302,44 @@ function handleClick(targetOrEvent) {
     render();
     return true;
   }
+  if (target.dataset.ghResumeDdz) {
+    resumeSavedDdz();
+    return true;
+  }
+  if (target.dataset.ghDropDdz) {
+    clearAllGameTimers();
+    gh.game = null;
+    clearDdzSave(true);
+    showGhToast('已放弃斗地主存档');
+    render();
+    return true;
+  }
+  if (target.dataset.ghResumeWw) {
+    if (wwModule && typeof wwModule.resumeSavedGame === 'function') {
+      wwModule.resumeSavedGame();
+    } else {
+      pendingAutoResumeWw = true;
+      gh.view = 'ww_lobby';
+      ensureWerewolfModule(true);
+      render();
+    }
+    return true;
+  }
+  if (target.dataset.ghDropWw) {
+    if (wwModule && typeof wwModule.clearTimers === 'function') wwModule.clearTimers();
+    if (gh.ww) gh.ww.game = null;
+    clearWwSave(true);
+    showGhToast('已放弃狼人杀存档');
+    render();
+    return true;
+  }
   if (target.dataset.ghNav) {
     clearAllGameTimers();
-    if (wwModule && typeof wwModule.clearTimers === 'function') wwModule.clearTimers();
+    if (gh.game && gh.game.phase !== 'ended' && !gh.game.settled) {
+      saveDdzSnapshot(gh.game, true);
+    }
+    if (wwModule && typeof wwModule.onPause === 'function') wwModule.onPause();
+    else if (wwModule && typeof wwModule.clearTimers === 'function') wwModule.clearTimers();
     gh.view = target.dataset.ghNav;
     render();
     return true;
@@ -2052,9 +2385,18 @@ function handleClick(targetOrEvent) {
   }
   if (target.dataset.ghExitTable) {
     clearAllGameTimers();
-    gh.game = null;
-    gh.view = 'ddz_lobby';
-    render();
+    const unfinished = Boolean(gh.game && gh.game.phase !== 'ended' && !gh.game.settled);
+    if (unfinished) {
+      saveDdzSnapshot(gh.game, true);
+      gh.game = null;
+      gh.view = 'ddz_lobby';
+      showGhToast('牌局进度已自动保存，随时可继续');
+    } else {
+      gh.game = null;
+      clearDdzSave(true);
+      gh.view = 'ddz_lobby';
+      render();
+    }
     return true;
   }
   if (target.dataset.ghToggleSfx) {
@@ -2202,10 +2544,36 @@ function bindEvents(rootEl) {
   }
 }
 
+function onResumeGameHall() {
+  const gh = ensureGhState();
+  if (gh.view === 'ddz_table') {
+    if (gh.game && gh.game.phase !== 'ended' && !gh.game.settled && gh._pausedDdz) {
+      gh._pausedDdz = false;
+      resumeDdzLoop(gh.game);
+    } else if (!gh.game && getSavedDdz()) {
+      resumeSavedDdz();
+    }
+  } else if (gh.view === 'ww_table') {
+    if (wwModule && typeof wwModule.onResume === 'function') {
+      wwModule.onResume();
+    } else if (getSavedWw()) {
+      pendingAutoResumeWw = true;
+      ensureWerewolfModule(true);
+    }
+  }
+}
+
 function cleanupGameHall() {
+  const gh = state.gamehall;
   clearAllGameTimers();
+  if (gh && gh.game && gh.game.phase !== 'ended' && !gh.game.settled) {
+    saveDdzSnapshot(gh.game, true);
+    gh._pausedDdz = true;
+  }
   if (ghToastTimer) { clearTimeout(ghToastTimer); ghToastTimer = null; }
-  if (wwModule && typeof wwModule.clearTimers === 'function') {
+  if (wwModule && typeof wwModule.onPause === 'function') {
+    try { wwModule.onPause(); } catch {}
+  } else if (wwModule && typeof wwModule.clearTimers === 'function') {
     try { wwModule.clearTimers(); } catch {}
   }
   if (wwModule && typeof wwModule.cleanup === 'function') {
@@ -2221,6 +2589,7 @@ return {
   renderGameHall,
   handleClick,
   bindEvents,
+  onResume: onResumeGameHall,
   onUnmount: cleanupGameHall,
   cleanup: cleanupGameHall,
 };

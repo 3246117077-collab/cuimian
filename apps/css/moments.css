@@ -1,0 +1,1305 @@
+/* =========================================================
+ * 微信朋友圈 (Moments) 原生视觉样式表
+ * ========================================================= */
+
+.pyq-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  color: #191919;
+  position: relative;
+  overflow: hidden;
+}
+
+.pyq-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: #FFFFFF;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.16) transparent;
+}
+
+.pyq-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.pyq-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 999px;
+}
+
+.pyq-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 顶部悬浮透明操作栏 */
+.pyq-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  height: 44px;
+  margin-bottom: -44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.56) 0%, rgba(15, 23, 42, 0.14) 72%, rgba(15, 23, 42, 0) 100%);
+  pointer-events: none;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.pyq-topbar.solid,
+.pyq-topbar.is-scrolled {
+  background: rgba(237, 237, 237, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #DFDFDF;
+  pointer-events: auto;
+}
+
+.pyq-topbar.solid {
+  margin-bottom: 0;
+}
+
+.pyq-topbar-left,
+.pyq-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.pyq-topbar-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #FFFFFF;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pyq-topbar.solid .pyq-topbar-title,
+.pyq-topbar.is-scrolled .pyq-topbar-title {
+  color: #191919;
+  text-shadow: none;
+}
+
+.pyq-top-btn {
+  border: none;
+  background: rgba(15, 23, 42, 0.34);
+  backdrop-filter: blur(6px);
+  color: #FFFFFF;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.12s;
+}
+
+.pyq-top-btn:hover {
+  background: rgba(15, 23, 42, 0.54);
+}
+
+.pyq-top-btn:active {
+  transform: scale(0.95);
+}
+
+.pyq-top-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pyq-topbar.solid .pyq-top-btn,
+.pyq-topbar.is-scrolled .pyq-top-btn {
+  background: rgba(0, 0, 0, 0.06);
+  color: #191919;
+  backdrop-filter: none;
+}
+
+.pyq-topbar.solid .pyq-top-btn.pyq-top-green,
+.pyq-top-btn.pyq-top-green {
+  background: #07C160;
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 0 12px;
+}
+
+.pyq-topbar.solid .pyq-top-btn.pyq-top-green:hover,
+.pyq-top-btn.pyq-top-green:hover {
+  background: #06AD56;
+}
+
+/* 经典微信封面区 */
+.pyq-hero {
+  position: relative;
+  height: 188px;
+  width: 100%;
+  background: linear-gradient(135deg, #2b2d42 0%, #5c3d6e 48%, #d9777f 100%);
+  background-size: cover;
+  background-position: center;
+  overflow: visible;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pyq-hero-bg-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.pyq-hero-preset-sunset {
+  background:
+    radial-gradient(circle at 78% 28%, rgba(254, 215, 170, 0.65) 0%, rgba(251, 146, 60, 0.15) 36%, transparent 62%),
+    linear-gradient(165deg, #1e1b4b 0%, #4c1d95 32%, #9d174d 64%, #f59e0b 100%);
+}
+
+.pyq-hero-preset-harbor {
+  background:
+    radial-gradient(circle at 22% 24%, rgba(186, 230, 253, 0.42) 0%, transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(253, 224, 71, 0.25) 0%, transparent 42%),
+    linear-gradient(160deg, #0b132b 0%, #1c2541 44%, #3a506b 82%, #5bc0be 100%);
+}
+
+.pyq-hero-preset-glasshouse {
+  background:
+    radial-gradient(circle at 72% 20%, rgba(254, 249, 195, 0.55) 0%, transparent 48%),
+    linear-gradient(155deg, #14532d 0%, #166534 38%, #0f766e 72%, #a7f3d0 100%);
+}
+
+.pyq-hero-preset-midnight {
+  background:
+    radial-gradient(circle at 28% 30%, rgba(167, 139, 250, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 75% 78%, rgba(244, 114, 182, 0.26) 0%, transparent 48%),
+    linear-gradient(150deg, #09090b 0%, #18181b 52%, #27272a 100%);
+}
+
+.pyq-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pyq-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0.04) 48%, rgba(0, 0, 0, 0.48) 100%);
+}
+
+.pyq-hero-deco {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  letter-spacing: 0.4px;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.pyq-hero-user {
+  position: absolute;
+  right: 14px;
+  bottom: -20px;
+  z-index: 6;
+  display: flex;
+  align-items: flex-end;
+  gap: 11px;
+  pointer-events: auto;
+}
+
+.pyq-hero-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFFFF;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
+  margin-bottom: 24px;
+  max-width: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pyq-hero-ava {
+  width: 64px;
+  height: 64px;
+  border-radius: 9px;
+  border: 2px solid #FFFFFF;
+  background: #3b82f6;
+  color: #FFFFFF;
+  font-size: 24px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.pyq-hero-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pyq-sig-bar {
+  padding: 25px 14px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  background: #FFFFFF;
+}
+
+.pyq-sig-text {
+  font-size: 11.5px;
+  color: #8C8C8C;
+  max-width: 240px;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pyq-sig-text:hover {
+  color: #576B95;
+}
+
+/* 角色个人相册头栏 */
+.pyq-profile-banner {
+  padding: 26px 14px 12px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #EFEFEF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pyq-profile-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.pyq-profile-sub {
+  font-size: 11.5px;
+  color: #7A7A7A;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pyq-profile-chat-btn {
+  border: none;
+  background: #07C160;
+  color: #FFFFFF;
+  border-radius: 6px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 新消息提醒黑胶囊（微信标志性元素） */
+.pyq-notif-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 2px 14px 10px;
+  background: #FFFFFF;
+}
+
+.pyq-notif-pill {
+  border: none;
+  background: #4A4A4A;
+  color: #FFFFFF;
+  border-radius: 6px;
+  padding: 5px 12px 5px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.pyq-notif-pill:hover {
+  background: #383838;
+}
+
+.pyq-notif-ava {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pyq-notif-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 顶部轻巧筛选条 */
+.pyq-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: #FFFFFF;
+  border-bottom: 1px solid #F0F0F0;
+}
+
+.pyq-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.pyq-chip {
+  border: 1px solid #E5E7EB;
+  background: #F7F7F7;
+  color: #555555;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s;
+}
+
+.pyq-chip.active {
+  background: #E8F8EE;
+  border-color: #9EE2BA;
+  color: #06AD56;
+  font-weight: 600;
+}
+
+.pyq-chip.secret.active {
+  background: #FDF2F8;
+  border-color: #F9A8D4;
+  color: #BE185D;
+}
+
+/* Toast 状态提示 */
+.pyq-toast {
+  margin: 8px 12px 4px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #166534;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.pyq-toast.err {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+/* 空状态 */
+.pyq-empty {
+  padding: 40px 22px 48px;
+  text-align: center;
+  color: #888888;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.pyq-empty-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #333333;
+  margin-bottom: 6px;
+}
+
+.pyq-empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+/* 单条朋友圈卡片 */
+.pyq-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 14px 13px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #ECECEC;
+  position: relative;
+}
+
+.pyq-card.is-only-me {
+  background: linear-gradient(180deg, #FFFBFD 0%, #FFFFFF 45%);
+}
+
+.pyq-card.is-highlight {
+  animation: pyqFlash 1.4s ease;
+}
+
+@keyframes pyqFlash {
+  0% { background: #ECFDF5; }
+  100% { background: #FFFFFF; }
+}
+
+.pyq-ava-btn {
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pyq-ava {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.pyq-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pyq-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.pyq-author-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.pyq-author-name {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #576B95;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pyq-author-name:hover {
+  text-decoration: underline;
+}
+
+.pyq-vis-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #FDF2F8;
+  color: #BE185D;
+  border: 1px solid #FBCFE8;
+}
+
+.pyq-vis-tag.scope {
+  background: #F1F5F9;
+  color: #64748B;
+  border-color: #E2E8F0;
+}
+
+.pyq-text {
+  font-size: 13.5px;
+  line-height: 1.56;
+  color: #191919;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 配图网格（单图 / 双图 / 四宫格 / 九宫格） */
+.pyq-media-grid {
+  margin-top: 8px;
+  display: grid;
+  gap: 4px;
+  max-width: 248px;
+}
+
+.pyq-media-grid.cols-1 {
+  grid-template-columns: minmax(0, 212px);
+}
+
+.pyq-media-grid.cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 214px;
+}
+
+.pyq-media-grid.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.pyq-photo-tile {
+  position: relative;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  cursor: pointer;
+  background: #1E293B;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 8px;
+  text-align: left;
+  transition: transform 0.12s;
+}
+
+.pyq-media-grid.cols-1 .pyq-photo-tile {
+  aspect-ratio: 4 / 3;
+  padding: 11px;
+}
+
+.pyq-photo-tile:active {
+  transform: scale(0.98);
+}
+
+.pyq-photo-real {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 氛围意象照片卡底色 */
+.pyq-tone-warm {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(254, 240, 138, 0.42), transparent 52%),
+    linear-gradient(145deg, #78350f 0%, #b45309 50%, #f59e0b 100%);
+}
+
+.pyq-tone-sakura {
+  background:
+    radial-gradient(circle at 78% 20%, rgba(255, 255, 255, 0.45), transparent 50%),
+    linear-gradient(145deg, #9d174d 0%, #db2777 48%, #f9a8d4 100%);
+}
+
+.pyq-tone-night {
+  background:
+    radial-gradient(circle at 75% 24%, rgba(129, 140, 248, 0.42), transparent 48%),
+    linear-gradient(145deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%);
+}
+
+.pyq-tone-fresh {
+  background:
+    radial-gradient(circle at 24% 20%, rgba(224, 242, 254, 0.55), transparent 50%),
+    linear-gradient(145deg, #0369a1 0%, #0284c7 52%, #7dd3fc 100%);
+}
+
+.pyq-tone-intimate {
+  background:
+    radial-gradient(circle at 30% 22%, rgba(251, 113, 133, 0.45), transparent 52%),
+    linear-gradient(145deg, #3b0724 0%, #831843 54%, #be185d 100%);
+}
+
+.pyq-tone-film {
+  background:
+    radial-gradient(circle at 74% 22%, rgba(226, 232, 240, 0.32), transparent 50%),
+    linear-gradient(145deg, #1f2937 0%, #374151 54%, #6b7280 100%);
+}
+
+.pyq-photo-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.16) 40%, rgba(0, 0, 0, 0.68) 100%);
+  pointer-events: none;
+}
+
+.pyq-photo-badge {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.34);
+  padding: 1px 5px;
+  border-radius: 3px;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+}
+
+.pyq-photo-caption {
+  position: relative;
+  z-index: 2;
+  font-size: 11px;
+  line-height: 1.38;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.pyq-media-grid.cols-3 .pyq-photo-caption {
+  font-size: 9.5px;
+  -webkit-line-clamp: 3;
+}
+
+/* 私密闪照毛玻璃遮罩 */
+.pyq-photo-tile.is-blurred .pyq-photo-caption,
+.pyq-photo-tile.is-blurred .pyq-photo-real {
+  filter: blur(7px);
+  opacity: 0.55;
+}
+
+.pyq-blur-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: rgba(24, 10, 20, 0.44);
+  backdrop-filter: blur(5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px;
+  text-align: center;
+  color: #FCE7F3;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* 位置与底部元信息 */
+.pyq-loc {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #576B95;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pyq-meta-row {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+}
+
+.pyq-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #A0A0A0;
+}
+
+.pyq-meta-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #576B95;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.pyq-meta-link:hover {
+  text-decoration: underline;
+}
+
+.pyq-meta-link.del {
+  color: #9CA3AF;
+}
+
+.pyq-meta-link.del:hover {
+  color: #DC2626;
+}
+
+.pyq-meta-link.synced {
+  color: #07C160;
+}
+
+/* 微信标志性 ·· 按钮与深色浮层 */
+.pyq-more-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pyq-more-btn {
+  border: none;
+  width: 30px;
+  height: 20px;
+  border-radius: 4px;
+  background: #F4F4F4;
+  color: #576B95;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pyq-more-btn:hover {
+  background: #EAEAEA;
+}
+
+.pyq-action-pop {
+  position: absolute;
+  right: 36px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 18;
+  background: #4C4C4C;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+  white-space: nowrap;
+}
+
+.pyq-pop-btn {
+  border: none;
+  background: transparent;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.pyq-pop-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pyq-pop-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* 原生微信浅灰点赞 + 评论盒子 */
+.pyq-interact {
+  margin-top: 9px;
+  background: #F7F7F7;
+  border-radius: 4px;
+  position: relative;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.pyq-interact::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 12px;
+  width: 10px;
+  height: 10px;
+  background: #F7F7F7;
+  transform: rotate(45deg);
+}
+
+.pyq-likes {
+  position: relative;
+  padding: 6px 9px;
+  color: #576B95;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.pyq-likes-heart {
+  color: #576B95;
+  margin-right: 4px;
+  font-size: 12px;
+}
+
+.pyq-likes + .pyq-cmts {
+  border-top: 1px solid #EAEAEA;
+}
+
+.pyq-cmts {
+  position: relative;
+  padding: 5px 9px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pyq-cmt-line {
+  color: #191919;
+  word-break: break-word;
+  cursor: pointer;
+  padding: 1px 2px;
+  border-radius: 3px;
+}
+
+.pyq-cmt-line:hover {
+  background: rgba(0, 0, 0, 0.045);
+}
+
+.pyq-cmt-author {
+  color: #576B95;
+  font-weight: 600;
+}
+
+.pyq-cmt-reacting {
+  font-size: 11px;
+  color: #888888;
+  padding: 2px 0;
+}
+
+/* 评论内联输入框 */
+.pyq-cmt-box {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pyq-cmt-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid #DCDCDC;
+  background: #FAFAFA;
+  color: #191919;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.pyq-cmt-input:focus {
+  border-color: #07C160;
+  background: #FFFFFF;
+}
+
+.pyq-cmt-send {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 5px;
+  border: none;
+  background: #07C160;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pyq-cmt-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 发朋友圈全屏页 / 弹层 */
+.pyq-compose {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+}
+
+.pyq-compose-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pyq-compose-ta {
+  width: 100%;
+  min-height: 92px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #191919;
+  background: transparent;
+  font-family: inherit;
+}
+
+.pyq-compose-section {
+  border-top: 1px solid #EFEFEF;
+  padding-top: 10px;
+}
+
+.pyq-compose-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pyq-draft-imgs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pyq-draft-img-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #F3F4F6;
+  border: 1px solid #E5E7EB;
+  font-size: 11.5px;
+  color: #374151;
+}
+
+.pyq-draft-img-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.pyq-draft-img-del {
+  border: none;
+  background: rgba(0, 0, 0, 0.12);
+  color: #374151;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pyq-row-flex {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pyq-input-sm {
+  flex: 1;
+  min-width: 0;
+  height: 33px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #DCDCDC;
+  background: #FAFAFA;
+  color: #191919;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.pyq-input-sm:focus {
+  border-color: #07C160;
+  background: #FFFFFF;
+}
+
+.pyq-btn-lite {
+  height: 33px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #DCDCDC;
+  background: #F7F7F7;
+  color: #333333;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pyq-btn-lite:hover {
+  background: #EFEFEF;
+}
+
+.pyq-vis-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.pyq-vis-btn {
+  border: 1px solid #E5E7EB;
+  background: #F9FAFB;
+  color: #4B5563;
+  border-radius: 7px;
+  padding: 7px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.pyq-vis-btn.active {
+  background: #ECFDF5;
+  border-color: #07C160;
+  color: #059669;
+}
+
+.pyq-friend-picks {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pyq-friend-pick {
+  border: 1px solid #E5E7EB;
+  background: #FFFFFF;
+  color: #374151;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.pyq-friend-pick.picked {
+  background: #07C160;
+  border-color: #07C160;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.pyq-friend-pick.picked.exclude {
+  background: #EF4444;
+  border-color: #EF4444;
+}
+
+/* 抽屉与弹窗（封面设置 / 通知列表 / 大图灯箱） */
+.pyq-modal-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(15, 23, 42, 0.54);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.pyq-sheet {
+  background: #FFFFFF;
+  color: #191919;
+  border-radius: 14px 14px 0 0;
+  max-height: 76%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.2);
+}
+
+.pyq-sheet-head {
+  padding: 11px 14px;
+  border-bottom: 1px solid #ECECEC;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pyq-sheet-body {
+  padding: 12px 14px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pyq-cover-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.pyq-cover-opt {
+  height: 54px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-end;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.pyq-cover-opt.active {
+  border-color: #07C160;
+  box-shadow: 0 0 0 2px rgba(7, 193, 96, 0.25);
+}
+
+.pyq-notif-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 6px;
+  border-bottom: 1px solid #F1F1F1;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.pyq-notif-row:hover {
+  background: #F8FAFC;
+}
+
+.pyq-notif-row.unread {
+  background: #F0FDF4;
+}
+
+/* 大图灯箱 */
+.pyq-lightbox {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(9, 9, 11, 0.94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  gap: 12px;
+  color: #FFFFFF;
+  text-align: center;
+}
+
+.pyq-lightbox-card {
+  width: 100%;
+  max-width: 310px;
+  min-height: 220px;
+  border-radius: 10px;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  text-align: left;
+}
+
+.pyq-lightbox-img {
+  max-width: 100%;
+  max-height: 62vh;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.pyq-lightbox-desc {
+  position: relative;
+  z-index: 2;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #FFFFFF;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  white-space: pre-wrap;
+}
+
+.pyq-lightbox-meta {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+/* 微信底栏角标增强 */
+.wx-tab {
+  position: relative;
+}
+
+.wx-tab-dot {
+  position: absolute;
+  top: 5px;
+  right: calc(50% - 17px);
+  min-width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #FA5151;
+  box-shadow: 0 0 0 1.5px #F7F7F7;
+}
+
+.wx-tab-badge {
+  position: absolute;
+  top: 3px;
+  right: calc(50% - 21px);
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #FA5151;
+  color: #FFFFFF;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 0 0 1.5px #F7F7F7;
+}

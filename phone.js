@@ -161,11 +161,19 @@
     { name: '古见硝子', group: 'crossover', color: '#7c3aed', bubbleColor: '#a855f7', avatar: '古', handle: '笔记本轻翻', avatarFile: '古见q.jpeg', aliases: ['古见'] },
     { name: '宇崎花', group: 'crossover', color: '#0ea5e9', bubbleColor: '#38bdf8', avatar: '宇', handle: '前辈别发呆啦', avatarFile: '宇崎q.jpeg', aliases: ['宇崎'] },
     { name: '东阳里', group: 'crossover', color: '#f59e0b', bubbleColor: '#fb923c', avatar: '阳', handle: '向阳小憩', avatarFile: '东阳里q.jpeg', aliases: ['阳里'] },
+    { name: '雪织', group: 'shrine', color: '#60a5fa', bubbleColor: '#60a5fa', avatar: '织', handle: '雪织', avatarFile: '雪织q.jpeg', aliases: ['雪只'] },
+    { name: '雪铃', group: 'shrine', color: '#38bdf8', bubbleColor: '#38bdf8', avatar: '铃', handle: '雪铃', avatarFile: '雪铃q.jpeg', aliases: [] },
   ];
 
   const FIXED_CHARS = CHAR_REGISTRY.filter(c => c.group === 'main').map(({ name, group, color, avatar }) => ({ name, group, color, avatar }));
-  const CROSSOVER_CHAR_NAMES = [];
+  const CROSSOVER_CHAR_NAMES = Array.from(new Set(
+    CHAR_REGISTRY.filter(c => c.group === 'crossover').flatMap(c => [c.name, ...(c.aliases || [])]).filter(Boolean)
+  ));
   const isCrossoverChar = name => CROSSOVER_CHAR_NAMES.includes(String(name || '').trim());
+  const isShrineTwinChar = name => {
+    const n = String(name || '').trim();
+    return n === '雪织' || n === '雪铃' || n === '雪只';
+  };
   const FIXED_CHAR_NAMES = FIXED_CHARS.map(c => c.name);
 
   const CHAR_WEIBO_HANDLES = {};
@@ -239,22 +247,28 @@
     return lines.join('\n');
   }
 
-  const DEFAULT_APP_ORDER = ['profile', 'peek', 'quests', 'wish', 'jobs', 'gamehall', 'darknet', 'timetable', 'map', 'calendar', 'visitor', 'chat', 'weibo', 'characters', 'settings'];
+  const DEFAULT_APP_ORDER = ['profile', 'peek', 'quests', 'wish', 'jobs', 'gamehall', 'darknet', 'timetable', 'map', 'calendar', 'visitor', 'snowgate', 'chat', 'weibo', 'characters', 'settings'];
   const DEFAULT_DOCK_ORDER = ['chat', 'weibo', 'characters', 'settings'];
+
+  function isSnowgateAppVisible() {
+    return Boolean(typeof state !== 'undefined' && state?.shrineState?.snowgateUnlocked);
+  }
 
   function getNormalizedHomeLayout() {
     const validSet = new Set(DEFAULT_APP_ORDER);
-    const rawDock = Array.isArray(state.config.dockOrder) ? state.config.dockOrder.filter(id => validSet.has(id)) : [];
+    const showSnowgate = isSnowgateAppVisible();
+    const allowApp = id => validSet.has(id) && (id !== 'snowgate' || showSnowgate);
+    const rawDock = Array.isArray(state.config.dockOrder) ? state.config.dockOrder.filter(allowApp) : [];
     const dockOrder = [];
     for (const id of [...rawDock, ...DEFAULT_DOCK_ORDER, ...DEFAULT_APP_ORDER]) {
       if (dockOrder.length >= 4) break;
-      if (!dockOrder.includes(id)) dockOrder.push(id);
+      if (allowApp(id) && !dockOrder.includes(id)) dockOrder.push(id);
     }
     const dockSet = new Set(dockOrder);
-    const rawApp = Array.isArray(state.config.appOrder) ? state.config.appOrder.filter(id => validSet.has(id) && !dockSet.has(id)) : [];
+    const rawApp = Array.isArray(state.config.appOrder) ? state.config.appOrder.filter(id => allowApp(id) && !dockSet.has(id)) : [];
     const gridOrder = [];
     for (const id of [...rawApp, ...DEFAULT_APP_ORDER]) {
-      if (!dockSet.has(id) && !gridOrder.includes(id)) gridOrder.push(id);
+      if (allowApp(id) && !dockSet.has(id) && !gridOrder.includes(id)) gridOrder.push(id);
     }
     return { gridOrder, dockOrder };
   }
@@ -296,6 +310,15 @@
       image: GH_MAP_BASE + '4.webp',
       keywords: ['海滨', '海边', '沙滩', '海洋', '灯塔', '码头', '帆船', '栈道', '海滩', '海风'],
     },
+    {
+      id: 'entertainment_onsen',
+      name: '繁华娱乐街与后山温泉',
+      shortName: '娱乐·温泉',
+      subtitle: '紫阳花酒店 · 影城KTV · 樱之汤',
+      color: '#c084fc',
+      image: GH_MAP_BASE + '5.webp',
+      keywords: ['娱乐街', '紫阳花', '精品酒店', '情侣酒店', '钟点房', '酒店', '宾馆', '开房', '星光影城', '影城', '电影院', '影厅', 'KTV', '唱K', '包厢', '游乐厅', '游戏厅', '电玩', '大头贴', '网咖', '漫画茶室', '居酒屋', '横丁', '烧鸟', '灯笼巷', '温泉', '樱之汤', '私汤', '露天汤', '泡汤', '汤池', '温泉旅馆', '旅馆', '观景台', '后山', '钟楼'],
+    },
   ];
 
   const CITY_MAP_PLACES = [
@@ -335,6 +358,14 @@
     { id: 'sail_pier', zoneId: 'beach_ocean', name: '帆船木码头', short: '帆船码头', type: 'landmark', x: 53, y: 71, risk: '低', desc: '伸入碧蓝海面的木质小码头，停泊着几艘白色帆船与游艇。', tags: ['帆船码头', '私密约会'], keywords: ['码头', '帆船', '游艇'] },
     { id: 'seaside_shops', zoneId: 'beach_ocean', name: '海滨临街小店', short: '海滨小店', type: 'work', x: 33, y: 15, risk: '低', desc: '沿海公路旁的露台咖啡馆与冰饮小店，假日可以来兼职。', tags: ['海滨兼职', '露台冷饮'], keywords: ['海滨小店', '冷饮', '海边咖啡'] },
     { id: 'estuary_park', zoneId: 'beach_ocean', name: '河口棕榈绿地', short: '河口绿地', type: 'landmark', x: 17, y: 54, risk: '低', desc: '樱川河入海口大桥南侧的棕榈林荫小公园，长椅面朝海湾，适合安静独处。', tags: ['安静独处', '海湾长椅'], keywords: ['河口', '棕榈', '绿地'] },
+    // 区域 5：繁华娱乐街与后山温泉
+    { id: 'hydrangea_hotel', zoneId: 'entertainment_onsen', name: '「紫阳花」主题精品酒店', short: '紫阳花酒店', type: 'landmark', x: 22, y: 44, risk: '低', desc: '临海坡脚带圆弧阳台与紫阳花庭院的主题精品钟点酒店，提供落地镜、半透磨砂浴室与换装主题房；出入前台与电梯口偶有撞见熟人的风险。', tags: ['主题钟点房', '镜面浴室', '私密独处'], keywords: ['紫阳花', '精品酒店', '情侣酒店', '钟点房', '酒店', '宾馆', '开房'] },
+    { id: 'starlight_ktv', zoneId: 'entertainment_onsen', name: '星光影城与深夜 KTV', short: '影城·KTV', type: 'landmark', x: 41, y: 63, risk: '中', desc: '玻璃幕墙霓虹综合娱乐大楼，二楼是昏暗私密的情侣/小型放映厅，三楼以上为隔音 KTV 包厢，放学后与周末常有学生结伴来玩。', tags: ['私人影厅', '深夜KTV', '昏暗包厢'], keywords: ['星光影城', '影城', '电影院', '影厅', 'KTV', '唱K', '包厢'] },
+    { id: 'arcade_netcafe', zoneId: 'entertainment_onsen', name: '樱川游乐厅·通宵漫画网咖', short: '游乐厅·网咖', type: 'work', x: 13, y: 78, risk: '中', desc: '一楼是抓娃娃机与窄帘大头贴拍立得机，二三楼为隔板半封闭的独立软座漫画茶室与通宵网咖，兼招晚班前台。', tags: ['大头贴机', '独立软座', '晚班兼职'], keywords: ['游乐厅', '游戏厅', '电玩', '大头贴', '网咖', '漫画茶室', '漫画屋'] },
+    { id: 'izakaya_alley', zoneId: 'entertainment_onsen', name: '灯笼居酒屋横丁', short: '居酒屋横丁', type: 'work', x: 58, y: 80, risk: '中', desc: '挂满暖橙红灯笼的日式石板窄巷，汇集烧鸟屋、关东煮与深夜拉面摊，二楼设有垂帘小雅间，傍晚起格外有烟火气。', tags: ['红灯笼窄巷', '深夜美食', '微醺约会'], keywords: ['居酒屋', '横丁', '烧鸟', '拉面', '灯笼巷', '酒馆'] },
+    { id: 'sakura_onsen_inn', zoneId: 'entertainment_onsen', name: '「樱之汤」温泉旅馆', short: '樱之汤旅馆', type: 'landmark', x: 61, y: 31, risk: '低', desc: '坐落在半山腰松石庭院中的传统木造温泉大旅馆，提供和式榻榻米客房、浴衣租赁与周末过夜住宿。', tags: ['和式旅馆', '榻榻米客房', '浴衣过夜'], keywords: ['樱之汤', '温泉旅馆', '旅馆', '榻榻米', '和室'] },
+    { id: 'bamboo_onsen', zoneId: 'entertainment_onsen', name: '竹林半露天私汤温泉', short: '竹林私汤', type: 'landmark', x: 86, y: 55, risk: '低', desc: '隐匿在翠竹、溪流与红枫樱树间的半露天岩石汤池，竹篱笆隔出独立包场私汤，白雾氤氲、极度私密。', tags: ['半露天私汤', '包场温泉', '极度私密'], keywords: ['竹林私汤', '私汤', '露天温泉', '露天汤', '温泉', '汤池', '泡汤', '浴场'] },
+    { id: 'hilltop_observatory', zoneId: 'entertainment_onsen', name: '后山观景台与钟楼', short: '后山观景台', type: 'landmark', x: 82, y: 19, risk: '低', desc: '沿温泉后山石阶登顶的木质观景台与复古钟楼，傍晚与夜里人迹罕至，可俯瞰整座樱川霓虹街区与海湾夜景。', tags: ['全城夜景', '偏僻浪漫', '敲钟打卡'], keywords: ['观景台', '后山', '钟楼', '山顶', '展望台'] },
   ];
 
   const DEFAULT_STICKERS = [];
@@ -561,6 +592,7 @@
   let CROSSOVER_VISITORS = [];
   let _visitorsLoaded = false;
   let _visitorsFailedFiles = [];
+  let _visitorsLoadPromise = null;
   function syncCrossoverNameRegistry() {
     const seen = new Set(CROSSOVER_CHAR_NAMES);
     CROSSOVER_VISITORS.forEach(v => {
@@ -590,29 +622,33 @@
   }
   async function loadVisitorsData(forceReload = false) {
     if (_visitorsLoaded && !forceReload) return CROSSOVER_VISITORS;
-    try {
-      const idx = await fetchJsonWithRetry('data/visitors/index.json');
-      if (!Array.isArray(idx)) throw new Error('index.json 格式无效或加载失败');
-      const failed = [];
-      const loaded = await Promise.all(
-        idx.map(async item => {
-          const data = await fetchJsonWithRetry('data/visitors/' + item.file);
-          if (!data) failed.push(item.name || item.file);
-          return data;
-        })
-      );
-      const valid = loaded.filter(Boolean);
-      _visitorsFailedFiles = failed;
-      if (valid.length) {
-        CROSSOVER_VISITORS = valid;
-        _visitorsLoaded = (failed.length === 0);
-        syncCrossoverNameRegistry();
-        if (typeof state !== 'undefined' && state && state.isOpen && (state.activeApp === 'visitor' || state.activeApp === 'characters') && typeof render === 'function') {
-          render();
+    if (_visitorsLoadPromise && !forceReload) return _visitorsLoadPromise;
+    _visitorsLoadPromise = (async () => {
+      try {
+        const idx = await fetchJsonWithRetry('data/visitors/index.json');
+        if (!Array.isArray(idx)) throw new Error('index.json 格式无效或加载失败');
+        const failed = [];
+        const loaded = await Promise.all(
+          idx.map(async item => {
+            const data = await fetchJsonWithRetry('data/visitors/' + item.file);
+            if (!data) failed.push(item.name || item.file);
+            return data;
+          })
+        );
+        const valid = loaded.filter(Boolean);
+        _visitorsFailedFiles = failed;
+        if (valid.length) {
+          CROSSOVER_VISITORS = valid;
+          _visitorsLoaded = (failed.length === 0);
+          syncCrossoverNameRegistry();
+          if (typeof state !== 'undefined' && state && state.isOpen && (state.activeApp === 'visitor' || state.activeApp === 'characters') && typeof render === 'function') {
+            render();
+          }
         }
-      }
-    } catch (e) { console.warn('[st-phone] visitors 加载失败:', e); }
-    return CROSSOVER_VISITORS;
+      } catch (e) { console.warn('[st-phone] visitors 加载失败:', e); }
+      return CROSSOVER_VISITORS;
+    })().finally(() => { _visitorsLoadPromise = null; });
+    return _visitorsLoadPromise;
   }
 
   // 课表、月历与 52 项校园节日主题（已拆至 GitHub data/campus.json）
@@ -796,6 +832,26 @@
 
 输出格式：每行一条消息，写为「角色名：消息内容」；不写括号动作描写，不要给消息套外层引号。`;
 
+  const DEFAULT_PYQ_PROMPT = `你在模拟樱川市一群熟人女孩在微信朋友圈随手发的动态。
+请直接以【当前微信好友列表】里的【角色人设】、【最近正文剧情】以及【当前状态、穿着痕迹与生效暗示】为准，按她们此刻真实的作息、心情和关系自由发挥——随手拍张照配半句话、吐槽日常、分享吃喝、或者刚经历什么藏不住情绪的碎片都可以，熟人之间在评论区自然互相点赞插嘴；要是某个人因为心动、心虚、催眠或小秘密只想发给主角一个人看，也可以偷偷勾上「仅你可见」。不用每条都硬拗剧情，像真人在朋友圈那样松弛就好。
+
+下面几段只是真人平时发朋友圈和评论区的节奏参考（与本故事的人物剧情完全无关，严禁照搬里面的具体内容）：
+示例1（随手发图+熟人拆台）：
+文案：终于下课 饿得能吞下一头牛
+配图：校门口便利店暖光货架前举着半个饭团的手
+点赞：周宁、许然
+评论：周宁「你刚才数学课上不是偷吃两块饼干了」 / 本人回复周宁「那能一样吗！」
+
+示例2（深夜一条没头没尾的碎碎念）：
+文案：睡不着 怎么又降温了
+配图：无
+点赞：陈叙
+
+示例3（只勾了仅一人可见的小心思）：
+文案：刚才那句话算不算数啊
+配图：卧室昏黄台灯下抓着衣角的一角
+可见：仅你可见`;
+
   const defaultConfig = {
     apiBaseUrl: 'https://api.openai.com/v1',
     apiKey: '',
@@ -830,6 +886,7 @@
     proactiveTarget: 'both', // both | single | group
     wxSinglePrompt: '',
     wxGroupPrompt: '',
+    wxMomentsPrompt: '',
     ghDdzPrompt: '',
     appOrder: [...DEFAULT_APP_ORDER],
     dockOrder: [...DEFAULT_DOCK_ORDER],
@@ -985,6 +1042,20 @@
     questsPromptOpen: false,
     questsToast: '',
     questsToastTimer: null,
+    shrineState: {
+      introPlayed: false,
+      pairNames: [],
+      pilgrimageDone: false,
+      twinsLoreUnlocked: false,
+      doorTaskActive: false,
+      doorStorySent: false,
+      doorStoryFloor: -1,
+      snowgateUnlocked: false,
+    },
+    shrineIntroOverlay: false,
+    shrineBusy: false,
+    snowgateData: null,
+    gamehallSave: null,
 
     // 微信子状态
     chatData: loadJSON(STORAGE_KEY_CHAT_PREFIX + initialSaveKey, cloneDefaultChats()),
@@ -1073,6 +1144,8 @@
     peekPose: {},
     // 翻看她的手机（私密偷窥子界面，随存档保存）
     snoopData: {},
+    // 微信朋友圈（随存档保存）
+    momentsData: null,
     snoopCharName: '',
     snoopTab: 'search',
     snoopLoading: false,
@@ -1402,7 +1475,11 @@
       darknetData: state.darknetData,
       wishData: state.wishData,
       snoopData: state.snoopData,
+      momentsData: state.momentsData,
       profileSkillUsage: state.profileSkillUsage,
+      shrineState: state.shrineState,
+      snowgateData: state.snowgateData,
+      gamehallSave: state.gamehallSave,
       updatedAt: Date.now(),
     }));
   }
@@ -1601,14 +1678,14 @@
 
   const OLD_SAVE_COMP_PREFIX = 'st_cuimian_old_save_comp_v1_';
   const OLD_SAVE_CHAR_DEFAULTS = {
-    日高舞夜: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '保持警惕', 脸部描写: '眼神清澈平静，神态沉静，带着冷静观察与审视', 当前穿着: '深紫褐色西服外套，内搭白色挺括翻领衬衫与橙黄白相间菱格纹领带，下身白色百褶短裙，双腿穿着带金色滚边的深紫褐色过膝大腿袜，深色制服皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    鹦川流衣: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '端庄防备', 脸部描写: '神情知性端庄，目光沉着，带着成年女性与教师特有的从容', 当前穿着: '深灰蓝双排扣修身西装外套，内搭白色丝质衬衫，黑色及膝包臀裙，黑色薄丝连裤袜，黑色高跟鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    静内萤火: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '元气自然', 脸部描写: '紫罗兰色大眼睛生动明亮，神情开朗大方，带着毫不怯场的热情与活力', 当前穿着: '深紫褐色金边修身马甲背心，内搭长袖白衬衫与黄白格子大蝴蝶结领结，白色百褶短裙，深色制服皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    丰乡沙流: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '随性看戏', 脸部描写: '翠绿色大眼睛带着一丝狡黠与漫不经心，嘴角挂着促狭轻佻的笑意', 当前穿着: '深紫褐色金边制服外套半脱挂在手肘处，短袖白衬衣领口敞开露出深邃乳沟，腰间系着亮绿色金扣腰带，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    富川紫云: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '冷淡嫌烦', 脸部描写: '暗酒红色眼瞳常年半眯成厌世死鱼眼，眼神冷漠且写满不耐烦', 当前穿着: '端正扣好的深紫褐色金边制服西装外套，内搭白色黑边衬衣与黄白格纹大蝴蝶结领花，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    田浦汐见: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '呆萌悠哉', 脸部描写: '琥珀色圆润大眼睛温和呆萌，脸颊微带红晕，神情慢吞吞的十分放松', 当前穿着: '规整的深紫褐色金边制服外套，内搭白衬衣与黄白格纹领带，白色百褶短裙', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    西园寺爱丽莎: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '优雅从容', 脸部描写: '湖水蓝色眼眸清亮含笑，神态大方得体，带着大小姐特有的从容与礼貌疏离', 当前穿着: '精致修身的樱川高校深紫褐色金边西装制服，内搭白色丝质衬衫与精致丝带领结，白色百褶短裙，黑色过膝袜，锃亮小皮鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
-    犬冢夏美: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '元气直爽', 脸部描写: '琥珀色双眸亮晶晶的充满干劲，眉眼爽朗，嘴角挂着毫不设防的阳光笑意', 当前穿着: '敞开穿着的樱川高校制服外套，内搭白色短袖衬衫与略显松散的领带，白色百褶短裙配黑色运动打底短裤，白色运动短袜与跑鞋', 内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    日高舞夜: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '保持警惕', 脸部描写: '眼神清澈平静，神态沉静，带着冷静观察与审视', 当前穿着: '深紫褐色西服外套，内搭白色挺括翻领衬衫与橙黄白相间菱格纹领带，下身白色百褶短裙，双腿穿着带金色滚边的深紫褐色过膝大腿袜，深色制服皮鞋', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '同学', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    鹦川流衣: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '端庄防备', 脸部描写: '神情知性端庄，目光沉着，带着成年女性与教师特有的从容', 当前穿着: '深灰蓝双排扣修身西装外套，内搭白色丝质衬衫，黑色及膝包臀裙，黑色薄丝连裤袜，黑色高跟鞋', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '学生', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    静内萤火: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '元气自然', 脸部描写: '紫罗兰色大眼睛生动明亮，神情开朗大方，带着毫不怯场的热情与活力', 当前穿着: '深紫褐色金边修身马甲背心，内搭长袖白衬衫与黄白格子大蝴蝶结领结，白色百褶短裙，深色制服皮鞋', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '同学', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    丰乡沙流: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '随性看戏', 脸部描写: '翠绿色大眼睛带着一丝狡黠与漫不经心，嘴角挂着促狭轻佻的笑意', 当前穿着: '深紫褐色金边制服外套半脱挂在手肘处，短袖白衬衣领口敞开露出深邃乳沟，腰间系着亮绿色金扣腰带，白色百褶短裙', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '同学', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    富川紫云: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '冷淡嫌烦', 脸部描写: '暗酒红色眼瞳常年半眯成厌世死鱼眼，眼神冷漠且写满不耐烦', 当前穿着: '端正扣好的深紫褐色金边制服西装外套，内搭白色黑边衬衣与黄白格纹大蝴蝶结领花，白色百褶短裙', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '同学', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    田浦汐见: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '呆萌悠哉', 脸部描写: '琥珀色圆润大眼睛温和呆萌，脸颊微带红晕，神情慢吞吞的十分放松', 当前穿着: '规整的深紫褐色金边制服外套，内搭白衬衣与黄白格纹领带，白色百褶短裙', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '同学', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    西园寺爱丽莎: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '优雅从容', 脸部描写: '湖水蓝色眼眸清亮含笑，神态大方得体，带着大小姐特有的从容与礼貌疏离', 当前穿着: '精致修身的樱川高校深紫褐色金边西装制服，内搭白色丝质衬衫与精致丝带领结，白色百褶短裙，黑色过膝袜，锃亮小皮鞋', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '同学', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
+    犬冢夏美: { 好感度: 0, 催眠度: 0, 催眠深度: 0, 警戒度: 0, 当前状态: '元气直爽', 脸部描写: '琥珀色双眸亮晶晶的充满干劲，眉眼爽朗，嘴角挂着毫不设防的阳光笑意', 当前穿着: '敞开穿着的樱川高校制服外套，内搭白色短袖衬衫与略显松散的领带，白色百褶短裙配黑色运动打底短裤，白色运动短袜与跑鞋', 内衣: '未暴露', 贴身痕迹: '', 对主角定位: '同学', 已开发偏好: [], 已加微信: false, 短期暗示: {}, 永久暗示: {} },
   };
 
   function inspectOldSaveMissingFields() {
@@ -1616,7 +1693,11 @@
     if (!sd || typeof sd !== 'object') return ['未读取到 MVU 变量'];
     const missing = [];
     if (!sd.世界 || typeof sd.世界 !== 'object') missing.push('世界');
-    else if (sd.世界.公众怀疑度 === undefined || sd.世界.公众怀疑度 === null) missing.push('世界.公众怀疑度');
+    else {
+      if (sd.世界.公众怀疑度 === undefined || sd.世界.公众怀疑度 === null) missing.push('世界.公众怀疑度');
+      if (sd.世界.当前天气 === undefined || sd.世界.当前天气 === null) missing.push('世界.当前天气');
+      if (!Array.isArray(sd.世界.校园传闻)) missing.push('世界.校园传闻');
+    }
     if (!sd.主角 || typeof sd.主角 !== 'object') {
       missing.push('主角');
     } else {
@@ -1626,8 +1707,26 @@
     }
     FIXED_CHAR_NAMES.forEach(name => {
       if (!sd[name] || typeof sd[name] !== 'object') missing.push(name);
-      else if (sd[name].警戒度 === undefined || sd[name].警戒度 === null) missing.push(name + '.警戒度');
+      else {
+        if (sd[name].警戒度 === undefined || sd[name].警戒度 === null) missing.push(name + '.警戒度');
+        if (sd[name].对主角定位 === undefined || sd[name].对主角定位 === null) missing.push(name + '.对主角定位');
+        if (sd[name].贴身痕迹 === undefined || sd[name].贴身痕迹 === null) missing.push(name + '.贴身痕迹');
+        if (!Array.isArray(sd[name].已开发偏好)) missing.push(name + '.已开发偏好');
+      }
     });
+    if (sd.其他角色 && typeof sd.其他角色 === 'object') {
+      Object.keys(sd.其他角色).forEach(oName => {
+        if (oName.startsWith('$') || !sd.其他角色[oName] || typeof sd.其他角色[oName] !== 'object') return;
+        const r = sd.其他角色[oName];
+        if (r.警戒度 === undefined || r.警戒度 === null) missing.push(`其他角色.${oName}.警戒度`);
+        if (r.对主角定位 === undefined || r.对主角定位 === null) missing.push(`其他角色.${oName}.对主角定位`);
+        if (r.贴身痕迹 === undefined || r.贴身痕迹 === null) missing.push(`其他角色.${oName}.贴身痕迹`);
+        if (!Array.isArray(r.已开发偏好)) missing.push(`其他角色.${oName}.已开发偏好`);
+        if (typeof r.已加微信 !== 'boolean') missing.push(`其他角色.${oName}.已加微信`);
+        if (!r.短期暗示 || typeof r.短期暗示 !== 'object' || Array.isArray(r.短期暗示)) missing.push(`其他角色.${oName}.短期暗示`);
+        if (!r.永久暗示 || typeof r.永久暗示 !== 'object' || Array.isArray(r.永久暗示)) missing.push(`其他角色.${oName}.永久暗示`);
+      });
+    }
     return missing;
   }
 
@@ -1638,16 +1737,20 @@
     const hadProtagonist = isObj(sd.主角);
 
     if (!isObj(sd.世界)) {
-      sd.世界 = { 游戏模式: '自由模式', 当前章节: '第1章', 当前时间: '2026年11月14日 星期六 18:29', 当前地点: '图书馆', 公众怀疑度: 0 };
+      sd.世界 = { 游戏模式: '自由模式', 当前章节: '第1章', 当前时间: '2026年11月14日 星期六 18:29', 当前地点: '图书馆', 当前天气: '晴朗微风', 公众怀疑度: 0, 校园传闻: [] };
       changes.push('世界');
     } else {
-      const worldDefaults = { 游戏模式: '自由模式', 当前章节: '第1章', 当前时间: '2026年11月14日 星期六 18:29', 当前地点: '图书馆', 公众怀疑度: 0 };
+      const worldDefaults = { 游戏模式: '自由模式', 当前章节: '第1章', 当前时间: '2026年11月14日 星期六 18:29', 当前地点: '图书馆', 当前天气: '晴朗微风', 公众怀疑度: 0 };
       Object.keys(worldDefaults).forEach(k => {
         if (sd.世界[k] === undefined || sd.世界[k] === null || sd.世界[k] === '') {
           sd.世界[k] = worldDefaults[k];
           changes.push(`世界.${k}`);
         }
       });
+      if (!Array.isArray(sd.世界.校园传闻)) {
+        sd.世界.校园传闻 = [];
+        changes.push('世界.校园传闻');
+      }
     }
 
     if (!isObj(sd.主角)) {
@@ -1680,6 +1783,12 @@
           sd[name].警戒度 = 0;
           changes.push(`${name}.警戒度`);
         }
+        if (typeof sd[name].贴身痕迹 !== 'string') { sd[name].贴身痕迹 = ''; changes.push(`${name}.贴身痕迹`); }
+        if (typeof sd[name].对主角定位 !== 'string' || !sd[name].对主角定位.trim()) {
+          sd[name].对主角定位 = OLD_SAVE_CHAR_DEFAULTS[name].对主角定位 || '同学';
+          changes.push(`${name}.对主角定位`);
+        }
+        if (!Array.isArray(sd[name].已开发偏好)) { sd[name].已开发偏好 = []; changes.push(`${name}.已开发偏好`); }
         if (!isObj(sd[name].短期暗示)) { sd[name].短期暗示 = {}; changes.push(`${name}.短期暗示`); }
         if (!isObj(sd[name].永久暗示)) { sd[name].永久暗示 = {}; changes.push(`${name}.永久暗示`); }
       }
@@ -1695,6 +1804,16 @@
             sd.其他角色[oName].警戒度 = 0;
             changes.push(`其他角色.${oName}.警戒度`);
           }
+          if (typeof sd.其他角色[oName].贴身痕迹 !== 'string') { sd.其他角色[oName].贴身痕迹 = ''; changes.push(`其他角色.${oName}.贴身痕迹`); }
+          if (typeof sd.其他角色[oName].对主角定位 !== 'string' || !sd.其他角色[oName].对主角定位.trim()) { sd.其他角色[oName].对主角定位 = '熟人'; changes.push(`其他角色.${oName}.对主角定位`); }
+          if (!Array.isArray(sd.其他角色[oName].已开发偏好)) { sd.其他角色[oName].已开发偏好 = []; changes.push(`其他角色.${oName}.已开发偏好`); }
+          if (typeof sd.其他角色[oName].已加微信 !== 'boolean') {
+            const hadMsg = (state.chatData?.contacts || []).some(c => c.type === 'single' && c.name === oName && Array.isArray(c.messages) && c.messages.length > 0);
+            sd.其他角色[oName].已加微信 = isShrineTwinChar(oName) ? false : hadMsg;
+            changes.push(`其他角色.${oName}.已加微信`);
+          }
+          if (!isObj(sd.其他角色[oName].短期暗示)) { sd.其他角色[oName].短期暗示 = {}; changes.push(`其他角色.${oName}.短期暗示`); }
+          if (!isObj(sd.其他角色[oName].永久暗示)) { sd.其他角色[oName].永久暗示 = {}; changes.push(`其他角色.${oName}.永久暗示`); }
         }
       });
     }
@@ -1735,19 +1854,22 @@
   }
 
   async function runPhoneOldSaveMigration({ withCompensation = false } = {}) {
+    let extRes = null;
     if (typeof window.migrateCuimianOldSave === 'function') {
-      const res = await window.migrateCuimianOldSave({ withCompensation, forceCompensation: withCompensation, silent: true });
-      state.statData = getStatData() || state.statData;
-      ensureDynamicContacts();
-      return res;
+      try {
+        extRes = await window.migrateCuimianOldSave({ withCompensation, forceCompensation: withCompensation, silent: true });
+      } catch (e) {
+        console.warn('[AndroidPhone] 外部旧档迁移脚本异常，改由内置补足接管:', e);
+      }
     }
     let result = null;
+    const allowLocalComp = withCompensation && !(extRes && extRes.compensation);
     try {
       if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
         const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
         const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
         if (data && data.stat_data && typeof data.stat_data === 'object') {
-          result = patchOldSaveStatData(data.stat_data, { withCompensation });
+          result = patchOldSaveStatData(data.stat_data, { withCompensation: allowLocalComp });
           if (result.changed) {
             await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
           }
@@ -1760,7 +1882,7 @@
       if (typeof updateVariablesWith === 'function') {
         await updateVariablesWith(vars => {
           if (!vars?.stat_data || typeof vars.stat_data !== 'object') return vars;
-          const r = patchOldSaveStatData(vars.stat_data, { withCompensation: !result && withCompensation });
+          const r = patchOldSaveStatData(vars.stat_data, { withCompensation: !result && allowLocalComp });
           if (!result) result = r;
           return vars;
         }, { type: 'chat' });
@@ -1770,7 +1892,26 @@
     }
     state.statData = getStatData() || state.statData;
     ensureDynamicContacts();
-    return result || { changed: false, changes: [], compensation: null };
+    // 若当前存档 MVU 已有雪织/雪铃档案，自动回填 shrineState 状态并同步世界书与进度评估
+    if (state.statData?.其他角色 && (state.statData.其他角色.雪织 || state.statData.其他角色.雪铃)) {
+      const ss = ensureShrineState();
+      if (!ss.twinsLoreUnlocked) {
+        ss.twinsLoreUnlocked = true;
+        ss.introPlayed = true;
+      }
+    }
+    evaluateShrineProgression({ onPhoneOpen: false });
+    try { await syncShrineLorebookForCurrentSave(false); } catch {}
+    syncPhoneToChatMetadata(true);
+    const mergedChanges = Array.from(new Set([
+      ...(Array.isArray(extRes?.changes) ? extRes.changes : []),
+      ...(Array.isArray(result?.changes) ? result.changes : []),
+    ]));
+    return {
+      changed: Boolean(extRes?.changed || result?.changed || mergedChanges.length > 0),
+      changes: mergedChanges,
+      compensation: extRes?.compensation || result?.compensation || null,
+    };
   }
 
   function parseGameTime() {
@@ -2786,11 +2927,18 @@
       state.selectedChar = null;
       state.snoopData = {};
       state.snoopCharName = '';
+      state.momentsData = null;
+      state.shrineState = defaultShrineState();
+      state.shrineIntroOverlay = false;
+      state.snowgateData = null;
+      state.gamehallSave = null;
+      state.gamehall = null;
       ensureDynamicContacts();
       syncPhoneToChatMetadata(true);
       const res = await clearArchivedChatLorebookEntries({ onlyIfChatScoped: false });
       await removeAllVisitorsFromMvuVariables();
       await syncAllVisitorsLorebookForCurrentSave(true);
+      await syncShrineLorebookForCurrentSave(true);
       return res;
     }
 
@@ -2804,6 +2952,12 @@
     syncWishAiBooksToCatalog();
     state.questsData = bestBackup?.questsData || null;
     state.snoopData = bestBackup?.snoopData && typeof bestBackup.snoopData === 'object' ? bestBackup.snoopData : {};
+    state.momentsData = bestBackup?.momentsData && typeof bestBackup.momentsData === 'object' ? bestBackup.momentsData : null;
+    state.shrineState = Object.assign(defaultShrineState(), bestBackup?.shrineState && typeof bestBackup.shrineState === 'object' ? bestBackup.shrineState : {});
+    state.snowgateData = bestBackup?.snowgateData && typeof bestBackup.snowgateData === 'object' ? bestBackup.snowgateData : null;
+    state.gamehallSave = bestBackup?.gamehallSave && typeof bestBackup.gamehallSave === 'object' ? bestBackup.gamehallSave : null;
+    state.gamehall = null;
+    state.shrineIntroOverlay = false;
 
     if (bestBackup && bestBackup.chatData) {
       state.chatData = bestBackup.chatData;
@@ -2815,7 +2969,6 @@
       state.weiboCommentTarget = null;
       state.weiboComposeOpen = false;
       state.selectedChar = null;
-      state.snoopData = {};
       state.snoopCharName = '';
       ensureDynamicContacts();
       // 若存档已推进过（msgCount > 2）但微信里一条消息都没有，自动尝试从主世界书历史聊天条目无损找回！
@@ -2824,6 +2977,7 @@
       }
       syncPhoneToChatMetadata(true);
       await syncAllVisitorsLorebookForCurrentSave(false);
+      await syncShrineLorebookForCurrentSave(false);
       return { ok: true, count: 0, msg: '已加载并同步当前存档的微信与微博记录' };
     }
 
@@ -2838,17 +2992,25 @@
     state.weiboCommentTarget = null;
     state.weiboComposeOpen = false;
     state.selectedChar = null;
+    state.momentsData = null;
+    state.shrineState = defaultShrineState();
+    state.shrineIntroOverlay = false;
+    state.snowgateData = null;
+    state.gamehallSave = null;
+    state.gamehall = null;
     ensureDynamicContacts();
 
     if (isBrandNewChat) {
       await clearArchivedChatLorebookEntries({ onlyIfChatScoped: true });
       await removeAllVisitorsFromMvuVariables();
       await syncAllVisitorsLorebookForCurrentSave(true);
+      await syncShrineLorebookForCurrentSave(true);
       syncPhoneToChatMetadata(true);
     } else {
       // 老存档首次升级或本地缓存丢失：自动从世界书把历史聊天记录全部逆向复活！
       await recoverChatsFromLorebook({ mergeExisting: true });
       await syncAllVisitorsLorebookForCurrentSave(false);
+      await syncShrineLorebookForCurrentSave(false);
       if (saveKey !== 'default' || msgCount > 0) {
         syncPhoneToChatMetadata(true);
       }
@@ -3294,12 +3456,17 @@
     const shortH = normalizeShortHints(rec.短期暗示).map(h => `「${h.key}」:${h.content}${h.end ? `(至${h.end})` : ''}`).join('；');
     const permH = normalizePermHints(rec.永久暗示).map(h => `「${h.key}」:${h.content}`).join('；');
     const trace = String(rec.贴身痕迹 || '').trim();
+    const rolePos = String(rec.对主角定位 || '').trim();
+    const prefs = Array.isArray(rec.已开发偏好) ? rec.已开发偏好.map(x => String(x || '').trim()).filter(Boolean) : [];
     const lines = [
-      `- 【${name}】好感度:${aff}/100 ｜ 催眠度:${hyp}/100 ｜ 催眠深度:${depth}/150 ｜ 警戒度:${vig}/100`,
+      `- 【${name}】${rolePos ? `对主角定位:「${rolePos}」 ｜ ` : ''}好感度:${aff}/100 ｜ 催眠度:${hyp}/100 ｜ 催眠深度:${depth}/150 ｜ 警戒度:${vig}/100`,
       `  当前状态:「${rec.当前状态 || '正常'}」 ｜ 神态:「${rec.脸部描写 || '自然'}」`,
       `  当前穿着:「${rec.当前穿着 || '日常着装'}」 ｜ 内衣状态:「${rec.内衣 || '未暴露'}」`,
       `  短期暗示:${shortH || '无'} ｜ 永久暗示:${permH || '无'}`,
     ];
+    if (prefs.length) {
+      lines.push(`  已开发偏好:${prefs.join('、')}`);
+    }
     if (trace && trace !== '无') {
       lines.push(`  贴身痕迹:「${trace}」`);
     }
@@ -3712,9 +3879,14 @@
    - 普通网友起鲜活真实的网名（严禁用“路人甲/学生乙”），聊食堂抢饭、随堂测验、社团八卦、商店街新品；若公众怀疑度较高（≥30）或正文刚发生过公开失态事件，网友会自然热议目击到的怪事与校园传闻（评论区混搭吃瓜起哄、半信半疑与熟人互动，约一半角色网名 + 一半普通网友）。
 严格输出合法 JSON 数组（不要 markdown 代码块），每项包含 author, tag, time, content, likes, comments([{author, content}])。`;
 
+      const wbWeather = String(state.statData?.世界?.当前天气 || '').trim();
+      const wbRumors = Array.isArray(state.statData?.世界?.校园传闻)
+        ? state.statData.世界.校园传闻.map(x => String(x || '').trim()).filter(Boolean)
+        : [];
       const userPrompt = [
-        `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
+        `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）${wbWeather ? ` · 天气：${wbWeather}` : ''}`,
         `【当前地点】${state.statData?.世界?.当前地点 || '学园'}（公众怀疑度：${suspicion}/100）`,
+        wbRumors.length ? `【当前樱川校园传闻】\n${wbRumors.map(r => `- ${r}`).join('\n')}` : '',
         handleGuide ? `【世界书角色网名对照表（发帖/评论 author 务必用网名）】\n${handleGuide}` : '',
         charStates ? `【角色当前数值状态】\n${charStates}` : '',
         acu.text ? `【历史纪要索引 / 数据库记忆（${acu.codes.join('、')}）】\n${acu.text}` : '',
@@ -3841,9 +4013,14 @@
 1. 若原博是世界书角色，优先让原博（用专属网名）结合最近正文对主角的真实心态作出回应（注意微博评论区是公开的！如果主角评论得很暧昧越界，心虚/端庄的角色会在公开回复里慌张掩饰或暗中警告“私聊说”，绝不会像失忆一样无视正文关系！），可搭配 1 条吃瓜校友或闺蜜（用网名）的起哄/疑惑插嘴。
 严格输出合法 JSON 对象：{"addLikes": 2, "comments": [{"author": "...", "content": "..."}]}`);
 
+      const wbWeather = String(state.statData?.世界?.当前天气 || '').trim();
+      const wbRumors = Array.isArray(state.statData?.世界?.校园传闻)
+        ? state.statData.世界.校园传闻.map(x => String(x || '').trim()).filter(Boolean)
+        : [];
       const userPrompt = [
-        `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）`,
+        `【当前时间】${parsed.raw}（${getCurrentPeriod(parsed)}）${wbWeather ? ` · 天气：${wbWeather}` : ''}`,
         `【当前地点】${state.statData?.世界?.当前地点 || '学园'}（公众怀疑度：${suspicion}/100）`,
+        wbRumors.length ? `【当前樱川校园传闻】\n${wbRumors.map(r => `- ${r}`).join('\n')}` : '',
         !isTreeholePost && handleGuide ? `【世界书角色网名对照表（评论 author 务必用网名）】\n${handleGuide}` : '',
         charStates ? `【角色当前数值状态】\n${charStates}` : '',
         acu.text ? `【历史纪要索引 / 数据库记忆（${acu.codes.join('、')}）】\n${acu.text}` : '',
@@ -4454,6 +4631,7 @@
   }
 
   async function syncAllVisitorsLorebookForCurrentSave(forceRemove = false) {
+    if (!CROSSOVER_VISITORS.length) await loadVisitorsData();
     for (const v of CROSSOVER_VISITORS) {
       if (forceRemove || !isVisitorUnlockedInCurrentSave(v)) {
         await removeVisitorLorebookEntries(v);
@@ -4496,6 +4674,7 @@
   }
 
   async function removeAllVisitorsFromMvuVariables() {
+    if (!CROSSOVER_VISITORS.length) await loadVisitorsData();
     for (const v of CROSSOVER_VISITORS) {
       await removeVisitorFromMvuVariables(v);
     }
@@ -4503,7 +4682,7 @@
 
   function isCustomOtherChar(name) {
     const n = String(name || '').trim();
-    if (!n || FIXED_CHAR_NAMES.includes(n) || isCrossoverChar(n)) return false;
+    if (!n || FIXED_CHAR_NAMES.includes(n) || isCrossoverChar(n) || isShrineTwinChar(n)) return false;
     const others = state.statData?.其他角色;
     return Boolean(others && typeof others === 'object' && Object.prototype.hasOwnProperty.call(others, n));
   }
@@ -4570,6 +4749,12 @@
     if (state.snoopData && Object.prototype.hasOwnProperty.call(state.snoopData, name)) {
       delete state.snoopData[name];
     }
+    if (EXT_APPS.moments?.onDeleteCharacter) {
+      EXT_APPS.moments.onDeleteCharacter(name);
+    } else if (state.momentsData && typeof state.momentsData === 'object') {
+      if (Array.isArray(state.momentsData.posts)) state.momentsData.posts = state.momentsData.posts.filter(p => p.author !== name);
+      if (Array.isArray(state.momentsData.notifications)) state.momentsData.notifications = state.momentsData.notifications.filter(it => it.actor !== name);
+    }
     if (state.peekCharName === name) state.peekCharName = '';
     if (state.snoopCharName === name) state.snoopCharName = '';
     if (state.selectedChar === name) state.selectedChar = null;
@@ -4606,7 +4791,8 @@
       当前状态: '初次相遇',
       脸部描写: '神情自然，带着初见时的打量',
       当前穿着: '日常便服',
-      内衣: '未暴露', 已加微信: false, 短期暗示: {}, 永久暗示: {},
+      内衣: '未暴露', 贴身痕迹: '', 对主角定位: '初识', 已开发偏好: [],
+      已加微信: false, 短期暗示: {}, 永久暗示: {},
     };
     return Object.assign(base, initial && typeof initial === 'object' ? JSON.parse(JSON.stringify(initial)) : {});
   }
@@ -4621,6 +4807,9 @@
       let dirty = false;
       if (typeof rec.已加微信 !== 'boolean') { rec.已加微信 = false; dirty = true; }
       if (typeof rec.警戒度 !== 'number') { rec.警戒度 = Number(rec.警戒度) || 0; dirty = true; }
+      if (typeof rec.贴身痕迹 !== 'string') { rec.贴身痕迹 = ''; dirty = true; }
+      if (typeof rec.对主角定位 !== 'string' || !rec.对主角定位.trim()) { rec.对主角定位 = '熟人'; dirty = true; }
+      if (!Array.isArray(rec.已开发偏好)) { rec.已开发偏好 = []; dirty = true; }
       if (!rec.短期暗示 || typeof rec.短期暗示 !== 'object' || Array.isArray(rec.短期暗示)) { rec.短期暗示 = {}; dirty = true; }
       if (!rec.永久暗示 || typeof rec.永久暗示 !== 'object' || Array.isArray(rec.永久暗示)) { rec.永久暗示 = {}; dirty = true; }
       return dirty;
@@ -4922,6 +5111,368 @@ ${raw}
     screenEl.style.backgroundPosition = 'center';
   }
 
+  // ==================== 5.6 神社双子（雪织 & 雪铃）与【雪扉秘境】三段式解锁引擎 ====================
+  let _shrineTwinsCache = null;
+  function defaultShrineState() {
+    return {
+      introPlayed: false,
+      pairNames: [],
+      pilgrimageDone: false,
+      twinsLoreUnlocked: false,
+      doorTaskActive: false,
+      doorStorySent: false,
+      doorStoryFloor: -1,
+      snowgateUnlocked: false,
+    };
+  }
+  function ensureShrineState() {
+    if (!state.shrineState || typeof state.shrineState !== 'object') {
+      state.shrineState = defaultShrineState();
+    }
+    const ss = state.shrineState;
+    if (!Array.isArray(ss.pairNames)) ss.pairNames = [];
+    return ss;
+  }
+  async function loadShrineTwinsConfig() {
+    if (_shrineTwinsCache) return _shrineTwinsCache;
+    try {
+      const data = await fetchJsonWithRetry('data/shrine_twins.json');
+      if (data && Array.isArray(data.members)) {
+        _shrineTwinsCache = data;
+        return data;
+      }
+    } catch (e) {
+      console.warn('[st-phone] 加载 data/shrine_twins.json 失败:', e);
+    }
+    return null;
+  }
+  function getConqueredHeroinesForShrine() {
+    const names = [...FIXED_CHAR_NAMES];
+    const others = typeof getOtherCharNames === 'function' ? getOtherCharNames() : [];
+    others.forEach(n => {
+      if (n && n !== '雪织' && n !== '雪铃' && !names.includes(n)) names.push(n);
+    });
+    const out = [];
+    names.forEach(name => {
+      const rec = getCharRecord(name);
+      if (!rec) return;
+      const aff = Number(rec.好感度) || 0;
+      const hyp = Number(rec.催眠度) || 0;
+      if (aff >= 80 || hyp >= 80) {
+        out.push({ name, aff, hyp, score: Math.max(aff, hyp) * 1000 + aff + hyp });
+      }
+    });
+    out.sort((a, b) => b.score - a.score);
+    return out;
+  }
+  function isShrineSecretDoorThresholdMet() {
+    const r1 = getCharRecord('雪织');
+    const r2 = getCharRecord('雪铃');
+    const check = r => r && ((Number(r.好感度) || 0) >= 60 || (Number(r.催眠度) || 0) >= 80);
+    return Boolean(check(r1) || check(r2));
+  }
+  function evaluateShrineProgression({ onPhoneOpen = false } = {}) {
+    const ss = ensureShrineState();
+    let changed = false;
+
+    // 阶段 1：任意 >= 2 位女角色满足好感>=80 或 催眠>=80 -> 下次开小手机触发雪夜开屏视频
+    const conquered = getConqueredHeroinesForShrine();
+    if (!ss.introPlayed && conquered.length >= 2) {
+      ss.pairNames = conquered.slice(0, 2).map(x => x.name);
+      if (onPhoneOpen && !state.shrineIntroOverlay) {
+        state.shrineIntroOverlay = true;
+      }
+      changed = true;
+    }
+
+    // 阶段 2：雪织或雪铃达到好感>=60 或 催眠>=80 -> 先挂起“两姐妹带你进神社内部看门”高优先级任务（不直接亮软件！）
+    if (!ss.snowgateUnlocked && isShrineSecretDoorThresholdMet()) {
+      if (!ss.doorTaskActive) {
+        ss.doorTaskActive = true;
+        changed = true;
+      }
+      if (!ss.twinsLoreUnlocked) {
+        ss.twinsLoreUnlocked = true;
+        changed = true;
+      }
+    }
+
+    // 阶段 3：玩家已发送“进神社内部看门”正文引导，且聊天楼层已经往前推进（正文已生成）-> 正式点亮【雪扉秘境】App！
+    const curFloor = getCurrentChatMessageCount();
+    if (ss.doorStorySent && !ss.snowgateUnlocked && ss.doorStoryFloor >= 0 && curFloor > ss.doorStoryFloor) {
+      ss.snowgateUnlocked = true;
+      ss.doorTaskActive = false;
+      changed = true;
+      try {
+        if (typeof toastr !== 'undefined' && toastr.success) {
+          toastr.success('神社禁门已与神秘小手机产生共鸣！桌面新软件【雪扉秘境】已正式点亮！', '⛩️ 雪扉秘境解锁');
+        }
+      } catch {}
+    }
+
+    if (changed) syncPhoneToChatMetadata();
+  }
+
+  async function unlockShrineTwinsLoreAndMvu() {
+    const cfg = await loadShrineTwinsConfig();
+    if (!cfg) return { ok: false, msg: '未找到 data/shrine_twins.json' };
+    try {
+      const bookName = await getPrimaryLorebookName();
+      if (bookName) {
+        for (const m of cfg.members) {
+          await upsertLorebookEntry(bookName, {
+            matchFn: e => String(e?.name || e?.comment || '').trim() === m.loreEntryName,
+            title: m.loreEntryName,
+            keys: m.loreKeys,
+            content: m.loreContent,
+            order: m.loreOrder || 115,
+          });
+        }
+      }
+      // 同步建档到 MVU「其他角色.雪织 / 雪铃」（不覆盖已有好感/催眠进度）
+      const initOne = (othersObj, m) => {
+        if (!othersObj[m.mvuKey] || typeof othersObj[m.mvuKey] !== 'object') {
+          othersObj[m.mvuKey] = JSON.parse(JSON.stringify(m.mvuInitial));
+          return true;
+        }
+        return false;
+      };
+      if (typeof Mvu !== 'undefined' && typeof Mvu.getMvuData === 'function' && typeof Mvu.replaceMvuData === 'function') {
+        const msgId = typeof getLastMessageId === 'function' ? getLastMessageId() : 'latest';
+        const data = Mvu.getMvuData({ type: 'message', message_id: msgId });
+        if (data?.stat_data) {
+          if (!data.stat_data.其他角色 || typeof data.stat_data.其他角色 !== 'object') data.stat_data.其他角色 = {};
+          let chg = false;
+          cfg.members.forEach(m => { if (initOne(data.stat_data.其他角色, m)) chg = true; });
+          if (chg) await Mvu.replaceMvuData(data, { type: 'message', message_id: msgId });
+        }
+      }
+      if (typeof updateVariablesWith === 'function') {
+        await updateVariablesWith(vars => {
+          if (!vars.stat_data) vars.stat_data = {};
+          if (!vars.stat_data.其他角色 || typeof vars.stat_data.其他角色 !== 'object') vars.stat_data.其他角色 = {};
+          cfg.members.forEach(m => initOne(vars.stat_data.其他角色, m));
+          return vars;
+        }, { type: 'chat' });
+      }
+      if (state.statData) {
+        if (!state.statData.其他角色 || typeof state.statData.其他角色 !== 'object') state.statData.其他角色 = {};
+        cfg.members.forEach(m => initOne(state.statData.其他角色, m));
+      }
+      const ss = ensureShrineState();
+      ss.twinsLoreUnlocked = true;
+      syncPhoneToChatMetadata(true);
+      return { ok: true, msg: '已解锁「雪织」与「雪铃」世界书并完成 MVU 建档' };
+    } catch (e) {
+      return { ok: false, msg: '解锁雪织&雪铃失败：' + e.message };
+    }
+  }
+
+  async function triggerShrinePilgrimage() {
+    if (state.shrineBusy) return;
+    state.shrineBusy = true;
+    render();
+    try {
+      const ss = ensureShrineState();
+      const conquered = getConqueredHeroinesForShrine();
+      const pair = ss.pairNames.length >= 2
+        ? ss.pairNames.slice(0, 2)
+        : (conquered.length >= 2 ? conquered.slice(0, 2).map(x => x.name) : ['日高舞夜', '西园寺爱丽莎']);
+      ss.pairNames = pair;
+      ss.introPlayed = true;
+      ss.pilgrimageDone = true;
+
+      await unlockShrineTwinsLoreAndMvu();
+
+      // 精准检测双深催眠违和感条件：仅当随行女伴「催眠度 >= 80 且 好感度 < 40」时触发两神女察觉违和感
+      const discordant = pair.filter(n => {
+        const r = getCharRecord(n);
+        if (!r) return false;
+        return (Number(r.催眠度) || 0) >= 80 && (Number(r.好感度) || 0) < 40;
+      });
+      const discordHint = discordant.length
+        ? `（特别提示：同行者中「${discordant.join('、')}」处于高催眠低好感状态，天生自带神力的雪织与雪铃在近距离赐予圣水时，会敏锐地察觉到她笑容背后“心底像被厚雪埋住般空荡、看主角眼神宛如信徒仰望神明”的微妙违和感，并不懂世事地天真发问。）`
+        : `（随行女伴对主角怀有真挚好感，半山腰护山神力毫无阻拦地温和放行，整场参拜静谧而温馨。）`;
+
+      const promptText = `我顺着小手机雪夜异频神谕的指引，带着「${pair[0]}」与「${pair[1]}」一同登上樱川后山，穿过红鸟居来到静谧幽深的樱川红鸟居小神社祈祷参拜。踏入神社内廊后，我们第一次见到了镇守此地的白毛长发及腰双胞胎神女——强装端庄实则纯情呆萌的姐姐「雪织」与天然粘人好奇宝宝妹妹「雪铃」。两姐妹将用雪白双脚浸泡山雪水制成的纯洁圣水赐予我们安神抚躁，同时她们对我们身上的现代物件一无所知。${discordHint}请描写我们携带二位女伴上山参拜、初遇雪织与雪铃并接受圣水祈福的完整剧情。`;
+
+      syncPhoneToChatMetadata(true);
+      const ok = appendToTavernInput(promptText);
+      if (ok) {
+        state.isOpen = false;
+        state.shrineIntroOverlay = false;
+      }
+      try { if (typeof toastr !== 'undefined' && toastr.success) toastr.success('雪织 & 雪铃世界书已自动解锁！参拜剧情已填入输入框。', '⛩️ 携姝参拜'); } catch {}
+    } finally {
+      state.shrineBusy = false;
+      render();
+    }
+  }
+
+  async function triggerShrineSecretDoorStory() {
+    if (state.shrineBusy) return;
+    state.shrineBusy = true;
+    render();
+    try {
+      const ss = ensureShrineState();
+      const cfg = await loadShrineTwinsConfig();
+      if (cfg?.secretDoorLore) {
+        const bookName = await getPrimaryLorebookName();
+        if (bookName) {
+          await upsertLorebookEntry(bookName, {
+            matchFn: e => String(e?.name || e?.comment || '').trim() === cfg.secretDoorLore.entryName,
+            title: cfg.secretDoorLore.entryName,
+            keys: cfg.secretDoorLore.keys,
+            content: cfg.secretDoorLore.content,
+            order: cfg.secretDoorLore.order || 117,
+          });
+        }
+      }
+      const r1 = getCharRecord('雪织') || {};
+      const r2 = getCharRecord('雪铃') || {};
+      const byHypno = Math.max(Number(r1.催眠度) || 0, Number(r2.催眠度) || 0) >= 80 && Math.max(Number(r1.好感度) || 0, Number(r2.好感度) || 0) < 60;
+      const toneHint = byHypno
+        ? '在 Lv.5 深度认知覆写下，雪织与雪铃早已把主角奉为降临此地的至高真神；姐妹俩虔诚而羞涩地一左一右牵着主角，带他穿过本殿帘幕，走向神社最深处。'
+        : '经过无数次温和陪伴与信赖积累，雪织与雪铃终于把主角视作老奶奶去世后唯一能全然托付心事的人；姐姐雪织红着耳根强装镇定，妹妹雪铃紧紧牵住主角袖子，一左一右带他走进本殿最深处。';
+
+      const promptText = `${toneHint}在神社最深处的禁地里，立着一扇贴满褪色朱红注连绳、从姐妹俩出生到现在 25 年来从未打开过的漆黑古老门扉——她们轻声向我坦白了从出生到现在一直没出过神社一步的真正秘密：门后是一个独立于现世之外的异境小世界，而她们天生便是镇守这扇门的神女。就在我走近这扇禁门的瞬间，口袋里的神秘小手机突然发烫震动，屏幕闪烁起雪白与朱红交织的奇异光纹，与禁门产生了强烈共鸣。请描写雪织与雪铃带我进入神社内部揭开未启禁门秘密、以及小手机与门后小世界发生共鸣的完整剧情。（完成本轮正文后，小手机将正式点亮隐藏软件【雪扉秘境】！）`;
+
+      ss.doorTaskActive = true;
+      ss.doorStorySent = true;
+      ss.doorStoryFloor = getCurrentChatMessageCount();
+      syncPhoneToChatMetadata(true);
+
+      const ok = appendToTavernInput(promptText);
+      if (ok) state.isOpen = false;
+      try { if (typeof toastr !== 'undefined' && toastr.info) toastr.info('已将「神社内部未启之门」剧情写入输入框！看完这段正文后再打开手机，【雪扉秘境】将正式点亮！', '⛩️ 神社深处'); } catch {}
+    } finally {
+      state.shrineBusy = false;
+      render();
+    }
+  }
+
+  function confirmUnlockSnowgateNow() {
+    const ss = ensureShrineState();
+    ss.introPlayed = true;
+    ss.twinsLoreUnlocked = true;
+    ss.pilgrimageDone = true;
+    ss.doorTaskActive = false;
+    ss.doorStorySent = true;
+    ss.snowgateUnlocked = true;
+    syncPhoneToChatMetadata(true);
+    try { if (typeof toastr !== 'undefined' && toastr.success) toastr.success('桌面新软件【雪扉秘境】已正式点亮！快回主屏体验吧！', '⛩️ 解锁成功'); } catch {}
+    state.activeApp = 'home';
+    render();
+  }
+
+  function getShrineQuestCardHtml() {
+    const ss = ensureShrineState();
+    // 优先级 1：已播开屏动画但尚未前往参拜
+    if (ss.introPlayed && !ss.pilgrimageDone) {
+      const p0 = ss.pairNames[0] || '第一位女伴';
+      const p1 = ss.pairNames[1] || '第二位女伴';
+      return `
+        <div class="shrine-quest-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+            <span class="shrine-quest-pill">⛩️ 高优先级 · 神社神隐主线</span>
+            <span style="font-size:9.5px;color:#7dd3fc;font-weight:700;">解锁双子世界书</span>
+          </div>
+          <div style="font-size:13px;font-weight:900;margin-bottom:4px;">雪夜红鸟居 · 携姝参拜</div>
+          <div style="font-size:10.5px;color:#e2e8f0;line-height:1.5;">
+            双契已成，神秘小手机截获了来自樱川后山红鸟居神社的奇异雪笺。挑选合适时机，带着 <strong style="color:#fda4af;">${esc(p0)}</strong> 与 <strong style="color:#fda4af;">${esc(p1)}</strong> 一同上山祈祷参拜吧！
+          </div>
+          <button type="button" class="shrine-quest-btn" data-shrine-pilgrimage="1" ${state.shrineBusy ? 'disabled' : ''}>
+            ${state.shrineBusy ? '⏳ 正在写入雪织 & 雪铃世界书...' : '⛩️ 一键携二位前往神社参拜（解锁双子世界书）'}
+          </button>
+        </div>`;
+    }
+    // 优先级 2：雪织/雪铃好感≥60 或 催眠≥80，先走两姐妹带你进神社内部的正文再点亮【雪扉秘境】
+    if (!ss.snowgateUnlocked && (ss.doorTaskActive || isShrineSecretDoorThresholdMet())) {
+      return `
+        <div class="shrine-quest-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+            <span class="shrine-quest-pill">🚪 高优先级 · 神社内部秘辛</span>
+            <span style="font-size:9.5px;color:#fde68a;font-weight:700;">${ss.doorStorySent ? '正文推进后自动点亮' : '需先体验内殿正文'}</span>
+          </div>
+          <div style="font-size:13px;font-weight:900;margin-bottom:4px;">神社深处 · 未启之门</div>
+          <div style="font-size:10.5px;color:#e2e8f0;line-height:1.5;">
+            雪织与雪铃已对你彻底敞开心扉，愿意带你走进本殿最深处，亲眼看看那扇她们从出生到现在 25 年从未打开过的门——以及小手机随之觉醒的全新软件<strong>【雪扉秘境】</strong>！
+          </div>
+          <button type="button" class="shrine-quest-btn" data-shrine-door="1" ${state.shrineBusy ? 'disabled' : ''}>
+            ${state.shrineBusy ? '⏳ 正在写入内殿秘境设定...' : (ss.doorStorySent ? '✍ 重新填入「随双子进神社内部」剧情' : '✨ 随雪织与雪铃进入神社内部（生成正文）')}
+          </button>
+          ${ss.doorStorySent ? `<button type="button" class="shrine-quest-btn" style="margin-top:6px;background:linear-gradient(135deg,#047857,#0ea5e9);" data-shrine-confirm-app="1">✅ 我已看完神社内部正文 · 立即点亮【雪扉秘境】</button>` : ''}
+        </div>`;
+    }
+    return '';
+  }
+
+  async function syncShrineLorebookForCurrentSave(forceRemove = false) {
+    const ss = ensureShrineState();
+    try {
+      const bookName = await getPrimaryLorebookName();
+      if (!bookName) return;
+      const cfg = await loadShrineTwinsConfig();
+      if (!cfg) return;
+      const twinNames = cfg.members.map(m => m.loreEntryName);
+      const doorName = cfg.secretDoorLore?.entryName || '雪扉秘境_神社禁门设定';
+      if (forceRemove || !ss.twinsLoreUnlocked) {
+        await deleteMatchingLorebookEntries(bookName, e => {
+          const nm = String(e?.name || e?.comment || '').trim();
+          return twinNames.includes(nm) || nm === doorName;
+        });
+      } else {
+        for (const m of cfg.members) {
+          await upsertLorebookEntry(bookName, {
+            matchFn: e => String(e?.name || e?.comment || '').trim() === m.loreEntryName,
+            title: m.loreEntryName,
+            keys: m.loreKeys,
+            content: m.loreContent,
+            order: m.loreOrder || 115,
+          });
+        }
+        if (ss.doorStorySent || ss.snowgateUnlocked) {
+          if (cfg.secretDoorLore) {
+            await upsertLorebookEntry(bookName, {
+              matchFn: e => String(e?.name || e?.comment || '').trim() === doorName,
+              title: doorName,
+              keys: cfg.secretDoorLore.keys,
+              content: cfg.secretDoorLore.content,
+              order: cfg.secretDoorLore.order || 117,
+            });
+          }
+        } else {
+          await deleteMatchingLorebookEntries(bookName, e => String(e?.name || e?.comment || '').trim() === doorName);
+        }
+      }
+    } catch (e) {
+      console.warn('[st-phone] syncShrineLorebookForCurrentSave 异常:', e);
+    }
+  }
+
+  function renderShrineIntroOverlayHtml() {
+    if (!state.shrineIntroOverlay) return '';
+    const ss = ensureShrineState();
+    const p0 = ss.pairNames[0] || '第一位女伴';
+    const p1 = ss.pairNames[1] || '第二位女伴';
+    const videoUrl = GH_REPO_BASE + 'assets/shrine_intro.mp4';
+    return `
+      <div class="shrine-intro-overlay">
+        <video class="shrine-intro-video" src="${esc(videoUrl)}" autoplay muted playsinline></video>
+        <div class="shrine-intro-vignette"></div>
+        <button type="button" class="shrine-intro-skip" data-shrine-intro-done="1">跳过 ✕</button>
+        <div class="shrine-intro-card">
+          <div class="shrine-intro-tag">✦ 未知频段 · 樱川后山雪笺 ✦</div>
+          <div class="shrine-intro-title">双契已成，雪门初启</div>
+          <div class="shrine-intro-desc">
+            请择良时，携 <span class="shrine-intro-pair">「${esc(p0)}」</span> 与 <span class="shrine-intro-pair">「${esc(p1)}」</span> 共赴后山红鸟居神社祈祷参拜。<br/>
+            <span style="font-size:9.8px;color:#94a3b8;">※ 收下后将在「系统任务」顶端生成高优先级参拜任务，供你随时出发</span>
+          </div>
+          <button type="button" class="shrine-intro-btn" data-shrine-intro-done="1">⛩️ 收下神谕 · 铭记此约</button>
+        </div>
+      </div>`;
+  }
+
   const ICONS = {
     signal: `<svg width="14" height="11" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.5" height="4" rx="0.8"/><rect x="4.2" y="5.5" width="2.5" height="6.5" rx="0.8"/><rect x="8.4" y="3" width="2.5" height="9" rx="0.8"/><rect x="12.6" y="0.5" width="2.5" height="11.5" rx="0.8"/></svg>`,
     wifi: `<svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4.2 7a5.4 5.4 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>`,
@@ -4946,6 +5497,7 @@ ${raw}
     pin: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
     wxTabChat: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.8 3 2.5 6.6 2.5 11c0 2.3 1.2 4.4 3.1 5.9l-.9 2.9 3.1-1.5c1.3.4 2.7.7 4.2.7 5.2 0 9.5-3.6 9.5-8S17.2 3 12 3z"/></svg>`,
     wxTabContacts: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+    wxTabMoments: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg>`,
     wbHome: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>`,
     wbMsg: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
     wbMe: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
@@ -4954,6 +5506,7 @@ ${raw}
     quests: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" stroke="#38bdf8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="#fbbf24"/></svg>`,
     wish: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff9e6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" fill="rgba(255,217,120,0.35)"/><circle cx="18.5" cy="5.5" r="1.2" fill="#ffd978" stroke="none"/><circle cx="5.5" cy="18.5" r="1" fill="#9ad4ff" stroke="none"/></svg>`,
     gamehall: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fef3c7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="11" rx="5.5" fill="rgba(251,191,36,0.18)"/><path d="M7.5 10v4M5.5 12h4"/><circle cx="15.5" cy="10.8" r="1" fill="#fef3c7" stroke="none"/><circle cx="17.8" cy="13.2" r="1" fill="#fbbf24" stroke="none"/></svg>`,
+    snowgate: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M3.5 6.2h17M5.5 9.8h13M7.5 6.2v13.3M16.5 6.2v13.3" stroke="#fecdd3" stroke-width="2.1" stroke-linecap="round"/><path d="M2.5 5.2c4.5 1.1 14.5 1.1 19 0" stroke="#fda4af" stroke-width="1.6" stroke-linecap="round"/><path d="M12 11.4v6.2M9.3 12.9l5.4 3.2M14.7 12.9l-5.4 3.2" stroke="#bae6fd" stroke-width="1.4" stroke-linecap="round"/></svg>`,
     wbLike: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`,
   };
 
@@ -5316,6 +5869,7 @@ ${raw}
       chat: { name: '微信', icon: `<div class="app-icon ic-chat">${ICONS.wechat}</div>`, badge: wxBadgeHtml },
       weibo: { name: '微博', icon: `<div class="app-icon ic-weibo">${ICONS.weibo}</div>` },
       visitor: { name: '异界来客', icon: `<div class="app-icon ic-visitor">${ICONS.visitor}</div>` },
+      snowgate: { name: '雪扉秘境', icon: `<div class="app-icon ic-snowgate">${ICONS.snowgate}</div>` },
       settings: { name: '设置', icon: `<div class="app-icon ic-set">${ICONS.settings}</div>` },
     };
     const renderTile = (id, isDock) => {
@@ -5343,6 +5897,12 @@ ${raw}
       evSub = '点击打开日历查看详情';
     }
 
+    const ssHome = ensureShrineState();
+    const shrineHomeBanner = (ssHome.introPlayed && !ssHome.pilgrimageDone)
+      ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fecdd3;">⛩️ 特殊任务：雪夜红鸟居 · 携姝参拜</div><div style="font-size:9.8px;color:#cbd5e1;">已收到红鸟居雪笺，点此随时携二位上山参拜</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
+      : (!ssHome.snowgateUnlocked && (ssHome.doorTaskActive || isShrineSecretDoorThresholdMet()))
+        ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fde68a;">🚪 特殊任务：神社深处 · 未启之门</div><div style="font-size:9.8px;color:#cbd5e1;">雪织与雪铃欲带你进入神社内部揭晓秘密</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
+        : '';
     return `
       <div class="ios-widget-row">
         <button type="button" class="ios-widget" data-open-app="map" title="点击打开樱川地图查看当前位置">
@@ -5369,6 +5929,7 @@ ${raw}
           </div>
         </button>
       </div>
+      ${shrineHomeBanner}
       <div id="st-app-grid" class="app-grid">${gridOrder.map(id => renderTile(id, false)).join('')}</div>
       <div id="st-home-dock" class="home-dock">${dockOrder.map(id => renderTile(id, true)).join('')}</div>
     `;
@@ -5407,6 +5968,10 @@ ${raw}
   }
 
   function bindMapInteractions() {
+    const actTab = $q('.map-zone-tab.active');
+    if (actTab && typeof actTab.scrollIntoView === 'function') {
+      try { actTab.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' }); } catch {}
+    }
     const vp = $id('st-map-viewport');
     if (!vp) return;
     if (state.mapZoomed) {
@@ -6660,12 +7225,28 @@ ${raw}
     }
   }
 
+  function openCharWechatChat(who) {
+    if (!who) return;
+    ensureDynamicContacts();
+    const aliases = findVisitorAliasesForName(who);
+    const sess = state.chatData.contacts.find(c => c.type === 'single' && (c.name === who || aliases.includes(c.name)));
+    state.activeApp = 'chat';
+    state.chatTab = 'chats';
+    if (sess) {
+      sess.hiddenInChatList = false;
+      sess.unread = 0;
+      saveChatData();
+      state.activeChatId = sess.id;
+    }
+    render();
+  }
+
   function createAppBridge() {
     return {
       GH_REPO_BASE, STORAGE_KEY_CFG,
       STORAGE_KEY_JOBS_PREFIX, STORAGE_KEY_DARKNET_PREFIX, STORAGE_KEY_WISH_PREFIX, STORAGE_KEY_QUESTS_PREFIX,
       FIXED_CHARS, FIXED_CHAR_NAMES, DEFAULT_AVATARS, isCrossoverChar,
-      TOKEN_EXCHANGE_PACKS, PF_SKILL_CATALOG, ICONS,
+      TOKEN_EXCHANGE_PACKS, PF_SKILL_CATALOG, ICONS, DEFAULT_PYQ_PROMPT,
       state, saveJSON, getCurrentSaveKey, getCurrentChatMessageCount,
       syncPhoneToChatMetadata, parseGameTime, tryParseJsonSafe, callSubApi,
       getStatData, getCharRecord, getOtherCharNames, sanitizePromptText,
@@ -6674,6 +7255,9 @@ ${raw}
       getVisitorMembers, esc, getCharColor, getGameDateKey, appendToTavernInput,
       getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted, grantHypnosisExp,
       getSharedAudioCtx, loadAppCss, render, getMvuSnapshotSafe,
+      renderPersonAvatar, getCurrentPeriod, getPrimaryEventNameForDate, sliceStoryKeepEnding,
+      compressImageFile, uiAlert, uiConfirm, releaseInputLock, reclaimInputFocus, focusShield,
+      openCharWechatChat, getShrineQuestCardHtml,
       $id, $q, $qa,
       ensureJobsData, saveJobsData, ensureDarknetData, saveDarknetData,
       get CROSSOVER_VISITORS() { return CROSSOVER_VISITORS; },
@@ -6703,14 +7287,16 @@ ${raw}
         const mod = new Function('ctx', code)(createAppBridge());
         EXT_APPS[name] = mod || {};
         delete EXT_APP_PROMISES[name];
-        if (state.isOpen && state.activeApp === name) render();
+        const needRender = state.isOpen && (state.activeApp === name || (name === 'moments' && state.activeApp === 'chat' && state.chatTab === 'moments'));
+        if (needRender) render();
         return EXT_APPS[name];
       })
       .catch(err => {
         delete EXT_APP_PROMISES[name];
         EXT_APP_ERRORS[name] = String(err?.message || err || '网络错误');
         console.warn('[st-phone] 远程模块加载失败:', name, err);
-        if (state.isOpen && state.activeApp === name) render();
+        const needRender = state.isOpen && (state.activeApp === name || (name === 'moments' && state.activeApp === 'chat' && state.chatTab === 'moments'));
+        if (needRender) render();
         return null;
       });
     return EXT_APP_PROMISES[name];
@@ -6752,6 +7338,13 @@ ${raw}
   function settleDailyJob(id) { return EXT_APPS.jobs?.settleDailyJob?.(id); }
   function renderJobs() { return EXT_APPS.jobs ? EXT_APPS.jobs.renderJobs() : renderExtAppLoading('jobs', '打工日结'); }
   function renderGameHall() { return EXT_APPS.gamehall ? EXT_APPS.gamehall.renderGameHall() : renderExtAppLoading('gamehall', '小游戏大厅'); }
+  function renderSnowgate() { return EXT_APPS.snowgate ? EXT_APPS.snowgate.renderSnowgate() : renderExtAppLoading('snowgate', '雪扉秘境'); }
+  function renderMomentsApp() { return EXT_APPS.moments ? EXT_APPS.moments.renderMomentsApp() : renderExtAppLoading('moments', '朋友圈'); }
+  function getMomentsUnreadCount() {
+    if (EXT_APPS.moments?.getUnreadNotifCount) return EXT_APPS.moments.getUnreadNotifCount();
+    const list = state.momentsData?.notifications;
+    return Array.isArray(list) ? list.filter(n => n && !n.read).length : 0;
+  }
 
   // --- Darknet 委托接口 ---
   function ensureDarknetData() {
@@ -7622,6 +8215,7 @@ ${raw}
               <div style="flex:1;min-width:0;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span style="font-size:16px;font-weight:800;color:#0F172A;">${esc(name)}</span>
+                  ${rec.对主角定位 ? `<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#EEF2FF;color:#4F46E5;border:1px solid #C7D2FE;">🏷️ ${esc(rec.对主角定位)}</span>` : ''}
                   <span class="ch-stage-pill" style="background:${stagePillBg};color:${stagePillCol};padding:2px 8px;">${esc(stage.label)}</span>
                   <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#475569;">${esc( vigTag )}</span>
                 </div>
@@ -7648,6 +8242,21 @@ ${raw}
               </div>
               <div class="ch-gauge-bar"><div class="prog-vigilance" style="width:${vig}%;"></div></div>
             </div>
+            ${(() => {
+              const traceTxt = String(rec.贴身痕迹 || '').trim();
+              const prefArr = Array.isArray(rec.已开发偏好) ? rec.已开发偏好.map(x => String(x || '').trim()).filter(Boolean) : [];
+              let extra = '';
+              if (traceTxt && traceTxt !== '无') {
+                extra += `<div style="margin-top:10px;padding:7px 10px;border-radius:10px;background:#FFF1F2;border:1px solid #FECDD3;font-size:11.5px;color:#9F1239;line-height:1.45;"><strong>💋 贴身痕迹：</strong>${esc(traceTxt)}</div>`;
+              }
+              if (prefArr.length) {
+                extra += `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #F1F5F9;">
+                  <div style="font-size:10.5px;font-weight:700;color:#64748B;margin-bottom:5px;">✨ 已开发偏好 (${prefArr.length})</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px;">${prefArr.map(t => `<span style="font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:#FDF2F8;color:#BE185D;border:1px solid #FBCFE8;">${esc(t)}</span>`).join('')}</div>
+                </div>`;
+              }
+              return extra;
+            })()}
           </div>
 
           <div class="ch-tabs">
@@ -7854,16 +8463,18 @@ ${raw}
   function renderWxPromptModal() {
     if (!state.wxPromptOpen) return '';
     const cfg = state.config;
-    const tab = state.wxPromptTab === 'proactive' ? 'proactive' : 'prompt';
+    const tab = state.wxPromptTab === 'proactive' ? 'proactive' : state.wxPromptTab === 'moments' ? 'moments' : 'prompt';
     const curSingle = (cfg.wxSinglePrompt && cfg.wxSinglePrompt.trim()) ? cfg.wxSinglePrompt : DEFAULT_WX_SINGLE_PROMPT;
     const curGroup = (cfg.wxGroupPrompt && cfg.wxGroupPrompt.trim()) ? cfg.wxGroupPrompt : DEFAULT_WX_GROUP_PROMPT;
+    const curMoments = (cfg.wxMomentsPrompt && cfg.wxMomentsPrompt.trim()) ? cfg.wxMomentsPrompt : DEFAULT_PYQ_PROMPT;
     return `
       <div class="wish-sheet-mask" data-wx-close-prompt="1">
         <div class="wish-sheet" style="background:#FFFFFF;color:#191919;border-top-color:#07C160;max-height:84%;">
           <div class="wish-sheet-head" style="border-bottom-color:#E5E7EB;">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <button type="button" style="border:none;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;background:${tab === 'prompt' ? '#07C160' : '#F3F4F6'};color:${tab === 'prompt' ? '#fff' : '#4B5563'};" data-wx-prompt-tab="prompt">💬 聊天提示词</button>
-              <button type="button" style="border:none;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;background:${tab === 'proactive' ? '#07C160' : '#F3F4F6'};color:${tab === 'proactive' ? '#fff' : '#4B5563'};" data-wx-prompt-tab="proactive">⏰ 主动聊天</button>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <button type="button" style="border:none;padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;background:${tab === 'prompt' ? '#07C160' : '#F3F4F6'};color:${tab === 'prompt' ? '#fff' : '#4B5563'};" data-wx-prompt-tab="prompt">💬 聊天</button>
+              <button type="button" style="border:none;padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;background:${tab === 'moments' ? '#07C160' : '#F3F4F6'};color:${tab === 'moments' ? '#fff' : '#4B5563'};" data-wx-prompt-tab="moments">🌸 朋友圈</button>
+              <button type="button" style="border:none;padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;background:${tab === 'proactive' ? '#07C160' : '#F3F4F6'};color:${tab === 'proactive' ? '#fff' : '#4B5563'};" data-wx-prompt-tab="proactive">⏰ 主动</button>
             </div>
             <button type="button" class="wish-sheet-close" style="background:#F3F4F6;color:#374151;" data-wx-close-prompt="1">×</button>
           </div>
@@ -7885,13 +8496,24 @@ ${raw}
                   </div>
                   <textarea id="st-wx-group-prompt" class="wish-prompt-ta" style="min-height:112px;background:#F9FAFB;color:#1F2937;border-color:#D1D5DB;">${esc(curGroup)}</textarea>
                 `
-                : `
-                  <button type="button" class="cfg-toggle-row ${cfg.enableProactiveMsg ? 'is-on' : ''}" data-cfg-toggle="enableProactiveMsg" style="margin-top:0;">
-                    <span style="font-weight:700;color:#111827;">开启角色/群组自动发消息</span>
-                    <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
-                  </button>
-                  ${buildProactiveConfigCardHtml('wx')}
-                `
+                : tab === 'moments'
+                  ? `
+                    <div style="font-size:10.5px;color:#64748B;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 9px;margin-bottom:9px;line-height:1.5;">
+                      修改后实时自动保存。朋友圈仅限已加微信的好友登场，自动读取近期正文、角色状态、穿着痕迹与生效暗示，支持好友私密「仅你可见」动态。
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                      <span style="font-weight:800;font-size:12px;color:#111827;">朋友圈刷动态提示词</span>
+                      <button type="button" class="btn-sm" style="padding:2px 8px;font-size:10.5px;color:#059669;border-color:#A7F3D0;background:#ECFDF5;" data-wx-reset-prompt="moments">恢复默认</button>
+                    </div>
+                    <textarea id="st-wx-moments-prompt" class="wish-prompt-ta" style="min-height:210px;background:#F9FAFB;color:#1F2937;border-color:#D1D5DB;">${esc(curMoments)}</textarea>
+                  `
+                  : `
+                    <button type="button" class="cfg-toggle-row ${cfg.enableProactiveMsg ? 'is-on' : ''}" data-cfg-toggle="enableProactiveMsg" style="margin-top:0;">
+                      <span style="font-weight:700;color:#111827;">开启角色/群组自动发消息</span>
+                      <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
+                    </button>
+                    ${buildProactiveConfigCardHtml('wx')}
+                  `
             }
           </div>
         </div>
@@ -8317,6 +8939,25 @@ ${raw}
         </div>`
       : '';
 
+    const wxUnreadTotal = getTotalUnreadCount();
+    const pyqUnreadTotal = getMomentsUnreadCount();
+    const wxTabbarHtml = `
+        <div class="wx-tabbar">
+          <button class="wx-tab ${state.chatTab === 'chats' ? 'active' : ''}" data-wx-tab="chats">${ICONS.wxTabChat}<span>微信</span>${wxUnreadTotal > 0 ? `<span class="wx-tab-badge">${wxUnreadTotal > 99 ? '99+' : wxUnreadTotal}</span>` : ''}</button>
+          <button class="wx-tab ${state.chatTab === 'contacts' ? 'active' : ''}" data-wx-tab="contacts">${ICONS.wxTabContacts}<span>通讯录</span></button>
+          <button class="wx-tab ${state.chatTab === 'moments' ? 'active' : ''}" data-wx-tab="moments">${ICONS.wxTabMoments}<span>朋友圈</span>${pyqUnreadTotal > 0 ? `<span class="wx-tab-badge">${pyqUnreadTotal > 99 ? '99+' : pyqUnreadTotal}</span>` : ''}</button>
+        </div>`;
+
+    if (state.chatTab === 'moments') {
+      const hideTabbar = Boolean(EXT_APPS.moments?.isSubViewOpen?.());
+      return `
+        <div class="wx-app" style="background:#FFFFFF;">
+          ${renderMomentsApp()}
+          ${hideTabbar ? '' : wxTabbarHtml}
+          ${renderWxPromptModal()}
+        </div>`;
+    }
+
     return `
       <div class="wx-app">
         <div class="wx-header">
@@ -8332,10 +8973,7 @@ ${raw}
           </div>
         </div>
         <div id="st-wx-list-body" class="wx-scroll">${buildWxListInnerHtml()}</div>
-        <div class="wx-tabbar">
-          <button class="wx-tab ${state.chatTab === 'chats' ? 'active' : ''}" data-wx-tab="chats">${ICONS.wxTabChat}<span>微信</span></button>
-          <button class="wx-tab ${state.chatTab === 'contacts' ? 'active' : ''}" data-wx-tab="contacts">${ICONS.wxTabContacts}<span>通讯录</span></button>
-        </div>
+        ${wxTabbarHtml}
         ${renderWxPromptModal()}
       </div>`;
   }
@@ -8916,6 +9554,18 @@ ${raw}
             <button class="btn-sm" style="width:100%;padding:9px;color:#DC2626;border-color:#FECACA;background:#FEF2F2;font-weight:700;" data-reset-current-save="1">重置当前存档微信/微博并清理旧世界书私聊条目</button>
             <div style="margin-top:6px;font-size:11px;color:#6C6C70;line-height:1.45;">微信/微博已启用三重存档保护（酒馆聊天变量 + IndexedDB + 顶层缓存），重开卡自动恢复；历史世界书记录可用上方按钮随时找回。</div>
           </div>
+          <div style="margin-top:12px;padding-top:11px;border-top:1px solid #E5E5EA;">
+            <div style="font-size:12.5px;font-weight:800;color:#111827;margin-bottom:4px;">⛩️ 神社双子与【雪扉秘境】调试/快速预览</div>
+            <div style="font-size:11px;color:#6C6C70;line-height:1.45;margin-bottom:8px;">
+              正常游玩会在攻略任意 2 位女主(≥80)后自动播放开屏动画，并在雪织/雪铃好感≥60或催眠≥80走完内殿正文后点亮【雪扉秘境】；下方按钮仅供随时预览或调试。
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <button type="button" class="btn-sm" style="padding:7px;background:#EEF2FF;border-color:#C7D2FE;color:#4338CA;" data-shrine-debug="intro">🎬 预览开屏动画</button>
+              <button type="button" class="btn-sm" style="padding:7px;background:#F0F9FF;border-color:#BAE6FD;color:#0369A1;" data-shrine-debug="twins">❄️ 解锁双子世界书</button>
+              <button type="button" class="btn-sm" style="padding:7px;background:#FFF1F2;border-color:#FECDD3;color:#BE123C;" data-shrine-debug="door">🚪 触发内殿禁门正文</button>
+              <button type="button" class="btn-sm" style="padding:7px;background:#ECFDF5;border-color:#A7F3D0;color:#047857;" data-shrine-debug="unlock">⛩️ 直接点亮雪扉秘境</button>
+            </div>
+          </div>
           ${state.apiTestStatus ? `<div style="margin-top:8px;font-size:11.5px;color:#4F46E5;font-weight:700;">${esc(state.apiTestStatus)}</div>` : ''}
         </div>`;
     }
@@ -9022,7 +9672,7 @@ ${raw}
       const w = r && r.width > 40 ? Math.ceil(r.width) : 136;
       const h = r && r.height > 24 ? Math.ceil(r.height) : 42;
       applyHostPos(w, h, 'fabX', 'fabY', (W, fw) => W - fw - 16, (H, fh) => H - fh - 88);
-    } else if (state.activeApp === 'gamehall' && state.gamehallFullscreen) {
+    } else if ((state.activeApp === 'gamehall' || state.activeApp === 'snowgate') && state.gamehallFullscreen) {
       const isDesktop = vw >= 700;
       const w = isDesktop ? Math.min(1080, Math.max(660, vw - 28)) : vw;
       const h = isDesktop ? Math.min(760, Math.max(520, vh - 28)) : vh;
@@ -9193,6 +9843,7 @@ ${raw}
       case 'wish': bodyHtml = renderWish(); break;
       case 'jobs': bodyHtml = renderJobs(); break;
       case 'gamehall': bodyHtml = renderGameHall(); break;
+      case 'snowgate': bodyHtml = renderSnowgate(); break;
       case 'darknet': bodyHtml = renderDarknet(); break;
       case 'peek': bodyHtml = renderPeekApp(); break;
       case 'snoop': bodyHtml = renderSnoopApp(); break;
@@ -9212,6 +9863,7 @@ ${raw}
     const isProfile = state.activeApp === 'profile';
     const isJobs = state.activeApp === 'jobs';
     const isGameHall = state.activeApp === 'gamehall';
+    const isSnowgate = state.activeApp === 'snowgate';
     const isDarknet = state.activeApp === 'darknet';
     const isWish = state.activeApp === 'wish';
     const isQuests = state.activeApp === 'quests' || state.activeApp === 'snoop';
@@ -9232,6 +9884,7 @@ ${raw}
       wbFeed: $q('.wb-feed')?.scrollTop || 0,
       wxScroll: $q('.wx-scroll')?.scrollTop || 0,
       wxScrollGray: $q('.wx-scroll-gray')?.scrollTop || 0,
+      pyqScroll: $q('.pyq-scroll')?.scrollTop || 0,
       wxMsgArea: $id('st-wx-msg-area')?.scrollTop || 0,
       pfScroll: $q('.pf-scroll')?.scrollTop || 0,
       jbScroll: $q('.jb-scroll')?.scrollTop || 0,
@@ -9243,9 +9896,10 @@ ${raw}
       pkScroll: $q('.pk-scroll')?.scrollTop || 0,
       pkStripScroll: $q('.pk-char-strip')?.scrollLeft || 0,
       realScroll: $q('.real-app-scroll')?.scrollTop || 0,
+      sgScroll: $q('.sg-scroll')?.scrollTop || 0,
     };
 
-    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? pfScreenCls : isChars ? 'char-light-mode' : isRealLight ? 'real-light-app' : isJobs ? 'jobs-modern-mode' : isGameHall ? 'gamehall-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
+    const screenCls = isWechat ? 'light-mode' : isWeibo ? 'weibo-light' : isProfile ? pfScreenCls : isChars ? 'char-light-mode' : isRealLight ? 'real-light-app' : isJobs ? 'jobs-modern-mode' : isGameHall ? 'gamehall-modern-mode' : isSnowgate ? 'snowgate-modern-mode' : isDarknet ? 'darknet-modern-mode' : isWish ? 'wish-modern-mode' : isQuests ? 'quests-modern-mode' : '';
     const bodyCls = isHome ? 'home-mode' : 'full-app-mode';
     const homeFestObj = isHome && state.config.festivalWallpaper !== false
       ? getFestivalThemeForDate(parsed.year, parsed.month, parsed.day)
@@ -9262,11 +9916,15 @@ ${raw}
         ? `<span class="di-dot ${diDotCls}"></span><span class="di-mini-txt">${pubSuspNow}%</span>`
         : `<span class="di-dot"></span>`;
 
+    const islandWeather = String(state.statData?.世界?.当前天气 || '').trim();
+    const islandRumors = Array.isArray(state.statData?.世界?.校园传闻)
+      ? state.statData.世界.校园传闻.map(x => String(x || '').trim()).filter(Boolean)
+      : [];
     const islandDrawerHtml = state.islandExpanded ? `
       <div class="island-drawer">
         <div class="di-row">
           <div style="min-width:0;">
-            <div style="font-size:10px;color:#94a3b8;font-weight:700;">📍 当前位置 · Lv.${profQuick.level}</div>
+            <div style="font-size:10px;color:#94a3b8;font-weight:700;">📍 当前位置 · Lv.${profQuick.level}${islandWeather ? ` · 🌤️ ${esc(islandWeather)}` : ''}</div>
             <div style="font-size:12.5px;font-weight:800;color:#fff;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(state.statData?.世界?.当前地点 || '樱川高等学校')}</div>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0;">
@@ -9279,9 +9937,11 @@ ${raw}
           <span>💴 ¥${pfFmt(profQuick.yen)} ｜ ✦${pfFmt(profQuick.tokens)}</span>
         </div>
         <div class="di-bar-bg"><div class="di-bar-fill" style="width:${pubSuspNow}%;"></div></div>
+        ${islandRumors.length ? `<div style="margin-top:7px;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,0.08);font-size:10px;color:#fde68a;line-height:1.4;">💬 校园传闻：${esc(islandRumors[islandRumors.length - 1])}</div>` : ''}
       </div>` : '';
 
-    const isGameHallFs = isGameHall && Boolean(state.gamehallFullscreen);
+    const isGameHallFs = (isGameHall || isSnowgate) && Boolean(state.gamehallFullscreen);
+    const shrineIntroHtml = renderShrineIntroOverlayHtml();
     rootEl.innerHTML = `
       <div class="phone-shell-stage${isGameHallFs ? ' gh-fs-mode' : ''}">
         <div id="st-phone-win" class="phone-window">
@@ -9308,6 +9968,7 @@ ${raw}
             ${islandDrawerHtml}
             <div class="screen-body ${bodyCls}">${bodyHtml}</div>
             <div class="gesture-bar" data-open-app="home" title="点击底部手势条返回主屏幕"><div class="gesture-pill"></div></div>
+            ${shrineIntroHtml}
           </div>
         </div>
       </div>
@@ -9325,6 +9986,8 @@ ${raw}
       if (wxf && prevScroll.wxScroll > 0) wxf.scrollTop = prevScroll.wxScroll;
       const wxg = $q('.wx-scroll-gray');
       if (wxg && prevScroll.wxScrollGray > 0) wxg.scrollTop = prevScroll.wxScrollGray;
+      const pyqs = $q('.pyq-scroll');
+      if (pyqs && prevScroll.pyqScroll > 0) pyqs.scrollTop = prevScroll.pyqScroll;
       const pfs = $q('.pf-scroll');
       if (pfs && prevScroll.pfScroll > 0) pfs.scrollTop = prevScroll.pfScroll;
       const jbs = $q('.jb-scroll');
@@ -9354,6 +10017,8 @@ ${raw}
       }
       const ras = $q('.real-app-scroll');
       if (ras && prevScroll.realScroll > 0) ras.scrollTop = prevScroll.realScroll;
+      const sgs = $q('.sg-scroll');
+      if (sgs && prevScroll.sgScroll > 0) sgs.scrollTop = prevScroll.sgScroll;
       if (prevWbTab === `${state.weiboBottomTab}_${state.weiboTab}`) {
         const wbf = $q('.wb-feed');
         if (wbf && prevScroll.wbFeed > 0) wbf.scrollTop = prevScroll.wbFeed;
@@ -9363,6 +10028,8 @@ ${raw}
     bindDynamicInputs(curChatSess, prevChatId, prevMsgCount, curMsgCount, prevScroll);
     if (EXT_APPS[state.activeApp]?.bindEvents) {
       EXT_APPS[state.activeApp].bindEvents(rootEl);
+    } else if (state.activeApp === 'chat' && state.chatTab === 'moments' && !state.activeChatId && !state.chatModal && !state.stickerStoreOpen && EXT_APPS.moments?.bindEvents) {
+      EXT_APPS.moments.bindEvents(rootEl);
     } else if (state.activeApp === 'peek') {
       bindGarmentMiniGame();
     }
@@ -9649,6 +10316,7 @@ ${raw}
     bindVal('st-pf-token-inp', v => { state.tokenCustomDraft = v; });
     bindVal('st-wx-single-prompt', v => { state.config.wxSinglePrompt = v; saveConfigDebounced(); });
     bindVal('st-wx-group-prompt', v => { state.config.wxGroupPrompt = v; saveConfigDebounced(); });
+    bindVal('st-wx-moments-prompt', v => { state.config.wxMomentsPrompt = v; saveConfigDebounced(); });
     ['cfg-pro-floors', 'wx-pro-floors'].forEach(id => bindVal(id, v => {
       const n = Math.max(1, Math.min(30, Number(v) || 1));
       state.config.proactiveFloorInterval = n;
@@ -9858,7 +10526,7 @@ ${raw}
 
     // 5) 全局点击事件委托（明确排除文本输入框，防止松开鼠标误触发整树重绘；远程子 App 点击自洽解耦）
     const CORE_CLICK_SELECTOR =
-      '[data-toggle-phone],[data-toggle-island],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-visitor-page],[data-visitor-clear-search],[data-visitor-reload],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
+      '[data-toggle-phone],[data-toggle-island],[data-shrine-intro-done],[data-shrine-pilgrimage],[data-shrine-door],[data-shrine-confirm-app],[data-shrine-debug],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-visitor-page],[data-visitor-clear-search],[data-visitor-reload],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
 
     uiDoc.addEventListener('click', async e => {
       const rawTarget = e.target;
@@ -9877,7 +10545,8 @@ ${raw}
       }
 
       // 优先委托给当前激活的远程独立 App 处理其专属点击（返回 true 表示已消费）
-      const activeExtMod = EXT_APPS[state.activeApp];
+      const activeExtMod = EXT_APPS[state.activeApp]
+        || (state.activeApp === 'chat' && state.chatTab === 'moments' && !state.wxPromptOpen && !state.activeChatId && !state.chatModal && !state.stickerStoreOpen ? EXT_APPS.moments : null);
       if (activeExtMod && typeof activeExtMod.handleClick === 'function') {
         const handled = await activeExtMod.handleClick(e);
         if (handled) return;
@@ -9908,8 +10577,58 @@ ${raw}
           state.gamehallFullscreen = false;
           notifyExtAppUnmount(prevApp);
         }
-        if (state.isOpen) syncFromMvu();
-        else render();
+        if (state.isOpen) {
+          syncFromMvu();
+          evaluateShrineProgression({ onPhoneOpen: true });
+          if (state.activeApp === 'gamehall') EXT_APPS.gamehall?.onResume?.();
+          render();
+        } else render();
+        return;
+      }
+      if (target.dataset.shrineIntroDone) {
+        const ss = ensureShrineState();
+        ss.introPlayed = true;
+        state.shrineIntroOverlay = false;
+        syncPhoneToChatMetadata(true);
+        state.activeApp = 'quests';
+        state.questsTab = 'daily';
+        render();
+        return;
+      }
+      if (target.dataset.shrinePilgrimage) {
+        await triggerShrinePilgrimage();
+        return;
+      }
+      if (target.dataset.shrineDoor) {
+        await triggerShrineSecretDoorStory();
+        return;
+      }
+      if (target.dataset.shrineConfirmApp) {
+        confirmUnlockSnowgateNow();
+        return;
+      }
+      if (target.dataset.shrineDebug) {
+        const act = target.dataset.shrineDebug;
+        const ss = ensureShrineState();
+        if (act === 'intro') {
+          const c = getConqueredHeroinesForShrine();
+          ss.pairNames = c.length >= 2 ? c.slice(0, 2).map(x => x.name) : ['日高舞夜', '西园寺爱丽莎'];
+          state.shrineIntroOverlay = true;
+          render();
+        } else if (act === 'twins') {
+          const res = await unlockShrineTwinsLoreAndMvu();
+          ss.introPlayed = true;
+          ss.pilgrimageDone = true;
+          syncPhoneToChatMetadata(true);
+          state.apiTestStatus = res.msg;
+          render();
+        } else if (act === 'door') {
+          await unlockShrineTwinsLoreAndMvu();
+          await triggerShrineSecretDoorStory();
+        } else if (act === 'unlock') {
+          await unlockShrineTwinsLoreAndMvu();
+          confirmUnlockSnowgateNow();
+        }
         return;
       }
       if (target.dataset.openApp) {
@@ -9920,7 +10639,7 @@ ${raw}
         if (prevApp !== nextApp) notifyExtAppUnmount(prevApp);
         state.islandExpanded = false;
         state.activeApp = nextApp;
-        if (state.activeApp !== 'gamehall') state.gamehallFullscreen = false;
+        if (state.activeApp !== 'gamehall' && state.activeApp !== 'snowgate') state.gamehallFullscreen = false;
         state.chatSettingsOpen = false;
         state.selectedChar = null;
         state.chatModal = null;
@@ -9935,6 +10654,9 @@ ${raw}
           state.mapStatus = '';
           state.mapNeedCenter = true;
           state.mapScrollLeft = null;
+        }
+        if (state.activeApp === 'gamehall') {
+          EXT_APPS.gamehall?.onResume?.();
         }
         render();
         return;
@@ -10103,7 +10825,12 @@ ${raw}
       if (target.dataset.selectChar) { state.selectedChar = target.dataset.selectChar; state.charDetailTab = 'face'; render(); return; }
       if (target.dataset.backCharlist) { state.selectedChar = null; render(); return; }
       if (target.dataset.charTab) { state.charDetailTab = target.dataset.charTab; render(); return; }
-      if (target.dataset.refreshMvu) { syncFromMvu(); render(); return; }
+      if (target.dataset.refreshMvu) {
+        syncFromMvu();
+        try { if (typeof toastr !== 'undefined' && toastr.info) toastr.info('已同步最新 MVU 变量与角色状态', '状态同步', { timeOut: 1400 }); } catch {}
+        render();
+        return;
+      }
       if (target.dataset.jumpPeek) {
         if (state.activeApp !== 'peek') notifyExtAppUnmount(state.activeApp);
         state.peekCharName = target.dataset.jumpPeek;
@@ -10338,7 +11065,8 @@ ${raw}
       if (target.dataset.wxOpenPrompt) {
         releaseInputLock();
         state.chatMenuOpen = false;
-        state.wxPromptTab = target.dataset.wxOpenPrompt === 'proactive' ? 'proactive' : 'prompt';
+        const kind = target.dataset.wxOpenPrompt;
+        state.wxPromptTab = kind === 'proactive' ? 'proactive' : kind === 'moments' ? 'moments' : 'prompt';
         state.wxPromptOpen = true;
         render(); return;
       }
@@ -10352,12 +11080,14 @@ ${raw}
       }
       if (target.dataset.wxPromptTab) {
         releaseInputLock();
-        state.wxPromptTab = target.dataset.wxPromptTab === 'proactive' ? 'proactive' : 'prompt';
+        const kind = target.dataset.wxPromptTab;
+        state.wxPromptTab = kind === 'proactive' ? 'proactive' : kind === 'moments' ? 'moments' : 'prompt';
         render(); return;
       }
       if (target.dataset.wxResetPrompt) {
         const kind = target.dataset.wxResetPrompt;
         if (kind === 'group') state.config.wxGroupPrompt = '';
+        else if (kind === 'moments') state.config.wxMomentsPrompt = '';
         else state.config.wxSinglePrompt = '';
         saveJSON(STORAGE_KEY_CFG, state.config);
         render(); return;
@@ -10651,19 +11381,25 @@ ${raw}
       if (target.dataset.migrateSave) {
         const srcId = $id('cfg-migrate-save-select')?.value;
         if (!srcId) return;
-        const srcChat = loadJSON(STORAGE_KEY_CHAT_PREFIX + srcId, null);
+        let idbBag = null;
+        try { idbBag = await idbGet('phone_save_v3::' + srcId); } catch {}
+        const srcChat = (idbBag && Array.isArray(idbBag.chatData?.contacts)) ? idbBag.chatData : loadJSON(STORAGE_KEY_CHAT_PREFIX + srcId, null);
         if (!srcChat || !Array.isArray(srcChat.contacts)) {
           state.apiTestStatus = '所选旧存档数据无效';
           render(); return;
         }
-        if (!uiConfirm(`确定把存档「${srcId}」的微信与微博记录导入覆盖到当前存档吗？`)) return;
+        if (!uiConfirm(`确定把存档「${srcId}」的微信、微博与小手机进度（含神社/雪扉秘境/牌局存档）导入覆盖到当前存档吗？`)) return;
         state.chatData = srcChat;
-        state.weiboData = loadJSON(STORAGE_KEY_WEIBO_PREFIX + srcId, cloneDefaultWeibo());
+        state.weiboData = (idbBag && idbBag.weiboData) || loadJSON(STORAGE_KEY_WEIBO_PREFIX + srcId, cloneDefaultWeibo());
+        if (idbBag?.momentsData) state.momentsData = idbBag.momentsData;
+        if (idbBag?.shrineState && typeof idbBag.shrineState === 'object') state.shrineState = Object.assign(defaultShrineState(), idbBag.shrineState);
+        if (idbBag?.snowgateData && typeof idbBag.snowgateData === 'object') state.snowgateData = idbBag.snowgateData;
+        if (idbBag?.gamehallSave && typeof idbBag.gamehallSave === 'object') state.gamehallSave = idbBag.gamehallSave;
         state.activeChatId = null;
         ensureDynamicContacts();
-        saveChatData();
-        saveWeiboData();
-        state.apiTestStatus = '已成功从旧存档导入微信与微博，并已写入当前存档元数据';
+        try { await syncShrineLorebookForCurrentSave(false); } catch {}
+        syncPhoneToChatMetadata(true);
+        state.apiTestStatus = '已成功从旧存档无损导入全部手机数据，并已同步写入当前存档元数据';
         render(); return;
       }
       if (target.dataset.recoverLoreChats) {
@@ -10742,6 +11478,7 @@ ${raw}
     state.statData = getStatData();
     lastMvuSnapshot = getMvuSnapshotSafe(state.statData);
     syncActiveTasksFromMvu();
+    evaluateShrineProgression({ onPhoneOpen: false });
     const p = parseGameTime();
     state.calYear = p.year;
     state.calMonth = p.month;

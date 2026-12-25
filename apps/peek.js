@@ -3453,7 +3453,7 @@ const {
   function analyzeStoryConditions(charName, rec, world, depth, hypno, storyText = '') {
     const statusTxt = `${rec?.当前状态 || ''} ${rec?.脸部描写 || ''} ${rec?.内衣 || ''} ${rec?.贴身痕迹 || ''}`;
     const hintTxt = `${JSON.stringify(rec?.短期暗示 || '')} ${JSON.stringify(rec?.永久暗示 || '')}`;
-    const worldTxt = `${world?.当前地点 || ''} ${world?.当前时间 || ''} ${world?.天气 || ''}`;
+    const worldTxt = `${world?.当前地点 || ''} ${world?.当前时间 || ''} ${world?.当前天气 || ''} ${world?.天气 || ''}`;
     const relStory = extractCharRelevantText(storyText, charName);
     const charAll = `${statusTxt} ${hintTxt} ${relStory}`;
     const envAll = `${charAll} ${worldTxt}`;
@@ -3464,9 +3464,9 @@ const {
     };
 
     const sweatHits = countHits(charAll, /(出汗|微汗|汗湿|香汗|流汗|薄汗|汗珠|燥热|闷热|喘气|刚跑完|发烫|汗津津)/g)
-      + countHits(envAll, /(体育课|操场|体育馆|跑步|训练|田径|烈日|盛夏)/g) * 0.65;
+      + countHits(envAll, /(体育课|操场|体育馆|跑步|训练|田径|烈日|盛夏|闷热|酷暑|温泉|私汤|泡汤)/g) * 0.65;
     const rainHits = countHits(charAll, /(淋雨|淋湿|湿透|水珠|打湿|沐浴|刚洗完澡|出浴|浴室|水汽|滴水)/g)
-      + countHits(worldTxt, /(雨天|暴雨|阵雨|大雨|小雨|泳池|浴室)/g) * 0.7;
+      + countHits(worldTxt, /(雨天|暴雨|阵雨|大雨|小雨|细雨|雷雨|泳池|浴室|温泉|私汤)/g) * 0.7;
     const flushHits = countHits(charAll, /(潮红|发情|情动|酥软|腿软|发软|高潮|事后|余韵|羞耻|敏感|发颤|失神|迷离|春潮|动情|喘息|心跳加速|滚烫|脸红|泛红|软绵)/g);
     const wetHits = countHits(charAll, /(湿润|湿透|水渍|拉丝|滑腻|粘腻|渗湿|流水|晶莹|水光|事后|高潮|潮吹|爱液|湿漉|浸湿|打湿)/g);
 
