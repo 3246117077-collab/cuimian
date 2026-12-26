@@ -222,6 +222,16 @@
   padding: 2px 8px;
   border-radius: 999px;
 }
+.yk-score-pill {
+  font-size: 10px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
 
 /* 立绘容器与热区 */
 .yk-portrait-frame {

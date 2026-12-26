@@ -148,6 +148,35 @@
   const GH_AVATAR_BASE = GH_REPO_BASE + 'chra/';
   const GH_MAP_BASE = GH_REPO_BASE + 'map/';
 
+  function buildRepoAssetFallbacks(url) {
+    const raw = String(url || '').trim();
+    if (!raw || raw.startsWith('data:') || raw.startsWith('blob:')) return [];
+    const jsdMatch = raw.match(/^https?:\/\/(testingcf|fastly|cdn|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.+)$/i);
+    if (jsdMatch) {
+      const [, curHost, owner, repo, ref, assetPath] = jsdMatch;
+      const hostLow = curHost.toLowerCase();
+      const mirrors = ['fastly', 'cdn', 'testingcf'].filter(h => h !== hostLow)
+        .map(h => `https://${h}.jsdelivr.net/gh/${owner}/${repo}@${ref}/${assetPath}`);
+      mirrors.push(`https://raw.githubusercontent.com/${owner}/${repo}/${ref}/${assetPath}`);
+      return mirrors;
+    }
+    const rawGhMatch = raw.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i);
+    if (rawGhMatch) {
+      const [, owner, repo, ref, assetPath] = rawGhMatch;
+      return [
+        `https://testingcf.jsdelivr.net/gh/${owner}/${repo}@${ref}/${assetPath}`,
+        `https://fastly.jsdelivr.net/gh/${owner}/${repo}@${ref}/${assetPath}`,
+      ];
+    }
+    return [];
+  }
+
+  function isStaleBuiltinRepoAvatarUrl(url) {
+    const s = String(url || '').trim();
+    if (!s || s.startsWith('data:') || s.startsWith('blob:')) return false;
+    return /(?:jsdelivr\.net\/gh|raw\.githubusercontent\.com)\/[^/]+\/cuimian(?:@[^/]+|\/[^/]+)?\/chra\//i.test(s);
+  }
+
   const CHAR_REGISTRY = [
     { name: '日高舞夜', group: 'main', color: '#8e54e9', bubbleColor: '#ec4899', avatar: '舞', handle: '墨页微凉', avatarFile: '日高舞夜q.jpeg', aliases: ['舞夜'] },
     { name: '鹦川流衣', group: 'main', color: '#4776e6', bubbleColor: '#fb923c', avatar: '流', handle: '青笺煮茶', avatarFile: '流衣q.jpeg', aliases: ['流衣'] },
@@ -162,7 +191,7 @@
     { name: '拉姆', group: 'crossover', color: '#f472b6', bubbleColor: '#f472b6', avatar: '拉', handle: '蒸白薯鉴赏家', avatarFile: '拉姆q.jpeg', aliases: [] },
     { name: '蕾姆', group: 'crossover', color: '#38bdf8', bubbleColor: '#38bdf8', avatar: '蕾', handle: '姐姐大人今天也很棒', avatarFile: '蕾姆q.jpeg', aliases: [] },
     { name: '古见硝子', group: 'crossover', color: '#7c3aed', bubbleColor: '#a855f7', avatar: '古', handle: '笔记本轻翻', avatarFile: '古见q.jpeg', aliases: ['古见'] },
-    { name: '宇崎花', group: 'crossover', color: '#0ea5e9', bubbleColor: '#38bdf8', avatar: '宇', handle: '前辈别发呆啦', avatarFile: '宇崎q.jpeg', aliases: ['宇崎'] },
+    { name: '宇崎花', group: 'crossover', color: '#0ea5e9', bubbleColor: '#38bdf8', avatar: '宇', handle: '前辈别发呆啦', avatarFile: '宇崎q.jpeg', aliases: ['宇崎', '小花', '宇崎学妹', '宇崎酱'] },
     { name: '东阳里', group: 'crossover', color: '#f59e0b', bubbleColor: '#fb923c', avatar: '阳', handle: '向阳小憩', avatarFile: '东阳里q.jpeg', aliases: ['阳里'] },
     { name: '阿库娅', group: 'crossover', color: '#0284c7', bubbleColor: '#38bdf8', avatar: '娅', handle: '水之女神阿库娅大人', avatarFile: '阿库娅q.jpeg', aliases: ['阿克娅', 'Aqua', '水之女神'] },
     { name: '花畑佳子', group: 'crossover', color: '#eab308', bubbleColor: '#f59e0b', avatar: '佳', handle: '香蕉今天也超好吃', avatarFile: '花畑佳子q.jpeg', aliases: ['花田佳子', '佳子', '笨女孩'] },
@@ -720,6 +749,8 @@
         const handle = String(m.handle || v.handle || '').trim();
         const color = String(m.color || v.accent || '').trim();
         const customAva = String(m.customAvatar || v.customAvatar || '').trim();
+        const fileAva = String(m.avatarFile || v.avatarFile || '').trim();
+        const resolvedAva = customAva || (fileAva ? GH_AVATAR_BASE + encodeURIComponent(fileAva) : '');
         const primaryKey = String(m.mvuKey || m.name || allNames[0] || '').trim();
         if (handle) WEIBO_HANDLE_TO_CHAR[handle] = primaryKey;
         if (customAva && primaryKey) {
@@ -732,6 +763,10 @@
           if (!seen.has(s)) { seen.add(s); CROSSOVER_CHAR_NAMES.push(s); }
           if (handle && !CHAR_WEIBO_HANDLES[s]) CHAR_WEIBO_HANDLES[s] = handle;
           if (color && !BUBBLE_CHAR_COLORS[s]) BUBBLE_CHAR_COLORS[s] = color;
+          if (resolvedAva && !DEFAULT_AVATARS[s]) DEFAULT_AVATARS[s] = resolvedAva;
+          if (resolvedAva && typeof state !== 'undefined' && state?.avatars && !state.avatars[s]) {
+            state.avatars[s] = resolvedAva;
+          }
           const prevAliases = CHAR_ALIAS_MAP.get(s) || [];
           CHAR_ALIAS_MAP.set(s, Array.from(new Set([...prevAliases, ...allNames])));
         });
@@ -1259,7 +1294,7 @@
     // 通用个性化与设置
     pos: loadJSON(STORAGE_KEY_POS, { fabX: null, fabY: null, winX: null, winY: null }),
     stickers: mergeDefaultStickers(loadJSON(STORAGE_KEY_STICKERS, [])),
-    avatars: Object.assign({}, DEFAULT_AVATARS, loadJSON(STORAGE_KEY_AVATARS, {})),
+    avatars: Object.assign({}, DEFAULT_AVATARS, extractCustomAvatarDelta(loadJSON(STORAGE_KEY_AVATARS, {}))),
     settingsTab: 'appearance',
     stickerPendingDataUrl: '',
     stickerPendingNote: '',
@@ -3713,7 +3748,7 @@
     Object.keys(rawMap).forEach(k => {
       const val = String(rawMap[k] || '').trim();
       if (!val) return;
-      if (DEFAULT_AVATARS[k] && DEFAULT_AVATARS[k] === val) return;
+      if (DEFAULT_AVATARS[k] && (DEFAULT_AVATARS[k] === val || isStaleBuiltinRepoAvatarUrl(val))) return;
       out[k] = val;
     });
     return out;
@@ -3774,6 +3809,7 @@
     const legacyDelta = extractCustomAvatarDelta(loadJSON(STORAGE_KEY_AVATARS, {}));
     const idbRaw = await idbGet(IDB_KEY_AVATARS);
     const idbDelta = extractCustomAvatarDelta(idbRaw);
+    const prunedStaleIdb = Boolean(idbRaw && typeof idbRaw === 'object' && Object.keys(idbRaw).length !== Object.keys(idbDelta).length);
 
     const merged = Object.assign({}, legacyDelta, idbDelta);
     _avatarsDirtyKeys.forEach(k => {
@@ -3787,7 +3823,7 @@
     _customAvatarsMap = merged;
     Object.keys(merged).forEach(k => { state.avatars[k] = merged[k]; });
 
-    if (hadLegacy) {
+    if (hadLegacy || prunedStaleIdb) {
       await saveAvatarsToStorage();
     }
     if (Object.keys(merged).length > 0) {
@@ -4762,6 +4798,8 @@
           mvuKey,
           aliases,
           avatarChar: m.avatarChar || name.slice(0, 1) || '客',
+          avatarFile: String(m.avatarFile || v.avatarFile || '').trim(),
+          customAvatar: String(m.customAvatar || v.customAvatar || '').trim(),
           color: m.color || v.accent || '#8b5cf6',
           loreEntryName: String(m.loreEntryName || `${name}_基础信息`).trim(),
           legacyLoreNames: Array.isArray(m.legacyLoreNames) ? m.legacyLoreNames : [],
@@ -4782,6 +4820,8 @@
       mvuKey,
       aliases,
       avatarChar: v.avatarChar || name.slice(0, 1) || '客',
+      avatarFile: String(v.avatarFile || '').trim(),
+      customAvatar: String(v.customAvatar || '').trim(),
       color: v.accent || '#8b5cf6',
       loreEntryName: String(v.loreEntryName || `${name}_基础信息`).trim(),
       legacyLoreNames: Array.isArray(v.legacyLoreNames) ? v.legacyLoreNames : [],
@@ -4798,12 +4838,18 @@
 
   function getVisitorMemberAvatar(m) {
     if (!m) return '';
-    for (const k of [m.mvuKey, m.name, ...(m.aliases || [])]) {
-      if (state.avatars?.[k]) return state.avatars[k];
+    const keys = [m.mvuKey, m.name, ...(m.aliases || [])].map(s => String(s || '').trim()).filter(Boolean);
+    for (const k of keys) {
+      const u = String(state.avatars?.[k] || '').trim();
+      if (u && !(DEFAULT_AVATARS[k] && isStaleBuiltinRepoAvatarUrl(u) && u !== DEFAULT_AVATARS[k])) {
+        return u;
+      }
     }
-    for (const k of [m.mvuKey, m.name, ...(m.aliases || [])]) {
+    for (const k of keys) {
       if (DEFAULT_AVATARS[k]) return DEFAULT_AVATARS[k];
     }
+    if (m.customAvatar) return String(m.customAvatar).trim();
+    if (m.avatarFile) return GH_AVATAR_BASE + encodeURIComponent(String(m.avatarFile).trim());
     return '';
   }
 
@@ -9778,18 +9824,6 @@ ${raw}
             <button class="btn-sm" style="width:100%;padding:9px;color:#DC2626;border-color:#FECACA;background:#FEF2F2;font-weight:700;" data-reset-current-save="1">重置当前存档微信/微博并清理旧世界书私聊条目</button>
             <div style="margin-top:6px;font-size:11px;color:#6C6C70;line-height:1.45;">微信/微博已启用三重存档保护（酒馆聊天变量 + IndexedDB + 顶层缓存），重开卡自动恢复；历史世界书记录可用上方按钮随时找回。</div>
           </div>
-          <div style="margin-top:12px;padding-top:11px;border-top:1px solid #E5E5EA;">
-            <div style="font-size:12.5px;font-weight:800;color:#111827;margin-bottom:4px;">⛩️ 神社双子与【雪扉秘境】调试/快速预览</div>
-            <div style="font-size:11px;color:#6C6C70;line-height:1.45;margin-bottom:8px;">
-              正常游玩会在攻略任意 2 位女主(≥80)后自动播放开屏动画，并在雪织/雪铃好感≥60或催眠≥80走完内殿正文后点亮【雪扉秘境】；下方按钮仅供随时预览或调试。
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-              <button type="button" class="btn-sm" style="padding:7px;background:#EEF2FF;border-color:#C7D2FE;color:#4338CA;" data-shrine-debug="intro">🎬 预览开屏动画</button>
-              <button type="button" class="btn-sm" style="padding:7px;background:#F0F9FF;border-color:#BAE6FD;color:#0369A1;" data-shrine-debug="twins">❄️ 解锁双子世界书</button>
-              <button type="button" class="btn-sm" style="padding:7px;background:#FFF1F2;border-color:#FECDD3;color:#BE123C;" data-shrine-debug="door">🚪 触发内殿禁门正文</button>
-              <button type="button" class="btn-sm" style="padding:7px;background:#ECFDF5;border-color:#A7F3D0;color:#047857;" data-shrine-debug="unlock">⛩️ 直接点亮雪扉秘境</button>
-            </div>
-          </div>
           ${state.apiTestStatus ? `<div style="margin-top:8px;font-size:11.5px;color:#4F46E5;font-weight:700;">${esc(state.apiTestStatus)}</div>` : ''}
         </div>`;
     }
@@ -10800,14 +10834,40 @@ ${raw}
       }
     });
 
-    // 4.5) 全站图片加载失败统一捕获处理（替代内联 onerror 属性，零 XSS 风险）
+    // 4.5) 全站图片加载失败统一捕获处理（自动切换 CDN/raw 镜像兜底，替代内联 onerror 属性，零 XSS 风险）
     uiDoc.addEventListener('error', e => {
       const img = e.target;
       if (!img || img.tagName !== 'IMG') return;
+      const curSrc = img.currentSrc || img.getAttribute('src') || img.src || '';
+      if (curSrc) {
+        const prevOrig = img.dataset.cdnOrigSrc || '';
+        const prevList = prevOrig ? buildRepoAssetFallbacks(prevOrig) : [];
+        if (!prevOrig || (curSrc !== prevOrig && !prevList.includes(curSrc))) {
+          const freshList = buildRepoAssetFallbacks(curSrc);
+          if (freshList.length) {
+            img.dataset.cdnOrigSrc = curSrc;
+            img.dataset.cdnFbIdx = '1';
+            img.src = freshList[0];
+            e.stopImmediatePropagation();
+            return;
+          }
+        } else if (prevList.length) {
+          const idx = Number(img.dataset.cdnFbIdx || 0);
+          if (idx < prevList.length) {
+            img.dataset.cdnFbIdx = String(idx + 1);
+            img.src = prevList[idx];
+            e.stopImmediatePropagation();
+            return;
+          }
+        }
+      }
       if (img.dataset.fb && img.src !== img.dataset.fb) {
         const nextSrc = img.dataset.fb;
         img.dataset.fb = '';
+        delete img.dataset.cdnOrigSrc;
+        delete img.dataset.cdnFbIdx;
         img.src = nextSrc;
+        e.stopImmediatePropagation();
         return;
       }
       if (img.dataset.fbNext === '1') {
@@ -10827,7 +10887,7 @@ ${raw}
 
     // 5) 全局点击事件委托（明确排除文本输入框，防止松开鼠标误触发整树重绘；远程子 App 点击自洽解耦）
     const CORE_CLICK_SELECTOR =
-      '[data-toggle-phone],[data-toggle-island],[data-shrine-intro-done],[data-shrine-pilgrimage],[data-shrine-door],[data-shrine-confirm-app],[data-shrine-debug],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
+      '[data-toggle-phone],[data-toggle-island],[data-shrine-intro-done],[data-shrine-pilgrimage],[data-shrine-door],[data-shrine-confirm-app],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
 
     uiDoc.addEventListener('click', async e => {
       const rawTarget = e.target;
@@ -10907,30 +10967,6 @@ ${raw}
       }
       if (target.dataset.shrineConfirmApp) {
         confirmUnlockSnowgateNow();
-        return;
-      }
-      if (target.dataset.shrineDebug) {
-        const act = target.dataset.shrineDebug;
-        const ss = ensureShrineState();
-        if (act === 'intro') {
-          const c = getConqueredHeroinesForShrine();
-          ss.pairNames = c.length >= 2 ? c.slice(0, 2).map(x => x.name) : ['日高舞夜', '西园寺爱丽莎'];
-          state.shrineIntroOverlay = true;
-          render();
-        } else if (act === 'twins') {
-          const res = await unlockShrineTwinsLoreAndMvu();
-          ss.introPlayed = true;
-          ss.pilgrimageDone = true;
-          syncPhoneToChatMetadata(true);
-          state.apiTestStatus = res.msg;
-          render();
-        } else if (act === 'door') {
-          await unlockShrineTwinsLoreAndMvu();
-          await triggerShrineSecretDoorStory();
-        } else if (act === 'unlock') {
-          await unlockShrineTwinsLoreAndMvu();
-          confirmUnlockSnowgateNow();
-        }
         return;
       }
       if (target.dataset.openApp) {

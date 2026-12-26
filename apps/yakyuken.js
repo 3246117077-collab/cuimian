@@ -1,7 +1,7 @@
 'use strict';
 
 // =========================================================================
-// 模块：樱川游艺厅 · 野球拳（7位女主 × 25张素材 · 五档脱衣 + 双模式 + 部位特写 + 战后福利 + 全图鉴）
+// 模块：樱川游艺厅 · 野球拳（5位女主 × 25张素材 · 五档脱衣 + 双模式 + 部位特写 + 战后福利 + 进度解锁图鉴）
 // 由 apps/gamehall.js 按需加载，接收 (ctx, host)
 // =========================================================================
 
@@ -19,6 +19,7 @@ const {
 const YK_ASSET_BASE = `${GH_REPO_BASE || './'}assets/yakyuken/`;
 const YK_BATTLE_BASE = `${GH_REPO_BASE || './'}assets/battle/`;
 const YK_PROGRESS_KEY = 'st_phone_yakyuken_cleared_v1';
+const YK_STAGE_KEY = 'st_phone_yakyuken_stage_v1';
 
 const RPS_META = {
   rock:     { id: 'rock',     name: '石头', icon: '✊', beats: 'scissors' },
@@ -46,18 +47,8 @@ const REWARD_ACTIONS = [
   { id: 'reward_sex_cowgirl',    label: '🐎 骑乘位',   short: '骑乘摇腰', desc: '让她跨坐身上主动起伏摇晃腰肢' },
 ];
 
-function getRewardActionsForChar(charId) {
-  const isShrineTwin = charId === 'xuezhi' || charId === 'xueling';
-  if (!isShrineTwin) return REWARD_ACTIONS;
-  return REWARD_ACTIONS.map(a => {
-    if (a.id !== 'reward_sex_missionary') return a;
-    return {
-      ...a,
-      label: '🪽 抱起悬空',
-      short: '抱起悬空',
-      desc: '第一人称双手托住腿弯将娇小身躯整个抱起悬空挺入',
-    };
-  });
+function getRewardActionsForChar() {
+  return REWARD_ACTIONS;
 }
 
 const INSPECT_GROUPS = {
@@ -95,7 +86,7 @@ const INSPECT_GROUPS = {
     title: '脚部细节与捧脚鉴赏',
     tabs: [
       { id: 'feet_shoes',         label: '👞 穿鞋的脚',   minStage: 0 },
-      { id: 'feet_socks',         label: '🧦 穿袜的脚',   minStage: 0 },
+      { id: 'feet_socks',         label: '🧦 穿袜的脚',   minStage: 1 },
       { id: 'interact_hand_foot', label: '🤲 用手捧脚看', minStage: 0 },
       { id: 'feet_bare',          label: '🦶 光脚足底',   minStage: 4 },
     ],
@@ -111,11 +102,12 @@ const EXTRA_INTERACT_FALLBACK = {
   reward_sex_cowgirl: '「哈啊……要自己坐在上面动吗……每坐下去一次都会顶到最里面……」',
 };
 
-// -------------------- 7 位完整实装女主档案与全20张CG专属台词库 --------------------
+// -------------------- 5 位完整实装女主档案与全25张CG专属台词库 --------------------
 const YK_CHARS = [
   {
     id: 'maiya', name: '日高舞夜', tag: '高冷学霸 · 图书馆委员', color: '#8b5cf6',
     stageLabels: ['全装校服 · 棕皮鞋', '白衬衫领带 · 过膝袜', '纯白蕾丝内衣 · 过膝袜', '上身半裸 · 白蕾丝胖次', '全裸赤足 · 彻底完败'],
+    removedItems: ['校服外套与棕皮鞋', '白衬衫、领带与百褶裙', '白色蕾丝胸罩', '白蕾丝胖次与过膝袜'],
     lines: {
       start: '「只是陪你做一场概率与心理博弈的练习……先把话说在前面，别指望我会轻易输给你。」',
       roleWin: ['「你出拳的习惯太好预测了。」', '「这局是我赢。还打算继续吗？」', '「集中注意力，这种程度的试探赢不了我。」'],
@@ -155,6 +147,7 @@ const YK_CHARS = [
   {
     id: 'alisa', name: '西园寺爱丽莎', tag: '金发双马尾 · 财团千金', color: '#f59e0b',
     stageLabels: ['紧身改短校服 · 皮鞋', '敞领白衬衫 · 黑丝吊带袜', '华丽蕾丝内衣 · 黑丝吊带袜', '傲人半裸 · 蕾丝胖次', '全裸赤足 · 千金败北'],
+    removedItems: ['改短校服外套与皮鞋', '白衬衫与短裙', '华丽蕾丝胸罩', '蕾丝胖次与黑丝吊带袜'],
     lines: {
       start: '「哼哼，敢挑战本小姐玩野球拳？待会儿输光了可别哭鼻子求饶哦！」',
       roleWin: ['「哈哈！本小姐的直觉可是顶级的，你差远了！」', '「就这点本事还想看我脱衣服？再练十年吧！」'],
@@ -194,6 +187,7 @@ const YK_CHARS = [
   {
     id: 'rui', name: '鹦川流衣', tag: '24岁班主任 · 知性御姐', color: '#38bdf8',
     stageLabels: ['双排扣教师西装 · 高跟', '白衬衫铅笔裙 · 油亮黑丝', '暗色熟女蕾丝 · 黑丝美腿', '丰满半裸 · 暗色胖次', '全裸赤足 · 师道崩解'],
+    removedItems: ['教师西装外套与高跟鞋', '白衬衫与铅笔裙', '暗色蕾丝胸罩', '暗色胖次与油亮黑丝'],
     lines: {
       start: '「真是拿你没办法……只是为了舒缓学习压力才破例陪你玩一次，点到为止哦。」',
       roleWin: ['「呵呵，老师好歹比你多吃了几年饭，心理战你还嫩了点。」', '「这局老师赢了哦。要不要趁现在乖乖认输？」'],
@@ -233,6 +227,7 @@ const YK_CHARS = [
   {
     id: 'hotaru', name: '静内萤火', tag: '桃粉短发 · 元气领袖', color: '#f472b6',
     stageLabels: ['衬衫马甲校服 · 皮鞋', '松领结白衬衫 · 深紫棉袜', '元气蝴蝶结内衣 · 深紫棉袜', '羞涩半裸 · 可爱胖次', '全裸赤足 · 元气破功'],
+    removedItems: ['马甲外套、蝴蝶结与皮鞋', '白衬衫与百褶裙', '蝴蝶结胸罩', '可爱胖次与深紫棉袜'],
     lines: {
       start: '「哦哦！野球拳听起来超刺激的嘛！放心吧，本大姐头猜拳从来没怕过谁！」',
       roleWin: ['「耶！赢啦赢啦！怎么样，服不服气呀？」', '「哼哼，你的套路我一眼就看穿了哦！」'],
@@ -272,6 +267,7 @@ const YK_CHARS = [
   {
     id: 'natsumi', name: '犬冢夏美', tag: '148cm小麦肌 · 田径短跑王牌', color: '#f97316',
     stageLabels: ['松垮校服 · 运动跑鞋', '单薄运动背心 · 白运动袜', '紧身运动内衣 · 白运动袜', '晒痕半裸 · 运动胖次', '全裸赤足 · 假小子破防'],
+    removedItems: ['松垮校服外套与跑鞋', '运动背心与短裤', '紧身运动内衣', '运动胖次与白运动袜'],
     lines: {
       start: '「哈？野球拳？怕你啊！比反应速度我可是田径部王牌，输了别赖账！」',
       roleWin: ['「哈哈！我赢了！你的手速太慢啦！」', '「轻松拿下！果然还是我厉害吧！」'],
@@ -305,84 +301,6 @@ const YK_CHARS = [
         reward_sex_missionary: '「啊嗯……好深、好重……被你压在下面动弹不得……平时当孩子王的声音全变成娇喘了……呜啊……」',
         reward_sex_doggy: '「呀啊……像小狗一样趴着被你顶……屁股撞得又麻又热……太厉害了，腿完全蹬不动了……嗯啊！」',
         reward_sex_cowgirl: '「哈啊……让我自己在上面动吗……好深、每坐下去一次小腹都发麻……别盯着我红透的脸看啊笨蛋……呜嗯！」',
-      },
-    },
-  },
-  {
-    id: 'xuezhi', name: '雪织', tag: '25岁白发双子神女 · 姐姐', color: '#60a5fa',
-    stageLabels: ['红白巫女服 · 红绳草履', '松解巫女上衣 · 白足袋', '和风素白裹胸 · 白足袋', '雪肌半裸 · 素白衬裤', '纯白全裸赤足 · 神女倾心'],
-    lines: {
-      start: '「山下竟有如此奇特的“猜拳”仪礼么……既是你邀约，身为神社姐姐，雪织自当端庄奉陪。」',
-      roleWin: ['「承让了。雪织似乎赢下了这一回呢。」', '「嗯哼，神女的直觉可是很准的哦。」'],
-      draw: ['「竟出了相同的手势……这便是山下的“心意相通”么？」', '「平手呢，请再出一次手势吧。」'],
-      roleLose: [
-        '「唔……输掉了。依约褪去外袖与草履……白足袋踩在榻榻米上有些微凉呢。」',
-        '「这、连巫女绯袴也要解开么……虽说神女不可失仪，但约定便是约定……请莫要笑话雪织……」',
-        '「呜……裹胸也解落了……耳根好烫……雪织明明想维持姐姐的端庄，眼神却不知该往哪儿放了……」',
-        '「……全都褪尽了……宛如初雪般毫无遮掩地立在你眼前……雪织已经完全属于你了……」',
-      ],
-      inspect: {
-        interact_kiss: '「唔嗯……如此亲密地唇舌相交……山下的礼节竟这般炽热么……雪织的呼吸全都乱了……哈啊……」',
-        interact_leg_touch: '「呀……你的掌心贴上雪织大腿了……明明隔着绯袴余温，指尖轻抚过肌肤却让人止不住微颤……」',
-        interact_hand_foot: '「呜……你竟双手将雪织穿着白足袋的小脚捧在掌心细看……拇指轻轻摩挲脚心，好痒又好令人心悸……」',
-        feet_shoes: '「这是日常扫除庭院时穿的红绳草履。善信对山上的履物竟如此好奇么？」',
-        feet_socks: '「呀……突然托起雪织穿着白足袋的脚……雪织站不稳了，请、请轻一些……」',
-        feet_bare: '「平日制圣水时便常赤足踏雪……只是被你这般捧在掌心细看脚趾，还是头一回，好痒……」',
-        chest_clothed: '「巫女服的襟口系得十分规整，善信为何总凝视着这里呢？」',
-        chest_bra: '「这是传统素白和风裹布……被你如此贴近端详，雪织的心跳快得像雪铃摇响一般……」',
-        chest_bare: '「呜……瓷白的胸口全露出来了……别一直注视着雪织羞红的尖端，身子在微微发颤呢……」',
-        lower_skirt: '「不可、不可随意掀开绯红袴摆……哪怕是你，雪织也会羞得抬不起头呀……」',
-        lower_panties: '「仅剩素白贴身衬裤了……雪织努力板着脸，可脸颊已经滚烫得藏不住了……」',
-        lower_nude: '「……如此纯白无瑕之处，从未向世间任何人展露过……唯独允许你一人细看……」',
-      },
-      reward: {
-        reward_grope: '「呜嗯……你的掌心好温暖……把雪织微凉的胸口揉得发红发烫……端庄什么的、已经维持不住了……」',
-        reward_suck: '「呀啊……竟、竟用唇舌吸吮那里……好陌生又好滚烫的颤栗……雪织的呼吸乱了……哈啊……」',
-        reward_kiss_nude: '「唔嗯……光洁的身躯紧紧贴在你怀里，连唇舌都彻底交融在一起……雪织已经什么都思考不了了……哈啊……」',
-        reward_blowjob: '「唔咕……跪坐在榻榻米上用唇舌侍奉你……如此炽热沉重，雪织会小心翼翼、虔诚地含住舔舐的……唔嗯……」',
-        reward_footplay: '「要雪织用泡过圣水的双脚侍奉你么……唔、好炽热……雪织会认真、轻轻地替你摩擦的……」',
-        reward_sex_missionary: '「呀啊……竟把雪织整个托起悬空在怀里……双脚离地完全落不到榻榻米上，全靠你托着缓缓沉下去……太深太满了……呜嗯……」',
-        reward_sex_doggy: '「呜啊……从身后拥住雪织……每一下撞击都让白发轻晃……请、请握紧雪织的手不要放开……」',
-        reward_sex_cowgirl: '「哈啊……要雪织自己跨坐在你身上起伏么……每轻落一次便直抵深处……端庄的模样早已维持不住了……呜嗯……」',
-      },
-    },
-  },
-  {
-    id: 'xueling', name: '雪铃', tag: '25岁白发双子神女 · 妹妹', color: '#38bdf8',
-    stageLabels: ['轻盈红白巫女服 · 红绳草履', '松袖巫女服 · 袜足银铃', '素白和风内衣 · 银铃足', '雪白半裸 · 素白胖次', '纯白全裸赤足 · 银铃轻响'],
-    lines: {
-      start: '「哇！石头剪刀布！山下大朋友教的新游戏好好玩呀，雪铃也要玩，叮铃铃～！」',
-      roleWin: ['「好耶！雪铃赢啦赢啦！大朋友出拳慢了一拍哦～」', '「嘿嘿，银铃摇一摇，雪铃又猜中啦！」'],
-      draw: ['「咦？一模一样呀！大朋友和雪铃想到一起去啦～」', '「平手平手，快点再来一次嘛！」'],
-      roleLose: [
-        '「呀，雪铃输啦！把外袖和草履脱掉放旁边～脚踝的小银铃露出来更响啦！」',
-        '「诶嘿，连红裙子也解开啦～榻榻米微风吹过来凉丝丝的，大朋友眼睛亮晶晶的在看什么呀？」',
-        '「呜……上衣都脱光了呀……大朋友看雪铃的时候，脸颊为什么像吃了热甜点一样发烫呢……」',
-        '「全都脱完啦……光溜溜的雪铃好暖又好羞，大朋友快抱抱雪铃嘛，不要光站在那里看啦～」',
-      ],
-      inspect: {
-        interact_kiss: '「唔哇！？大朋友亲上来还伸出舌头勾雪铃……唔嗯、甜丝丝暖烘烘的，脚踝的银铃都在轻轻抖啦……哈啊……」',
-        interact_leg_touch: '「呀嘿嘿！大朋友暖暖的手掌摸着雪铃的大腿……好舒服又有点痒，银铃叮铃铃响个不停哦～」',
-        interact_hand_foot: '「哇呀！大朋友双手把雪铃穿着白足袋和银铃的小脚捧起来看啦！别一直挠脚心嘛，咯咯咯好痒呀～」',
-        feet_shoes: '「看呀看呀，草履上的红绳配着银铃，走一步就会叮铃铃响哦！」',
-        feet_socks: '「哇呀！大朋友把雪铃的脚抱起来啦！软软的袜底被摸着好痒，咯咯咯别挠啦～」',
-        feet_bare: '「雪铃光着脚丫最舒服啦！脚踝还系着小红绳和小银铃哦，大朋友摸起来暖呼呼的～」',
-        chest_clothed: '「咦？巫女服上面沾到蛋糕奶油了吗？大朋友盯得好认真呀～」',
-        chest_bra: '「白白的裹胸软软的吧？姐姐说平时不能给外人看，不过大朋友是最喜欢的人，没关系哦～」',
-        chest_bare: '「呜嗯……大朋友看着这里的时候，雪铃胸口小豆豆变得硬硬热热的，好奇怪呀……」',
-        lower_skirt: '「哇！大朋友掀红裙子捉迷藏吗？里面只有白白的衬裤哦～」',
-        lower_panties: '「叮铃铃～大朋友蹲下来看雪铃的贴身裤裤，是不是觉得软乎乎的呀？」',
-        lower_nude: '「光溜溜的全给大朋友看清楚啦……唔、被你这么温柔地盯着，下面暖呼呼有点发麻呢……」',
-      },
-      reward: {
-        reward_grope: '「呀啊……大朋友的手好大好暖……把雪铃胸口揉得酥酥麻麻的……脚踝的银铃都在晃了……嗯啊……」',
-        reward_suck: '「呜哇！？大朋友含着舔雪铃的胸口……好痒好甜，身子像晒化的小雪团一样软掉了……啊嗯……」',
-        reward_kiss_nude: '「唔嗯……光溜溜地窝在大朋友怀里舌吻……舌头缠在一起好暖好晕，雪铃最喜欢和大朋友这样贴贴了……哈啊……」',
-        reward_blowjob: '「唔咕……好烫好胀、雪铃的小嘴都要装不下啦……不过大朋友露出了很舒服的表情，雪铃会更卖力舔哦……唔嗯……」',
-        reward_footplay: '「用雪铃光光的小脚丫夹住大朋友……哇、好烫好硬，一跳一跳的，雪铃会乖乖踩着蹭哦～」',
-        reward_sex_missionary: '「哇呀啊……被大朋友整个抱起来悬在半空啦！脚踝的银铃一晃一晃叮铃铃响，往下沉得满满的……雪铃要紧紧勾住你脖子哦……呜嗯……」',
-        reward_sex_doggy: '「呀啊……从后面贴着雪铃一顶一顶的……银铃叮铃铃响得好快……好舒服，大朋友再慢一点点嘛……」',
-        reward_sex_cowgirl: '「哈啊……雪铃坐在大朋友身上自己摇哦……叮铃铃、每落下去一次都暖烘烘直顶到心口，大朋友快扶好雪铃的腰嘛……呜啊！」',
       },
     },
   },
@@ -448,12 +366,43 @@ function loadClearedMap() {
     return {};
   }
 }
+function loadStageMap() {
+  try {
+    const raw = (typeof localStorage !== 'undefined' && localStorage.getItem(YK_STAGE_KEY)) || '';
+    const obj = raw ? JSON.parse(raw) : {};
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch {
+    return {};
+  }
+}
+function recordCharStage(charId, stage) {
+  const s = Math.max(0, Math.min(4, Number(stage) || 0));
+  const m = loadStageMap();
+  const prev = Number.isFinite(Number(m[charId])) ? Number(m[charId]) : -1;
+  if (s <= prev) return;
+  m[charId] = s;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(YK_STAGE_KEY, JSON.stringify(m));
+  } catch {}
+}
+function getCharUnlockedStage(charId, yk) {
+  if (loadClearedMap()[charId]) return 4;
+  const m = loadStageMap();
+  const saved = Number.isFinite(Number(m[charId])) ? Number(m[charId]) : -1;
+  const inGame = (yk?.game && yk.game.charId === charId) ? (Number(yk.game.stage) || 0) : -1;
+  return Math.max(saved, inGame);
+}
+function getUnlockHintText(chName, minStage) {
+  if (minStage <= 0) return `开始与 ${chName} 猜拳对局后解锁`;
+  return `猜拳脱至第 ${minStage + 1} 档后解锁`;
+}
 function markCharCleared(charId) {
   const m = loadClearedMap();
   m[charId] = Date.now();
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(YK_PROGRESS_KEY, JSON.stringify(m));
   } catch {}
+  recordCharStage(charId, 4);
 }
 
 function getStageImgUrl(charId, stage) {
@@ -502,7 +451,7 @@ function buildGalleryCatalog(charId) {
       label: '部位特写 (9)',
       items: [
         { id: 'feet_shoes',    label: '👞 穿鞋',   title: `${ch.name} · 穿鞋特写`, minStage: 0 },
-        { id: 'feet_socks',    label: '🧦 穿袜',   title: `${ch.name} · 穿袜特写`, minStage: 0 },
+        { id: 'feet_socks',    label: '🧦 穿袜',   title: `${ch.name} · 穿袜特写`, minStage: 1 },
         { id: 'feet_bare',     label: '🦶 光脚',   title: `${ch.name} · 光脚足底`, minStage: 4 },
         { id: 'chest_clothed', label: '👔 制服胸', title: `${ch.name} · 制服贴合`, minStage: 0 },
         { id: 'chest_bra',     label: '👙 内衣胸', title: `${ch.name} · 贴身内衣`, minStage: 2 },
@@ -588,7 +537,6 @@ function ensureYkState() {
       selectedCharId: 'maiya',
       mode: 'script',          // 'script' | 'api'
       infiniteHearts: true,
-      freeInspect: true,       // 默认开放全部特写与图鉴；关闭则按脱衣进度解锁
       transparentStage: false, // 白底框 / 透底抠图框切换
       showHotspots: true,
       promptModalOpen: false,
@@ -629,6 +577,44 @@ function saveYkSnapshotNow(immediate = false) {
   }
 }
 
+function preloadNextStageAssets(charId, stage) {
+  try {
+    if (typeof Image === 'undefined') return;
+    const s = Math.max(0, Math.min(4, Number(stage) || 0));
+    if (s < 4) {
+      const img = new Image();
+      img.src = getStageImgUrl(charId, s + 1);
+    }
+  } catch {}
+}
+
+function getRemovedItemLabel(ch, prevStage) {
+  const list = Array.isArray(ch?.removedItems) ? ch.removedItems : [];
+  return list[prevStage] || `第${prevStage + 1}件衣物`;
+}
+
+function getRpsStats(g) {
+  let win = 0, lose = 0, draw = 0;
+  const hist = Array.isArray(g?.rpsHistory) ? g.rpsHistory : [];
+  if (hist.length) {
+    hist.forEach(h => {
+      if (h.outcome === 'player_win') win += 1;
+      else if (h.outcome === 'role_win') lose += 1;
+      else draw += 1;
+    });
+    return { win, lose, draw, total: hist.length };
+  }
+  (g?.logs || []).forEach(l => {
+    const t = String(l?.text || '');
+    if (/^第\d+回/.test(t)) {
+      if (t.includes(' 胜 ')) win += 1;
+      else if (t.includes(' 负于 ')) lose += 1;
+      else if (t.includes('平局')) draw += 1;
+    }
+  });
+  return { win, lose, draw, total: win + lose + draw };
+}
+
 function startYakyukenMatch() {
   const yk = ensureYkState();
   const ch = getCharById(yk.selectedCharId);
@@ -648,11 +634,12 @@ function startYakyukenMatch() {
     phase: 'playing',          // 'playing' | 'victory' | 'defeat' | 'ended'
     aiBusy: false,
     apiError: null,
-    lastClash: null,           // { playerChoice, roleChoice, outcome, whisper, seq }
+    lastClash: null,           // { playerChoice, roleChoice, outcome, whisper, removedItem, seq }
     speaker: ch.name,
     mood: '从容对峙',
     dialogue: ch.lines.start,
-    logs: [{ round: 0, text: `与 ${ch.name} 开启了五档野球拳（${yk.mode === 'api' ? '副API催眠联动模式' : '脚本随机模式'}）。` }],
+    logs: [{ round: 0, kind: 'start', text: `与 ${ch.name} 开启了五档野球拳（${yk.mode === 'api' ? '副API催眠联动模式' : '脚本随机模式'}）。` }],
+    rpsHistory: [],            // 每回合结构化猜拳与脱衣记录
     cgModal: null,             // { kind: 'inspect'|'reward', group, tabId, title, caption, busy }
     rewardHistory: [],
     exportedToInput: false,
@@ -662,6 +649,8 @@ function startYakyukenMatch() {
   yk.whisperDraft = '';
   yk.rewardDraft = '';
   gh.view = 'yk_table';
+  recordCharStage(ch.id, 0);
+  preloadNextStageAssets(ch.id, 0);
   YkSFX.click();
   saveYkSnapshotNow(true);
   render();
@@ -687,9 +676,12 @@ function resumeSavedGame() {
   yk.game.aiBusy = false;
   yk.game.apiError = null;
   if (yk.game.previewStage === undefined) yk.game.previewStage = null;
+  if (!Array.isArray(yk.game.rpsHistory)) yk.game.rpsHistory = [];
   yk.selectedCharId = yk.game.charId;
   yk.mode = yk.game.mode;
   yk.galleryModal = null;
+  recordCharStage(yk.game.charId, yk.game.stage);
+  preloadNextStageAssets(yk.game.charId, yk.game.stage);
   gh.view = 'yk_table';
   render();
   host.showGhToast(`已恢复与 ${yk.game.charName} 的野球拳对局`);
@@ -702,21 +694,37 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
   g.round += 1;
   g.clashSeq = (Number(g.clashSeq) || 0) + 1;
   g.previewStage = null;
-  g.lastClash = { playerChoice, roleChoice, outcome, whisper, seq: g.clashSeq };
+  if (!Array.isArray(g.rpsHistory)) g.rpsHistory = [];
 
   const pName = RPS_META[playerChoice].name;
   const rName = RPS_META[roleChoice].name;
   let line = '';
+  let removedItem = '';
 
   if (outcome === 'player_win') {
     const prevStage = g.stage;
+    removedItem = getRemovedItemLabel(ch, prevStage);
     g.stage = Math.min(4, g.stage + 1);
+    recordCharStage(g.charId, g.stage);
+    preloadNextStageAssets(g.charId, g.stage);
     line = linesObj.onRoleLose || ch.lines.roleLose[Math.min(prevStage, ch.lines.roleLose.length - 1)] || '「唔……我输了……」';
     g.mood = mood || (g.stage >= 4 ? '彻底完败 · 含泪羞耻' : g.stage >= 3 ? '半裸慌乱' : g.stage >= 2 ? '脸红羞耻' : '略显动摇');
     const stageTxt = (ch.stageLabels || DEFAULT_STAGE_LABELS)[g.stage];
     g.logs.push({
       round: g.round,
-      text: `第${g.round}回${whisper ? `（你低语：“${whisper}”）` : ''}：你出${pName} 胜 ${ch.name}的${rName} → 脱至【${stageTxt}】。${ch.name}：${line}`,
+      kind: 'rps',
+      text: `第${g.round}回${whisper ? `（你低语：“${whisper}”）` : ''}：你出${pName} 胜 ${ch.name}的${rName} → 脱下「${removedItem}」（${stageTxt}）。${ch.name}：${line}`,
+    });
+    g.rpsHistory.push({
+      round: g.round,
+      playerChoice,
+      roleChoice,
+      outcome,
+      whisper,
+      stageAfter: g.stage,
+      removedItem,
+      stageLabel: stageTxt,
+      line,
     });
     if (g.stage >= 4) {
       g.phase = 'victory';
@@ -735,7 +743,19 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
     YkSFX.lose();
     g.logs.push({
       round: g.round,
+      kind: 'rps',
       text: `第${g.round}回${whisper ? `（你低语：“${whisper}”）` : ''}：你出${pName} 负于 ${ch.name}的${rName}。${ch.name}：${line}`,
+    });
+    g.rpsHistory.push({
+      round: g.round,
+      playerChoice,
+      roleChoice,
+      outcome,
+      whisper,
+      stageAfter: g.stage,
+      removedItem: '',
+      stageLabel: (ch.stageLabels || DEFAULT_STAGE_LABELS)[g.stage],
+      line,
     });
     if (!g.infiniteHearts && g.hearts <= 0) {
       g.phase = 'defeat';
@@ -747,10 +767,23 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
     YkSFX.draw();
     g.logs.push({
       round: g.round,
+      kind: 'rps',
       text: `第${g.round}回${whisper ? `（你低语：“${whisper}”）` : ''}：双方同出${pName}平局。${ch.name}：${line}`,
+    });
+    g.rpsHistory.push({
+      round: g.round,
+      playerChoice,
+      roleChoice,
+      outcome,
+      whisper,
+      stageAfter: g.stage,
+      removedItem: '',
+      stageLabel: (ch.stageLabels || DEFAULT_STAGE_LABELS)[g.stage],
+      line,
     });
   }
 
+  g.lastClash = { playerChoice, roleChoice, outcome, whisper, removedItem, seq: g.clashSeq };
   g.speaker = ch.name;
   g.dialogue = (linesObj.preLine ? `${linesObj.preLine}\n` : '') + line;
   g.aiBusy = false;
@@ -868,9 +901,9 @@ function openInspectModal(groupKey) {
     defaultTab = effectiveStage >= 4 ? grp.tabs[1] : grp.tabs[0];
   }
 
-  const cleared = Boolean(loadClearedMap()[g.charId]);
-  if (!yk.freeInspect && !cleared && g.stage < defaultTab.minStage) {
-    defaultTab = grp.tabs[0];
+  const unlockedStage = getCharUnlockedStage(g.charId, yk);
+  if (unlockedStage < defaultTab.minStage) {
+    defaultTab = grp.tabs.find(t => unlockedStage >= t.minStage) || grp.tabs[0];
   }
 
   yk.galleryModal = null;
@@ -893,12 +926,12 @@ function switchInspectTab(tabId) {
   const grp = INSPECT_GROUPS[g.cgModal.group];
   const tab = grp?.tabs?.find(t => t.id === tabId);
   if (!tab) return;
-  const cleared = Boolean(loadClearedMap()[g.charId]);
-  if (!yk.freeInspect && !cleared && g.stage < tab.minStage) {
-    host.showGhToast(`脱至第 ${tab.minStage + 1} 档后解锁（或在大厅开启“自由鉴赏”）`);
+  const ch = getCharById(g.charId);
+  const unlockedStage = getCharUnlockedStage(g.charId, yk);
+  if (unlockedStage < tab.minStage) {
+    host.showGhToast(getUnlockHintText(ch.name, tab.minStage));
     return;
   }
-  const ch = getCharById(g.charId);
   g.cgModal.tabId = tabId;
   g.cgModal.caption = ch.lines.inspect[tabId] || ch.lines.reward[tabId] || EXTRA_INTERACT_FALLBACK[tabId] || '';
   YkSFX.click();
@@ -924,7 +957,7 @@ function openRewardModal(rewardId) {
   };
   g.rewardHistory = g.rewardHistory || [];
   if (!g.rewardHistory.includes(act.short)) g.rewardHistory.push(act.short);
-  g.logs.push({ round: g.round, text: `【战后福利·${act.short}】${act.desc}。${ch.name}：${caption}` });
+  g.logs.push({ round: g.round, kind: 'reward', text: `【战后福利·${act.short}】${act.desc}。${ch.name}：${caption}` });
   YkSFX.click();
   render();
 }
@@ -958,16 +991,24 @@ function stepGalleryItem(delta) {
   });
   const curIdx = flat.findIndex(x => x.cat === gm.cat && x.item.id === gm.itemId);
   if (curIdx < 0) return;
-  const nextIdx = (curIdx + delta + flat.length) % flat.length;
-  const next = flat[nextIdx];
-  const cleared = Boolean(loadClearedMap()[gm.charId]);
-  const curStage = (yk.game && yk.game.charId === gm.charId) ? yk.game.stage : -1;
-  if (!yk.freeInspect && !cleared && curStage < next.item.minStage) {
-    host.showGhToast(`该图需脱至第 ${next.item.minStage + 1} 档解锁（开启“自由鉴赏”可无限制浏览）`);
+  const ch = getCharById(gm.charId);
+  const unlockedStage = getCharUnlockedStage(gm.charId, yk);
+  const step = delta >= 0 ? 1 : -1;
+  let found = null;
+  for (let offset = 1; offset < flat.length; offset++) {
+    const cand = flat[(curIdx + step * offset + flat.length) % flat.length];
+    if (unlockedStage >= cand.item.minStage) {
+      found = cand;
+      break;
+    }
+  }
+  if (!found) {
+    const next = flat[(curIdx + step + flat.length) % flat.length];
+    host.showGhToast(getUnlockHintText(ch.name, next.item.minStage));
     return;
   }
-  gm.cat = next.cat;
-  gm.itemId = next.item.id;
+  gm.cat = found.cat;
+  gm.itemId = found.item.id;
   YkSFX.click();
   render();
 }
@@ -1008,7 +1049,7 @@ async function triggerCgApiReaction() {
     const clean = String(reply || '').trim();
     if (clean && g.cgModal) {
       g.cgModal.caption = clean;
-      g.logs.push({ round: g.round, text: `【互动·${actionLabel}${note ? `（${note}）` : ''}】${ch.name}：${clean}` });
+      g.logs.push({ round: g.round, kind: 'interact', text: `【互动·${actionLabel}${note ? `（${note}）` : ''}】${ch.name}：${clean}` });
     }
   } catch (err) {
     host.showGhToast(`副 API 响应失败：${String(err?.message || err)}`);
@@ -1020,19 +1061,59 @@ async function triggerCgApiReaction() {
 
 function buildYkReportText(g) {
   const ch = getCharById(g.charId);
-  const stageTxt = (ch.stageLabels || DEFAULT_STAGE_LABELS)[g.stage];
+  const stageLabels = ch.stageLabels || DEFAULT_STAGE_LABELS;
+  const stageTxt = stageLabels[g.stage];
+  const stats = getRpsStats(g);
+  const hist = Array.isArray(g.rpsHistory) ? g.rpsHistory : [];
+  const totalRounds = Math.max(Number(g.round) || 0, stats.total);
+
   const lines = [
     `[樱川游艺厅 · 野球拳战报]`,
-    `对手：${ch.name} ｜ 模式：${g.mode === 'api' ? '副API催眠联动' : '脚本随机'} ｜ 共进行 ${g.round} 回合`,
-    `最终状态：${g.phase === 'victory' ? `彻底击破（${stageTxt}）` : g.phase === 'defeat' ? `挑战失利（停留在 ${stageTxt}）` : `进行中（${stageTxt}）`}`,
+    `对手：${ch.name} ｜ 模式：${g.mode === 'api' ? '副API催眠联动' : '脚本随机'} ｜ 共 ${totalRounds} 回合（胜 ${stats.win} / 负 ${stats.lose} / 平 ${stats.draw}）`,
+    `最终状态：${g.phase === 'victory' ? `彻底击破 · 全脱完败（${stageTxt}）` : g.phase === 'defeat' ? `挑战失利（停留在第 ${g.stage + 1}/5 档 · ${stageTxt}）` : `进行中（第 ${g.stage + 1}/5 档 · ${stageTxt}）`}`,
   ];
+
+  // 一件一件脱衣进度清单
+  if (g.stage > 0) {
+    const stepLines = [];
+    for (let i = 0; i < Math.min(4, g.stage); i++) {
+      stepLines.push(`${i + 1}. 脱下「${getRemovedItemLabel(ch, i)}」→ ${stageLabels[i + 1]}`);
+    }
+    lines.push(`脱衣过程（已脱 ${g.stage}/4 件）：`, ...stepLines);
+  }
+
+  // 逐回合石头剪刀布完整记录（不受后续福利互动挤压）
+  if (hist.length) {
+    const rpsLines = hist.map(h => {
+      const p = RPS_META[h.playerChoice]?.name || h.playerChoice;
+      const r = RPS_META[h.roleChoice]?.name || h.roleChoice;
+      const wh = h.whisper ? `（低语：“${h.whisper}”）` : '';
+      if (h.outcome === 'player_win') {
+        const dropTxt = h.removedItem ? ` → 脱下「${h.removedItem}」` : '';
+        return `- 第${h.round}回${wh}：你出${p} 胜 ${ch.name}的${r}${dropTxt}｜${ch.name}：${h.line}`;
+      }
+      if (h.outcome === 'role_win') {
+        return `- 第${h.round}回${wh}：你出${p} 负于 ${ch.name}的${r}｜${ch.name}：${h.line}`;
+      }
+      return `- 第${h.round}回${wh}：双方同出${p}平局｜${ch.name}：${h.line}`;
+    });
+    lines.push(`逐回合猜拳经过（共 ${rpsLines.length} 回）：`, ...rpsLines);
+  } else {
+    const legacyRps = (g.logs || []).filter(l => /^第\d+回/.test(String(l?.text || ''))).map(l => `- ${l.text}`);
+    if (legacyRps.length) {
+      lines.push(`逐回合猜拳经过（共 ${legacyRps.length} 回）：`, ...legacyRps);
+    }
+  }
+
+  // 战后福利 / 部位互动单独列出
   if (g.rewardHistory && g.rewardHistory.length) {
-    lines.push(`战后已进行福利互动：${g.rewardHistory.join('、')}`);
+    lines.push(`战后福利互动：${g.rewardHistory.join('、')}`);
   }
-  const tail = (g.logs || []).slice(-6).map(l => `- ${l.text}`);
-  if (tail.length) {
-    lines.push('关键经过：', ...tail);
+  const extraLogs = (g.logs || []).filter(l => l?.kind === 'reward' || l?.kind === 'interact' || /^【(战后福利|互动)/.test(String(l?.text || '')));
+  if (extraLogs.length) {
+    lines.push('互动摘录：', ...extraLogs.slice(-4).map(l => `- ${l.text}`));
   }
+
   return lines.join('\n');
 }
 
@@ -1075,9 +1156,8 @@ function renderGalleryModal(yk) {
   const catKeys = ['sprites', 'interact', 'inspect', 'reward'];
   const curCat = catalog[gm.cat] || catalog.sprites;
   const curItem = curCat.items.find(it => it.id === gm.itemId) || curCat.items[0];
-  const cleared = Boolean(loadClearedMap()[ch.id]);
-  const curStage = (yk.game && yk.game.charId === ch.id) ? yk.game.stage : -1;
-  const isLocked = !yk.freeInspect && !cleared && curStage < curItem.minStage;
+  const unlockedStage = getCharUnlockedStage(ch.id, yk);
+  const isLocked = unlockedStage < curItem.minStage;
   const imgUrl = getCgImgUrl(ch.id, curItem.id);
   const missingTip = `暂未生成 ${ch.name} 的该张素材（期望路径：assets/yakyuken/${ch.id}/${curItem.id}.png）`;
 
@@ -1094,7 +1174,7 @@ function renderGalleryModal(yk) {
       </div>
       <div class="yk-cg-tabs">
         ${curCat.items.map(it => {
-          const locked = !yk.freeInspect && !cleared && curStage < it.minStage;
+          const locked = unlockedStage < it.minStage;
           return `<button type="button" class="yk-cg-tab ${curItem.id === it.id ? 'active' : ''}" data-yk-gal-item="${it.id}">${esc(it.label)}${locked ? ' 🔒' : ''}</button>`;
         }).join('')}
       </div>
@@ -1102,7 +1182,7 @@ function renderGalleryModal(yk) {
         ${isLocked ? `
           <div class="yk-cg-placeholder">
             <div style="font-size:28px;margin-bottom:6px;">🔒</div>
-            <div>脱至第 ${curItem.minStage + 1} 档后解锁（或在大厅开启“自由鉴赏”直接预览）</div>
+            <div>${esc(getUnlockHintText(ch.name, curItem.minStage))}</div>
           </div>
         ` : `
           <img src="${esc(imgUrl)}" alt="${esc(curItem.title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
@@ -1115,7 +1195,9 @@ function renderGalleryModal(yk) {
         <button type="button" class="yk-gal-nav next" data-yk-gal-step="1" title="下一张">›</button>
       </div>
       <div class="yk-cg-caption">
-        <b style="color:#fda4af;">${esc(ch.name)}：</b>${esc(curItem.caption || '……')}
+        ${isLocked
+          ? `<span style="color:#94a3b8;">🔒 ${esc(getUnlockHintText(ch.name, curItem.minStage))}</span>`
+          : `<b style="color:#fda4af;">${esc(ch.name)}：</b>${esc(curItem.caption || '……')}`}
       </div>
     </div>
   `;
@@ -1172,10 +1254,6 @@ function renderYkLobby() {
             <span>❤ 无限机会（输拳不扣心，轻松畅玩）</span>
             <button type="button" class="yk-switch-btn ${yk.infiniteHearts ? 'on' : ''}" data-yk-toggle-inf="1">${yk.infiniteHearts ? '已开启' : '5心挑战'}</button>
           </div>
-          <div class="yk-opt-row">
-            <span>🔍 自由部位鉴赏（未脱也能切看全部特写与图鉴）</span>
-            <button type="button" class="yk-switch-btn ${yk.freeInspect ? 'on' : ''}" data-yk-toggle-free="1">${yk.freeInspect ? '全开放' : '按进度解锁'}</button>
-          </div>
         </div>
 
         <div class="gh-section-label">选择挑战对象（共 ${YK_CHARS.length} 位实装女主 · 已击破 ${clearedCount}/${YK_CHARS.length}）</div>
@@ -1185,6 +1263,7 @@ function renderYkLobby() {
             const aff = Number(rec?.好感度) || 0;
             const hyp = Number(rec?.催眠度) || 0;
             const cleared = Boolean(clearedMap[ch.id]);
+            const unlockedStage = getCharUnlockedStage(ch.id, yk);
             const sel = ch.id === yk.selectedCharId;
             return `
               <button type="button" class="yk-char-card ${sel ? 'selected' : ''}" data-yk-pick="${ch.id}">
@@ -1195,7 +1274,7 @@ function renderYkLobby() {
                   <div class="yk-char-stats">
                     ${aff > 0 ? `<span class="yk-mini-pill aff">好感 ${aff}</span>` : ''}
                     ${hyp > 0 ? `<span class="yk-mini-pill hyp">催眠 ${hyp}</span>` : ''}
-                    ${cleared ? `<span class="yk-mini-pill cleared">★已击破</span>` : ''}
+                    ${cleared ? `<span class="yk-mini-pill cleared">★已击破</span>` : (unlockedStage >= 0 ? `<span class="yk-mini-pill cleared">已解锁 ${unlockedStage + 1}/5档</span>` : '')}
                   </div>
                 </div>
               </button>
@@ -1223,7 +1302,7 @@ function renderCgModal(g, yk) {
   if (!g || !g.cgModal) return '';
   const m = g.cgModal;
   const ch = getCharById(g.charId);
-  const cleared = Boolean(loadClearedMap()[g.charId]);
+  const unlockedStage = getCharUnlockedStage(g.charId, yk);
   const rewardActions = getRewardActionsForChar(g.charId);
 
   let tabsHtml = '';
@@ -1232,7 +1311,7 @@ function renderCgModal(g, yk) {
     tabsHtml = `
       <div class="yk-cg-tabs">
         ${grp.tabs.map(t => {
-          const locked = !yk.freeInspect && !cleared && g.stage < t.minStage;
+          const locked = unlockedStage < t.minStage;
           return `<button type="button" class="yk-cg-tab ${m.tabId === t.id ? 'active' : ''}" data-yk-cg-tab="${t.id}">${esc(t.label)}${locked ? ' 🔒' : ''}</button>`;
         }).join('')}
       </div>
@@ -1279,12 +1358,17 @@ function renderCgModal(g, yk) {
 
 function renderLogDrawer(g, yk) {
   if (!yk.logDrawerOpen || !g) return '';
-  const items = (g.logs || []).slice(-20).reverse();
+  const stats = getRpsStats(g);
+  const items = (g.logs || []).slice(-30).reverse();
+  const canExport = g.round > 0 || (g.rewardHistory && g.rewardHistory.length > 0);
   return `
     <div class="yk-log-drawer">
       <div class="yk-log-head">
-        <span>📜 本局对局记录（共 ${g.round} 回合）</span>
-        <button type="button" class="gh-btn ghost sm" data-yk-toggle-log="1">收起 ×</button>
+        <span>📜 对局记录（${g.round} 回 · 胜${stats.win}/负${stats.lose}/平${stats.draw}）</span>
+        <div style="display:flex;gap:4px;">
+          ${canExport ? `<button type="button" class="gh-btn accent sm" data-yk-export="1">📝 写战报</button>` : ''}
+          <button type="button" class="gh-btn ghost sm" data-yk-toggle-log="1">收起 ×</button>
+        </div>
       </div>
       <div class="yk-log-body">
         ${items.map(it => `<div class="yk-log-line">${esc(it.text)}</div>`).join('')}
@@ -1312,13 +1396,14 @@ function renderYkTable() {
     const pm = RPS_META[g.lastClash.playerChoice];
     const rm = RPS_META[g.lastClash.roleChoice];
     const resCls = g.lastClash.outcome === 'player_win' ? 'win' : g.lastClash.outcome === 'role_win' ? 'lose' : 'draw';
-    const resTxt = g.lastClash.outcome === 'player_win' ? '你赢了！脱掉一件' : g.lastClash.outcome === 'role_win' ? '她赢了' : '平局再来';
+    const dropLabel = g.lastClash.removedItem ? `脱下「${g.lastClash.removedItem}」` : '脱掉一件';
+    const resTxt = g.lastClash.outcome === 'player_win' ? `你赢了！${dropLabel}` : g.lastClash.outcome === 'role_win' ? '她赢了' : '平局再来';
     clashHtml = `
       <div class="yk-clash-overlay pop" data-seq="${g.lastClash.seq || 0}">
         <span>你 ${pm.icon}</span>
         <span>VS</span>
         <span>${rm.icon} ${esc(ch.name)}</span>
-        <span class="yk-clash-res ${resCls}">· ${resTxt}</span>
+        <span class="yk-clash-res ${resCls}">· ${esc(resTxt)}</span>
       </div>
     `;
   }
@@ -1394,9 +1479,13 @@ function renderYkTable() {
       ${cleared ? `
         <div class="yk-foot-actions">
           <button type="button" class="gh-btn ghost" data-yk-reward="reward_grope" style="border-color:rgba(253,230,138,0.4);color:#fde68a;">★ 已通关 · 直达战后福利 CG</button>
-          <button type="button" class="gh-btn ghost" data-yk-export="1" style="flex:0.65;">📝 写战报</button>
+          ${g.round > 0 ? `<button type="button" class="gh-btn ghost" data-yk-export="1" style="flex:0.65;">📝 写战报</button>` : ''}
         </div>
-      ` : ''}
+      ` : (g.round > 0 ? `
+        <div class="yk-foot-actions">
+          <button type="button" class="gh-btn ghost" data-yk-export="1">📝 写入当前战报（已打 ${g.round} 回）</button>
+        </div>
+      ` : '')}
     `;
   }
 
@@ -1421,8 +1510,9 @@ function renderYkTable() {
         <div class="yk-stage-col">
           <div class="yk-stage-hud">
             <div class="yk-stage-steps" title="5档脱衣进度">
-              ${[0, 1, 2, 3, 4].map(i => `<span class="yk-step-dot ${i < g.stage ? 'done' : i === g.stage ? 'cur' : ''}"></span>`).join('')}
+              ${[0, 1, 2, 3, 4].map(i => `<span class="yk-step-dot ${i < g.stage ? 'done' : i === g.stage ? 'cur' : ''}" title="第${i + 1}档 · ${esc(stageLabels[i] || '')}"></span>`).join('')}
             </div>
+            <div class="yk-score-pill" title="胜 / 负 / 平">${(() => { const st = getRpsStats(g); return `胜${st.win} 负${st.lose} 平${st.draw}`; })()}</div>
             <div class="yk-hearts">${g.infiniteHearts ? '♥ 无限机会' : `♥ ${g.hearts}/${g.maxHearts}`}</div>
           </div>
 
@@ -1508,12 +1598,6 @@ function handleClick(target) {
   }
   if (target.dataset.ykToggleInf) {
     yk.infiniteHearts = !yk.infiniteHearts;
-    YkSFX.click();
-    render();
-    return true;
-  }
-  if (target.dataset.ykToggleFree) {
-    yk.freeInspect = !yk.freeInspect;
     YkSFX.click();
     render();
     return true;
@@ -1608,10 +1692,10 @@ function handleClick(target) {
       const curCat = catalog[yk.galleryModal.cat] || catalog.sprites;
       const item = curCat.items.find(it => it.id === target.dataset.ykGalItem);
       if (item) {
-        const cleared = Boolean(loadClearedMap()[yk.galleryModal.charId]);
-        const curStage = (yk.game && yk.game.charId === yk.galleryModal.charId) ? yk.game.stage : -1;
-        if (!yk.freeInspect && !cleared && curStage < item.minStage) {
-          host.showGhToast(`脱至第 ${item.minStage + 1} 档后解锁（开启“自由鉴赏”可直接浏览）`);
+        const ch = getCharById(yk.galleryModal.charId);
+        const unlockedStage = getCharUnlockedStage(yk.galleryModal.charId, yk);
+        if (unlockedStage < item.minStage) {
+          host.showGhToast(getUnlockHintText(ch.name, item.minStage));
           return true;
         }
         yk.galleryModal.itemId = item.id;
@@ -1648,12 +1732,17 @@ function handleClick(target) {
   }
   if (target.dataset.ykExport) {
     if (yk.game) {
+      const hasProgress = Number(yk.game.round) > 0 || (yk.game.rewardHistory && yk.game.rewardHistory.length > 0);
+      if (!hasProgress) {
+        host.showGhToast('至少完成 1 回合猜拳或互动后再写入战报');
+        return true;
+      }
       const text = buildYkReportText(yk.game);
       if (typeof appendToTavernInput === 'function') {
         appendToTavernInput(text);
         yk.game.exportedToInput = true;
         render();
-        host.showGhToast('已填入酒馆输入框（未发送）');
+        host.showGhToast('完整战报已填入酒馆输入框（未发送）');
       } else {
         host.showGhToast('未检测到酒馆输入框');
       }
