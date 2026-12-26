@@ -896,8 +896,9 @@ function handleClick(e) {
     if (elTarget.classList.contains('wish-sheet-mask') || target.classList.contains('wish-sheet-close')) {
       state.wishSheet = '';
       render();
+      return true;
     }
-    return true;
+    return false;
   }
   if (target.dataset.wishInspect) {
     state.wishInspectName = target.dataset.wishInspect;
