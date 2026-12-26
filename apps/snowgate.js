@@ -1172,6 +1172,101 @@ function getEquipDismantleVal(eq) {
   return Math.max(25, Math.round((Number(eq?.price) || (65 * rm.mult)) * 0.42 + enh * 35));
 }
 
+// 实时将营地名册装备/技能/等级同步刷新到正在探索中的实战小队成员（保留营火淬技强化！）
+function syncRunMemberFromRoster(charName) {
+  const sd = ensureSnowgateData();
+  const run = sd.activeRun;
+  if (!run || !charName) return;
+  const m = (run.team || []).find(t => t.name === charName);
+  if (!m) return;
+  const r = ensureRosterEntry(charName);
+  const st = computeMemberStats(charName);
+  const oldMaxHp = m.maxHp || st.maxHp;
+  m.lv = st.lv;
+  m.maxHp = st.maxHp;
+  if (!m.out) {
+    if (st.maxHp > oldMaxHp) m.hp = Math.min(st.maxHp, m.hp + (st.maxHp - oldMaxHp));
+    else m.hp = Math.min(st.maxHp, Math.max(1, m.hp));
+  }
+  m.atk = st.atk;
+  m.pleasureAtk = st.pleasureAtk;
+  m.clothRes = st.clothRes;
+  m.pleasureRes = st.pleasureRes;
+  m.critRate = st.critRate;
+  m.critDmg = st.critDmg;
+  m.dodgeRate = st.dodgeRate;
+  m.lifesteal = st.lifesteal;
+  m.comboRate = st.comboRate;
+  m.ultBonus = st.ultBonus;
+  m.toySelfPl = st.toySelfPl;
+  m.setCounts = st.setCounts;
+  m.activeSets = st.activeSets;
+  m.equippedBrief = st.equippedBrief;
+  // 保留营火已淬炼的技能威力强化与冷却状态
+  const oldSkMap = new Map((m.skills || []).map(s => [s.id || s.name, s]));
+  m.skills = r.skills.slice(0, 4).map(s => {
+    const prev = oldSkMap.get(s.id || s.name);
+    return prev
+      ? Object.assign({}, s, { name: prev.name, power: prev.power, upgradeLv: prev.upgradeLv || 0, curCd: prev.curCd || 0 })
+      : Object.assign({}, s, { curCd: 0 });
+  });
+}
+
+function equipGridGearInRun(zone, itemId, charName) {
+  const sd = ensureSnowgateData();
+  const run = sd.activeRun;
+  if (!run || run.battle) return false;
+  const fromGrid = findGridByZone(run, zone);
+  const it = fromGrid?.items?.find(x => x.id === itemId);
+  if (!it || it.lootKind !== 'gear') return false;
+  if (zone === 'container' && !it.revealed) { showSgToast('该装备尚未鉴定完毕！'); return false; }
+  const targetName = charName || run.team[run.activeIdx]?.name;
+  if (!targetName) return false;
+
+  removeItemFromGrid(fromGrid, it.id);
+  const clean = Object.assign({}, it);
+  delete clean.x; delete clean.y; delete clean.revealed; delete clean.searching; delete clean.justRevealed; delete clean.progress; delete clean.searchMs; delete clean.accMs;
+  const r = ensureRosterEntry(targetName);
+  const slot = clean.slot || 'weapon';
+  if (r.equips[slot]) sd.ownedEquips.push(r.equips[slot]);
+  r.equips[slot] = clean;
+  syncRunMemberFromRoster(targetName);
+  sgUi.selectedGridItem = null;
+  SnowgateSFX.place();
+  run.log.unshift(`🛡️ 战地换装：${targetName} 现场换上了「${clean.name}」！`);
+  saveSnowgateData();
+  showSgToast(`已为${targetName}现场穿戴「${clean.name}」（旧装备已安全收进装备库）！`);
+  return true;
+}
+
+function learnGridSkillInRun(zone, itemId, charName) {
+  const sd = ensureSnowgateData();
+  const run = sd.activeRun;
+  if (!run || run.battle) return false;
+  const fromGrid = findGridByZone(run, zone);
+  const it = fromGrid?.items?.find(x => x.id === itemId);
+  if (!it || it.lootKind !== 'skill_book') return false;
+  if (zone === 'container' && !it.revealed) { showSgToast('该技能书尚未鉴定完毕！'); return false; }
+  const targetName = charName || run.team[run.activeIdx]?.name;
+  if (!targetName) return false;
+  const r = ensureRosterEntry(targetName);
+  if (r.skills.length >= 4) {
+    showSgToast(`${targetName}技能槽已满 4 格！点右上「换装/换技 → 技能槽」先卸下 1 个旧技能回库吧！`);
+    return false;
+  }
+  removeItemFromGrid(fromGrid, it.id);
+  const clean = Object.assign({}, it, { curCd: 0 });
+  delete clean.x; delete clean.y; delete clean.revealed; delete clean.searching; delete clean.justRevealed; delete clean.progress; delete clean.searchMs; delete clean.accMs;
+  r.skills.push(clean);
+  syncRunMemberFromRoster(targetName);
+  sgUi.selectedGridItem = null;
+  SnowgateSFX.heal();
+  run.log.unshift(`📜 战地领悟：${targetName} 现场学会了新技能「${clean.name}」！`);
+  saveSnowgateData();
+  showSgToast(`${targetName}现场学会了新技能「${clean.name}」！`);
+  return true;
+}
+
 async function enhanceEquippedItem(charName, slotKey) {
   const sd = ensureSnowgateData();
   const r = ensureRosterEntry(charName);
@@ -1184,6 +1279,7 @@ async function enhanceEquippedItem(charName, slotKey) {
   if (pf.tokens < cost) { showSgToast(`系统代币不足（强化需 ✦${cost}）！`); return; }
   await mutateMvuPlayer(p => { p.系统代币 = Math.max(0, (Number(p.系统代币) || 0) - cost); });
   eq.enhLv = lv + 1;
+  syncRunMemberFromRoster(charName);
   SnowgateSFX.reveal('gold_small');
   saveSnowgateData();
   showSgToast(`⚒️ 强化成功！「${eq.name}」跃升至 +${eq.enhLv}（基础属性 +${eq.enhLv * 15}%）！`);
@@ -1522,6 +1618,7 @@ function applyLevelCardToTarget(cardId, charName = '') {
     sd.partyIds.forEach(n => {
       const r = ensureRosterEntry(n);
       r.lv += card.levels;
+      syncRunMemberFromRoster(n);
       ups.push(`${n}→Lv.${r.lv}`);
     });
     SnowgateSFX.victory(false);
@@ -1534,6 +1631,7 @@ function applyLevelCardToTarget(cardId, charName = '') {
   sd.levelCards[cardId] -= 1;
   const r = ensureRosterEntry(target);
   r.lv += card.levels;
+  syncRunMemberFromRoster(target);
   SnowgateSFX.victory(false);
   saveSnowgateData();
   showSgToast(`${target} 使用「${card.name}」，立刻升至 Lv.${r.lv}！`);
@@ -2322,7 +2420,7 @@ function startContainerSearchLoop() {
 function movePlayerTo(nx, ny) {
   const sd = ensureSnowgateData();
   const run = sd.activeRun;
-  if (!run || run.battle || run.eventModal || run.lootModal || run.exitPrompt) return;
+  if (!run || run.battle || run.eventModal || run.lootModal || run.exitPrompt || sgUi.inspectChar || sgUi.showRankModal) return;
   const map = run.map;
   const dx = nx - map.pos.x, dy = ny - map.pos.y;
   if (Math.abs(dx) + Math.abs(dy) !== 1) { showSgToast('只能向上下左右相邻一格推进！'); return; }
@@ -4383,6 +4481,7 @@ function renderSelectedGridItemBar(run) {
   if (!it) { sgUi.selectedGridItem = null; return ''; }
   const rm = RARITY_META[it.rarity] || RARITY_META.common;
   const unitVal = Math.round((it.tokenVal || 0) / Math.max(1, it.w * it.h));
+  const leadName = run?.team?.[run.activeIdx]?.name || '主战';
   return `
     <div class="sg-card ${rm.cls}" style="padding:6px 8px;margin:4px 0 0;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
@@ -4392,6 +4491,8 @@ function renderSelectedGridItemBar(run) {
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;">
+        ${it.lootKind === 'gear' ? `<button type="button" class="sg-btn primary xs" data-sg-grid-act="equip_now">${svgIcon('shield')} 给${esc(leadName.slice(-2))}现场穿戴</button>` : ''}
+        ${it.lootKind === 'skill_book' ? `<button type="button" class="sg-btn primary xs" data-sg-grid-act="learn_now">${svgIcon('scroll')} 给${esc(leadName.slice(-2))}现场学习</button>` : ''}
         ${sel.zone !== 'safe' ? `<button type="button" class="sg-btn gold xs" data-sg-grid-act="to_safe">${svgIcon('safebox')} 锁进安全箱</button>` : ''}
         ${sel.zone !== 'bag'  ? `<button type="button" class="sg-btn ice xs" data-sg-grid-act="to_bag">${svgIcon('backpack')} 收入行囊</button>` : ''}
         ${sel.zone !== 'container' && it.w !== it.h ? `<button type="button" class="sg-btn xs" data-sg-grid-act="rotate">${svgIcon('rotate')} 旋转90°</button>` : ''}
@@ -4913,7 +5014,10 @@ function renderRunExploreView(sd) {
         <div style="display:flex;align-items:center;gap:5px;">
           ${sp ? `<img src="${esc(sp)}" style="width:28px;height:38px;object-fit:contain;" />` : ''}
           <div style="flex:1;min-width:0;font-size:9px;">
-            <div style="font-weight:800;color:#f8fafc;">${esc(m.name)} <span style="color:#7dd3fc;">Lv.${m.lv}</span></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:3px;">
+              <span style="font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.name)} <span style="color:#7dd3fc;">Lv.${m.lv}</span></span>
+              <button type="button" class="sg-eq-enh" style="padding:1px 4px;font-size:7.6px;flex-shrink:0;" data-sg-inspect="${esc(m.name)}" title="随时更换该女伴装备与技能">换装</button>
+            </div>
             <div style="color:#6ee7b7;">体 ${m.hp}/${m.maxHp}</div>
             <div style="color:#f472b6;">快 ${m.pleasure}% · 衣 ${m.cloth}%</div>
           </div>
@@ -5168,6 +5272,7 @@ function renderRunExploreView(sd) {
           <span style="display:inline-flex;align-items:center;gap:5px;">
             <span style="color:#7dd3fc;font-weight:800;" title="局内秘境灵晶（可在雪市行商买遗物/技能/装备）">${svgIcon('gem')} ${run.crystals || 0}</span>
             <span style="color:#fde68a;font-weight:800;" title="古钥 / 蓝卡 / 红卡">${svgIcon('key')} ${run.keys || 0}${(sd.keycards?.blue_card || sd.keycards?.red_card) ? ` · 🔵${sd.keycards.blue_card || 0} 🔴${sd.keycards.red_card || 0}` : ''}</span>
+            <button type="button" class="sg-btn gold xs" data-sg-inspect="${esc(lead?.name || run.team[0]?.name || '')}">${svgIcon('shield')} 换装/换技</button>
             ${map.exitPos ? `<button type="button" class="sg-btn primary xs" data-sg-tp-exit="1">${svgIcon('portal')} 回传撤离门</button>` : ''}
             ${!isFs ? `<button type="button" class="sg-btn ice xs" data-sg-toggle-bag="1">${svgIcon('backpack')} 背包 (${run.bagGrid.items.length})</button>` : ''}
           </span>
@@ -5598,14 +5703,61 @@ function renderInspectModal(sd) {
     : `<div style="font-size:9.3px;color:#94a3b8;margin-bottom:6px;">穿戴 2件/4件 同流派装备激活套装羁绊（霜雪清心 / 绯夜媚舞 / 斩魔退治 / 灵动挣脱 / 雪影幻步 / 绯樱暴斩）。</div>`;
 
   const pfNow = getProfileDataFromMvu();
+  const inRunNow = Boolean(sd.activeRun && !sd.activeRun.battle);
+  const runBagGears = [];
+  const runBagSkills = [];
+  if (inRunNow) {
+    [['safe', sd.activeRun.safeBoxGrid, '安全箱'], ['bag', sd.activeRun.bagGrid, '行囊']].forEach(([z, g, zLbl]) => {
+      (g?.items || []).forEach(it => {
+        if (it.lootKind === 'gear') runBagGears.push({ zone: z, zLbl, item: it });
+        else if (it.lootKind === 'skill_book') runBagSkills.push({ zone: z, zLbl, item: it });
+      });
+    });
+  }
+  const filteredRunGears = sgUi.inspectSlotFilter === 'all'
+    ? runBagGears
+    : runBagGears.filter(x => x.item.slot === sgUi.inspectSlotFilter);
   const filteredEquips = sgUi.inspectSlotFilter === 'all'
     ? sd.ownedEquips
     : sd.ownedEquips.filter(eq => eq.slot === sgUi.inspectSlotFilter);
   const lowCount = sd.ownedEquips.filter(eq => ['common', 'uncommon', 'rare'].includes(eq.rarity || 'common') && !(Number(eq.enhLv) > 0)).length;
 
+  const runBagGearsHtml = (inRunNow && filteredRunGears.length)
+    ? `<div class="sg-sec-label" style="color:#fde047;">${svgIcon('chest')} 本趟行囊/安全箱摸到的新装备 (${filteredRunGears.length})</div>
+       ${filteredRunGears.map(({ zone, zLbl, item: eq }) => {
+         const rm = RARITY_META[eq.rarity] || RARITY_META.common;
+         const slotMeta = EQUIP_SLOT_MAP[eq.slot] || EQUIP_SLOTS[0];
+         const sm = eq.setId ? EQUIP_SETS[eq.setId] : null;
+         return `
+           <div class="sg-card ${rm.cls}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-width:1.5px;">
+             <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+               ${renderItemIconHtml(resolveEquipIconKey(eq), slotMeta.svg, 'sm')}
+               <div style="font-size:10px;min-width:0;">
+                 <div style="font-weight:900;">${esc(eq.name)} <span style="color:#fde047;">[${zLbl}新获 · ${slotMeta.label}${sm ? `·${sm.name}` : ''}]</span></div>
+                 <div style="color:#cbd5e1;">${esc(eq.desc)}</div>
+               </div>
+             </div>
+             <button type="button" class="sg-btn gold sm" data-sg-run-equip="${zone}:${esc(eq.id)}">现场穿戴</button>
+           </div>`;
+       }).join('')}` : '';
+
+  const runBagSkillsHtml = (inRunNow && runBagSkills.length)
+    ? `<div class="sg-sec-label" style="color:#fde047;">${svgIcon('chest')} 本趟行囊/安全箱摸到的新技能书 (${runBagSkills.length})</div>
+       ${runBagSkills.map(({ zone, zLbl, item: sk }) => `
+         <div class="sg-card ${(RARITY_META[sk.rarity] || RARITY_META.common).cls}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-width:1.5px;">
+           <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+             ${renderItemIconHtml(resolveSkillIconKey(sk), 'scroll', 'sm')}
+             <div style="font-size:10px;min-width:0;">
+               <div style="font-weight:900;">${esc(sk.name)} <span style="color:#fde047;">[${zLbl}新获 · 威力${sk.power}/CD${sk.cd}]</span></div>
+               <div style="color:#cbd5e1;">${esc(sk.desc)}</div>
+             </div>
+           </div>
+           <button type="button" class="sg-btn gold sm" data-sg-run-learn="${zone}:${esc(sk.id)}" ${r.skills.length >= 4 ? 'disabled' : ''}>${r.skills.length >= 4 ? '先卸旧技' : '现场学习'}</button>
+         </div>`).join('')}` : '';
+
   const tabBody = sgUi.inspectTab === 'equips'
     ? `
-      <div class="sg-sec-label">${svgIcon('shield')} 6 格完整配装（支持 +1~+5 淬火强化，每级基础属性 +15%）</div>
+      <div class="sg-sec-label">${svgIcon('shield')} 6 格完整配装（支持 +1~+5 淬火强化，每级基础属性 +15%${inRunNow ? ' · 探索中实时生效！' : ''}）</div>
       ${activeSetHtml}
       <div class="sg-eq-grid6">
         ${EQUIP_SLOTS.map(s => {
@@ -5634,13 +5786,14 @@ function renderInspectModal(sd) {
             </div>`;
         }).join('')}
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0 4px;">
-        <span class="sg-sec-label" style="margin:0;">${svgIcon('backpack')} 营地装备库 (${filteredEquips.length}/${sd.ownedEquips.length})</span>
-        ${lowCount > 0 ? `<button type="button" class="sg-btn gold xs" data-sg-batch-dismantle="1">${svgIcon('trash')} 一键分解白绿蓝 (${lowCount}件)</button>` : ''}
-      </div>
-      <div class="sg-filter-bar">
+      <div class="sg-filter-bar" style="margin-top:8px;">
         <button type="button" class="sg-filter-chip ${sgUi.inspectSlotFilter === 'all' ? 'active' : ''}" data-sg-eq-filter="all">全部</button>
         ${EQUIP_SLOTS.map(s => `<button type="button" class="sg-filter-chip ${sgUi.inspectSlotFilter === s.key ? 'active' : ''}" data-sg-eq-filter="${s.key}">${s.label}</button>`).join('')}
+      </div>
+      ${runBagGearsHtml}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0 4px;">
+        <span class="sg-sec-label" style="margin:0;">${svgIcon('backpack')} ${inRunNow ? '随身储备装备库' : '营地装备库'} (${filteredEquips.length}/${sd.ownedEquips.length})</span>
+        ${lowCount > 0 ? `<button type="button" class="sg-btn gold xs" data-sg-batch-dismantle="1">${svgIcon('trash')} 一键分解白绿蓝 (${lowCount}件)</button>` : ''}
       </div>
       ${filteredEquips.length ? filteredEquips.map(eq => {
         const rm = RARITY_META[eq.rarity] || RARITY_META.common;
@@ -5664,7 +5817,7 @@ function renderInspectModal(sd) {
           </div>`;
       }).join('') : '<div style="font-size:10px;color:#94a3b8;">该分类下暂无闲置装备，去神社商店或进秘境开金库获取吧！</div>'}`
     : `
-      <div class="sg-sec-label">${svgIcon('scroll')} 已装配技能（最多 4 格）</div>
+      <div class="sg-sec-label">${svgIcon('scroll')} 已装配技能（最多 4 格 · 卸下安全回库不消失！）</div>
       ${r.skills.map((sk, idx) => `
         <div class="sg-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;">
           <div style="display:flex;align-items:center;gap:7px;min-width:0;">
@@ -5674,9 +5827,10 @@ function renderInspectModal(sd) {
               <div style="color:#94a3b8;">${esc(sk.desc)}</div>
             </div>
           </div>
-          ${r.skills.length > 2 ? `<button type="button" class="sg-btn sm" data-sg-forget-sk="${idx}">遗忘</button>` : ''}
+          ${r.skills.length > 2 ? `<button type="button" class="sg-btn sm" data-sg-forget-sk="${idx}">卸下回库</button>` : ''}
         </div>`).join('')}
-      <div class="sg-sec-label">${svgIcon('book')} 技能书库</div>
+      ${runBagSkillsHtml}
+      <div class="sg-sec-label">${svgIcon('book')} ${inRunNow ? '随身技能书库' : '技能书库'} (${sd.ownedSkills.length})</div>
       ${sd.ownedSkills.length ? sd.ownedSkills.map(sk => `
         <div class="sg-card ${(RARITY_META[sk.rarity] || RARITY_META.common).cls}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;">
           <div style="display:flex;align-items:center;gap:7px;min-width:0;">
@@ -5686,16 +5840,25 @@ function renderInspectModal(sd) {
               <div style="color:#94a3b8;">${esc(sk.desc)}</div>
             </div>
           </div>
-          <button type="button" class="sg-btn gold sm" data-sg-learn-sk="${esc(sk.id)}" ${r.skills.length >= 4 ? 'disabled' : ''}>${r.skills.length >= 4 ? '已满4格' : '学习'}</button>
+          <button type="button" class="sg-btn gold sm" data-sg-learn-sk="${esc(sk.id)}" ${r.skills.length >= 4 ? 'disabled' : ''}>${r.skills.length >= 4 ? '先卸旧技' : '装备学习'}</button>
         </div>`).join('') : '<div style="font-size:10px;color:#94a3b8;">暂无技能书。</div>'}`;
+
+  const runTeamSwitchHtml = (inRunNow && sd.activeRun.team.length > 1)
+    ? `<div style="display:flex;gap:5px;margin-bottom:7px;">
+        ${sd.activeRun.team.map(tm => `
+          <button type="button" class="sg-btn xs ${tm.name === name ? 'gold' : ''}" style="flex:1;" data-sg-inspect="${esc(tm.name)}">
+            ${esc(tm.name)} · Lv.${tm.lv}${tm.out ? '(退)' : ''}
+          </button>`).join('')}
+      </div>` : '';
 
   return `
     <div class="sg-modal-mask" data-sg-close-inspect="1">
       <div class="sg-modal wide">
         <div class="sg-card-head">
-          <span class="sg-card-title">${esc(name)} · ${esc(st.title)} (Lv.${st.lv})</span>
+          <span class="sg-card-title">${inRunNow ? `${svgIcon('shield')} 战地整备 · ` : ''}${esc(name)} · ${esc(st.title)} (Lv.${st.lv})</span>
           <button type="button" class="sg-btn sm" data-sg-close-inspect="1">关闭</button>
         </div>
+        ${runTeamSwitchHtml}
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
           ${spNormal ? `<img src="${esc(spNormal)}" style="height:112px;width:80px;object-fit:contain;background:rgba(15,23,42,0.75);border-radius:10px;padding:4px;" />` : ''}
           <div style="font-size:10px;line-height:1.52;color:#cbd5e1;flex:1;min-width:0;">
@@ -5885,7 +6048,7 @@ const SG_CLICK_SELECTOR = [
   '[data-sg-tab]', '[data-sg-toggle-fs]', '[data-sg-toggle-sfx]', '[data-sg-toggle-pure]', '[data-sg-pure-cancel]', '[data-sg-pure-confirm]',
   '[data-sg-open-rank]', '[data-sg-close-rank]', '[data-sg-rank-tab]', '[data-sg-rank-refresh]', '[data-sg-rank-toggle-cfg]', '[data-sg-rank-save-cfg]', '[data-sg-rank-submit]', '[data-sg-drop-lostpack]',
   '[data-sg-toggle-party]', '[data-sg-rm-party]', '[data-sg-inspect]', '[data-sg-close-inspect]', '[data-sg-it]',
-  '[data-sg-equip]', '[data-sg-unequip]', '[data-sg-enhance-slot]', '[data-sg-dismantle-eq]', '[data-sg-batch-dismantle]', '[data-sg-eq-filter]',
+  '[data-sg-equip]', '[data-sg-unequip]', '[data-sg-run-equip]', '[data-sg-run-learn]', '[data-sg-enhance-slot]', '[data-sg-dismantle-eq]', '[data-sg-batch-dismantle]', '[data-sg-eq-filter]',
   '[data-sg-learn-sk]', '[data-sg-forget-sk]', '[data-sg-enshrine]',
   '[data-sg-start-floor]', '[data-sg-resume]', '[data-sg-drop-save]',
   '[data-sg-toggle-risk]', '[data-sg-toggle-insure]', '[data-sg-refresh-contracts]', '[data-sg-buy-keycard]', '[data-sg-alchemy]',
@@ -5967,7 +6130,10 @@ async function handleClick(e) {
   }
   if (target.dataset.sgInspect) {
     e.stopPropagation();
-    sgUi.inspectChar = target.dataset.sgInspect; sgUi.inspectTab = 'equips'; sgRender(); return true;
+    const wasOpen = Boolean(sgUi.inspectChar);
+    sgUi.inspectChar = target.dataset.sgInspect;
+    if (!wasOpen) sgUi.inspectTab = 'equips';
+    sgRender(); return true;
   }
   if (target.dataset.sgCloseInspect) {
     if (elTarget.classList.contains('sg-modal-mask') || target.classList.contains('sg-btn')) { sgUi.inspectChar = ''; sgRender(); }
@@ -5989,6 +6155,7 @@ async function handleClick(e) {
       const r = ensureRosterEntry(sgUi.inspectChar);
       if (r.equips[item.slot]) sd.ownedEquips.push(r.equips[item.slot]);
       r.equips[item.slot] = item;
+      syncRunMemberFromRoster(sgUi.inspectChar);
       SnowgateSFX.place();
       saveSnowgateData(); showSgToast(`已为${sgUi.inspectChar}装备「${item.name}」`);
     }
@@ -5997,7 +6164,23 @@ async function handleClick(e) {
   if (target.dataset.sgUnequip && sgUi.inspectChar) {
     const slot = target.dataset.sgUnequip;
     const r = ensureRosterEntry(sgUi.inspectChar);
-    if (r.equips[slot]) { sd.ownedEquips.push(r.equips[slot]); r.equips[slot] = null; SnowgateSFX.drop(); saveSnowgateData(); sgRender(); }
+    if (r.equips[slot]) {
+      sd.ownedEquips.push(r.equips[slot]);
+      r.equips[slot] = null;
+      syncRunMemberFromRoster(sgUi.inspectChar);
+      SnowgateSFX.drop();
+      saveSnowgateData(); sgRender();
+    }
+    return true;
+  }
+  if (target.dataset.sgRunEquip && sgUi.inspectChar) {
+    const [z, iid] = String(target.dataset.sgRunEquip).split(':');
+    equipGridGearInRun(z, iid, sgUi.inspectChar);
+    return true;
+  }
+  if (target.dataset.sgRunLearn && sgUi.inspectChar) {
+    const [z, iid] = String(target.dataset.sgRunLearn).split(':');
+    learnGridSkillInRun(z, iid, sgUi.inspectChar);
     return true;
   }
   if (target.dataset.sgEnhanceSlot && sgUi.inspectChar) {
@@ -6019,20 +6202,34 @@ async function handleClick(e) {
   }
   if (target.dataset.sgLearnSk && sgUi.inspectChar) {
     const r = ensureRosterEntry(sgUi.inspectChar);
-    if (r.skills.length >= 4) { showSgToast('技能槽已满 4 格，请先遗忘 1 个旧技能！'); return true; }
+    if (r.skills.length >= 4) { showSgToast('技能槽已满 4 格，请先点击「卸下回库」腾出 1 格！'); return true; }
     const idx = sd.ownedSkills.findIndex(x => x.id === target.dataset.sgLearnSk);
     if (idx >= 0) {
       const sk = sd.ownedSkills.splice(idx, 1)[0];
       r.skills.push(Object.assign({}, sk, { curCd: 0 }));
+      syncRunMemberFromRoster(sgUi.inspectChar);
       SnowgateSFX.heal();
-      saveSnowgateData(); showSgToast(`${sgUi.inspectChar}学会了新技能「${sk.name}」！`);
+      saveSnowgateData(); showSgToast(`${sgUi.inspectChar}装备了新技能「${sk.name}」！`);
     }
     return true;
   }
   if (target.dataset.sgForgetSk !== undefined && sgUi.inspectChar) {
     const r = ensureRosterEntry(sgUi.inspectChar);
     const i = Number(target.dataset.sgForgetSk);
-    if (r.skills.length > 2 && i >= 0 && i < r.skills.length) { r.skills.splice(i, 1); saveSnowgateData(); sgRender(); }
+    if (r.skills.length > 2 && i >= 0 && i < r.skills.length) {
+      const removed = r.skills.splice(i, 1)[0];
+      if (removed) {
+        sd.ownedSkills.push(Object.assign({}, removed, {
+          id: removed.id || `sk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          rarity: removed.rarity || 'rare',
+          curCd: 0,
+        }));
+      }
+      syncRunMemberFromRoster(sgUi.inspectChar);
+      SnowgateSFX.drop();
+      saveSnowgateData();
+      showSgToast(`已将「${removed?.name || '技能'}」卸下放回技能书库，随时可重新装备！`);
+    }
     return true;
   }
 
@@ -6275,6 +6472,8 @@ async function handleClick(e) {
     const { zone, id } = sgUi.selectedGridItem;
     const fromGrid = findGridByZone(run, zone);
     if (act === 'clear') { sgUi.selectedGridItem = null; sgRender(); return true; }
+    if (act === 'equip_now') { equipGridGearInRun(zone, id, run.team[run.activeIdx]?.name); return true; }
+    if (act === 'learn_now') { learnGridSkillInRun(zone, id, run.team[run.activeIdx]?.name); return true; }
     if (act === 'rotate') {
       const res = rotateItemInGrid(fromGrid, id);
       if (res.ok) { SnowgateSFX.rotate(); saveSnowgateData(); sgRender(); }
@@ -6636,7 +6835,7 @@ function onSnowgateKeydown(e) {
     return;
   }
   const run = state.snowgateData?.activeRun;
-  if (!run || run.battle || run.lootModal || run.eventModal || run.exitPrompt || run.showBagDrawer) return;
+  if (!run || run.battle || run.lootModal || run.eventModal || run.exitPrompt || run.showBagDrawer || sgUi.inspectChar || sgUi.showRankModal) return;
   const px = run.map.pos.x, py = run.map.pos.y;
   if (k === 'w' || k === 'arrowup')    { e.preventDefault(); movePlayerTo(px, py - 1); }
   else if (k === 's' || k === 'arrowdown')  { e.preventDefault(); movePlayerTo(px, py + 1); }

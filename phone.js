@@ -27,6 +27,7 @@
   const STORAGE_KEY_STICKER_PREFS = 'st_android_phone_sticker_prefs_v1';
   const STORAGE_KEY_AVATARS = 'st_android_phone_avatars_v1';
   const STORAGE_KEY_PINNED_CHARS = 'st_android_phone_pinned_chars_v1';
+  const STORAGE_KEY_CUSTOM_VISITORS = 'st_android_phone_custom_visitors_v1';
   const STORAGE_KEY_PROFILE_PREFIX = 'st_android_phone_profile_v1::';
   const STORAGE_KEY_JOBS_PREFIX = 'st_android_phone_jobs_v1::';
   const STORAGE_KEY_DARKNET_PREFIX = 'st_android_phone_darknet_v1::';
@@ -34,6 +35,8 @@
   const STORAGE_KEY_QUESTS_PREFIX = 'st_android_phone_quests_v1::';
   const IDB_MEDIA_DB = 'st_android_phone_media_db_v1';
   const IDB_MEDIA_STORE = 'kv';
+  const IDB_KEY_AVATARS = 'avatars_v1';
+  const IDB_KEY_CUSTOM_VISITORS = 'custom_visitors_v1';
 
   let _mediaDbPromise = null;
   const _chatBgMemoryCache = new Map();
@@ -161,6 +164,8 @@
     { name: '古见硝子', group: 'crossover', color: '#7c3aed', bubbleColor: '#a855f7', avatar: '古', handle: '笔记本轻翻', avatarFile: '古见q.jpeg', aliases: ['古见'] },
     { name: '宇崎花', group: 'crossover', color: '#0ea5e9', bubbleColor: '#38bdf8', avatar: '宇', handle: '前辈别发呆啦', avatarFile: '宇崎q.jpeg', aliases: ['宇崎'] },
     { name: '东阳里', group: 'crossover', color: '#f59e0b', bubbleColor: '#fb923c', avatar: '阳', handle: '向阳小憩', avatarFile: '东阳里q.jpeg', aliases: ['阳里'] },
+    { name: '阿库娅', group: 'crossover', color: '#0284c7', bubbleColor: '#38bdf8', avatar: '娅', handle: '水之女神阿库娅大人', avatarFile: '阿库娅q.jpeg', aliases: ['阿克娅', 'Aqua', '水之女神'] },
+    { name: '花畑佳子', group: 'crossover', color: '#eab308', bubbleColor: '#f59e0b', avatar: '佳', handle: '香蕉今天也超好吃', avatarFile: '花畑佳子q.jpeg', aliases: ['花田佳子', '佳子', '笨女孩'] },
     { name: '雪织', group: 'shrine', color: '#60a5fa', bubbleColor: '#60a5fa', avatar: '织', handle: '雪织', avatarFile: '雪织q.jpeg', aliases: ['雪只'] },
     { name: '雪铃', group: 'shrine', color: '#38bdf8', bubbleColor: '#38bdf8', avatar: '铃', handle: '雪铃', avatarFile: '雪铃q.jpeg', aliases: [] },
   ];
@@ -588,25 +593,166 @@
     showStickerStoreToast(next ? '已开启：角色聊天时可自然使用表情包' : '已关闭：角色将不再发送表情包');
   }
 
-  // ==================== 1.5 异界联动角色通用配置表（已拆至 GitHub data/visitors/） ====================
+  // ==================== 1.5 异界联动角色通用配置表（内置 GitHub data/visitors/ + 本地副API自建角色） ====================
+  let BUILTIN_VISITORS = [];
+  let CUSTOM_VISITORS = [];
   let CROSSOVER_VISITORS = [];
   let _visitorsLoaded = false;
   let _visitorsFailedFiles = [];
   let _visitorsLoadPromise = null;
+
+  const VISITOR_THEME_PRESETS = [
+    { name: '天青水色', accent: '#0284C7', borderColor: '#BAE6FD', shadowColor: 'rgba(2,132,199,0.22)', btnGradient: 'linear-gradient(135deg,#0284C7,#38BDF8)', barGradient: 'linear-gradient(90deg,#0284C7,#22D3EE)' },
+    { name: '星紫幻梦', accent: '#6D28D9', borderColor: '#EDE9FE', shadowColor: 'rgba(139,92,246,0.22)', btnGradient: 'linear-gradient(135deg,#6D28D9,#EC4899)', barGradient: 'linear-gradient(90deg,#8B5CF6,#F472B6)' },
+    { name: '暖阳金橙', accent: '#D97706', borderColor: '#FEF08A', shadowColor: 'rgba(234,179,8,0.22)', btnGradient: 'linear-gradient(135deg,#F59E0B,#EF4444)', barGradient: 'linear-gradient(90deg,#FACC15,#FB7185)' },
+    { name: '樱粉甜心', accent: '#EC4899', borderColor: '#FCE7F3', shadowColor: 'rgba(236,72,153,0.22)', btnGradient: 'linear-gradient(135deg,#EC4899,#F472B6)', barGradient: 'linear-gradient(90deg,#F472B6,#A78BFA)' },
+    { name: '翠玉清风', accent: '#059669', borderColor: '#D1FAE5', shadowColor: 'rgba(16,185,129,0.22)', btnGradient: 'linear-gradient(135deg,#059669,#14B8A6)', barGradient: 'linear-gradient(90deg,#10B981,#38BDF8)' },
+    { name: '绯红魅影', accent: '#E11D48', borderColor: '#FFE4E6', shadowColor: 'rgba(225,29,72,0.22)', btnGradient: 'linear-gradient(135deg,#BE123C,#FB7185)', barGradient: 'linear-gradient(90deg,#E11D48,#F59E0B)' },
+  ];
+
+  let _customVisitorsHydrated = false;
+  let _customVisitorsHydratePromise = null;
+  const _mutatedCustomVisitorIds = new Set();
+  const _deletedCustomVisitorIds = new Set();
+
+  function normalizeCustomVisitorsArray(raw) {
+    return Array.isArray(raw) ? raw.filter(v => v && typeof v === 'object' && v.id && v.name) : [];
+  }
+
+  function loadCustomVisitorsFromStorage() {
+    try {
+      return normalizeCustomVisitorsArray(loadJSON(STORAGE_KEY_CUSTOM_VISITORS, []));
+    } catch {
+      return [];
+    }
+  }
+
+  function getCustomVisitors() {
+    return CUSTOM_VISITORS;
+  }
+
+  function setCustomVisitors(nextList, deletedId = '') {
+    const clean = normalizeCustomVisitorsArray(nextList);
+    if (deletedId) {
+      _deletedCustomVisitorIds.add(deletedId);
+      _mutatedCustomVisitorIds.delete(deletedId);
+    }
+    clean.forEach(v => {
+      _mutatedCustomVisitorIds.add(v.id);
+      _deletedCustomVisitorIds.delete(v.id);
+    });
+    CUSTOM_VISITORS = clean;
+    return CUSTOM_VISITORS;
+  }
+
+  async function saveCustomVisitorsToStorage() {
+    try {
+      await idbSet(IDB_KEY_CUSTOM_VISITORS, CUSTOM_VISITORS);
+      try { getBestStorage().removeItem(STORAGE_KEY_CUSTOM_VISITORS); } catch {}
+      return { ok: true, backend: 'IndexedDB' };
+    } catch (idbErr) {
+      try {
+        saveJSON(STORAGE_KEY_CUSTOM_VISITORS, CUSTOM_VISITORS);
+        return { ok: true, backend: 'localStorage' };
+      } catch (lsErr) {
+        console.warn('[st-phone] 保存自定义异界人物失败:', lsErr || idbErr);
+        return { ok: false, error: lsErr?.message || idbErr?.message || '存储失败' };
+      }
+    }
+  }
+
+  async function hydrateCustomVisitorsFromIdb() {
+    if (_customVisitorsHydrated) return CUSTOM_VISITORS;
+    if (_customVisitorsHydratePromise) return _customVisitorsHydratePromise;
+    _customVisitorsHydratePromise = (async () => {
+      let hadLegacy = false;
+      try {
+        hadLegacy = getBestStorage().getItem(STORAGE_KEY_CUSTOM_VISITORS) !== null;
+      } catch {}
+      const legacyList = loadCustomVisitorsFromStorage();
+      const idbRaw = await idbGet(IDB_KEY_CUSTOM_VISITORS);
+      const idbList = normalizeCustomVisitorsArray(idbRaw);
+
+      // 合并顺序：内存中刚修改的 > IndexedDB > 旧 localStorage，且尊重本次已删除 ID
+      const mergedMap = new Map();
+      legacyList.forEach(v => { if (!_deletedCustomVisitorIds.has(v.id)) mergedMap.set(v.id, v); });
+      idbList.forEach(v => { if (!_deletedCustomVisitorIds.has(v.id)) mergedMap.set(v.id, v); });
+      CUSTOM_VISITORS.forEach(v => {
+        if (v && v.id && (_mutatedCustomVisitorIds.has(v.id) || !mergedMap.has(v.id)) && !_deletedCustomVisitorIds.has(v.id)) {
+          mergedMap.set(v.id, v);
+        }
+      });
+
+      const nextList = Array.from(mergedMap.values());
+      const changed = nextList.length !== CUSTOM_VISITORS.length
+        || nextList.some((v, idx) => CUSTOM_VISITORS[idx]?.id !== v.id);
+      CUSTOM_VISITORS = nextList;
+      _customVisitorsHydrated = true;
+
+      if (hadLegacy && (nextList.length > 0 || idbList.length === 0)) {
+        await saveCustomVisitorsToStorage();
+      }
+      if (changed || idbList.length > 0) {
+        rebuildVisitorsList();
+        if (typeof syncChatBubbleAvatars === 'function') syncChatBubbleAvatars();
+        if (typeof state !== 'undefined' && state?.isOpen) {
+          if (state.activeApp === 'visitor' && EXT_APPS.visitor?.refreshView) {
+            EXT_APPS.visitor.refreshView();
+          } else if (state.activeApp === 'visitor' || state.activeApp === 'characters') {
+            if (typeof render === 'function') render();
+          }
+        }
+      }
+      return CUSTOM_VISITORS;
+    })().finally(() => { _customVisitorsHydratePromise = null; });
+    return _customVisitorsHydratePromise;
+  }
+
   function syncCrossoverNameRegistry() {
     const seen = new Set(CROSSOVER_CHAR_NAMES);
     CROSSOVER_VISITORS.forEach(v => {
       const list = Array.isArray(v.members) && v.members.length
         ? v.members
-        : [{ name: v.name, mvuKey: v.mvuKey || v.name, aliases: v.aliases || [] }];
+        : [{ name: v.name, mvuKey: v.mvuKey || v.name, aliases: v.aliases || [], color: v.accent, handle: v.handle }];
       list.forEach(m => {
-        [m.name, m.mvuKey, ...(m.aliases || [])].forEach(n => {
-          const s = String(n || '').trim();
-          if (s && !seen.has(s)) { seen.add(s); CROSSOVER_CHAR_NAMES.push(s); }
+        const allNames = Array.from(new Set([m.name, m.mvuKey, ...(m.aliases || [])].map(s => String(s || '').trim()).filter(Boolean)));
+        if (!allNames.length) return;
+        const handle = String(m.handle || v.handle || '').trim();
+        const color = String(m.color || v.accent || '').trim();
+        const customAva = String(m.customAvatar || v.customAvatar || '').trim();
+        const primaryKey = String(m.mvuKey || m.name || allNames[0] || '').trim();
+        if (handle) WEIBO_HANDLE_TO_CHAR[handle] = primaryKey;
+        if (customAva && primaryKey) {
+          DEFAULT_AVATARS[primaryKey] = customAva;
+          if (typeof state !== 'undefined' && state?.avatars && !state.avatars[primaryKey]) {
+            state.avatars[primaryKey] = customAva;
+          }
+        }
+        allNames.forEach(s => {
+          if (!seen.has(s)) { seen.add(s); CROSSOVER_CHAR_NAMES.push(s); }
+          if (handle && !CHAR_WEIBO_HANDLES[s]) CHAR_WEIBO_HANDLES[s] = handle;
+          if (color && !BUBBLE_CHAR_COLORS[s]) BUBBLE_CHAR_COLORS[s] = color;
+          const prevAliases = CHAR_ALIAS_MAP.get(s) || [];
+          CHAR_ALIAS_MAP.set(s, Array.from(new Set([...prevAliases, ...allNames])));
         });
       });
     });
   }
+
+  function rebuildVisitorsList() {
+    const builtIds = new Set(BUILTIN_VISITORS.map(v => v.id));
+    const merged = [
+      ...BUILTIN_VISITORS,
+      ...CUSTOM_VISITORS.filter(v => v && v.id && !builtIds.has(v.id)).map(v => ({ ...v, isCustom: true })),
+    ];
+    CROSSOVER_VISITORS = merged;
+    syncCrossoverNameRegistry();
+    return CROSSOVER_VISITORS;
+  }
+
+  CUSTOM_VISITORS = loadCustomVisitorsFromStorage();
+  rebuildVisitorsList();
+
   async function fetchJsonWithRetry(relPath) {
     const urls = [GH_REPO_BASE + relPath];
     if (GH_REPO_BASE.includes('testingcf.jsdelivr.net')) {
@@ -625,6 +771,9 @@
     if (_visitorsLoadPromise && !forceReload) return _visitorsLoadPromise;
     _visitorsLoadPromise = (async () => {
       try {
+        if (!_customVisitorsHydrated) {
+          await hydrateCustomVisitorsFromIdb();
+        }
         const idx = await fetchJsonWithRetry('data/visitors/index.json');
         if (!Array.isArray(idx)) throw new Error('index.json 格式无效或加载失败');
         const failed = [];
@@ -638,14 +787,21 @@
         const valid = loaded.filter(Boolean);
         _visitorsFailedFiles = failed;
         if (valid.length) {
-          CROSSOVER_VISITORS = valid;
+          BUILTIN_VISITORS = valid;
           _visitorsLoaded = (failed.length === 0);
-          syncCrossoverNameRegistry();
-          if (typeof state !== 'undefined' && state && state.isOpen && (state.activeApp === 'visitor' || state.activeApp === 'characters') && typeof render === 'function') {
+        }
+        rebuildVisitorsList();
+        if (typeof state !== 'undefined' && state && state.isOpen) {
+          if (state.activeApp === 'visitor' && EXT_APPS.visitor?.refreshView) {
+            EXT_APPS.visitor.refreshView();
+          } else if ((state.activeApp === 'visitor' || state.activeApp === 'characters') && typeof render === 'function') {
             render();
           }
         }
-      } catch (e) { console.warn('[st-phone] visitors 加载失败:', e); }
+      } catch (e) {
+        console.warn('[st-phone] visitors 加载失败:', e);
+        rebuildVisitorsList();
+      }
       return CROSSOVER_VISITORS;
     })().finally(() => { _visitorsLoadPromise = null; });
     return _visitorsLoadPromise;
@@ -1129,6 +1285,28 @@
     visitorStoryOpen: '',
     visitorSearch: '',
     visitorPage: 1,
+    visitorAvatarTarget: '',
+    visitorAvatarUrlDraft: '',
+    visitorCreator: {
+      open: false,
+      editId: '',
+      busy: false,
+      stepText: '',
+      error: '',
+      name: '',
+      origin: '',
+      prompt: '',
+      unlockType: 'none',
+      themeIdx: 0,
+      avatarUrl: '',
+      avatarUrlDraft: '',
+      lorePickerOpen: false,
+      loreSearch: '',
+      loreEntriesCache: [],
+      selectedLoreIds: [],
+      importLoreText: '',
+      generated: null,
+    },
     // 城市地图状态
     mapZoneId: null,
     mapSelectedPlaceId: null,
@@ -3528,6 +3706,102 @@
     }
   }
 
+  // ==================== 自定义头像 IndexedDB 持久化（delta 增量表 + 自动迁移 localStorage） ====================
+  function extractCustomAvatarDelta(rawMap) {
+    const out = {};
+    if (!rawMap || typeof rawMap !== 'object') return out;
+    Object.keys(rawMap).forEach(k => {
+      const val = String(rawMap[k] || '').trim();
+      if (!val) return;
+      if (DEFAULT_AVATARS[k] && DEFAULT_AVATARS[k] === val) return;
+      out[k] = val;
+    });
+    return out;
+  }
+
+  let _customAvatarsMap = extractCustomAvatarDelta(loadJSON(STORAGE_KEY_AVATARS, {}));
+  const _avatarsDirtyKeys = new Set();
+
+  async function saveAvatarsToStorage() {
+    try {
+      await idbSet(IDB_KEY_AVATARS, _customAvatarsMap);
+      try { getBestStorage().removeItem(STORAGE_KEY_AVATARS); } catch {}
+      return { ok: true, backend: 'IndexedDB' };
+    } catch (idbErr) {
+      try {
+        getBestStorage().setItem(STORAGE_KEY_AVATARS, JSON.stringify(_customAvatarsMap));
+        return { ok: true, backend: 'localStorage' };
+      } catch (lsErr) {
+        console.warn('[st-phone] 保存自定义头像失败:', lsErr || idbErr);
+        return { ok: false, error: lsErr?.message || idbErr?.message || '存储失败' };
+      }
+    }
+  }
+
+  function setCustomAvatar(name, url) {
+    const k = String(name || '').trim();
+    const u = String(url || '').trim();
+    if (!k || !u) return false;
+    _avatarsDirtyKeys.add(k);
+    _customAvatarsMap[k] = u;
+    state.avatars[k] = u;
+    void saveAvatarsToStorage();
+    return true;
+  }
+
+  function removeCustomAvatar(name, deleteDefault = false) {
+    const k = String(name || '').trim();
+    if (!k) return false;
+    _avatarsDirtyKeys.add(k);
+    delete _customAvatarsMap[k];
+    if (deleteDefault) {
+      delete DEFAULT_AVATARS[k];
+      delete state.avatars[k];
+    } else if (DEFAULT_AVATARS[k]) {
+      state.avatars[k] = DEFAULT_AVATARS[k];
+    } else {
+      delete state.avatars[k];
+    }
+    void saveAvatarsToStorage();
+    return true;
+  }
+
+  async function hydrateAvatarsFromIdb() {
+    let hadLegacy = false;
+    try {
+      hadLegacy = getBestStorage().getItem(STORAGE_KEY_AVATARS) !== null;
+    } catch {}
+    const legacyDelta = extractCustomAvatarDelta(loadJSON(STORAGE_KEY_AVATARS, {}));
+    const idbRaw = await idbGet(IDB_KEY_AVATARS);
+    const idbDelta = extractCustomAvatarDelta(idbRaw);
+
+    const merged = Object.assign({}, legacyDelta, idbDelta);
+    _avatarsDirtyKeys.forEach(k => {
+      if (Object.prototype.hasOwnProperty.call(_customAvatarsMap, k)) {
+        merged[k] = _customAvatarsMap[k];
+      } else {
+        delete merged[k];
+      }
+    });
+
+    _customAvatarsMap = merged;
+    Object.keys(merged).forEach(k => { state.avatars[k] = merged[k]; });
+
+    if (hadLegacy) {
+      await saveAvatarsToStorage();
+    }
+    if (Object.keys(merged).length > 0) {
+      syncChatBubbleAvatars();
+      if (state.isOpen) {
+        if (state.activeApp === 'visitor' && EXT_APPS.visitor?.refreshView) {
+          EXT_APPS.visitor.refreshView();
+        } else {
+          render();
+        }
+      }
+    }
+  }
+
   function findStickerByNote(noteQuery) {
     const q = String(noteQuery || '').trim();
     if (!q) return null;
@@ -4631,7 +4905,7 @@
   }
 
   async function syncAllVisitorsLorebookForCurrentSave(forceRemove = false) {
-    if (!CROSSOVER_VISITORS.length) await loadVisitorsData();
+    if (!_visitorsLoaded) await loadVisitorsData();
     for (const v of CROSSOVER_VISITORS) {
       if (forceRemove || !isVisitorUnlockedInCurrentSave(v)) {
         await removeVisitorLorebookEntries(v);
@@ -4674,7 +4948,7 @@
   }
 
   async function removeAllVisitorsFromMvuVariables() {
-    if (!CROSSOVER_VISITORS.length) await loadVisitorsData();
+    if (!_visitorsLoaded) await loadVisitorsData();
     for (const v of CROSSOVER_VISITORS) {
       await removeVisitorFromMvuVariables(v);
     }
@@ -4736,12 +5010,7 @@
       }
     }
     if (state.avatars && Object.prototype.hasOwnProperty.call(state.avatars, name)) {
-      delete state.avatars[name];
-      const savedAva = loadJSON(STORAGE_KEY_AVATARS, {});
-      if (savedAva && Object.prototype.hasOwnProperty.call(savedAva, name)) {
-        delete savedAva[name];
-        saveJSON(STORAGE_KEY_AVATARS, savedAva);
-      }
+      removeCustomAvatar(name, false);
     }
     if (state.peekPose && Object.prototype.hasOwnProperty.call(state.peekPose, name)) {
       delete state.peekPose[name];
@@ -4928,15 +5197,22 @@ ${raw}
     if (state.visitorBusy) return;
     const v = findVisitorById(visitorId);
     if (!v) return;
+    const refreshVisitorUi = () => {
+      if (state.activeApp === 'visitor' && EXT_APPS.visitor?.refreshView) {
+        EXT_APPS.visitor.refreshView();
+      } else {
+        render();
+      }
+    };
     const prog = getVisitorUnlockProgress(v);
     if (!forceUnlock && !prog.eligible) {
       state.visitorStatus = v.unlock?.ctaLocked || '尚未满足前往条件';
-      render();
+      refreshVisitorUi();
       return;
     }
     state.visitorBusy = true;
     state.visitorStatus = v.unlock?.busyStatus || `正在打开异界裂隙：写入「${v.name}」绿灯人设、新增 MVU 角色并载入初遇剧情...`;
-    render();
+    refreshVisitorUi();
     try {
       const [loreRes, mvuRes, storyRes] = await Promise.all([
         ensureVisitorLorebookEntries(v),
@@ -4954,7 +5230,7 @@ ${raw}
       state.visitorStatus = '触发失败：' + e.message;
     } finally {
       state.visitorBusy = false;
-      render();
+      refreshVisitorUi();
     }
   }
 
@@ -4977,6 +5253,83 @@ ${raw}
 
   const isKomaroUnlockedInCurrentSave = () => isVisitorUnlockedInCurrentSave('komaro');
   const isRikkaUnlockedInCurrentSave = () => isVisitorUnlockedInCurrentSave('rikka');
+
+  // ==================== 6.6 异界来客 · 自定义头像核心钩子（完整工坊 UI 已拆至 apps/visitor.js） ====================
+  function applyVisitorCustomAvatarById(visitorId, dataOrUrl) {
+    const v = findVisitorById(visitorId);
+    const cleanUrl = String(dataOrUrl || '').trim();
+    if (!v || !cleanUrl) return false;
+    const members = getVisitorMembers(v);
+    // 仅在主名 key 下单点存储头像至 IndexedDB，同时清理别名冗余副本
+    members.forEach(m => {
+      const primaryKey = String(m.mvuKey || m.name || '').trim();
+      if (!primaryKey) return;
+      const aliases = Array.from(new Set([m.name, ...(m.aliases || [])].map(s => String(s || '').trim()).filter(Boolean)));
+      aliases.forEach(a => {
+        if (a !== primaryKey) {
+          _avatarsDirtyKeys.add(a);
+          delete _customAvatarsMap[a];
+          if (state.avatars && state.avatars[a] && String(state.avatars[a]).startsWith('data:')) {
+            delete state.avatars[a];
+          }
+        }
+      });
+      _avatarsDirtyKeys.add(primaryKey);
+      _customAvatarsMap[primaryKey] = cleanUrl;
+      state.avatars[primaryKey] = cleanUrl;
+    });
+    void saveAvatarsToStorage();
+    if (v.isCustom) {
+      const idx = CUSTOM_VISITORS.findIndex(x => x && x.id === v.id);
+      if (idx >= 0) {
+        // 外链 URL 可记在 CUSTOM_VISITORS 中，data: Base64 仅单点保存在 IndexedDB 头像表避免双倍膨胀
+        const urlToPersist = cleanUrl.startsWith('data:') ? '' : cleanUrl;
+        CUSTOM_VISITORS[idx].customAvatar = urlToPersist;
+        if (Array.isArray(CUSTOM_VISITORS[idx].members) && CUSTOM_VISITORS[idx].members[0]) {
+          CUSTOM_VISITORS[idx].members[0].customAvatar = urlToPersist;
+        }
+        _mutatedCustomVisitorIds.add(v.id);
+        void saveCustomVisitorsToStorage();
+        rebuildVisitorsList();
+      }
+    }
+    syncChatBubbleAvatars();
+    return true;
+  }
+
+  function resetVisitorCustomAvatarById(visitorId) {
+    const v = findVisitorById(visitorId);
+    if (!v) return false;
+    const members = getVisitorMembers(v);
+    const targetNames = Array.from(new Set(members.flatMap(m => [m.mvuKey, m.name, ...(m.aliases || [])]).filter(Boolean)));
+    targetNames.forEach(n => {
+      _avatarsDirtyKeys.add(n);
+      delete _customAvatarsMap[n];
+      if (v.isCustom) {
+        delete DEFAULT_AVATARS[n];
+        delete state.avatars[n];
+      } else if (DEFAULT_AVATARS[n]) {
+        state.avatars[n] = DEFAULT_AVATARS[n];
+      } else {
+        delete state.avatars[n];
+      }
+    });
+    void saveAvatarsToStorage();
+    if (v.isCustom) {
+      const idx = CUSTOM_VISITORS.findIndex(x => x && x.id === v.id);
+      if (idx >= 0) {
+        delete CUSTOM_VISITORS[idx].customAvatar;
+        if (Array.isArray(CUSTOM_VISITORS[idx].members) && CUSTOM_VISITORS[idx].members[0]) {
+          delete CUSTOM_VISITORS[idx].members[0].customAvatar;
+        }
+        _mutatedCustomVisitorIds.add(v.id);
+        void saveCustomVisitorsToStorage();
+        rebuildVisitorsList();
+      }
+    }
+    syncChatBubbleAvatars();
+    return true;
+  }
 
   // ==================== 7. 壁纸、SVG 图标与样式定义 ====================
   function svgBgUrl(svgStr) {
@@ -5685,22 +6038,39 @@ ${raw}
     return palette[h];
   }
 
-  function renderPersonAvatar(name, cls = 'wx-avatar') {
-    const custom = state.avatars?.[name];
-    if (custom) {
-      return `<div class="${cls}" style="background:transparent;overflow:hidden;"><img class="wx-avatar-img" src="${esc(custom)}" alt="${esc(name)}"></div>`;
+  function resolvePersonAvatar(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return '';
+    if (state.avatars?.[clean]) return state.avatars[clean];
+    const aliases = getCharAliases(clean);
+    for (const a of aliases) {
+      if (state.avatars?.[a]) return state.avatars[a];
     }
+    if (DEFAULT_AVATARS[clean]) return DEFAULT_AVATARS[clean];
+    for (const a of aliases) {
+      if (DEFAULT_AVATARS[a]) return DEFAULT_AVATARS[a];
+    }
+    return '';
+  }
+
+  function renderPersonAvatar(name, cls = 'wx-avatar') {
+    const custom = resolvePersonAvatar(name);
     const bg = name === '我' ? '#3b82f6' : getCharColor(name);
-    return `<div class="${cls}" style="background:${bg};">${esc(String(name || '友')[0])}</div>`;
+    const fallbackChar = String(name || '友')[0];
+    if (custom) {
+      return `<div class="${cls}" style="background:${bg};overflow:hidden;"><img class="wx-avatar-img" src="${esc(custom)}" alt="${esc(name)}" data-fb-text="${esc(fallbackChar)}"></div>`;
+    }
+    return `<div class="${cls}" style="background:${bg};">${esc(fallbackChar)}</div>`;
   }
 
   function renderWxAvatar(session, small = false) {
     if (session.type === 'group') {
       const cells = (session.members || []).slice(0, 4).map(m => {
-        const custom = state.avatars?.[m];
+        const custom = resolvePersonAvatar(m);
+        const bg = getCharColor(m);
         return custom
-          ? `<div class="wx-group-cell" style="overflow:hidden;"><img class="wx-avatar-img" src="${esc(custom)}"></div>`
-          : `<div class="wx-group-cell" style="background:${getCharColor(m)};">${esc(m[0] || '友')}</div>`;
+          ? `<div class="wx-group-cell" style="background:${bg};overflow:hidden;"><img class="wx-avatar-img" src="${esc(custom)}" data-fb-text="${esc(m[0] || '友')}"></div>`
+          : `<div class="wx-group-cell" style="background:${bg};">${esc(m[0] || '友')}</div>`;
       }).join('');
       return `<div class="wx-group-grid">${cells}</div>`;
     }
@@ -7283,15 +7653,23 @@ ${raw}
       GH_REPO_BASE, STORAGE_KEY_CFG,
       STORAGE_KEY_JOBS_PREFIX, STORAGE_KEY_DARKNET_PREFIX, STORAGE_KEY_WISH_PREFIX, STORAGE_KEY_QUESTS_PREFIX,
       FIXED_CHARS, FIXED_CHAR_NAMES, DEFAULT_AVATARS, isCrossoverChar,
-      TOKEN_EXCHANGE_PACKS, PF_SKILL_CATALOG, ICONS, DEFAULT_PYQ_PROMPT,
+      TOKEN_EXCHANGE_PACKS, PF_SKILL_CATALOG, ICONS, DEFAULT_PYQ_PROMPT, VISITOR_THEME_PRESETS,
       state, saveJSON, getCurrentSaveKey, getCurrentChatMessageCount,
       syncPhoneToChatMetadata, parseGameTime, tryParseJsonSafe, callSubApi,
       getStatData, getCharRecord, getOtherCharNames, sanitizePromptText,
       getRecentStoryContext, loadAllCharLorebookEntries, retrieveBrainMemories, retrieveAcuSummaries,
       isCharWechatUnlocked, formatRichCharStateForSocial, getTavernUserIdentity,
-      getVisitorMembers, esc, getCharColor, getGameDateKey, appendToTavernInput,
+      getVisitorMembers, findVisitorById, getVisitorMemberAvatar, getVisitorUnlockProgress,
+      triggerVisitorUnlock, ensureVisitorLorebookEntries, removeVisitorLorebookEntries,
+      removeVisitorFromMvuVariables, buildVisitorMvuRecord, formatVisitorStoryForReader,
+      findVisitorAliasesForName, loadVisitorsData, getVisitorsFailedFiles: () => _visitorsFailedFiles,
+      getCustomVisitors, setCustomVisitors, saveCustomVisitorsToStorage, rebuildVisitorsList,
+      applyVisitorCustomAvatarById, resetVisitorCustomAvatarById,
+      ensureDynamicContacts, saveChatData,
+      esc, getCharColor, getGameDateKey, appendToTavernInput,
       getProfileDataFromMvu, mutateMvuPlayer, isMvuTaskCompleted, grantHypnosisExp,
-      getSharedAudioCtx, loadAppCss, render, patchAppBody, getMvuSnapshotSafe,
+      getSharedAudioCtx, loadAppCss, render, patchAppBody, renderOverlayLayer, clearOverlayLayer,
+      getMvuSnapshotSafe,
       renderPersonAvatar, getCurrentPeriod, getPrimaryEventNameForDate, sliceStoryKeepEnding,
       compressImageFile, uiAlert, uiConfirm, releaseInputLock, reclaimInputFocus, focusShield,
       openCharWechatChat, getShrineQuestCardHtml,
@@ -7377,6 +7755,7 @@ ${raw}
   function renderGameHall() { return EXT_APPS.gamehall ? EXT_APPS.gamehall.renderGameHall() : renderExtAppLoading('gamehall', '小游戏大厅'); }
   function renderSnowgate() { return EXT_APPS.snowgate ? EXT_APPS.snowgate.renderSnowgate() : renderExtAppLoading('snowgate', '雪扉秘境'); }
   function renderMomentsApp() { return EXT_APPS.moments ? EXT_APPS.moments.renderMomentsApp() : renderExtAppLoading('moments', '朋友圈'); }
+  function renderVisitor() { return EXT_APPS.visitor ? EXT_APPS.visitor.renderVisitor() : renderExtAppLoading('visitor', '异界来客'); }
   function getMomentsUnreadCount() {
     if (EXT_APPS.moments?.getUnreadNotifCount) return EXT_APPS.moments.getUnreadNotifCount();
     const list = state.momentsData?.notifications;
@@ -8040,7 +8419,7 @@ ${raw}
             const depthPct = Math.round((depth / 150) * 100);
             const stage = getDepthStage(depth);
             const hintTotal = normalizeShortHints(rec.短期暗示).length + normalizePermHints(rec.永久暗示).length;
-            const customAva = state.avatars?.[m.name] || DEFAULT_AVATARS[m.name] || '';
+            const customAva = resolvePersonAvatar(m.name);
             const isPinned = pinnedList.includes(m.name);
             const isCustom = isCustomOtherChar(m.name);
             const ringCls = (depth > 0 || hypno >= 45) ? 'hypno' : (vig >= 40 && hypno < 70) ? 'warn' : '';
@@ -9140,198 +9519,6 @@ ${raw}
       </div>`;
   }
 
-  const VISITOR_PAGE_SIZE = 5;
-
-  function buildVisitorListInnerHtml() {
-    const openStory = state.visitorStoryOpen === true ? 'komaro' : String(state.visitorStoryOpen || '');
-    const kw = String(state.visitorSearch || '').trim().toLowerCase();
-    const allItems = CROSSOVER_VISITORS.map(v => ({
-      v,
-      members: getVisitorMembers(v),
-      prog: getVisitorUnlockProgress(v),
-    }));
-    const filtered = kw
-      ? allItems.filter(({ v, members }) => {
-          const hay = [
-            v.name, v.id, v.subtitle, v.quote, v.unlock?.title,
-            ...members.flatMap(m => [m.name, m.mvuKey, ...(m.aliases || [])]),
-          ].filter(Boolean).join(' ').toLowerCase();
-          return hay.includes(kw);
-        })
-      : allItems;
-
-    const totalPages = Math.max(1, Math.ceil(filtered.length / VISITOR_PAGE_SIZE));
-    const page = Math.max(1, Math.min(totalPages, Number(state.visitorPage) || 1));
-    state.visitorPage = page;
-    const start = (page - 1) * VISITOR_PAGE_SIZE;
-    const pageItems = filtered.slice(start, start + VISITOR_PAGE_SIZE);
-
-    const renderCondBlock = (v, prog) => {
-      const cfg = v.unlock || { type: 'none' };
-      const barBg = v.barGradient || 'linear-gradient(90deg,#f472b6,#a78bfa)';
-      if (prog.type === 'affOrHyp') {
-        const affPct = Math.min(100, Math.round((prog.maxAff / prog.affGoal) * 100));
-        const hypPct = Math.min(100, Math.round((prog.maxHyp / prog.hypGoal) * 100));
-        return `
-          <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
-            <div style="font-size:11.5px;font-weight:800;color:#334155;">${esc(cfg.title || '邂逅条件')}</div>
-            <div class="vis-cond-item" style="font-size:11.5px;">
-              <span style="color:#64748B;font-weight:600;">任一女主好感度 ≥ ${prog.affGoal}</span>
-              <span style="color:${prog.maxAff >= prog.affGoal ? '#059669' : '#D97706'};font-weight:800;">${prog.maxAff} / ${prog.affGoal}</span>
-            </div>
-            <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${affPct}%;background:${barBg};"></div></div>
-            <div class="vis-cond-item" style="margin-top:8px;font-size:11.5px;">
-              <span style="color:#64748B;font-weight:600;">任一女主催眠度 ≥ ${prog.hypGoal}%</span>
-              <span style="color:${prog.maxHyp >= prog.hypGoal ? '#059669' : '#7C3AED'};font-weight:800;">${prog.maxHyp}% / ${prog.hypGoal}%</span>
-            </div>
-            <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${hypPct}%;background:${barBg};"></div></div>
-          </div>`;
-      }
-      if (prog.type === 'money') {
-        const pct = Math.min(100, Math.round((prog.money / prog.moneyGoal) * 100));
-        return `
-          <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
-            <div style="font-size:11.5px;font-weight:800;color:#334155;">${esc(cfg.title || '邂逅条件')}</div>
-            <div class="vis-cond-item" style="font-size:11.5px;">
-              <span style="color:#64748B;font-weight:600;">持有金钱 ≥ ¥${prog.moneyGoal.toLocaleString()}${cfg.deductMoney ? '（触发扣除）' : ''}</span>
-              <span style="color:${prog.money >= prog.moneyGoal ? '#059669' : (v.accent || '#4F46E5')};font-weight:800;">¥${prog.money.toLocaleString()} / ¥${prog.moneyGoal.toLocaleString()}</span>
-            </div>
-            <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${pct}%;background:${barBg};"></div></div>
-          </div>`;
-      }
-      if (prog.type === 'hypnoLevel') {
-        const pct = Math.min(100, Math.round((prog.level / prog.levelGoal) * 100));
-        return `
-          <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
-            <div style="font-size:11.5px;font-weight:800;color:#334155;">${esc(cfg.title || '邂逅条件')}</div>
-            <div class="vis-cond-item" style="font-size:11.5px;">
-              <span style="color:#64748B;font-weight:600;">催眠术等级 ≥ Lv.${prog.levelGoal}</span>
-              <span style="color:${prog.level >= prog.levelGoal ? '#059669' : (v.accent || '#EC4899')};font-weight:800;">Lv.${prog.level} / Lv.${prog.levelGoal}</span>
-            </div>
-            <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${pct}%;background:${barBg};"></div></div>
-          </div>`;
-      }
-      if (prog.type === 'tokens') {
-        const pct = Math.min(100, Math.round((prog.tokens / (prog.tokenGoal + 1)) * 100));
-        return `
-          <div style="margin-top:12px;padding:11px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F6;">
-            <div style="font-size:11.5px;font-weight:800;color:#334155;">${esc(cfg.title || '邂逅条件')}</div>
-            <div class="vis-cond-item" style="font-size:11.5px;">
-              <span style="color:#64748B;font-weight:600;">持有系统代币 &gt; ${prog.tokenGoal}</span>
-              <span style="color:${prog.tokens > prog.tokenGoal ? '#059669' : (v.accent || '#4F46E5')};font-weight:800;">✦${prog.tokens.toLocaleString()} / &gt;${prog.tokenGoal.toLocaleString()}</span>
-            </div>
-            <div class="vis-bar" style="background:#E2E8F0;height:6px;"><div class="vis-bar-fill" style="width:${pct}%;background:${barBg};"></div></div>
-          </div>`;
-      }
-      return '';
-    };
-
-    const cardsHtml = pageItems.length
-      ? pageItems.map(({ v, members, prog }, idx) => {
-          const btnBg = v.btnGradient || 'linear-gradient(135deg,#EC4899,#8B5CF6)';
-          const avaHtml = members.length >= 2
-            ? `<div class="vis-ava-duo ${prog.unlocked ? '' : 'locked'}">
-                 ${members.slice(0, 2).map(m => {
-                   const u = getVisitorMemberAvatar(m);
-                   return `<div class="vis-ava-mini" style="border-color:${v.borderColor || '#fff'};">${u ? `<img src="${esc(u)}" alt="${esc(m.name)}">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;background:${m.color};">${esc(m.avatarChar)}</div>`}</div>`;
-                 }).join('')}
-               </div>`
-            : (() => {
-                const m = members[0];
-                const u = getVisitorMemberAvatar(m);
-                return `<div class="vis-ava ${prog.unlocked ? '' : 'locked'}" style="border-color:${v.borderColor || '#EDE9FE'};box-shadow:0 6px 16px ${v.shadowColor || 'rgba(139,92,246,0.18)'};">
-                  ${u ? `<img src="${esc(u)}" alt="${esc(v.name)}">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;background:${m?.color || '#8b5cf6'};">${esc(m?.avatarChar || v.name.slice(0, 1))}</div>`}
-                </div>`;
-              })();
-
-          const actionsHtml = prog.unlocked
-            ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-                 <button class="vis-cta" style="margin-top:0;flex:1;min-width:110px;background:${btnBg};" data-visitor-story="${esc(v.id)}">${openStory === v.id ? '收起初遇记录' : '📖 重温初遇剧情'}</button>
-                 ${members.map(m => `<button class="vis-cta" style="margin-top:0;flex:1;min-width:86px;background:linear-gradient(135deg,#10B981,#059669);box-shadow:0 6px 16px rgba(16,185,129,0.28);" data-visitor-chat="${esc(m.mvuKey)}">💬 ${members.length > 1 ? `找${esc(m.name)}` : '微信找她'}</button>`).join('')}
-               </div>`
-            : `<button class="vis-cta" style="background:${btnBg};" data-visitor-trigger="${esc(v.id)}" ${!prog.eligible || state.visitorBusy ? 'disabled' : ''}>${state.visitorBusy ? esc(v.unlock?.ctaBusy || '正在载入联动剧情...') : prog.eligible ? esc(v.unlock?.ctaReady || `✨ 触发「${v.name}」初遇剧情`) : esc(v.unlock?.ctaLocked || '条件未达成')}</button>`;
-
-          return `
-            <div class="vis-pass-card" ${idx > 0 ? 'style="margin-top:12px;"' : ''}>
-              <div class="vis-row">
-                ${avaHtml}
-                <div style="flex:1;min-width:0;">
-                  <div style="font-size:16px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <span>${esc(v.name)}</span>
-                    <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;${prog.unlocked ? 'background:#DCFCE7;color:#15803D;' : 'background:#F1F5F9;color:#64748B;'}">${prog.unlocked ? '已加入日常' : '尚未相遇'}</span>
-                  </div>
-                  ${v.subtitle ? `<div style="font-size:11.5px;color:${v.accent || '#6D28D9'};font-weight:700;margin-top:3px;">${esc(v.subtitle)}</div>` : ''}
-                  ${v.quote ? `<div style="font-size:11.5px;color:#64748B;margin-top:4px;line-height:1.45;">${esc(v.quote)}</div>` : ''}
-                </div>
-              </div>
-              ${renderCondBlock(v, prog)}
-              ${actionsHtml}
-            </div>
-            ${openStory === v.id ? `<div class="vis-reader-card" style="margin-bottom:12px;">${esc(formatVisitorStoryForReader(v.openingStory))}</div>` : ''}
-          `;
-        }).join('')
-      : `<div class="ios-group-card" style="text-align:center;padding:28px 16px;color:#64748B;font-size:12.5px;">
-           <div style="font-weight:700;color:#334155;margin-bottom:4px;">${kw ? `没有找到包含「${esc(state.visitorSearch)}」的来客` : '暂无可显示的异界来客'}</div>
-           <div style="font-size:11.5px;">${kw ? '试试换个角色名、作品关键词或清空搜索' : '可以点击上方重新加载来客数据'}</div>
-         </div>`;
-
-    const pagerHtml = filtered.length > 0
-      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:8px 10px;border-radius:14px;background:#F8FAFC;border:1px solid #E2E8F0;">
-           <button data-visitor-page="prev" ${page <= 1 ? 'disabled' : ''} style="display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px;border-radius:10px;border:1px solid ${page <= 1 ? '#E2E8F0' : '#CBD5E1'};background:${page <= 1 ? '#F1F5F9' : '#FFFFFF'};color:${page <= 1 ? '#94A3B8' : '#0F172A'};font-size:12px;font-weight:700;cursor:${page <= 1 ? 'default' : 'pointer'};">◀ 上一页</button>
-           <div style="font-size:12px;font-weight:700;color:#475569;text-align:center;">第 <span style="color:#4F46E5;font-weight:800;">${page}</span> / ${totalPages} 页<span style="color:#94A3B8;font-weight:600;"> · 共 ${filtered.length} 位</span></div>
-           <button data-visitor-page="next" ${page >= totalPages ? 'disabled' : ''} style="display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px;border-radius:10px;border:1px solid ${page >= totalPages ? '#E2E8F0' : '#CBD5E1'};background:${page >= totalPages ? '#F1F5F9' : '#FFFFFF'};color:${page >= totalPages ? '#94A3B8' : '#0F172A'};font-size:12px;font-weight:700;cursor:${page >= totalPages ? 'default' : 'pointer'};">下一页 ▶</button>
-         </div>`
-      : '';
-
-    const failedBanner = _visitorsFailedFiles.length
-      ? `<div style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#B45309;background:#FFFBEB;border:1px solid #FDE68A;padding:8px 10px;border-radius:10px;">
-           <span>部分来客拉取失败：${esc(_visitorsFailedFiles.join('、'))}</span>
-           <button data-visitor-reload="1" style="flex-shrink:0;padding:3px 9px;border-radius:8px;border:1px solid #F59E0B;background:#FFFFFF;color:#B45309;font-size:11px;font-weight:700;cursor:pointer;">重试</button>
-         </div>`
-      : '';
-
-    return `${failedBanner}${cardsHtml}${pagerHtml}`;
-  }
-
-  function renderVisitor() {
-    const items = CROSSOVER_VISITORS.map(v => ({
-      v,
-      prog: getVisitorUnlockProgress(v),
-    }));
-    const unlockedCount = items.filter(it => it.prog.unlocked).length;
-    const totalCount = items.length;
-    const hasSearch = Boolean(String(state.visitorSearch || '').trim());
-
-    return `
-      <div class="real-app-wrap white-bg">
-        <div class="real-app-header">
-          <div class="real-nav-left">
-            <button class="real-back-btn" data-open-app="home">${ICONS.back}<span>桌面</span></button>
-            <span class="real-nav-title">异界来客</span>
-          </div>
-          <span class="real-action-pill" style="${unlockedCount > 0 ? 'background:#DCFCE7;color:#15803D;' : ''}">${unlockedCount > 0 ? `✓ 已邂逅 ${unlockedCount}/${totalCount}` : `待解锁 0/${totalCount}`}</span>
-        </div>
-        <div style="padding:8px 14px;background:#FFFFFF;border-bottom:1px solid #F1F5F9;flex-shrink:0;">
-          <div style="display:flex;align-items:center;gap:8px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:12px;padding:6px 10px;">
-            <span style="display:inline-flex;color:#94A3B8;flex-shrink:0;">${ICONS.search}</span>
-            <input id="st-visitor-search" type="text" value="${esc(state.visitorSearch || '')}" placeholder="搜索来客名字、作品或关键词…" style="flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:12.5px;color:#0F172A;">
-            ${hasSearch ? `<button data-visitor-clear-search="1" title="清空搜索" style="border:none;background:#CBD5E1;color:#FFFFFF;width:18px;height:18px;border-radius:999px;font-size:11px;line-height:18px;padding:0;cursor:pointer;flex-shrink:0;">×</button>` : ''}
-          </div>
-        </div>
-        <div id="st-visitor-scroll" class="real-app-scroll">
-          ${state.visitorStatus ? `<div style="margin-bottom:10px;font-size:11.5px;line-height:1.5;color:#4F46E5;background:#EEF2FF;border:1px solid #C7D2FE;padding:8px 10px;border-radius:10px;font-weight:600;">${esc(state.visitorStatus)}</div>` : ''}
-          <div id="st-visitor-list-body">${buildVisitorListInnerHtml()}</div>
-          <div class="ios-group-card" style="font-size:12px;line-height:1.7;color:#475569;margin-top:12px;">
-            <div style="font-weight:800;color:#0F172A;margin-bottom:5px;">📋 解锁通行证说明</div>
-            <div>1. 自动向当前世界书写入对应角色的绿灯（关键词触发）人设条目</div>
-            <div>2. 在 MVU 变量「其他角色」中同步建立角色档案</div>
-            <div>3. 将初遇剧情写入酒馆正文，正式开启联动互动</div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
   function renderSettings() {
     const cfg = state.config;
     const tab = state.settingsTab || 'appearance';
@@ -9814,8 +10001,38 @@ ${raw}
     }, 350);
   }
 
+  let _activeOverlay = null;
+
+  function renderOverlayLayer(html, opts = {}) {
+    const owner = opts.owner || state.activeApp || '';
+    const bindFn = typeof opts.bindFn === 'function' ? opts.bindFn : null;
+    if (!html) {
+      clearOverlayLayer(owner);
+      return false;
+    }
+    _activeOverlay = { owner, html: String(html), bindFn };
+    const slot = $id('st-phone-overlay-root');
+    if (!slot || !uiMounted || !state.isOpen) return false;
+    slot.innerHTML = _activeOverlay.html;
+    if (bindFn) {
+      try { bindFn(slot); } catch (e) { console.warn('[st-phone] overlay bindFn error:', e); }
+    }
+    return true;
+  }
+
+  function clearOverlayLayer(owner = null) {
+    if (owner && _activeOverlay && _activeOverlay.owner && _activeOverlay.owner !== owner) {
+      return false;
+    }
+    _activeOverlay = null;
+    const slot = $id('st-phone-overlay-root');
+    if (slot) slot.innerHTML = '';
+    return true;
+  }
+
   function notifyExtAppUnmount(appName) {
     if (!appName) return;
+    clearOverlayLayer(appName);
     try { EXT_APPS[appName]?.onUnmount?.(); } catch {}
     if (appName === 'peek' && peekAnimRaf) {
       try { cancelAnimationFrame(peekAnimRaf); } catch {}
@@ -9824,6 +10041,7 @@ ${raw}
   }
 
   function cleanupAllExtApps() {
+    clearOverlayLayer();
     Object.values(EXT_APPS).forEach(mod => {
       try { mod?.cleanup?.(); } catch {}
       try { mod?.onUnmount?.(); } catch {}
@@ -9842,12 +10060,20 @@ ${raw}
       sgExploreSide: sb.querySelector('.sg-explore-side')?.scrollTop || 0,
       sgModal: sb.querySelector('.sg-modal')?.scrollTop || 0,
       sgLogBox: sb.querySelector('.sg-log-box')?.scrollTop || 0,
+      realScroll: sb.querySelector('.real-app-scroll')?.scrollTop || 0,
+      vcLoreList: sb.querySelector('.vc-lore-list')?.scrollTop || 0,
+      ghScroll: sb.querySelector('.gh-scroll')?.scrollTop || 0,
+      wwSeats: sb.querySelector('.ww-seats-scroll')?.scrollTop || 0,
     };
     sb.innerHTML = html;
     const n1 = sb.querySelector('.sg-scroll'); if (n1 && sTop.sgScroll > 0) n1.scrollTop = sTop.sgScroll;
     const n2 = sb.querySelector('.sg-explore-side'); if (n2 && sTop.sgExploreSide > 0) n2.scrollTop = sTop.sgExploreSide;
     const n3 = sb.querySelector('.sg-modal'); if (n3 && sTop.sgModal > 0) n3.scrollTop = sTop.sgModal;
     const n4 = sb.querySelector('.sg-log-box'); if (n4 && sTop.sgLogBox > 0) n4.scrollTop = sTop.sgLogBox;
+    const n5 = sb.querySelector('.real-app-scroll'); if (n5 && sTop.realScroll > 0) n5.scrollTop = sTop.realScroll;
+    const n6 = sb.querySelector('.vc-lore-list'); if (n6 && sTop.vcLoreList > 0) n6.scrollTop = sTop.vcLoreList;
+    const n7 = sb.querySelector('.gh-scroll'); if (n7 && sTop.ghScroll > 0) n7.scrollTop = sTop.ghScroll;
+    const n8 = sb.querySelector('.ww-seats-scroll'); if (n8 && sTop.wwSeats > 0) n8.scrollTop = sTop.wwSeats;
     if (EXT_APPS[appName]?.bindEvents) EXT_APPS[appName].bindEvents(rootEl);
     return true;
   }
@@ -9934,6 +10160,8 @@ ${raw}
     const prevScreen = $id('st-android-screen');
     const prevApp = prevScreen?.dataset?.app || '';
     const prevWbTab = prevScreen?.dataset?.wbTab || '';
+    const prevVisView = prevScreen?.dataset?.visView || '';
+    const curVisView = state.visitorCreator?.open ? 'creator' : 'list';
     const prevChatId = prevScreen?.dataset?.chatId || '';
     const prevMsgCount = Number(prevScreen?.dataset?.msgCount || -1);
     const curChatSess = state.activeChatId ? state.chatData.contacts.find(c => c.id === state.activeChatId) : null;
@@ -9955,6 +10183,7 @@ ${raw}
       pkScroll: $q('.pk-scroll')?.scrollTop || 0,
       pkStripScroll: $q('.pk-char-strip')?.scrollLeft || 0,
       realScroll: $q('.real-app-scroll')?.scrollTop || 0,
+      vcLoreList: $q('.vc-lore-list')?.scrollTop || 0,
       sgScroll: $q('.sg-scroll')?.scrollTop || 0,
       sgExploreSide: $q('.sg-explore-side')?.scrollTop || 0,
       sgModal: $q('.sg-modal')?.scrollTop || 0,
@@ -10015,7 +10244,7 @@ ${raw}
           <div class="hw-btn vol-up"></div>
           <div class="hw-btn vol-dn"></div>
           <div class="hw-btn power"></div>
-          <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}" data-chat-id="${esc(state.activeChatId || '')}" data-msg-count="${curMsgCount}">
+          <div id="st-android-screen" class="android-screen ${screenCls}" data-app="${esc(state.activeApp)}" data-wb-tab="${esc(state.weiboBottomTab + '_' + state.weiboTab)}" data-vis-view="${esc(curVisView)}" data-chat-id="${esc(state.activeChatId || '')}" data-msg-count="${curMsgCount}">
             ${homeFestBgHtml}
             <div id="st-sys-bar" class="sys-bar" title="按住顶栏可拖动手机，点中间灵动岛查看实时状态">
               <span class="sys-time-lbl">${esc(parsed.timeStr)}</span>
@@ -10033,6 +10262,7 @@ ${raw}
             ${islandDrawerHtml}
             <div class="screen-body ${bodyCls}">${bodyHtml}</div>
             <div class="gesture-bar" data-open-app="home" title="点击底部手势条返回主屏幕"><div class="gesture-pill"></div></div>
+            <div id="st-phone-overlay-root" class="phone-overlay-root"></div>
             ${shrineIntroHtml}
           </div>
         </div>
@@ -10081,7 +10311,11 @@ ${raw}
         }
       }
       const ras = $q('.real-app-scroll');
-      if (ras && prevScroll.realScroll > 0) ras.scrollTop = prevScroll.realScroll;
+      if (ras && prevScroll.realScroll > 0 && (state.activeApp !== 'visitor' || prevVisView === curVisView)) {
+        ras.scrollTop = prevScroll.realScroll;
+      }
+      const vcl = $q('.vc-lore-list');
+      if (vcl && prevScroll.vcLoreList > 0) vcl.scrollTop = prevScroll.vcLoreList;
       const sgs = $q('.sg-scroll');
       if (sgs && prevScroll.sgScroll > 0) sgs.scrollTop = prevScroll.sgScroll;
       const sges = $q('.sg-explore-side');
@@ -10106,6 +10340,19 @@ ${raw}
     }
     bindMapInteractions();
     if (isWish && state.wishOverlay === 'meteor') startWishMeteorCanvas();
+
+    // 若存在归属当前 App 的独立持久浮层，重绘后自动无损复原
+    if (_activeOverlay && (!_activeOverlay.owner || _activeOverlay.owner === state.activeApp)) {
+      const ovSlot = $id('st-phone-overlay-root');
+      if (ovSlot && !ovSlot.innerHTML && _activeOverlay.html) {
+        ovSlot.innerHTML = _activeOverlay.html;
+        if (typeof _activeOverlay.bindFn === 'function') {
+          try { _activeOverlay.bindFn(ovSlot); } catch {}
+        }
+      }
+    } else if (_activeOverlay && _activeOverlay.owner && _activeOverlay.owner !== state.activeApp) {
+      _activeOverlay = null;
+    }
 
     // 重绘后若原输入框仍存在于当前页面，自动无损恢复焦点与光标位置
     if (restoreId) {
@@ -10200,8 +10447,7 @@ ${raw}
         const person = el.dataset.avaTarget;
         if (!file || !person) return;
         try {
-          state.avatars[person] = await compressImageFile(file, 160, 0.85);
-          saveJSON(STORAGE_KEY_AVATARS, state.avatars);
+          setCustomAvatar(person, await compressImageFile(file, 160, 0.85));
           syncChatBubbleAvatars();
           render();
         } catch (err) {
@@ -10449,22 +10695,6 @@ ${raw}
       wbSearch.addEventListener('compositionend', e => updateWbList(e.target.value));
     }
 
-    // 异界来客搜索框：局部无损更新列表与分页，不丢焦点、不打断 IME 拼音候选词
-    const visSearch = $id('st-visitor-search');
-    if (visSearch) {
-      const updateVisitorList = val => {
-        state.visitorSearch = val;
-        state.visitorPage = 1;
-        const listEl = $id('st-visitor-list-body');
-        if (listEl) listEl.innerHTML = buildVisitorListInnerHtml();
-      };
-      visSearch.addEventListener('input', e => {
-        if (e.isComposing || focusShield.isComposing) return;
-        updateVisitorList(e.target.value);
-      });
-      visSearch.addEventListener('compositionend', e => updateVisitorList(e.target.value));
-    }
-
     const wpFile = $id('cfg-wp-file');
     if (wpFile) {
       wpFile.addEventListener('change', async e => {
@@ -10597,7 +10827,7 @@ ${raw}
 
     // 5) 全局点击事件委托（明确排除文本输入框，防止松开鼠标误触发整树重绘；远程子 App 点击自洽解耦）
     const CORE_CLICK_SELECTOR =
-      '[data-toggle-phone],[data-toggle-island],[data-shrine-intro-done],[data-shrine-pilgrimage],[data-shrine-door],[data-shrine-confirm-app],[data-shrine-debug],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-visitor-trigger],[data-visitor-story],[data-visitor-chat],[data-visitor-page],[data-visitor-clear-search],[data-visitor-reload],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
+      '[data-toggle-phone],[data-toggle-island],[data-shrine-intro-done],[data-shrine-pilgrimage],[data-shrine-door],[data-shrine-confirm-app],[data-shrine-debug],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
 
     uiDoc.addEventListener('click', async e => {
       const rawTarget = e.target;
@@ -10646,6 +10876,7 @@ ${raw}
         state.chatMenuOpen = false;
         if (!state.isOpen) {
           state.gamehallFullscreen = false;
+          clearOverlayLayer();
           notifyExtAppUnmount(prevApp);
         }
         if (state.isOpen) {
@@ -10707,7 +10938,10 @@ ${raw}
         releaseInputLock();
         const prevApp = state.activeApp;
         const nextApp = target.dataset.openApp;
-        if (prevApp !== nextApp) notifyExtAppUnmount(prevApp);
+        if (prevApp !== nextApp) {
+          clearOverlayLayer();
+          notifyExtAppUnmount(prevApp);
+        }
         state.islandExpanded = false;
         state.activeApp = nextApp;
         if (state.activeApp !== 'gamehall' && state.activeApp !== 'snowgate') state.gamehallFullscreen = false;
@@ -11090,16 +11324,11 @@ ${raw}
       }
       if (target.dataset.wxSaveAva) {
         const u = $id('wx-ava-url')?.value.trim();
-        if (u) { state.avatars[target.dataset.wxSaveAva] = u; saveJSON(STORAGE_KEY_AVATARS, state.avatars); syncChatBubbleAvatars(); render(); }
+        if (u) { setCustomAvatar(target.dataset.wxSaveAva, u); syncChatBubbleAvatars(); render(); }
         return;
       }
       if (target.dataset.wxResetAva) {
-        const who = target.dataset.wxResetAva;
-        const saved = loadJSON(STORAGE_KEY_AVATARS, {});
-        delete saved[who];
-        saveJSON(STORAGE_KEY_AVATARS, saved);
-        if (DEFAULT_AVATARS[who]) state.avatars[who] = DEFAULT_AVATARS[who];
-        else delete state.avatars[who];
+        removeCustomAvatar(target.dataset.wxResetAva, false);
         syncChatBubbleAvatars();
         render(); return;
       }
@@ -11288,38 +11517,7 @@ ${raw}
         return;
       }
 
-      // 异界来客
-      if (target.dataset.visitorPage) {
-        const dir = target.dataset.visitorPage;
-        const cur = Number(state.visitorPage) || 1;
-        state.visitorPage = dir === 'prev' ? Math.max(1, cur - 1) : cur + 1;
-        const listEl = $id('st-visitor-list-body');
-        if (listEl) listEl.innerHTML = buildVisitorListInnerHtml();
-        const scrollEl = $id('st-visitor-scroll');
-        if (scrollEl) scrollEl.scrollTop = 0;
-        return;
-      }
-      if (target.dataset.visitorClearSearch) {
-        state.visitorSearch = '';
-        state.visitorPage = 1;
-        render(); return;
-      }
-      if (target.dataset.visitorReload) {
-        state.visitorStatus = '正在重新加载异界来客数据…';
-        render();
-        await loadVisitorsData(true);
-        state.visitorStatus = _visitorsFailedFiles.length ? '' : '已重新加载全部异界来客';
-        render(); return;
-      }
-      if (target.dataset.visitorTrigger) {
-        await triggerVisitorUnlock(target.dataset.visitorTrigger, false);
-        return;
-      }
-      if (target.dataset.visitorStory !== undefined) {
-        const key = target.dataset.visitorStory;
-        state.visitorStoryOpen = (state.visitorStoryOpen === key) ? '' : key;
-        render(); return;
-      }
+      // 角色档案快捷跳转微信（异界来客其余交互已拆至 apps/visitor.js）
       if (target.dataset.charJumpWx) {
         ensureDynamicContacts();
         const who = target.dataset.charJumpWx;
@@ -11333,24 +11531,6 @@ ${raw}
           state.activeChatId = sess.id;
         }
         render();
-        return;
-      }
-      if (target.dataset.visitorChat) {
-        ensureDynamicContacts();
-        const who = target.dataset.visitorChat;
-        const aliases = findVisitorAliasesForName(who);
-        const sess = state.chatData.contacts.find(c => c.type === 'single' && (c.name === who || aliases.includes(c.name)));
-        if (sess) {
-          sess.hiddenInChatList = false;
-          sess.unread = 0;
-          saveChatData();
-          state.activeApp = 'chat';
-          state.activeChatId = sess.id;
-          render();
-        } else {
-          state.visitorStatus = `尚未与「${who}」添加微信好友，先在正文互动中要到微信吧～`;
-          render();
-        }
         return;
       }
 
@@ -11729,6 +11909,8 @@ ${raw}
     if (!booted) {
       booted = true;
       void hydrateStickersFromIdb();
+      void hydrateAvatarsFromIdb();
+      void hydrateCustomVisitorsFromIdb();
       void boot();
     }
   }

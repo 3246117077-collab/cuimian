@@ -207,20 +207,24 @@
       .gh-prompt-ta { min-height: 230px; font-size: 12.5px; }
     }
 
-/* 狼人杀大厅入口与通用色按钮 */
+/* 狼人杀与野球拳大厅入口与通用色按钮 */
     .gh-game-icon.ww { background: linear-gradient(135deg, #4c1d95 0%, #9f1239 100%); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.35); }
     .gh-game-card.ww-entry { border-color: rgba(244, 63, 94, 0.34); background: linear-gradient(135deg, rgba(30, 20, 44, 0.92) 0%, rgba(17, 24, 39, 0.92) 100%); }
+    .gh-game-icon.yk { background: linear-gradient(145deg, #f43f5e 0%, #9d174d 100%); color: #fff1f2; border: 1px solid rgba(251, 113, 133, 0.55); box-shadow: 0 6px 16px rgba(225, 29, 72, 0.35); }
+    .gh-game-card.yk-entry { border-color: rgba(251, 113, 133, 0.45); background: linear-gradient(135deg, rgba(136, 19, 55, 0.38) 0%, rgba(17, 24, 39, 0.94) 100%); }
     .gh-btn.danger { background: linear-gradient(135deg, #e11d48, #be123c); color: #fff; border: 1px solid rgba(251, 113, 133, 0.45); }
     .gh-btn.success { background: linear-gradient(135deg, #059669, #047857); color: #fff; border: 1px solid rgba(52, 211, 153, 0.45); }
     .gh-btn.purple { background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; border: 1px solid rgba(196, 181, 253, 0.45); }
 
-/* 自动存档续盘卡片（斗地主 & 狼人杀通用） */
+/* 自动存档续盘卡片（斗地主 & 狼人杀 & 野球拳通用） */
     .gh-save-card { margin-bottom: 10px; padding: 11px 12px; border-radius: 13px; border: 1px solid rgba(251, 191, 36, 0.42); background: linear-gradient(135deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.94) 100%); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28); display: flex; flex-direction: column; gap: 6px; }
     .gh-save-card.ww { border-color: rgba(244, 63, 94, 0.46); background: linear-gradient(135deg, rgba(44, 18, 42, 0.9) 0%, rgba(17, 24, 39, 0.94) 100%); }
+    .gh-save-card.yk { border-color: rgba(251, 113, 133, 0.48); background: linear-gradient(135deg, rgba(80, 18, 42, 0.88) 0%, rgba(17, 24, 39, 0.94) 100%); }
     .gh-save-card.compact { padding: 9px 11px; }
     .gh-save-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .gh-save-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; color: #fef3c7; background: rgba(245, 158, 11, 0.24); border: 1px solid rgba(251, 191, 36, 0.45); }
     .gh-save-badge.ww { color: #fecdd3; background: rgba(225, 29, 72, 0.26); border-color: rgba(251, 113, 133, 0.5); }
+    .gh-save-badge.yk { color: #ffe4e6; background: rgba(244, 63, 94, 0.28); border-color: rgba(253, 164, 175, 0.52); }
     .gh-save-time { font-size: 10px; color: #94a3b8; font-weight: 600; }
     .gh-save-title { font-size: 12.5px; font-weight: 800; color: #f8fafc; line-height: 1.35; }
     .gh-save-sub { font-size: 11px; color: #cbd5e1; line-height: 1.4; }

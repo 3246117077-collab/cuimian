@@ -28,5 +28,15 @@
     "id": "hisato",
     "name": "东阳里",
     "file": "hisato.json"
+  },
+  {
+    "id": "aqua",
+    "name": "阿库娅",
+    "file": "aqua.json"
+  },
+  {
+    "id": "yoshiko",
+    "name": "花畑佳子",
+    "file": "yoshiko.json"
   }
 ]

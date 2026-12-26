@@ -55,6 +55,7 @@ function ensureGhSaveBag() {
       _saveKey: curKey,
       ddz: pick.ddz && typeof pick.ddz === 'object' ? pick.ddz : null,
       ww: pick.ww && typeof pick.ww === 'object' ? pick.ww : null,
+      yk: pick.yk && typeof pick.yk === 'object' ? pick.yk : null,
       updatedAt: Number(pick.updatedAt) || 0,
     };
   }
@@ -67,7 +68,7 @@ function flushGhSaveBag(immediate = false) {
   bag.updatedAt = Date.now();
   try {
     if (typeof localStorage !== 'undefined') {
-      if (!bag.ddz && !bag.ww) {
+      if (!bag.ddz && !bag.ww && !bag.yk) {
         localStorage.removeItem(getGhLocalSaveStorageKey());
       } else {
         localStorage.setItem(getGhLocalSaveStorageKey(), JSON.stringify(bag));
@@ -183,6 +184,91 @@ function getSavedWw() {
   return null;
 }
 
+function saveYkSnapshot(payload, immediate = false) {
+  if (!payload || !payload.game || payload.game.phase === 'ended') return;
+  const bag = ensureGhSaveBag();
+  bag.yk = {
+    savedAt: Date.now(),
+    ...payload,
+  };
+  flushGhSaveBag(immediate);
+}
+
+function clearYkSave(immediate = false) {
+  const bag = ensureGhSaveBag();
+  if (!bag.yk) return;
+  bag.yk = null;
+  flushGhSaveBag(immediate);
+}
+
+function getSavedYk() {
+  const bag = ensureGhSaveBag();
+  if (bag.yk && bag.yk.game && bag.yk.game.phase !== 'ended') {
+    return bag.yk;
+  }
+  return null;
+}
+
+// -------------------- 按需加载独立小游戏模块（野球拳） --------------------
+let ykModule = null;
+let ykLoadingPromise = null;
+let ykLoadError = '';
+let pendingAutoResumeYk = false;
+function ensureYakyukenModule(forceRetry = false) {
+  if (ykModule) return Promise.resolve(ykModule);
+  if (ykLoadingPromise) return ykLoadingPromise;
+  if (ykLoadError && !forceRetry) return Promise.resolve(null);
+  ykLoadError = '';
+  const cssTask = typeof loadAppCss === 'function' ? loadAppCss('yakyuken') : Promise.resolve('');
+  const url = (GH_REPO_BASE || './') + 'apps/yakyuken.js';
+  ykLoadingPromise = Promise.all([
+    fetch(url).then(async r => {
+      if (!r.ok) {
+        const body = await r.text().catch(() => '');
+        const brief = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        throw new Error(`HTTP ${r.status}${brief ? '：' + brief : ''} (${url})`);
+      }
+      return r.text();
+    }),
+    cssTask,
+  ])
+    .then(([code]) => {
+      const host = {
+        ensureGhState,
+        showGhToast,
+        renderFsBtnHtml,
+        getPlayerDisplayName,
+        getUnlockedWechatFriends,
+        renderAvatarHtml,
+        saveYkSnapshot,
+        clearYkSave,
+        getSavedYk,
+        formatSaveTime,
+      };
+      ykModule = new Function('ctx', 'host', code)(ctx, host);
+      ykLoadingPromise = null;
+      ykLoadError = '';
+      if (pendingAutoResumeYk) {
+        pendingAutoResumeYk = false;
+        if (typeof ykModule.resumeSavedGame === 'function') {
+          ykModule.resumeSavedGame();
+          return ykModule;
+        }
+      }
+      if (state.activeApp === 'gamehall') render();
+      return ykModule;
+    })
+    .catch(err => {
+      ykLoadingPromise = null;
+      ykLoadError = String(err?.message || err || '网络错误');
+      console.warn('[st-phone] 野球拳模块加载失败:', url, err);
+      render();
+      showGhToast(`加载野球拳模块失败：${ykLoadError}`);
+      return null;
+    });
+  return ykLoadingPromise;
+}
+
 // -------------------- 按需加载独立小游戏模块（狼人杀） --------------------
 let wwModule = null;
 let wwLoadingPromise = null;
@@ -236,6 +322,7 @@ function ensureWerewolfModule(forceRetry = false) {
       wwLoadingPromise = null;
       wwLoadError = String(err?.message || err || '网络错误');
       console.warn('[st-phone] 狼人杀模块加载失败:', url, err);
+      render();
       showGhToast(`加载狼人杀模块失败：${wwLoadError}`);
       return null;
     });
@@ -822,14 +909,20 @@ function ensureGhState() {
 }
 
 let ghToastTimer = null;
+function patchGhToastDom(msg) {
+  const slot = $id('st-gh-toast-slot');
+  if (!slot || !state.isOpen || state.activeApp !== 'gamehall') return false;
+  slot.innerHTML = msg ? `<div class="gh-toast">${esc(msg)}</div>` : '';
+  return true;
+}
 function showGhToast(msg) {
   const gh = ensureGhState();
   gh.toast = msg;
-  render();
+  if (!patchGhToastDom(msg)) render();
   if (ghToastTimer) clearTimeout(ghToastTimer);
   ghToastTimer = setTimeout(() => {
     gh.toast = '';
-    if (state.activeApp === 'gamehall') render();
+    if (state.activeApp === 'gamehall' && !patchGhToastDom('')) render();
   }, 2400);
 }
 
@@ -1834,8 +1927,29 @@ function renderGameHall() {
   const gh = ensureGhState();
   const prof = getProfileDataFromMvu();
   const yen = Math.max(0, Number(prof.yen) || 0);
-  const toastHtml = gh.toast ? `<div class="gh-toast">${esc(gh.toast)}</div>` : '';
+  const toastHtml = `<div id="st-gh-toast-slot" style="display:contents;">${gh.toast ? `<div class="gh-toast">${esc(gh.toast)}</div>` : ''}</div>`;
   const modalHtml = renderPromptModal(gh);
+
+  if (gh.view === 'yk_lobby' || gh.view === 'yk_table') {
+    if (!ykModule) {
+      if (!ykLoadError) ensureYakyukenModule();
+      const bodyHtml = ykLoadError
+        ? `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;padding:20px;text-align:center;"><div style="color:#fca5a5;font-size:14px;font-weight:700;">加载野球拳模块失败（${esc(ykLoadError)}）</div><div style="color:#94a3b8;font-size:12px;">请确认 apps/yakyuken.js 已同步并刷新重试</div><button type="button" class="gh-btn primary sm" data-gh-open-yk="1">重新加载</button></div>`
+        : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:13px;">正在加载野球拳舞台...</div>`;
+      return `
+        <div class="gh-app">
+          <div class="gh-topbar">
+            <button type="button" class="gh-back-btn" data-gh-nav="hall" title="返回游艺厅">${ICONS.back || '‹'}</button>
+            <div class="gh-top-title">野球拳 · 猜拳脱衣</div>
+            ${renderFsBtnHtml()}
+          </div>
+          <div class="gh-scroll">${bodyHtml}</div>
+        </div>${toastHtml}
+      `;
+    }
+    const ykHtml = gh.view === 'yk_table' ? ykModule.renderYkTable() : ykModule.renderYkLobby();
+    return `${ykHtml}${toastHtml}`;
+  }
 
   if (gh.view === 'ww_lobby' || gh.view === 'ww_table') {
     if (!wwModule) {
@@ -1916,10 +2030,30 @@ function renderWwSaveBannerHome(saved) {
   `;
 }
 
+function renderYkSaveBannerHome(saved) {
+  if (!saved || !saved.game) return '';
+  const timeStr = formatSaveTime(saved.savedAt);
+  return `
+    <div class="gh-save-card yk compact">
+      <div class="gh-save-head">
+        <span class="gh-save-badge yk">💾 野球拳未完存档</span>
+        <span class="gh-save-time">${esc(timeStr)}</span>
+      </div>
+      <div class="gh-save-title">${esc(saved.charName || '野球拳')} · 第 ${(Number(saved.stage) || 0) + 1}/5 档（第 ${saved.round || 0} 回）</div>
+      <div class="gh-save-sub">${saved.mode === 'api' ? '副API催眠联动' : '脚本随机模式'} · 随时继续猜拳</div>
+      <div class="gh-save-actions">
+        <button type="button" class="gh-btn primary sm" data-gh-resume-yk="1">▶ 继续对局</button>
+        <button type="button" class="gh-btn ghost sm" data-gh-drop-yk="1">🗑 放弃存档</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderHallHome(gh, yen) {
   const savedDdz = getSavedDdz();
   const savedWw = getSavedWw();
-  const hasAnySave = Boolean(savedDdz || savedWw);
+  const savedYk = getSavedYk();
+  const hasAnySave = Boolean(savedDdz || savedWw || savedYk);
   return `
     <div class="gh-app">
       <div class="gh-topbar">
@@ -1939,6 +2073,7 @@ function renderHallHome(gh, yen) {
           <div class="gh-section-label">未完成的牌局存档</div>
           ${renderDdzSaveBanner(savedDdz, true)}
           ${renderWwSaveBannerHome(savedWw)}
+          ${renderYkSaveBannerHome(savedYk)}
         ` : ''}
 
         <div class="gh-section-label">棋牌与桌游入口</div>
@@ -1955,6 +2090,14 @@ function renderHallHome(gh, yen) {
           <div class="gh-game-info">
             <div class="gh-game-name">狼人杀 <span class="gh-tag live">${savedWw ? '有存档' : '仅好友'}</span></div>
             <div class="gh-game-desc">5/6/7/8/9人屠边局 · 微信好友现实面杀（副API驱动、3D翻牌、技能特效、战报写入）</div>
+          </div>
+          <div class="gh-game-go">进入 ›</div>
+        </div>
+        <div class="gh-game-card featured yk-entry" data-gh-open-yk="1" style="margin-top:10px;">
+          <div class="gh-game-icon yk">✊</div>
+          <div class="gh-game-info">
+            <div class="gh-game-name">野球拳 <span class="gh-tag live">${savedYk ? '有存档' : '双模式'}</span></div>
+            <div class="gh-game-desc">7位人气女主（含雪织雪铃）五档脱衣猜拳 · 脚本随机/副API催眠暗示联动 · 部位特写、25张全图鉴与战后福利CG</div>
           </div>
           <div class="gh-game-go">进入 ›</div>
         </div>
@@ -2279,7 +2422,7 @@ function renderDdzTable(gh) {
 }
 
 // -------------------- 点击与输入事件处理 --------------------
-const GH_CLICK_SELECTOR = '[data-gh-open-ddz],[data-gh-open-ww],[data-gh-nav],[data-gh-resume-ddz],[data-gh-drop-ddz],[data-gh-resume-ww],[data-gh-drop-ww],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-retry-api],[data-gh-open-prompt],[data-gh-close-prompt],[data-gh-reset-prompt],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-ww-board-size],[data-ww-toggle-friend],[data-ww-start],[data-ww-resume],[data-ww-drop],[data-ww-back-lobby],[data-ww-open-prompt],[data-ww-close-prompt],[data-ww-reset-prompt],[data-ww-toggle-sfx],[data-ww-toggle-log],[data-ww-log-tab],[data-ww-god-view],[data-ww-my-card],[data-ww-flip-card],[data-ww-close-role],[data-ww-confirm-role],[data-ww-seat],[data-ww-confirm-wolf],[data-ww-confirm-seer],[data-ww-witch-save],[data-ww-witch-poison],[data-ww-witch-skip],[data-ww-hunter-fire],[data-ww-hunter-hold],[data-ww-begin-speak],[data-ww-submit-speech],[data-ww-next-speaker],[data-ww-cast-vote],[data-ww-abstain-vote],[data-ww-submit-lw],[data-ww-next-night],[data-ww-spec-next],[data-ww-retry-api],[data-ww-send-chat],[data-ww-rematch],[data-ww-open-end],[data-ww-close-end],[data-ww-export-input]';
+const GH_CLICK_SELECTOR = '[data-gh-open-ddz],[data-gh-open-ww],[data-gh-open-yk],[data-gh-nav],[data-gh-resume-ddz],[data-gh-drop-ddz],[data-gh-resume-ww],[data-gh-drop-ww],[data-gh-resume-yk],[data-gh-drop-yk],[data-gh-lobby-tab],[data-gh-toggle-friend],[data-gh-start-bot],[data-gh-start-friend],[data-gh-exit-table],[data-gh-toggle-sfx],[data-gh-toggle-fs],[data-gh-retry-api],[data-gh-open-prompt],[data-gh-close-prompt],[data-gh-reset-prompt],[data-gh-toggle-chat],[data-gh-send-chat],[data-gh-bid],[data-gh-card],[data-gh-play],[data-gh-pass],[data-gh-hint],[data-gh-rematch],[data-gh-export-input],[data-ww-board-size],[data-ww-toggle-friend],[data-ww-start],[data-ww-resume],[data-ww-drop],[data-ww-back-lobby],[data-ww-open-prompt],[data-ww-close-prompt],[data-ww-reset-prompt],[data-ww-toggle-sfx],[data-ww-toggle-log],[data-ww-log-tab],[data-ww-god-view],[data-ww-my-card],[data-ww-flip-card],[data-ww-close-role],[data-ww-confirm-role],[data-ww-seat],[data-ww-confirm-wolf],[data-ww-confirm-seer],[data-ww-witch-save],[data-ww-witch-poison],[data-ww-witch-skip],[data-ww-hunter-fire],[data-ww-hunter-hold],[data-ww-begin-speak],[data-ww-submit-speech],[data-ww-boom-ask],[data-ww-boom-confirm],[data-ww-boom-cancel],[data-ww-next-speaker],[data-ww-cast-vote],[data-ww-abstain-vote],[data-ww-submit-lw],[data-ww-next-night],[data-ww-spec-next],[data-ww-retry-api],[data-ww-send-chat],[data-ww-rematch],[data-ww-open-end],[data-ww-close-end],[data-ww-export-input],[data-yk-mode],[data-yk-toggle-mode],[data-yk-toggle-sfx],[data-yk-pick],[data-yk-toggle-inf],[data-yk-toggle-free],[data-yk-start],[data-yk-resume],[data-yk-drop],[data-yk-exit],[data-yk-rps],[data-yk-retry-api],[data-yk-switch-script],[data-yk-preview-stage],[data-yk-inspect],[data-yk-cg-tab],[data-yk-reward],[data-yk-gallery],[data-yk-gal-cat],[data-yk-gal-item],[data-yk-gal-step],[data-yk-close-cg],[data-yk-toggle-log],[data-yk-cg-react],[data-yk-rematch],[data-yk-export],[data-yk-toggle-bg],[data-yk-toggle-pings],[data-yk-open-prompt],[data-yk-close-prompt],[data-yk-reset-prompt]';
 
 function handleClick(targetOrEvent) {
   let target = targetOrEvent;
@@ -2299,6 +2442,12 @@ function handleClick(targetOrEvent) {
   if (target.dataset.ghOpenWw) {
     gh.view = 'ww_lobby';
     ensureWerewolfModule(true);
+    render();
+    return true;
+  }
+  if (target.dataset.ghOpenYk) {
+    gh.view = 'yk_lobby';
+    ensureYakyukenModule(true);
     render();
     return true;
   }
@@ -2333,6 +2482,24 @@ function handleClick(targetOrEvent) {
     render();
     return true;
   }
+  if (target.dataset.ghResumeYk) {
+    if (ykModule && typeof ykModule.resumeSavedGame === 'function') {
+      ykModule.resumeSavedGame();
+    } else {
+      pendingAutoResumeYk = true;
+      gh.view = 'yk_lobby';
+      ensureYakyukenModule(true);
+      render();
+    }
+    return true;
+  }
+  if (target.dataset.ghDropYk) {
+    if (gh.yk) gh.yk.game = null;
+    clearYkSave(true);
+    showGhToast('已放弃野球拳存档');
+    render();
+    return true;
+  }
   if (target.dataset.ghNav) {
     clearAllGameTimers();
     if (gh.game && gh.game.phase !== 'ended' && !gh.game.settled) {
@@ -2340,11 +2507,15 @@ function handleClick(targetOrEvent) {
     }
     if (wwModule && typeof wwModule.onPause === 'function') wwModule.onPause();
     else if (wwModule && typeof wwModule.clearTimers === 'function') wwModule.clearTimers();
+    if (ykModule && typeof ykModule.onPause === 'function') ykModule.onPause();
     gh.view = target.dataset.ghNav;
     render();
     return true;
   }
   if ((gh.view === 'ww_lobby' || gh.view === 'ww_table') && wwModule && wwModule.handleClick(target)) {
+    return true;
+  }
+  if ((gh.view === 'yk_lobby' || gh.view === 'yk_table') && ykModule && ykModule.handleClick(target)) {
     return true;
   }
   if (target.dataset.ghLobbyTab) {
@@ -2390,6 +2561,7 @@ function handleClick(targetOrEvent) {
       saveDdzSnapshot(gh.game, true);
       gh.game = null;
       gh.view = 'ddz_lobby';
+      render();
       showGhToast('牌局进度已自动保存，随时可继续');
     } else {
       gh.game = null;
@@ -2477,6 +2649,7 @@ function handleClick(targetOrEvent) {
       if (typeof appendToTavernInput === 'function') {
         appendToTavernInput(report);
         gh.game.exportedToInput = true;
+        render();
         showGhToast('已填入酒馆输入框（未发送，可继续补充文字）');
       } else {
         showGhToast('未检测到酒馆输入框');
@@ -2494,6 +2667,10 @@ function bindEvents(rootEl) {
 
   if ((gh.view === 'ww_lobby' || gh.view === 'ww_table') && wwModule && typeof wwModule.bindEvents === 'function') {
     wwModule.bindEvents(rootEl);
+    return;
+  }
+  if ((gh.view === 'yk_lobby' || gh.view === 'yk_table') && ykModule && typeof ykModule.bindEvents === 'function') {
+    ykModule.bindEvents(rootEl);
     return;
   }
 
@@ -2560,6 +2737,11 @@ function onResumeGameHall() {
       pendingAutoResumeWw = true;
       ensureWerewolfModule(true);
     }
+  } else if (gh.view === 'yk_table') {
+    if (!ykModule && getSavedYk()) {
+      pendingAutoResumeYk = true;
+      ensureYakyukenModule(true);
+    }
   }
 }
 
@@ -2578,6 +2760,9 @@ function cleanupGameHall() {
   }
   if (wwModule && typeof wwModule.cleanup === 'function') {
     try { wwModule.cleanup(); } catch {}
+  }
+  if (ykModule && typeof ykModule.cleanup === 'function') {
+    try { ykModule.cleanup(); } catch {}
   }
   if (DealSFX.ctx) {
     try { DealSFX.ctx.close(); } catch {}

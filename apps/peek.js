@@ -3365,6 +3365,11 @@ const {
     '古见硝子': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（配细丝带小蝴蝶结）', dailyPanties: ['纯白真丝缎面低腰胖次（配细丝带蝴蝶结）', '纯白低腰无痕冰丝V型剪裁胖次'] },
     '宇崎': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）', dailyPanties: ['蓝白横条纹纯棉休闲平角裤（白腰边双扣）', '纯白低腰无痕冰丝V型剪裁胖次'] },
     '宇崎花': { bodyType: 'curvy', skinTone: 'fair', hasMole: false, defaultPanty: '天蓝色棉质运动低腰胖次（无蝴蝶结）', dailyPanties: ['蓝白横条纹纯棉休闲平角裤（白腰边双扣）', '纯白低腰无痕冰丝V型剪裁胖次'] },
+    '阿库娅': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '神力隐形透明胖次（视觉近乎真空，仅边缘泛着极淡的水蓝微光）', dailyPanties: ['水蓝薄纱半透蕾丝低腰胖次（配淡紫细丝带）', '纯白水滴纹无痕冰丝低腰胖次'] },
+    '阿克娅': { bodyType: 'normal', skinTone: 'porcelain', hasMole: false, defaultPanty: '神力隐形透明胖次（视觉近乎真空，仅边缘泛着极淡的水蓝微光）', dailyPanties: ['水蓝薄纱半透蕾丝低腰胖次（配淡紫细丝带）', '纯白水滴纹无痕冰丝低腰胖次'] },
+    '花畑佳子': { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（印着小小一串黄色香蕉图案）', dailyPanties: ['鹅黄白条纹纯棉运动低腰胖次', '纯白全棉基础三角胖次（配小蝴蝶结）'] },
+    '花田佳子': { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（印着小小一串黄色香蕉图案）', dailyPanties: ['鹅黄白条纹纯棉运动低腰胖次', '纯白全棉基础三角胖次（配小蝴蝶结）'] },
+    '佳子': { bodyType: 'normal', skinTone: 'fair', hasMole: false, defaultPanty: '纯白棉质简约低腰胖次（印着小小一串黄色香蕉图案）', dailyPanties: ['鹅黄白条纹纯棉运动低腰胖次', '纯白全棉基础三角胖次（配小蝴蝶结）'] },
   };
 
   function getCharPhysicalTraits(name) {
