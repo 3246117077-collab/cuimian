@@ -9931,7 +9931,7 @@ ${raw}
       const h = r && r.height > 24 ? Math.ceil(r.height) : 42;
       applyHostPos(w, h, 'fabX', 'fabY', (W, fw) => W - fw - 16, (H, fh) => H - fh - 88);
     } else if ((state.activeApp === 'gamehall' || state.activeApp === 'snowgate') && state.gamehallFullscreen) {
-      const isDesktop = vw >= 700;
+      const isDesktop = vw >= 700 && vh >= 520;
       const w = isDesktop ? Math.min(1180, Math.max(760, vw - 24)) : vw;
       const h = isDesktop ? Math.min(720, Math.max(500, vh - 24)) : vh;
       host.style.opacity = '1';
@@ -9945,7 +9945,7 @@ ${raw}
       host.style.top = `${isDesktop ? Math.round((vh - h) / 2) : 0}px`;
     } else {
       const w = Math.min(380, Math.max(286, vw - 12));
-      const h = Math.min(744, Math.max(420, vh - 18));
+      const h = Math.min(744, Math.max(Math.min(420, Math.max(260, vh - 8)), vh - 18));
       host.style.borderRadius = '0px';
       host.style.background = 'transparent';
       host.style.boxShadow = 'none';

@@ -538,7 +538,6 @@ function ensureYkState() {
       mode: 'script',          // 'script' | 'api'
       infiniteHearts: true,
       transparentStage: false, // 白底框 / 透底抠图框切换
-      showHotspots: true,
       promptModalOpen: false,
       logDrawerOpen: false,
       galleryModal: null,      // { charId, cat, itemId }
@@ -682,14 +681,33 @@ function clearDuelTimers() {
   ykDuelTimers = [];
 }
 
+const YK_UNLOCK_THRESHOLD = 80;
+
+function getCharInviteEligibility(chOrId) {
+  const ch = typeof chOrId === 'string' ? getCharById(chOrId) : chOrId;
+  const rec = (ch && typeof getCharRecord === 'function') ? getCharRecord(ch.name) : null;
+  const aff = Number(rec?.好感度) || 0;
+  const hyp = Number(rec?.催眠度) || 0;
+  return {
+    eligible: aff > YK_UNLOCK_THRESHOLD || hyp > YK_UNLOCK_THRESHOLD,
+    aff,
+    hyp,
+    threshold: YK_UNLOCK_THRESHOLD,
+  };
+}
+
 function startYakyukenMatch() {
   const yk = ensureYkState();
   const ch = getCharById(yk.selectedCharId);
   const gh = host.ensureGhState();
+  const elig = getCharInviteEligibility(ch);
+  if (!elig.eligible) {
+    host.showGhToast(`需 ${ch.name} 好感度 > ${elig.threshold} 或催眠度 > ${elig.threshold} 才可邀请游玩（当前 好感 ${elig.aff} / 催眠 ${elig.hyp}）`);
+    return;
+  }
   clearDuelTimers();
 
-  const rec = typeof getCharRecord === 'function' ? getCharRecord(ch.name) : null;
-  const initHyp = Number(rec?.催眠度) || 0;
+  const initHyp = elig.hyp;
 
   yk.game = {
     charId: ch.id,
@@ -753,6 +771,13 @@ function resumeSavedGame() {
   if (!ch) {
     if (typeof host.clearYkSave === 'function') host.clearYkSave(true);
     host.showGhToast('旧存档角色已调整，请重新选择女主开局');
+    gh.view = 'yk_lobby';
+    render();
+    return;
+  }
+  const elig = getCharInviteEligibility(ch);
+  if (!elig.eligible) {
+    host.showGhToast(`需 ${ch.name} 好感度 > ${elig.threshold} 或催眠度 > ${elig.threshold} 才可继续对局（当前 好感 ${elig.aff} / 催眠 ${elig.hyp}）`);
     gh.view = 'yk_lobby';
     render();
     return;
@@ -1396,7 +1421,9 @@ function renderYkLobby() {
   const clearedMap = loadClearedMap();
   const saved = typeof host.getSavedYk === 'function' ? host.getSavedYk() : null;
   const picked = getCharById(yk.selectedCharId);
+  const pickedElig = getCharInviteEligibility(picked);
   const clearedCount = YK_CHARS.filter(c => Boolean(clearedMap[c.id])).length;
+  const eligibleCount = YK_CHARS.filter(c => getCharInviteEligibility(c).eligible).length;
 
   const saveBanner = saved && saved.game && YK_CHARS.some(c => c.id === saved.game.charId) ? `
     <div class="gh-save-card yk compact">
@@ -1443,25 +1470,25 @@ function renderYkLobby() {
           </div>
         </div>
 
-        <div class="gh-section-label">选择挑战对象（共 ${YK_CHARS.length} 位实装女主 · 已击破 ${clearedCount}/${YK_CHARS.length}）</div>
+        <div class="gh-section-label">选择挑战对象（需好感 &gt; 80 或催眠 &gt; 80 · 可邀约 ${eligibleCount}/${YK_CHARS.length} · 已击破 ${clearedCount}/${YK_CHARS.length}）</div>
         <div class="yk-char-grid">
           ${YK_CHARS.map(ch => {
-            const rec = typeof getCharRecord === 'function' ? getCharRecord(ch.name) : null;
-            const aff = Number(rec?.好感度) || 0;
-            const hyp = Number(rec?.催眠度) || 0;
+            const elig = getCharInviteEligibility(ch);
+            const aff = elig.aff;
+            const hyp = elig.hyp;
             const cleared = Boolean(clearedMap[ch.id]);
             const unlockedStage = getCharUnlockedStage(ch.id, yk);
             const sel = ch.id === yk.selectedCharId;
             return `
-              <button type="button" class="yk-char-card ${sel ? 'selected' : ''}" data-yk-pick="${ch.id}">
+              <button type="button" class="yk-char-card ${sel ? 'selected' : ''} ${elig.eligible ? '' : 'locked'}" data-yk-pick="${ch.id}">
                 ${host.renderAvatarHtml(ch.name, 'sm')}
                 <div class="yk-char-meta">
-                  <div class="yk-char-name">${esc(ch.name)}</div>
+                  <div class="yk-char-name">${esc(ch.name)}${elig.eligible ? '' : ' <span class="yk-lock-ico">🔒</span>'}</div>
                   <div class="yk-char-tag">${esc(ch.tag)}</div>
                   <div class="yk-char-stats">
-                    ${aff > 0 ? `<span class="yk-mini-pill aff">好感 ${aff}</span>` : ''}
-                    ${hyp > 0 ? `<span class="yk-mini-pill hyp">催眠 ${hyp}</span>` : ''}
-                    ${cleared ? `<span class="yk-mini-pill cleared">★已击破</span>` : (unlockedStage >= 0 ? `<span class="yk-mini-pill cleared">已解锁 ${unlockedStage + 1}/5档</span>` : '')}
+                    <span class="yk-mini-pill aff">好感 ${aff}</span>
+                    <span class="yk-mini-pill hyp">催眠 ${hyp}</span>
+                    ${!elig.eligible ? `<span class="yk-mini-pill locked">需&gt;80</span>` : (cleared ? `<span class="yk-mini-pill cleared">★已击破</span>` : (unlockedStage >= 0 ? `<span class="yk-mini-pill cleared">已解锁 ${unlockedStage + 1}/5档</span>` : ''))}
                   </div>
                 </div>
               </button>
@@ -1470,8 +1497,10 @@ function renderYkLobby() {
         </div>
 
         <div class="yk-lobby-cta-row">
-          <button type="button" class="gh-btn primary" data-yk-start="1" style="flex:1.65;background:linear-gradient(135deg,#f43f5e,#be123c);">
-            邀请 ${esc(picked.name)} 开始猜拳（${yk.mode === 'api' ? '副API' : '脚本'}）
+          <button type="button" class="gh-btn primary" data-yk-start="1" ${pickedElig.eligible ? '' : 'disabled'} style="flex:1.65;background:${pickedElig.eligible ? 'linear-gradient(135deg,#f43f5e,#be123c)' : 'rgba(51,65,85,0.75)'};${pickedElig.eligible ? '' : 'opacity:0.72;cursor:not-allowed;'}">
+            ${pickedElig.eligible
+              ? `邀请 ${esc(picked.name)} 开始猜拳（${yk.mode === 'api' ? '副API' : '脚本'}）`
+              : `🔒 需 ${esc(picked.name)} 好感>80 或催眠>80（${pickedElig.aff}/${pickedElig.hyp}）`}
           </button>
           <button type="button" class="gh-btn ghost" data-yk-gallery="${picked.id}" style="flex:0.85;border-color:rgba(253,230,138,0.42);color:#fde68a;">
             📚 25张图鉴
@@ -1737,7 +1766,6 @@ function renderYkTable() {
         <button type="button" class="gh-sfx-btn" data-yk-toggle-mode="1" title="一键切换 脚本随机 / 副API催眠联动">${g.mode === 'api' ? '🧠' : '⚡'}</button>
         <button type="button" class="gh-sfx-btn" data-yk-gallery="${ch.id}" title="打开 25 张全图鉴">📚</button>
         <button type="button" class="gh-sfx-btn" data-yk-toggle-bg="1" title="切换白底卡片 / 透明抠图底">${yk.transparentStage ? '🌌' : '⬜'}</button>
-        <button type="button" class="gh-sfx-btn" data-yk-toggle-pings="1" title="显示/隐藏可点击热区提示">${yk.showHotspots ? '👁' : '🙈'}</button>
         <button type="button" class="gh-sfx-btn" data-yk-toggle-sfx="1" title="音效开关">${YkSFX.muted ? '🔇' : '🔊'}</button>
         ${g.mode === 'api' ? `<button type="button" class="gh-sfx-btn" data-yk-open-prompt="1" title="自定义副API提示词">⚙</button>` : ''}
         ${host.renderFsBtnHtml()}
@@ -1761,7 +1789,7 @@ function renderYkTable() {
             ${g.streak >= 2 ? `<div class="yk-combo-badge" data-seq="${g.streak}">🔥 ${g.streak} 连胜</div>` : ''}
           </div>
 
-          <div class="yk-portrait-frame ${yk.transparentStage ? 'transparent-bg' : ''} ${yk.showHotspots ? '' : 'hide-pings'} ${frameFxCls}">
+          <div class="yk-portrait-frame ${yk.transparentStage ? 'transparent-bg' : ''} ${frameFxCls}">
             <div class="yk-stage-badge">${displayStage + 1}/5 · ${esc(curStageLabel)}</div>
             <div class="yk-quick-inspect-bar">
               <button type="button" class="yk-inspect-chip" data-yk-inspect="face" title="第一人称舌吻互动">💋 舌吻</button>
@@ -1773,11 +1801,11 @@ function renderYkTable() {
 
             <div class="yk-portrait-inner">
               <img class="yk-portrait-img" src="${esc(primaryUrl)}" alt="${esc(ch.name)}" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${esc(fallbackUrl)}';}">
-              <button type="button" class="yk-hotspot face" data-yk-inspect="face" title="点击第一人称舌吻"><span class="yk-hotspot-ping"></span></button>
-              <button type="button" class="yk-hotspot chest" data-yk-inspect="chest" title="点击查看胸部细节"><span class="yk-hotspot-ping"></span></button>
-              <button type="button" class="yk-hotspot lower" data-yk-inspect="lower" title="点击查看下身/小穴细节"><span class="yk-hotspot-ping"></span></button>
-              <button type="button" class="yk-hotspot thigh" data-yk-inspect="thigh" title="点击摸腿/摩挲大腿袜边"><span class="yk-hotspot-ping"></span></button>
-              <button type="button" class="yk-hotspot feet" data-yk-inspect="feet" title="点击用手拿起脚看鞋/袜/脚底细节"><span class="yk-hotspot-ping"></span></button>
+              <button type="button" class="yk-hotspot face" data-yk-inspect="face" title="点击第一人称舌吻"></button>
+              <button type="button" class="yk-hotspot chest" data-yk-inspect="chest" title="点击查看胸部细节"></button>
+              <button type="button" class="yk-hotspot lower" data-yk-inspect="lower" title="点击查看下身/小穴细节"></button>
+              <button type="button" class="yk-hotspot thigh" data-yk-inspect="thigh" title="点击摸腿/摩挲大腿袜边"></button>
+              <button type="button" class="yk-hotspot feet" data-yk-inspect="feet" title="点击用手拿起脚看鞋/袜/脚底细节"></button>
             </div>
             ${flashHtml}
             ${dropBannerHtml}
@@ -2009,12 +2037,6 @@ function handleClick(target) {
   }
   if (target.dataset.ykToggleBg) {
     yk.transparentStage = !yk.transparentStage;
-    YkSFX.click();
-    render();
-    return true;
-  }
-  if (target.dataset.ykTogglePings) {
-    yk.showHotspots = !yk.showHotspots;
     YkSFX.click();
     render();
     return true;
