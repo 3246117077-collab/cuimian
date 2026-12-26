@@ -59,7 +59,7 @@
 
 .yk-char-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .yk-char-card {
@@ -67,6 +67,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   padding: 8px 9px;
   border-radius: 13px;
   background: rgba(22, 27, 46, 0.88);
@@ -163,6 +165,27 @@
   overflow: hidden;
   background: radial-gradient(circle at 50% 15%, #241932 0%, #121526 58%, #0b0e19 100%);
   color: #f8fafc;
+}
+.yk-app .gh-topbar.table {
+  gap: 3px;
+  padding: 6px 8px;
+}
+.yk-app .gh-topbar.table .gh-table-meta {
+  min-width: 0;
+  flex: 1;
+}
+.yk-app .gh-topbar.table .gh-table-title,
+.yk-app .gh-topbar.table .gh-table-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.yk-app .gh-topbar.table .gh-sfx-btn {
+  width: 25px;
+  height: 25px;
+  min-width: 25px;
+  padding: 0;
+  font-size: 12px;
 }
 .yk-workspace {
   flex: 1;
@@ -386,14 +409,19 @@
   z-index: 7;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
+  justify-content: center;
+  gap: 5px;
+  max-width: calc(100% - 14px);
+  box-sizing: border-box;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.86);
+  background: rgba(15, 23, 42, 0.88);
   border: 1px solid rgba(245, 196, 105, 0.45);
   backdrop-filter: blur(8px);
   white-space: nowrap;
-  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
   font-weight: 800;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
@@ -408,11 +436,280 @@
   100% { transform: translateX(-50%) scale(1); opacity: 1; }
 }
 .yk-portrait-frame.stage-hit {
-  animation: ykStageHit 0.32s ease;
+  animation: ykStageHit 0.38s cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+.yk-portrait-frame.stage-lose {
+  animation: ykStageLose 0.32s ease;
+}
+.yk-portrait-frame.stage-draw {
+  animation: ykStageDraw 0.28s ease;
 }
 @keyframes ykStageHit {
-  0% { box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.9), 0 0 26px rgba(244, 63, 94, 0.65); }
+  0% { transform: scale(1); box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.95), 0 0 32px rgba(244, 63, 94, 0.72); }
+  20% { transform: translateX(-5px) scale(1.015); }
+  45% { transform: translateX(5px) scale(1.01); }
+  75% { transform: translateX(-2px); }
+  100% { transform: translateX(0) scale(1); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+}
+@keyframes ykStageLose {
+  0% { transform: translateX(0); box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.85), inset 0 0 28px rgba(239, 68, 68, 0.42); }
+  30% { transform: translateX(4px); }
+  65% { transform: translateX(-4px); }
+  100% { transform: translateX(0); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+}
+@keyframes ykStageDraw {
+  0% { box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.85), 0 0 20px rgba(253, 230, 138, 0.45); }
   100% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+}
+
+/* 心理线索/动摇条 + 连胜与技能 */
+.yk-status-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  flex-shrink: 0;
+}
+.yk-shy-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(251, 113, 133, 0.28);
+}
+.yk-shy-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fda4af;
+  white-space: nowrap;
+}
+.yk-shy-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+.yk-shy-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f472b6, #fb7185, #fde68a);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.yk-shy-num {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+.yk-combo-badge {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #fffbeb;
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+  white-space: nowrap;
+  animation: ykComboBounce 0.32s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+@keyframes ykComboBounce {
+  0% { transform: scale(0.7); }
+  100% { transform: scale(1); }
+}
+
+/* 三拍开拳对撞演出 */
+.yk-duel-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.62) 0%, rgba(15, 23, 42, 0.28) 100%);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+.yk-duel-hands {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.yk-duel-hand {
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 2px solid rgba(251, 113, 133, 0.62);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  animation: ykHandPump 0.26s infinite alternate ease-in-out;
+}
+.yk-duel-hand.role {
+  border-color: rgba(125, 211, 252, 0.62);
+  animation-direction: alternate-reverse;
+}
+.yk-duel-vs {
+  font-size: 16px;
+  font-weight: 900;
+  color: #fde68a;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+.yk-duel-call {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #be123c, #f43f5e);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  box-shadow: 0 4px 16px rgba(244, 63, 94, 0.55);
+}
+@keyframes ykHandPump {
+  0% { transform: translateY(5px) scale(0.95); }
+  100% { transform: translateY(-7px) scale(1.06); }
+}
+
+/* 脱下衣物飘字 & 闪白冲击 */
+.yk-drop-banner {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 14;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(190, 24, 93, 0.94), rgba(245, 158, 11, 0.92));
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(244, 63, 94, 0.55);
+  pointer-events: none;
+  animation: ykDropFloat 1.55s cubic-bezier(0.18, 0.88, 0.32, 1) forwards;
+}
+@keyframes ykDropFloat {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.75); }
+  16% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  75% { opacity: 1; transform: translate(-50%, -78%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -125%) scale(0.92); }
+}
+.yk-flash-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  background: radial-gradient(circle, rgba(255, 241, 242, 0.85) 0%, rgba(251, 113, 133, 0.35) 60%, transparent 100%);
+  pointer-events: none;
+  animation: ykFlashOut 0.4s ease-out forwards;
+}
+@keyframes ykFlashOut {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.yk-confetti-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  overflow: hidden;
+  pointer-events: none;
+}
+.yk-confetti-dot {
+  position: absolute;
+  top: -12px;
+  font-size: 14px;
+  animation: ykConfettiFall 1.9s linear forwards;
+}
+@keyframes ykConfettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(380px) rotate(320deg); opacity: 0; }
+}
+
+/* 心理预兆与街机技能条 */
+.yk-tell-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(30, 27, 56, 0.82);
+  border: 1px dashed rgba(192, 132, 252, 0.38);
+  font-size: 10.5px;
+  color: #e9d5ff;
+  line-height: 1.35;
+}
+.yk-skill-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.yk-skill-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(125, 211, 252, 0.36);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.28), rgba(30, 41, 59, 0.86));
+  color: #e0f2fe;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.yk-skill-btn.hypno {
+  border-color: rgba(192, 132, 252, 0.42);
+  background: linear-gradient(135deg, rgba(107, 33, 168, 0.32), rgba(30, 27, 56, 0.88));
+  color: #f3e8ff;
+}
+.yk-skill-btn.active {
+  box-shadow: 0 0 0 1.5px rgba(253, 230, 138, 0.72), 0 0 12px rgba(253, 230, 138, 0.3);
+  border-color: #fde68a;
+  color: #fef08a;
+}
+.yk-skill-btn:hover:not(:disabled) {
+  border-color: #fde68a;
+}
+.yk-skill-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.yk-rps-btn.ruled-out {
+  opacity: 0.46;
+  filter: grayscale(0.45);
+}
+.yk-rps-btn.safe-pick {
+  border-color: #34d399;
+  box-shadow: 0 0 11px rgba(52, 211, 153, 0.34);
+}
+.yk-rps-btn.safe-pick .yk-rps-sub {
+  color: #6ee7b7;
+}
+.yk-rps-btn.counter-tip {
+  border-color: #fde68a;
+  box-shadow: 0 0 12px rgba(253, 230, 138, 0.38);
+}
+.yk-rps-sub {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #fde68a;
+  min-height: 11px;
+}
+.yk-fs-history {
+  display: none;
 }
 
 .yk-lobby-cta-row {
@@ -425,20 +722,20 @@
 /* 下半操控与对话区 */
 .yk-panel-col {
   flex-shrink: 0;
-  padding: 6px 10px 9px;
+  padding: 5px 9px 7px;
   background: rgba(11, 14, 25, 0.92);
   border-top: 1px solid rgba(251, 113, 133, 0.22);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 .yk-dialogue-box {
-  padding: 8px 10px;
-  border-radius: 12px;
+  padding: 6px 9px;
+  border-radius: 11px;
   background: rgba(24, 29, 49, 0.9);
   border: 1px solid rgba(148, 163, 184, 0.2);
-  min-height: 52px;
-  max-height: 86px;
+  min-height: 44px;
+  max-height: 76px;
   overflow-y: auto;
 }
 .yk-dialogue-head {
@@ -558,9 +855,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 8px 6px;
-  border-radius: 12px;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 11px;
   border: 1.5px solid rgba(251, 113, 133, 0.36);
   background: linear-gradient(155deg, rgba(51, 24, 54, 0.85), rgba(22, 27, 46, 0.94));
   color: #fff;
@@ -629,17 +926,20 @@
 }
 .yk-reward-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 .yk-reward-btn {
-  padding: 7px 4px;
+  padding: 7px 3px;
   border-radius: 10px;
   border: 1px solid rgba(251, 113, 133, 0.5);
   background: linear-gradient(145deg, rgba(225, 29, 72, 0.34), rgba(30, 27, 56, 0.9));
   color: #fff1f2;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.14s ease;
 }
@@ -806,14 +1106,50 @@
     max-width: 480px;
   }
   .phone-shell-stage.gh-fs-mode .yk-panel-col {
-    width: 340px;
+    width: 350px;
     border-top: none;
     border-left: 1px solid rgba(251, 113, 133, 0.24);
-    justify-content: flex-end;
+    justify-content: flex-start;
     padding: 12px;
+    gap: 9px;
+    overflow-y: auto;
   }
   .phone-shell-stage.gh-fs-mode .yk-dialogue-box {
-    max-height: 220px;
+    max-height: 132px;
+    min-height: 76px;
+    flex: 0 0 auto;
+  }
+  .phone-shell-stage.gh-fs-mode .yk-fs-history {
+    display: flex;
+    flex-direction: column;
     flex: 1;
+    min-height: 100px;
+    border-radius: 11px;
+    background: rgba(15, 20, 36, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    overflow: hidden;
+  }
+  .phone-shell-stage.gh-fs-mode .yk-fs-history-head {
+    padding: 6px 9px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fde68a;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    flex-shrink: 0;
+  }
+  .phone-shell-stage.gh-fs-mode .yk-fs-history-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .phone-shell-stage.gh-fs-mode .yk-reward-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .phone-shell-stage.gh-fs-mode .yk-reward-btn {
+    font-size: 11px;
+    padding: 8px 6px;
   }
 }

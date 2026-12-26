@@ -615,10 +615,81 @@ function getRpsStats(g) {
   return { win, lose, draw, total: win + lose + draw };
 }
 
+const YK_AI_STYLES = {
+  maiya:   { label: '冷静算计型', weights: { rock: 0.32, scissors: 0.36, paper: 0.32 }, tells: { rock: '她把拳头悄然抵在书脊边，重心稳得不像要张掌。', scissors: '她眼神快速衡量着你的指尖，像准备利落剪断你的布局。', paper: '她放松了手腕准备兜住全局，似乎在防你出拳硬拼。' } },
+  alisa:   { label: '傲娇直球型', weights: { rock: 0.40, scissors: 0.30, paper: 0.30 }, tells: { rock: '她哼了一声握紧拳头，满脸写着“正面撞碎你”。', scissors: '她翘着双马尾比了个狡黠的弧度，似乎想偷袭切一刀。', paper: '她扬起下巴准备张手压制，显得格外得意。' } },
+  rui:     { label: '知性诱导型', weights: { rock: 0.28, scissors: 0.34, paper: 0.38 }, tells: { rock: '老师轻轻拢住袖口，指节微收，像打算稳守一局。', scissors: '她眉眼弯了弯，像准备精准看穿并剪开你的试探。', paper: '老师摊着柔缓的气场，准备用温柔姿态包住你这一拳。' } },
+  hotaru:  { label: '元气直觉型', weights: { rock: 0.38, scissors: 0.34, paper: 0.28 }, tells: { rock: '她干劲满满地挥了挥臂，拳头几乎已经蠢蠢欲动。', scissors: '她嘴角咧得大大的，像要突然比出俏皮一击。', paper: '她双手甩得飞快，这一局似乎打算直接拍开气势。' } },
+  natsumi: { label: '冲锋猛攻型', weights: { rock: 0.42, scissors: 0.33, paper: 0.25 }, tells: { rock: '她压低重心摆出起跑架势，摆明了想一拳硬冲到底。', scissors: '她眼神犀利一闪，像是想抢速度切你破绽。', paper: '她深吸一口气稳住步点，反而打算反手拦截。' } },
+};
+
+function getAiStyle(charId) {
+  return YK_AI_STYLES[charId] || YK_AI_STYLES.maiya;
+}
+
+function planNextRoleMove(g) {
+  const style = getAiStyle(g.charId);
+  const w = { ...style.weights };
+  // 根据上一回合稍微模拟角色习惯（比如平局喜欢变拳、连败容易慌乱偏向石头）
+  const last = Array.isArray(g.rpsHistory) && g.rpsHistory.length ? g.rpsHistory[g.rpsHistory.length - 1] : null;
+  if (last) {
+    if (last.outcome === 'draw') {
+      w[last.roleChoice] *= 0.65;
+    } else if (last.outcome === 'player_win') {
+      w.rock += 0.1;
+    } else if (last.outcome === 'role_win') {
+      w[last.roleChoice] += 0.08;
+    }
+  }
+  const sum = w.rock + w.scissors + w.paper;
+  let r = Math.random() * sum;
+  for (const k of RPS_LIST) {
+    r -= w[k];
+    if (r <= 0) return k;
+  }
+  return pickRandom(RPS_LIST);
+}
+
+function ensureRoundPlan(g) {
+  if (!g || g.phase !== 'playing') return null;
+  if (!g.nextPlan || !RPS_LIST.includes(g.nextPlan.choice)) {
+    const choice = planNextRoleMove(g);
+    const style = getAiStyle(g.charId);
+    const shyness = Math.max(0, Math.min(100, Number(g.shyness) || 0));
+    const bluffChance = shyness >= 65 ? 0.12 : shyness >= 35 ? 0.24 : 0.36;
+    const isBluff = Math.random() < bluffChance;
+    const tellChoice = isBluff ? pickRandom(RPS_LIST.filter(k => k !== choice)) : choice;
+    g.nextPlan = {
+      choice,
+      isBluff,
+      tellChoice,
+      tellText: style.tells[tellChoice] || '她紧盯着你的动作，呼吸悄悄放轻。',
+      ruledOut: null,
+      hypnoLocked: false,
+    };
+  }
+  return g.nextPlan;
+}
+
+function getBeatChoice(c) {
+  return RPS_LIST.find(k => RPS_META[k].beats === c) || 'rock';
+}
+
+let ykDuelTimers = [];
+let ykKeyHandler = null;
+function clearDuelTimers() {
+  ykDuelTimers.forEach(t => clearTimeout(t));
+  ykDuelTimers = [];
+}
+
 function startYakyukenMatch() {
   const yk = ensureYkState();
   const ch = getCharById(yk.selectedCharId);
   const gh = host.ensureGhState();
+  clearDuelTimers();
+
+  const rec = typeof getCharRecord === 'function' ? getCharRecord(ch.name) : null;
+  const initHyp = Number(rec?.催眠度) || 0;
 
   yk.game = {
     charId: ch.id,
@@ -631,6 +702,19 @@ function startYakyukenMatch() {
     maxHearts: 5,
     round: 0,
     clashSeq: 0,
+    streak: 0,
+    maxStreak: 0,
+    shyness: Math.min(40, Math.round(initHyp * 0.35)), // 动摇/羞耻度 0..100（继承部分现实催眠度）
+    readUsesLeft: 2,           // 读心窥破（每局2次）
+    hypnoUsesLeft: initHyp >= 30 ? 2 : 1, // 催眠诱导（高催眠度额外+1次）
+    nextPlan: null,
+    duelAnim: null,            // { playerChoice, roleChoice, stepText, phase }
+    flashSeq: 0,
+    confettiSeq: 0,
+    fxUntil: 0,
+    flashUntil: 0,
+    hitUntil: 0,
+    confettiUntil: 0,
     phase: 'playing',          // 'playing' | 'victory' | 'defeat' | 'ended'
     aiBusy: false,
     apiError: null,
@@ -644,6 +728,7 @@ function startYakyukenMatch() {
     rewardHistory: [],
     exportedToInput: false,
   };
+  ensureRoundPlan(yk.game);
   yk.galleryModal = null;
   yk.logDrawerOpen = false;
   yk.whisperDraft = '';
@@ -677,6 +762,17 @@ function resumeSavedGame() {
   yk.game.apiError = null;
   if (yk.game.previewStage === undefined) yk.game.previewStage = null;
   if (!Array.isArray(yk.game.rpsHistory)) yk.game.rpsHistory = [];
+  if (typeof yk.game.shyness !== 'number') yk.game.shyness = yk.game.stage * 20;
+  if (typeof yk.game.streak !== 'number') yk.game.streak = 0;
+  if (typeof yk.game.maxStreak !== 'number') yk.game.maxStreak = yk.game.streak;
+  if (typeof yk.game.readUsesLeft !== 'number') yk.game.readUsesLeft = 2;
+  if (typeof yk.game.hypnoUsesLeft !== 'number') yk.game.hypnoUsesLeft = 1;
+  yk.game.duelAnim = null;
+  yk.game.fxUntil = 0;
+  yk.game.flashUntil = 0;
+  yk.game.hitUntil = 0;
+  yk.game.confettiUntil = 0;
+  if (yk.game.phase === 'playing') ensureRoundPlan(yk.game);
   yk.selectedCharId = yk.game.charId;
   yk.mode = yk.game.mode;
   yk.galleryModal = null;
@@ -695,25 +791,37 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
   g.clashSeq = (Number(g.clashSeq) || 0) + 1;
   g.previewStage = null;
   if (!Array.isArray(g.rpsHistory)) g.rpsHistory = [];
+  const usedSkillTag = g.nextPlan?.hypnoLocked ? '催眠诱导' : (g.nextPlan?.ruledOut ? '读心窥破' : '');
+  g.duelAnim = null;
+  g.nextPlan = null;
 
   const pName = RPS_META[playerChoice].name;
   const rName = RPS_META[roleChoice].name;
+  const now = Date.now();
   let line = '';
   let removedItem = '';
+  g.hitUntil = now + 420;
 
   if (outcome === 'player_win') {
     const prevStage = g.stage;
     removedItem = getRemovedItemLabel(ch, prevStage);
     g.stage = Math.min(4, g.stage + 1);
+    g.streak = (Number(g.streak) || 0) + 1;
+    g.maxStreak = Math.max(Number(g.maxStreak) || 0, g.streak);
+    g.shyness = Math.min(100, (Number(g.shyness) || 0) + 22 + (g.streak >= 2 ? 8 : 0));
+    g.flashSeq = (Number(g.flashSeq) || 0) + 1;
+    g.flashUntil = now + 450;
+    g.fxUntil = now + 1600;
     recordCharStage(g.charId, g.stage);
     preloadNextStageAssets(g.charId, g.stage);
     line = linesObj.onRoleLose || ch.lines.roleLose[Math.min(prevStage, ch.lines.roleLose.length - 1)] || '「唔……我输了……」';
-    g.mood = mood || (g.stage >= 4 ? '彻底完败 · 含泪羞耻' : g.stage >= 3 ? '半裸慌乱' : g.stage >= 2 ? '脸红羞耻' : '略显动摇');
+    g.mood = mood || (g.stage >= 4 ? '彻底完败 · 含泪羞耻' : g.streak >= 2 ? `连失 ${g.streak} 局 · 彻底慌乱` : g.stage >= 3 ? '半裸慌乱' : g.stage >= 2 ? '脸红羞耻' : '略显动摇');
     const stageTxt = (ch.stageLabels || DEFAULT_STAGE_LABELS)[g.stage];
+    const skTxt = usedSkillTag ? `[${usedSkillTag}]` : '';
     g.logs.push({
       round: g.round,
       kind: 'rps',
-      text: `第${g.round}回${whisper ? `（你低语：“${whisper}”）` : ''}：你出${pName} 胜 ${ch.name}的${rName} → 脱下「${removedItem}」（${stageTxt}）。${ch.name}：${line}`,
+      text: `第${g.round}回${skTxt}${whisper ? `（你低语：“${whisper}”）` : ''}：你出${pName} 胜 ${ch.name}的${rName} → 脱下「${removedItem}」（${stageTxt}）。${ch.name}：${line}`,
     });
     g.rpsHistory.push({
       round: g.round,
@@ -721,6 +829,8 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
       roleChoice,
       outcome,
       whisper,
+      skill: usedSkillTag,
+      streak: g.streak,
       stageAfter: g.stage,
       removedItem,
       stageLabel: stageTxt,
@@ -728,23 +838,30 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
     });
     if (g.stage >= 4) {
       g.phase = 'victory';
+      g.shyness = 100;
+      g.confettiSeq = (Number(g.confettiSeq) || 0) + 1;
+      g.confettiUntil = now + 2100;
       markCharCleared(g.charId);
       YkSFX.victory();
       host.showGhToast(`🎉 彻底击破 ${ch.name}！已解锁 8 项战后福利 CG 与 5 档自由切衣！`);
     } else {
       YkSFX.win();
+      if (g.streak >= 2) YkSFX.tone(880, 0.14, 'sine', 0.07, 0.16);
     }
   } else if (outcome === 'role_win') {
+    g.streak = 0;
+    g.shyness = Math.max(0, (Number(g.shyness) || 0) - 6);
     line = linesObj.onRoleWin || pickRandom(ch.lines.roleWin);
     g.mood = mood || '占据上风';
     if (!g.infiniteHearts) {
       g.hearts = Math.max(0, g.hearts - 1);
     }
     YkSFX.lose();
+    const skTxt = usedSkillTag ? `[${usedSkillTag}]` : '';
     g.logs.push({
       round: g.round,
       kind: 'rps',
-      text: `第${g.round}回${whisper ? `（你低语：“${whisper}”）` : ''}：你出${pName} 负于 ${ch.name}的${rName}。${ch.name}：${line}`,
+      text: `第${g.round}回${skTxt}${whisper ? `（你低语：“${whisper}”）` : ''}：你出${pName} 负于 ${ch.name}的${rName}。${ch.name}：${line}`,
     });
     g.rpsHistory.push({
       round: g.round,
@@ -752,6 +869,8 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
       roleChoice,
       outcome,
       whisper,
+      skill: usedSkillTag,
+      streak: 0,
       stageAfter: g.stage,
       removedItem: '',
       stageLabel: (ch.stageLabels || DEFAULT_STAGE_LABELS)[g.stage],
@@ -762,13 +881,15 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
       host.showGhToast(`你的机会已用尽，${ch.name} 获胜收场！`);
     }
   } else {
+    g.shyness = Math.min(100, (Number(g.shyness) || 0) + 12);
     line = linesObj.onDraw || pickRandom(ch.lines.draw);
-    g.mood = mood || '势均力敌';
+    g.mood = mood || '平手紧绷 · 动摇+12%';
     YkSFX.draw();
+    const skTxt = usedSkillTag ? `[${usedSkillTag}]` : '';
     g.logs.push({
       round: g.round,
       kind: 'rps',
-      text: `第${g.round}回${whisper ? `（你低语：“${whisper}”）` : ''}：双方同出${pName}平局。${ch.name}：${line}`,
+      text: `第${g.round}回${skTxt}${whisper ? `（你低语：“${whisper}”）` : ''}：双方同出${pName}平局。${ch.name}：${line}`,
     });
     g.rpsHistory.push({
       round: g.round,
@@ -776,6 +897,8 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
       roleChoice,
       outcome,
       whisper,
+      skill: usedSkillTag,
+      streak: g.streak,
       stageAfter: g.stage,
       removedItem: '',
       stageLabel: (ch.stageLabels || DEFAULT_STAGE_LABELS)[g.stage],
@@ -783,7 +906,8 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
     });
   }
 
-  g.lastClash = { playerChoice, roleChoice, outcome, whisper, removedItem, seq: g.clashSeq };
+  if (g.phase === 'playing') ensureRoundPlan(g);
+  g.lastClash = { playerChoice, roleChoice, outcome, whisper, removedItem, streak: g.streak, seq: g.clashSeq };
   g.speaker = ch.name;
   g.dialogue = (linesObj.preLine ? `${linesObj.preLine}\n` : '') + line;
   g.aiBusy = false;
@@ -792,27 +916,88 @@ function applyRoundOutcome(g, playerChoice, roleChoice, linesObj, mood, whisper)
   render();
 }
 
+function triggerYkSkill(skillKey) {
+  const yk = ensureYkState();
+  const g = yk.game;
+  if (!g || g.phase !== 'playing' || g.aiBusy || g.duelAnim) return;
+  const plan = ensureRoundPlan(g);
+  const ch = getCharById(g.charId);
+  if (skillKey === 'read') {
+    if ((g.readUsesLeft || 0) <= 0) { host.showGhToast('本局「读心窥破」次数已用完'); return; }
+    if (plan.ruledOut) { host.showGhToast('本回合已使用过读心窥破'); return; }
+    const wrongOpts = RPS_LIST.filter(k => k !== plan.choice);
+    plan.ruledOut = pickRandom(wrongOpts);
+    g.readUsesLeft -= 1;
+    g.shyness = Math.min(100, (Number(g.shyness) || 0) + 10);
+    g.mood = `破绽被看穿`;
+    YkSFX.tone(660, 0.08, 'sine', 0.07, 0);
+    YkSFX.tone(990, 0.12, 'triangle', 0.06, 0.07);
+    host.showGhToast(`👁 读心成功！${ch.name} 这回绝不会出「${RPS_META[plan.ruledOut].name}」`);
+    saveYkSnapshotNow(false);
+    render();
+    return;
+  }
+  if (skillKey === 'hypno') {
+    if ((g.hypnoUsesLeft || 0) <= 0) { host.showGhToast('本局「催眠诱导」次数已用完'); return; }
+    if (plan.hypnoLocked) { host.showGhToast('本回合已施加催眠诱导'); return; }
+    plan.hypnoLocked = true;
+    plan.isBluff = false;
+    plan.tellChoice = plan.choice;
+    plan.tellText = `【诱导生效】她的目光一阵失神，指尖僵硬地停在「${RPS_META[plan.choice].name}」上。`;
+    g.hypnoUsesLeft -= 1;
+    g.shyness = Math.min(100, (Number(g.shyness) || 0) + 28);
+    g.mood = `失神顺从 · 破绽尽显`;
+    YkSFX.tone(280, 0.18, 'sine', 0.07, 0);
+    YkSFX.tone(420, 0.22, 'sine', 0.06, 0.12);
+    host.showGhToast(`💫 催眠诱导生效！本回合可直接看穿她的出拳！`);
+    saveYkSnapshotNow(false);
+    render();
+  }
+}
+
 async function playRpsTurn(playerChoice) {
   const yk = ensureYkState();
   const g = yk.game;
-  if (!g || g.phase !== 'playing' || g.aiBusy) return;
+  if (!g || g.phase !== 'playing' || g.aiBusy || g.duelAnim) return;
   if (!RPS_LIST.includes(playerChoice)) return;
 
   const whisper = String(yk.whisperDraft || '').trim();
   yk.whisperDraft = '';
 
   if (g.mode !== 'api') {
-    const roleChoice = pickRandom(RPS_LIST);
+    const plan = ensureRoundPlan(g);
+    const roleChoice = plan.choice;
     const ch = getCharById(g.charId);
-    applyRoundOutcome(g, playerChoice, roleChoice, {
+    const linesObj = {
       onRoleWin: pickRandom(ch.lines.roleWin),
       onRoleLose: ch.lines.roleLose[Math.min(g.stage, ch.lines.roleLose.length - 1)],
       onDraw: pickRandom(ch.lines.draw),
-    }, '', whisper);
+    };
+    // 街机三拍开拳演出（约 620ms，若无浏览器定时器环境如 Node 测试则直接结算）
+    if (typeof setTimeout === 'function' && typeof window !== 'undefined') {
+      const wasDraw = g.lastClash?.outcome === 'draw';
+      clearDuelTimers();
+      g.duelAnim = { playerChoice, roleChoice, stepText: wasDraw ? '平手！' : '野—球—' };
+      YkSFX.tone(420, 0.07, 'square', 0.045, 0);
+      render();
+      ykDuelTimers.push(setTimeout(() => {
+        if (!yk.game || yk.game !== g || !g.duelAnim) return;
+        g.duelAnim.stepText = wasDraw ? '再战！' : '拳—！';
+        YkSFX.tone(560, 0.08, 'square', 0.05, 0);
+        render();
+      }, 240));
+      ykDuelTimers.push(setTimeout(() => {
+        if (!yk.game || yk.game !== g) return;
+        applyRoundOutcome(g, playerChoice, roleChoice, linesObj, '', whisper);
+      }, 540));
+      return;
+    }
+    applyRoundOutcome(g, playerChoice, roleChoice, linesObj, '', whisper);
     return;
   }
 
   // 副 API 盲出拳 + 催眠暗示严格联动模式
+  const planHypno = g.nextPlan?.hypnoLocked ? g.nextPlan.choice : '';
   g.aiBusy = true;
   g.apiError = null;
   render();
@@ -833,9 +1018,10 @@ async function playRpsTurn(playerChoice) {
 
   const userPrompt = [
     `【当前对局状态】`,
-    `- 对手：${userName} ｜ 当前回合：第 ${g.round + 1} 回`,
+    `- 对手：${userName} ｜ 当前回合：第 ${g.round + 1} 回 ｜ 当前动摇/羞耻度：${Number(g.shyness) || 0}%`,
     `- 你当前穿着档位（Stage ${g.stage}/4）：${curStageLabel}`,
     `- 若本回你输了，将脱至（Stage ${Math.min(4, g.stage + 1)}/4）：${nextStageLabel}`,
+    planHypno ? `- 【催眠诱导已生效】：你本回合必须出「${RPS_META[planHypno].name}（${planHypno}）」且表现出失神顺从！` : '',
     ctxData.socialState ? `\n【你的当前心境/好感/催眠/生效暗示】\n${ctxData.socialState}` : '',
     ctxData.loreText ? `\n【角色设定摘录】\n${ctxData.loreText}` : '',
     ctxData.recentStory ? `\n【酒馆最近正文上下文（注意检查是否有对猜拳/脱衣的催眠暗示）】\n${ctxData.recentStory}` : '',
@@ -855,7 +1041,7 @@ async function playRpsTurn(playerChoice) {
 
     const parsed = tryParseJsonSafe(raw);
     const rawChoice = String(parsed?.choice || '').toLowerCase().trim();
-    const roleChoice = RPS_LIST.includes(rawChoice) ? rawChoice : pickRandom(RPS_LIST);
+    const roleChoice = planHypno || (RPS_LIST.includes(rawChoice) ? rawChoice : pickRandom(RPS_LIST));
     applyRoundOutcome(
       g,
       playerChoice,
@@ -1088,14 +1274,15 @@ function buildYkReportText(g) {
       const p = RPS_META[h.playerChoice]?.name || h.playerChoice;
       const r = RPS_META[h.roleChoice]?.name || h.roleChoice;
       const wh = h.whisper ? `（低语：“${h.whisper}”）` : '';
+      const sk = h.skill ? `[${h.skill}]` : '';
       if (h.outcome === 'player_win') {
         const dropTxt = h.removedItem ? ` → 脱下「${h.removedItem}」` : '';
-        return `- 第${h.round}回${wh}：你出${p} 胜 ${ch.name}的${r}${dropTxt}｜${ch.name}：${h.line}`;
+        return `- 第${h.round}回${sk}${wh}：你出${p} 胜 ${ch.name}的${r}${dropTxt}｜${ch.name}：${h.line}`;
       }
       if (h.outcome === 'role_win') {
-        return `- 第${h.round}回${wh}：你出${p} 负于 ${ch.name}的${r}｜${ch.name}：${h.line}`;
+        return `- 第${h.round}回${sk}${wh}：你出${p} 负于 ${ch.name}的${r}｜${ch.name}：${h.line}`;
       }
-      return `- 第${h.round}回${wh}：双方同出${p}平局｜${ch.name}：${h.line}`;
+      return `- 第${h.round}回${sk}${wh}：双方同出${p}平局｜${ch.name}：${h.line}`;
     });
     lines.push(`逐回合猜拳经过（共 ${rpsLines.length} 回）：`, ...rpsLines);
   } else {
@@ -1391,22 +1578,56 @@ function renderYkTable() {
   const primaryUrl = getStageImgUrl(g.charId, displayStage);
   const fallbackUrl = getFallbackStageUrl(g.charId, displayStage);
 
+  const plan = g.phase === 'playing' ? ensureRoundPlan(g) : null;
+  const style = getAiStyle(g.charId);
+  const ruledOut = plan?.ruledOut || '';
+  const safeChoice = ruledOut ? RPS_META[ruledOut].beats : '';
+  const deadChoice = ruledOut ? getBeatChoice(ruledOut) : '';
+  const hypnoLock = plan?.hypnoLocked ? plan.choice : '';
+  const counterChoice = hypnoLock ? getBeatChoice(hypnoLock) : '';
+  const shyness = Math.max(0, Math.min(100, Number(g.shyness) || 0));
+  const busy = Boolean(g.aiBusy || g.duelAnim);
+  const now = Date.now();
+  const isPreview = g.phase === 'victory' && g.previewStage !== null;
+
   let clashHtml = '';
-  if (g.lastClash) {
+  if (g.duelAnim) {
+    clashHtml = `
+      <div class="yk-duel-overlay">
+        <div class="yk-duel-hands">
+          <div class="yk-duel-hand player">${RPS_META[g.duelAnim.playerChoice]?.icon || '✊'}</div>
+          <div class="yk-duel-vs">VS</div>
+          <div class="yk-duel-hand role">❓</div>
+        </div>
+        <div class="yk-duel-call">${esc(g.duelAnim.stepText || '野—球—拳！')}</div>
+      </div>
+    `;
+  } else if (g.lastClash && !isPreview) {
     const pm = RPS_META[g.lastClash.playerChoice];
     const rm = RPS_META[g.lastClash.roleChoice];
     const resCls = g.lastClash.outcome === 'player_win' ? 'win' : g.lastClash.outcome === 'role_win' ? 'lose' : 'draw';
-    const dropLabel = g.lastClash.removedItem ? `脱下「${g.lastClash.removedItem}」` : '脱掉一件';
-    const resTxt = g.lastClash.outcome === 'player_win' ? `你赢了！${dropLabel}` : g.lastClash.outcome === 'role_win' ? '她赢了' : '平局再来';
+    const comboTxt = (g.lastClash.outcome === 'player_win' && g.lastClash.streak >= 2) ? ` · ${g.lastClash.streak}连胜!` : '';
+    const resTxt = g.lastClash.outcome === 'player_win' ? `你赢了${comboTxt || '！'}` : g.lastClash.outcome === 'role_win' ? '她赢了' : '平局 +12%';
     clashHtml = `
       <div class="yk-clash-overlay pop" data-seq="${g.lastClash.seq || 0}">
-        <span>你 ${pm.icon}</span>
+        <span>你${pm.icon}</span>
         <span>VS</span>
-        <span>${rm.icon} ${esc(ch.name)}</span>
+        <span>${rm.icon}${esc(ch.name)}</span>
         <span class="yk-clash-res ${resCls}">· ${esc(resTxt)}</span>
       </div>
     `;
   }
+
+  const dropBannerHtml = (!g.duelAnim && !isPreview && now < (g.fxUntil || 0) && g.lastClash?.outcome === 'player_win' && g.lastClash.removedItem)
+    ? `<div class="yk-drop-banner" data-seq="${g.lastClash.seq || 0}">✨ 脱下「${esc(g.lastClash.removedItem)}」</div>`
+    : '';
+  const flashHtml = (!g.duelAnim && !isPreview && now < (g.flashUntil || 0) && g.lastClash?.outcome === 'player_win')
+    ? `<div class="yk-flash-fx" data-seq="${g.flashSeq || 0}"></div>`
+    : '';
+  const confettiHtml = (g.phase === 'victory' && !isPreview && now < (g.confettiUntil || 0))
+    ? `<div class="yk-confetti-layer" data-seq="${g.confettiSeq || 0}">${['💖','✨','🎉','🌸','💫','⭐','💗','✨','🎊','🌸'].map((em, i) => `<span class="yk-confetti-dot" style="left:${6 + i * 9}%;animation-delay:${(i % 4) * 0.14}s;">${em}</span>`).join('')}</div>`
+    : '';
+  const frameFxCls = (g.duelAnim || isPreview || now >= (g.hitUntil || 0)) ? '' : (g.lastClash?.outcome === 'player_win' ? 'stage-hit' : g.lastClash?.outcome === 'role_win' ? 'stage-lose' : g.lastClash?.outcome === 'draw' ? 'stage-draw' : '');
 
   let controlHtml = '';
   if (g.apiError) {
@@ -1456,25 +1677,41 @@ function renderYkTable() {
       </div>
     `;
   } else {
+    const rpsBtn = (k, icon, name, keyHint) => {
+      const isWinPick = counterChoice === k;
+      const isSafe = !counterChoice && safeChoice === k;
+      const isDead = !counterChoice && deadChoice === k;
+      const cls = isWinPick ? 'counter-tip' : (isSafe ? 'safe-pick' : (isDead ? 'ruled-out' : ''));
+      const subTxt = isWinPick ? '克制必胜' : (isSafe ? '稳妥不败' : (isDead ? '绝不克制' : (ruledOut === k ? '五五博弈' : `快捷键 ${keyHint}`)));
+      return `
+        <button type="button" class="yk-rps-btn ${cls}" data-yk-rps="${k}" ${busy ? 'disabled' : ''}>
+          <span class="yk-rps-icon">${icon}</span>
+          <span class="yk-rps-lbl">${g.aiBusy ? '思考中...' : g.duelAnim ? '出拳中!' : `出${name}`}</span>
+          <span class="yk-rps-sub">${busy ? '' : subTxt}</span>
+        </button>
+      `;
+    };
     controlHtml = `
+      <div class="yk-tell-bar">
+        <span>🎯 <b>${esc(style.label)}</b> · ${esc(g.mode === 'api' && !hypnoLock ? '读心观察：' + (plan?.tellText || '') : (plan?.tellText || ''))}</span>
+      </div>
+      <div class="yk-skill-row">
+        <button type="button" class="yk-skill-btn ${ruledOut ? 'active' : ''}" data-yk-skill="read" ${(busy || ruledOut || (g.readUsesLeft || 0) <= 0) ? 'disabled' : ''} title="排除对手本回合绝不会出的一种拳（快捷键 Q）">
+          👁 读心窥破（${g.readUsesLeft || 0}）
+        </button>
+        <button type="button" class="yk-skill-btn hypno ${hypnoLock ? 'active' : ''}" data-yk-skill="hypno" ${(busy || hypnoLock || (g.hypnoUsesLeft || 0) <= 0) ? 'disabled' : ''} title="直接看穿本回合出拳并提升动摇值+28%（快捷键 E）">
+          💫 催眠诱导（${g.hypnoUsesLeft || 0}）
+        </button>
+      </div>
       ${g.mode === 'api' ? `
         <div class="yk-whisper-row">
-          <input type="text" id="st-yk-whisper-input" class="yk-whisper-input" placeholder="出拳前低语 / 下催眠暗示（如：这把乖乖出剪刀... 可留空）" value="${esc(yk.whisperDraft || '')}" ${g.aiBusy ? 'disabled' : ''}>
+          <input type="text" id="st-yk-whisper-input" class="yk-whisper-input" placeholder="出拳前低语 / 下催眠暗示（如：这把乖乖出剪刀... 可留空）" value="${esc(yk.whisperDraft || '')}" ${busy ? 'disabled' : ''}>
         </div>
       ` : ''}
       <div class="yk-rps-row">
-        <button type="button" class="yk-rps-btn" data-yk-rps="rock" ${g.aiBusy ? 'disabled' : ''}>
-          <span class="yk-rps-icon">✊</span>
-          <span class="yk-rps-lbl">${g.aiBusy ? '思考中...' : '出石头'}</span>
-        </button>
-        <button type="button" class="yk-rps-btn" data-yk-rps="scissors" ${g.aiBusy ? 'disabled' : ''}>
-          <span class="yk-rps-icon">✌️</span>
-          <span class="yk-rps-lbl">${g.aiBusy ? '思考中...' : '出剪刀'}</span>
-        </button>
-        <button type="button" class="yk-rps-btn" data-yk-rps="paper" ${g.aiBusy ? 'disabled' : ''}>
-          <span class="yk-rps-icon">🖐️</span>
-          <span class="yk-rps-lbl">${g.aiBusy ? '思考中...' : '出布'}</span>
-        </button>
+        ${rpsBtn('rock', '✊', '石头', '1')}
+        ${rpsBtn('scissors', '✌️', '剪刀', '2')}
+        ${rpsBtn('paper', '🖐️', '布', '3')}
       </div>
       ${cleared ? `
         <div class="yk-foot-actions">
@@ -1494,8 +1731,8 @@ function renderYkTable() {
       <div class="gh-topbar table">
         <button type="button" class="gh-back-btn" data-yk-exit="1" title="保存进度并返回选人">${ICONS.back || '‹'}</button>
         <div class="gh-table-meta">
-          <div class="gh-table-title">野球拳 · ${esc(ch.name)}</div>
-          <div class="gh-table-sub">${g.mode === 'api' ? '🧠 副API催眠联动' : '⚡ 脚本随机'} · 第 ${g.round} 回</div>
+          <div class="gh-table-title">${esc(ch.name)}</div>
+          <div class="gh-table-sub">${g.mode === 'api' ? '🧠副API' : '⚡脚本'}·第${g.round}回</div>
         </div>
         <button type="button" class="gh-sfx-btn" data-yk-toggle-mode="1" title="一键切换 脚本随机 / 副API催眠联动">${g.mode === 'api' ? '🧠' : '⚡'}</button>
         <button type="button" class="gh-sfx-btn" data-yk-gallery="${ch.id}" title="打开 25 张全图鉴">📚</button>
@@ -1515,8 +1752,16 @@ function renderYkTable() {
             <div class="yk-score-pill" title="胜 / 负 / 平">${(() => { const st = getRpsStats(g); return `胜${st.win} 负${st.lose} 平${st.draw}`; })()}</div>
             <div class="yk-hearts">${g.infiniteHearts ? '♥ 无限机会' : `♥ ${g.hearts}/${g.maxHearts}`}</div>
           </div>
+          <div class="yk-status-strip">
+            <div class="yk-shy-wrap" title="动摇度越高，角色给出的心理线索越真实">
+              <span class="yk-shy-lbl">💓 动摇</span>
+              <div class="yk-shy-bar"><div class="yk-shy-fill" style="width:${shyness}%;"></div></div>
+              <span class="yk-shy-num">${shyness}%</span>
+            </div>
+            ${g.streak >= 2 ? `<div class="yk-combo-badge" data-seq="${g.streak}">🔥 ${g.streak} 连胜</div>` : ''}
+          </div>
 
-          <div class="yk-portrait-frame ${yk.transparentStage ? 'transparent-bg' : ''} ${yk.showHotspots ? '' : 'hide-pings'} ${g.lastClash?.outcome === 'player_win' ? 'stage-hit' : ''}">
+          <div class="yk-portrait-frame ${yk.transparentStage ? 'transparent-bg' : ''} ${yk.showHotspots ? '' : 'hide-pings'} ${frameFxCls}">
             <div class="yk-stage-badge">${displayStage + 1}/5 · ${esc(curStageLabel)}</div>
             <div class="yk-quick-inspect-bar">
               <button type="button" class="yk-inspect-chip" data-yk-inspect="face" title="第一人称舌吻互动">💋 舌吻</button>
@@ -1534,6 +1779,9 @@ function renderYkTable() {
               <button type="button" class="yk-hotspot thigh" data-yk-inspect="thigh" title="点击摸腿/摩挲大腿袜边"><span class="yk-hotspot-ping"></span></button>
               <button type="button" class="yk-hotspot feet" data-yk-inspect="feet" title="点击用手拿起脚看鞋/袜/脚底细节"><span class="yk-hotspot-ping"></span></button>
             </div>
+            ${flashHtml}
+            ${dropBannerHtml}
+            ${confettiHtml}
             ${clashHtml}
           </div>
         </div>
@@ -1548,6 +1796,12 @@ function renderYkTable() {
               </span>
             </div>
             <div class="yk-dialogue-text">${esc(g.dialogue || '').replace(/\n/g, '<br>')}</div>
+          </div>
+          <div class="yk-fs-history">
+            <div class="yk-fs-history-head">📜 实时对局实录（第 ${g.round} 回 · 胜${getRpsStats(g).win} 负${getRpsStats(g).lose} 平${getRpsStats(g).draw}）</div>
+            <div class="yk-fs-history-list">
+              ${(g.logs || []).slice(-18).reverse().map(it => `<div class="yk-log-line">${esc(it.text)}</div>`).join('')}
+            </div>
           </div>
           ${controlHtml}
         </div>
@@ -1628,6 +1882,10 @@ function handleClick(target) {
     }
     gh.view = 'yk_lobby';
     render();
+    return true;
+  }
+  if (target.dataset.ykSkill) {
+    triggerYkSkill(target.dataset.ykSkill);
     return true;
   }
   if (target.dataset.ykRps) {
@@ -1826,6 +2084,39 @@ function bindEvents(rootEl) {
       }, 350);
     });
   }
+
+  // 键盘快捷键：1/2/3 出拳，Q 读心窥破，E 催眠诱导
+  try {
+    const winObj = uiWin || (typeof window !== 'undefined' ? window : null);
+    const docObj = winObj?.document || null;
+    if (docObj) {
+      if (ykKeyHandler) docObj.removeEventListener('keydown', ykKeyHandler);
+      ykKeyHandler = ev => {
+        const tag = ev.target?.tagName || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        const ghNow = host.ensureGhState();
+        if (ghNow?.view !== 'yk_table') return;
+        const k = String(ev.key || '').toLowerCase();
+        if (k === '1') { ev.preventDefault(); void playRpsTurn('rock'); }
+        else if (k === '2') { ev.preventDefault(); void playRpsTurn('scissors'); }
+        else if (k === '3') { ev.preventDefault(); void playRpsTurn('paper'); }
+        else if (k === 'q') { ev.preventDefault(); triggerYkSkill('read'); }
+        else if (k === 'e') { ev.preventDefault(); triggerYkSkill('hypno'); }
+      };
+      docObj.addEventListener('keydown', ykKeyHandler);
+    }
+  } catch {}
+}
+
+function unbindYkKeyAndTimers() {
+  clearDuelTimers();
+  try {
+    const winObj = uiWin || (typeof window !== 'undefined' ? window : null);
+    if (winObj?.document && ykKeyHandler) {
+      winObj.document.removeEventListener('keydown', ykKeyHandler);
+      ykKeyHandler = null;
+    }
+  } catch {}
 }
 
 return {
@@ -1834,6 +2125,6 @@ return {
   handleClick,
   bindEvents,
   resumeSavedGame,
-  onPause: () => saveYkSnapshotNow(true),
-  cleanup: () => saveYkSnapshotNow(true),
+  onPause: () => { unbindYkKeyAndTimers(); saveYkSnapshotNow(true); },
+  cleanup: () => { unbindYkKeyAndTimers(); saveYkSnapshotNow(true); },
 };
