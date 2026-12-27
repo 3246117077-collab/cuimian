@@ -85,6 +85,7 @@ export default {
     }
 
     // 3. 提交第 4 层「漆黑雪渊」成功撤离收获（带轻量反作弊校验 + runId 防重复刷分）
+    // 注：当前基于 Cloudflare KV 整块读改写（最终一致性），高并发下可能出现覆盖；若玩家量增大可迁移至 D1 或 Durable Objects
     if (request.method === 'POST' && path === '/api/submit') {
       let body;
       try { body = await request.json(); } catch { return jsonResp({ ok: false, error: 'JSON 格式无效' }, 400); }
@@ -245,6 +246,7 @@ export default {
     }
 
     // 4. 异步轻联机彩蛋：第 4 层战败投入「雪渊失落行囊」
+    // 注：当前基于 Cloudflare KV 整块读改写（最终一致性），高并发下可能出现覆盖；若玩家量增大可迁移至 D1 或 Durable Objects
     if (request.method === 'POST' && path === '/api/lostpack') {
       let body;
       try { body = await request.json(); } catch { return jsonResp({ ok: false, error: 'JSON 无效' }, 400); }
@@ -254,6 +256,12 @@ export default {
       const killer = cleanStr(body.killer, 20) || '深渊妖魔';
       const item = body.item && typeof body.item === 'object' ? body.item : null;
       if (!playerId || !item || !item.name) return jsonResp({ ok: false, error: '缺少遗落物品信息' }, 400);
+
+      // 冷却限流（同设备 15 秒内限投 1 次，防止恶意刷爆行囊池）
+      const lpCdKey = `lpcd:${playerId}`;
+      if (await kv.get(lpCdKey)) {
+        return jsonResp({ ok: false, error: '投递太快啦，请稍等几秒再试！' }, 429);
+      }
 
       const safeItem = {
         name: cleanStr(item.name, 22),
@@ -267,7 +275,10 @@ export default {
 
       const packs = await getJson(kv, 'lostpacks', []);
       packs.unshift({ id: `lp_${Date.now()}`, playerId, nickname, killer, note, item: safeItem, ts: Date.now() });
-      await kv.put('lostpacks', JSON.stringify(packs.slice(0, MAX_LOST_PACKS)));
+      await Promise.all([
+        kv.put('lostpacks', JSON.stringify(packs.slice(0, MAX_LOST_PACKS))),
+        kv.put(lpCdKey, '1', { expirationTtl: 15 }),
+      ]);
       return jsonResp({ ok: true, count: Math.min(packs.length, MAX_LOST_PACKS) });
     }
 

@@ -1250,6 +1250,7 @@
 
     // 微信子状态
     chatData: loadJSON(STORAGE_KEY_CHAT_PREFIX + initialSaveKey, cloneDefaultChats()),
+    chatArchiveEntries: [],
     chatTab: 'chats',
     chatMenuOpen: false,
     activeChatId: null,
@@ -1682,6 +1683,7 @@
   function buildPhonePersistPayload() {
     return JSON.parse(JSON.stringify({
       chatData: state.chatData,
+      chatArchiveEntries: Array.isArray(state.chatArchiveEntries) ? state.chatArchiveEntries : [],
       weiboData: state.weiboData,
       questsData: state.questsData,
       jobsData: state.jobsData,
@@ -2909,11 +2911,114 @@
     return { bookName: primary, isChatScoped: false };
   }
 
+  const CHAT_ARCHIVE_INJECT_ID = 'st_android_phone_chat_archive_v1';
+  const MAX_CHAT_ARCHIVE_ENTRIES = 80;
+  const MAX_CHAT_ARCHIVE_INJECT_CHARS = 4500;
+
+  function clearChatArchivePromptInjection() {
+    try {
+      const uninjectFn = getTavernApi('uninjectPrompts');
+      if (typeof uninjectFn === 'function') uninjectFn([CHAT_ARCHIVE_INJECT_ID]);
+    } catch {}
+    try {
+      const ctx = getStContextSafe();
+      if (ctx && typeof ctx.setExtensionPrompt === 'function') {
+        ctx.setExtensionPrompt(CHAT_ARCHIVE_INJECT_ID, '', 1, 2, false, 0);
+      }
+    } catch {}
+  }
+
+  function getRecentChatTextForArchiveMatch(floors = 4) {
+    try {
+      const ctx = getStContextSafe();
+      const chat = Array.isArray(ctx?.chat) ? ctx.chat : [];
+      if (chat.length) {
+        return chat.slice(-floors).map(m => String(m?.mes || '')).join('\n');
+      }
+    } catch {}
+    return '';
+  }
+
+  function syncChatArchivePromptInjection() {
+    try {
+      const list = Array.isArray(state.chatArchiveEntries) ? state.chatArchiveEntries : [];
+      if (!state.config?.autoSaveLorebook || !list.length) {
+        clearChatArchivePromptInjection();
+        return;
+      }
+      const scanText = getRecentChatTextForArchiveMatch(4).toLowerCase();
+      const recentKeepStart = Math.max(0, list.length - 2);
+      const picked = [];
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        if (!entry || !entry.content) continue;
+        const isRecent = i >= recentKeepStart;
+        let hit = false;
+        if (scanText) {
+          const keys = Array.isArray(entry.keys) ? entry.keys : [];
+          const members = Array.isArray(entry.members) ? entry.members : [];
+          const terms = [...keys, ...members, entry.sessionTitle || ''];
+          for (const rawTerm of terms) {
+            const term = String(rawTerm || '').trim().toLowerCase();
+            if (term.length >= 2 && scanText.includes(term)) {
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (isRecent || hit) picked.push({ entry, idx: i, hit, isRecent });
+      }
+      if (!picked.length) {
+        clearChatArchivePromptInjection();
+        return;
+      }
+      // 超出字数预算时优先保留最新与命中的归档，最终按时间正序输出
+      const selected = [];
+      let usedChars = 0;
+      for (let i = picked.length - 1; i >= 0; i--) {
+        const item = picked[i];
+        const body = String(item.entry.content || '').trim();
+        if (!body) continue;
+        if (selected.length > 0 && usedChars + body.length + 8 > MAX_CHAT_ARCHIVE_INJECT_CHARS) continue;
+        selected.push(item);
+        usedChars += body.length + 8;
+      }
+      selected.sort((a, b) => a.idx - b.idx);
+      const promptBlock = [
+        '<wechat_memory_archive>',
+        '以下是当前存档中主角与角色们在手机微信里的历史聊天归档（仅供主剧情记忆参考，请自然衔接，勿复读格式标签）：',
+        '',
+        selected.map(x => String(x.entry.content || '').trim()).join('\n\n---\n\n'),
+        '</wechat_memory_archive>',
+      ].join('\n');
+
+      const injectFn = getTavernApi('injectPrompts');
+      if (typeof injectFn === 'function') {
+        try {
+          const uninjectFn = getTavernApi('uninjectPrompts');
+          if (typeof uninjectFn === 'function') uninjectFn([CHAT_ARCHIVE_INJECT_ID]);
+        } catch {}
+        injectFn([{
+          id: CHAT_ARCHIVE_INJECT_ID,
+          position: 'in_chat',
+          depth: 2,
+          role: 'system',
+          content: promptBlock,
+          should_scan: false,
+        }]);
+        return;
+      }
+      const ctx = getStContextSafe();
+      if (ctx && typeof ctx.setExtensionPrompt === 'function') {
+        ctx.setExtensionPrompt(CHAT_ARCHIVE_INJECT_ID, promptBlock, 1, 2, false, 0);
+      }
+    } catch (e) {
+      console.warn('[AndroidPhone] 同步微信归档提示词注入失败:', e);
+    }
+  }
+
   async function saveChatToLorebook(session, transcriptLine) {
     try {
-      const { bookName } = await getChatArchiveLorebookTarget();
-      if (!bookName) return { ok: false, msg: '未检测到绑定主世界书或酒馆助手世界书 API' };
-
       const sessionTitle = typeof session === 'string' ? session : session.name;
       const members = typeof session === 'object' && Array.isArray(session.members) ? session.members : [sessionTitle];
       const entryTitle = buildChatMemoryTitle(sessionTitle);
@@ -2934,24 +3039,47 @@
         cleanTranscript,
       ].join('\n');
 
-      const res = await upsertLorebookEntry(bookName, {
-        matchFn: e => getLoreEntryTitle(e) === entryTitle,
-        title: entryTitle,
-        keys: autoKeys,
-        content: header,
-        appendContent: cleanTranscript,
-        order: 100,
-        maxKeys: 20,
-      });
-      if (!res.ok) return { ok: false, msg: res.msg || '写入世界书失败' };
-      invalidateLorebookCache();
+      if (!Array.isArray(state.chatArchiveEntries)) state.chatArchiveEntries = [];
+      const existIdx = state.chatArchiveEntries.findIndex(e => e && e.title === entryTitle);
+      let action = 'created';
+      if (existIdx >= 0) {
+        const prev = state.chatArchiveEntries[existIdx];
+        const mergedKeys = Array.from(new Set([...(Array.isArray(prev.keys) ? prev.keys : []), ...autoKeys])).slice(0, 20);
+        const mergedContent = prev.content && !prev.content.includes(cleanTranscript)
+          ? `${prev.content}\n${cleanTranscript}`
+          : (prev.content || header);
+        state.chatArchiveEntries[existIdx] = {
+          ...prev,
+          sessionTitle,
+          members,
+          keys: mergedKeys,
+          content: mergedContent,
+          updatedAt: Date.now(),
+        };
+        action = 'updated';
+      } else {
+        state.chatArchiveEntries.push({
+          title: entryTitle,
+          sessionTitle,
+          members,
+          keys: autoKeys,
+          content: header,
+          updatedAt: Date.now(),
+        });
+        if (state.chatArchiveEntries.length > MAX_CHAT_ARCHIVE_ENTRIES) {
+          state.chatArchiveEntries = state.chatArchiveEntries.slice(-MAX_CHAT_ARCHIVE_ENTRIES);
+        }
+      }
+
+      syncPhoneToChatMetadata();
+      syncChatArchivePromptInjection();
       return {
         ok: true,
         title: entryTitle,
-        msg: res.action === 'updated' ? `已更新「${entryTitle}」` : `已新建「${entryTitle}」`,
+        msg: action === 'updated' ? `已随存档更新并注入主AI「${entryTitle}」` : `已随存档保存并注入主AI「${entryTitle}」`,
       };
     } catch (e) {
-      return { ok: false, msg: '写入世界书异常: ' + e.message };
+      return { ok: false, msg: '归档微信记忆异常: ' + e.message };
     }
   }
 
@@ -2966,19 +3094,29 @@
 
   async function clearArchivedChatLorebookEntries({ onlyIfChatScoped = false } = {}) {
     try {
-      const target = await getChatArchiveLorebookTarget();
-      if (!target.bookName) return { ok: false, count: 0, msg: '当前角色卡未绑定主世界书' };
-      // 新开对话自动初始化时，绝不误删跨存档共享的角色主世界书里的旧存档聊天归档
-      if (onlyIfChatScoped && !target.isChatScoped) {
-        return { ok: true, count: 0, msg: '已跳过共享主世界书自动清理（保护其他存档历史记录）' };
-      }
-      const res = await deleteMatchingLorebookEntries(target.bookName, isArchivedChatLorebookEntry);
-      if (!res.ok) return res;
-      invalidateLorebookCache();
-      if (!res.count) return { ok: true, count: 0, msg: '世界书中没有旧的私聊记录条目' };
-      return { ok: true, count: res.count, msg: `已清理 ${res.count} 条旧世界书私聊条目` };
+      const clearedArchiveCount = Array.isArray(state.chatArchiveEntries) ? state.chatArchiveEntries.length : 0;
+      state.chatArchiveEntries = [];
+      clearChatArchivePromptInjection();
+      syncPhoneToChatMetadata();
+
+      // 兼容清理：若当前绑定了独立聊天世界书且存有旧版世界书归档条目，也一并清理（不碰共享主世界书）
+      let wbCleared = 0;
+      try {
+        const target = await getChatArchiveLorebookTarget();
+        if (target.bookName && (!onlyIfChatScoped || target.isChatScoped)) {
+          const res = await deleteMatchingLorebookEntries(target.bookName, isArchivedChatLorebookEntry);
+          if (res?.ok && res.count) {
+            wbCleared = res.count;
+            invalidateLorebookCache();
+          }
+        }
+      } catch {}
+
+      const total = clearedArchiveCount + wbCleared;
+      if (!total) return { ok: true, count: 0, msg: '当前存档暂无已归档的微信记忆' };
+      return { ok: true, count: total, msg: `已清理 ${total} 条微信记忆归档` };
     } catch (e) {
-      return { ok: false, count: 0, msg: '清理旧世界书私聊条目异常: ' + e.message };
+      return { ok: false, count: 0, msg: '清理微信记忆归档异常: ' + e.message };
     }
   }
 
@@ -3130,6 +3268,8 @@
 
     if (forceResetCurrent) {
       state.chatData = cloneDefaultChats();
+      state.chatArchiveEntries = [];
+      clearChatArchivePromptInjection();
       state.weiboData = cloneDefaultWeibo();
       state.activeChatId = null;
       state.chatSettingsOpen = false;
@@ -3174,6 +3314,7 @@
 
     if (bestBackup && bestBackup.chatData) {
       state.chatData = bestBackup.chatData;
+      state.chatArchiveEntries = Array.isArray(bestBackup.chatArchiveEntries) ? bestBackup.chatArchiveEntries : [];
       state.weiboData = bestBackup.weiboData || cloneDefaultWeibo();
       state.activeChatId = null;
       state.chatSettingsOpen = false;
@@ -3188,6 +3329,7 @@
       if (countBagChatMessages({ chatData: state.chatData }) === 0 && msgCount > 2) {
         await recoverChatsFromLorebook({ mergeExisting: true });
       }
+      syncChatArchivePromptInjection();
       syncPhoneToChatMetadata(true);
       await syncAllVisitorsLorebookForCurrentSave(false);
       await syncShrineLorebookForCurrentSave(false);
@@ -3197,6 +3339,8 @@
     // 完全未见过的新存档
     const isBrandNewChat = msgCount >= 0 && msgCount <= 2;
     state.chatData = cloneDefaultChats();
+    state.chatArchiveEntries = [];
+    clearChatArchivePromptInjection();
     state.weiboData = cloneDefaultWeibo();
     state.activeChatId = null;
     state.chatSettingsOpen = false;
@@ -3218,12 +3362,14 @@
       await removeAllVisitorsFromMvuVariables();
       await syncAllVisitorsLorebookForCurrentSave(true);
       await syncShrineLorebookForCurrentSave(true);
+      syncChatArchivePromptInjection();
       syncPhoneToChatMetadata(true);
     } else {
       // 老存档首次升级或本地缓存丢失：自动从世界书把历史聊天记录全部逆向复活！
       await recoverChatsFromLorebook({ mergeExisting: true });
       await syncAllVisitorsLorebookForCurrentSave(false);
       await syncShrineLorebookForCurrentSave(false);
+      syncChatArchivePromptInjection();
       if (saveKey !== 'default' || msgCount > 0) {
         syncPhoneToChatMetadata(true);
       }
@@ -5610,10 +5756,10 @@ ${raw}
     const ss = ensureShrineState();
     let changed = false;
 
-    // 阶段 1：任意 >= 2 位女角色满足好感>=80 或 催眠>=80 -> 立刻后台静默预加载开屏动画，下次开小手机 0ms 秒播！
+    // 阶段 1：任意 >= 1 位女角色满足好感>=80 或 催眠>=80 -> 立刻后台静默预加载开屏动画，下次开小手机 0ms 秒播！
     const conquered = getConqueredHeroinesForShrine();
-    if (!ss.introPlayed && conquered.length >= 2) {
-      ss.pairNames = conquered.slice(0, 2).map(x => x.name);
+    if (!ss.introPlayed && conquered.length >= 1) {
+      ss.pairNames = conquered.slice(0, 1).map(x => x.name);
       preloadShrineIntroVideo();
       if (onPhoneOpen && !state.shrineIntroOverlay) {
         state.shrineIntroOverlay = true;
@@ -5711,17 +5857,17 @@ ${raw}
     try {
       const ss = ensureShrineState();
       const conquered = getConqueredHeroinesForShrine();
-      const pair = ss.pairNames.length >= 2
-        ? ss.pairNames.slice(0, 2)
-        : (conquered.length >= 2 ? conquered.slice(0, 2).map(x => x.name) : ['日高舞夜', '西园寺爱丽莎']);
-      ss.pairNames = pair;
+      const companions = ss.pairNames.filter(Boolean).length >= 1
+        ? ss.pairNames.filter(Boolean)
+        : (conquered.length >= 1 ? conquered.slice(0, 1).map(x => x.name) : ['日高舞夜']);
+      ss.pairNames = companions;
       ss.introPlayed = true;
       ss.pilgrimageDone = true;
 
       await unlockShrineTwinsLoreAndMvu();
 
-      // 精准检测双深催眠违和感条件：仅当随行女伴「催眠度 >= 80 且 好感度 < 40」时触发两神女察觉违和感
-      const discordant = pair.filter(n => {
+      // 精准检测深催眠违和感条件：仅当随行女伴「催眠度 >= 80 且 好感度 < 40」时触发两神女察觉违和感
+      const discordant = companions.filter(n => {
         const r = getCharRecord(n);
         if (!r) return false;
         return (Number(r.催眠度) || 0) >= 80 && (Number(r.好感度) || 0) < 40;
@@ -5730,7 +5876,9 @@ ${raw}
         ? `（特别提示：同行者中「${discordant.join('、')}」处于高催眠低好感状态，天生自带神力的雪织与雪铃在近距离赐予圣水时，会敏锐地察觉到她笑容背后“心底像被厚雪埋住般空荡、看主角眼神宛如信徒仰望神明”的微妙违和感，并不懂世事地天真发问。）`
         : `（随行女伴对主角怀有真挚好感，半山腰护山神力毫无阻拦地温和放行，整场参拜静谧而温馨。）`;
 
-      const promptText = `我顺着小手机雪夜异频神谕的指引，带着「${pair[0]}」与「${pair[1]}」一同登上樱川后山，穿过红鸟居来到静谧幽深的樱川红鸟居小神社祈祷参拜。踏入神社内廊后，我们第一次见到了镇守此地的白毛长发及腰双胞胎神女——强装端庄实则纯情呆萌的姐姐「雪织」与天然粘人好奇宝宝妹妹「雪铃」。两姐妹将用雪白双脚浸泡山雪水制成的纯洁圣水赐予我们安神抚躁，同时她们对我们身上的现代物件一无所知。${discordHint}请描写我们携带二位女伴上山参拜、初遇雪织与雪铃并接受圣水祈福的完整剧情。`;
+      const companionJoin = companions.map(n => `「${n}」`).join('与');
+      const companionTarget = companions.length > 1 ? '二位女伴' : `「${companions[0]}」`;
+      const promptText = `我顺着小手机雪夜异频神谕的指引，带着${companionJoin}一同登上樱川后山，穿过红鸟居来到静谧幽深的樱川红鸟居小神社祈祷参拜。踏入神社内廊后，我们第一次见到了镇守此地的白毛长发及腰双胞胎神女——强装端庄实则纯情呆萌的姐姐「雪织」与天然粘人好奇宝宝妹妹「雪铃」。两姐妹将用雪白双脚浸泡山雪水制成的纯洁圣水赐予我们安神抚躁，同时她们对我们身上的现代物件一无所知。${discordHint}请描写我携${companionTarget}上山参拜、初遇雪织与雪铃并接受圣水祈福的完整剧情。`;
 
       syncPhoneToChatMetadata(true);
       const ok = appendToTavernInput(promptText);
@@ -5805,8 +5953,13 @@ ${raw}
     const ss = ensureShrineState();
     // 优先级 1：已播开屏动画但尚未前往参拜
     if (ss.introPlayed && !ss.pilgrimageDone) {
-      const p0 = ss.pairNames[0] || '第一位女伴';
-      const p1 = ss.pairNames[1] || '第二位女伴';
+      const companions = ss.pairNames.filter(Boolean);
+      const companionHtml = companions.length >= 2
+        ? `<strong style="color:#fda4af;">${esc(companions[0])}</strong> 与 <strong style="color:#fda4af;">${esc(companions[1])}</strong>`
+        : `<strong style="color:#fda4af;">${esc(companions[0] || '心仪女伴')}</strong>`;
+      const btnLabel = companions.length >= 2
+        ? '⛩️ 一键携二位前往神社参拜（解锁双子世界书）'
+        : `⛩️ 一键携${esc(companions[0] || '女伴')}前往神社参拜（解锁双子世界书）`;
       return `
         <div class="shrine-quest-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
@@ -5815,10 +5968,10 @@ ${raw}
           </div>
           <div style="font-size:13px;font-weight:900;margin-bottom:4px;">雪夜红鸟居 · 携姝参拜</div>
           <div style="font-size:10.5px;color:#e2e8f0;line-height:1.5;">
-            双契已成，神秘小手机截获了来自樱川后山红鸟居神社的奇异雪笺。挑选合适时机，带着 <strong style="color:#fda4af;">${esc(p0)}</strong> 与 <strong style="color:#fda4af;">${esc(p1)}</strong> 一同上山祈祷参拜吧！
+            灵契已成，神秘小手机截获了来自樱川后山红鸟居神社的奇异雪笺。挑选合适时机，带着 ${companionHtml} 一同上山祈祷参拜吧！
           </div>
           <button type="button" class="shrine-quest-btn" data-shrine-pilgrimage="1" ${state.shrineBusy ? 'disabled' : ''}>
-            ${state.shrineBusy ? '⏳ 正在写入雪织 & 雪铃世界书...' : '⛩️ 一键携二位前往神社参拜（解锁双子世界书）'}
+            ${state.shrineBusy ? '⏳ 正在写入雪织 & 雪铃世界书...' : btnLabel}
           </button>
         </div>`;
     }
@@ -5889,8 +6042,10 @@ ${raw}
   function renderShrineIntroOverlayHtml() {
     if (!state.shrineIntroOverlay) return '';
     const ss = ensureShrineState();
-    const p0 = ss.pairNames[0] || '第一位女伴';
-    const p1 = ss.pairNames[1] || '第二位女伴';
+    const companions = ss.pairNames.filter(Boolean);
+    const companionHtml = companions.length >= 2
+      ? `<span class="shrine-intro-pair">「${esc(companions[0])}」</span> 与 <span class="shrine-intro-pair">「${esc(companions[1])}」</span>`
+      : `<span class="shrine-intro-pair">「${esc(companions[0] || '心仪女伴')}」</span>`;
     const videoUrl = _shrineIntroBlobUrl || (GH_REPO_BASE + 'assets/shrine_intro.mp4');
     return `
       <div class="shrine-intro-overlay">
@@ -5899,9 +6054,9 @@ ${raw}
         <button type="button" class="shrine-intro-skip" data-shrine-intro-done="1">跳过 ✕</button>
         <div class="shrine-intro-card">
           <div class="shrine-intro-tag">✦ 未知频段 · 樱川后山雪笺 ✦</div>
-          <div class="shrine-intro-title">双契已成，雪门初启</div>
+          <div class="shrine-intro-title">灵契已成，雪门初启</div>
           <div class="shrine-intro-desc">
-            请择良时，携 <span class="shrine-intro-pair">「${esc(p0)}」</span> 与 <span class="shrine-intro-pair">「${esc(p1)}」</span> 共赴后山红鸟居神社祈祷参拜。<br/>
+            请择良时，携 ${companionHtml} 共赴后山红鸟居神社祈祷参拜。<br/>
             <span style="font-size:9.8px;color:#94a3b8;">※ 收下后将在「系统任务」顶端生成高优先级参拜任务，供你随时出发</span>
           </div>
           <button type="button" class="shrine-intro-btn" data-shrine-intro-done="1">⛩️ 收下神谕 · 铭记此约</button>
@@ -6352,7 +6507,7 @@ ${raw}
 
     const ssHome = ensureShrineState();
     const shrineHomeBanner = (ssHome.introPlayed && !ssHome.pilgrimageDone)
-      ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fecdd3;">⛩️ 特殊任务：雪夜红鸟居 · 携姝参拜</div><div style="font-size:9.8px;color:#cbd5e1;">已收到红鸟居雪笺，点此随时携二位上山参拜</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
+      ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fecdd3;">⛩️ 特殊任务：雪夜红鸟居 · 携姝参拜</div><div style="font-size:9.8px;color:#cbd5e1;">已收到红鸟居雪笺，点此随时携伴上山参拜</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
       : (!ssHome.snowgateUnlocked && (ssHome.doorTaskActive || isShrineSecretDoorThresholdMet()))
         ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fde68a;">🚪 特殊任务：神社深处 · 未启之门</div><div style="font-size:9.8px;color:#cbd5e1;">雪织与雪铃欲带你进入神社内部揭晓秘密</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
         : '';
@@ -9728,7 +9883,7 @@ ${raw}
           <input id="cfg-floors" type="number" min="1" max="30" class="text-input" value="${Number(cfg.contextFloors) || 10}">
           <label class="field-label">去除自定义标签（读取正文时自动剔除思维链/面板，逗号分隔）</label>
           <input id="cfg-strip-tags" class="text-input" value="${esc(cfg.stripTags !== undefined ? cfg.stripTags : DEFAULT_STRIP_TAGS)}" placeholder="build, thinking, thought, Analysis, UpdateVariable, time, whatneed">
-          <label class="field-label">世界书独立归档后缀</label>
+          <label class="field-label">微信记忆归档标题后缀</label>
           <input id="cfg-entry" class="text-input" value="${esc(cfg.lorebookEntryName)}" placeholder="聊天记录">
           <label class="field-label">蓝灯纪要索引条目名（类脑数据库目录）</label>
           <input id="cfg-acu-entry" class="text-input" value="${esc(cfg.acuIndexEntryName || 'TavernDB-ACU-CustomExport-纪要索引')}">
@@ -9740,7 +9895,7 @@ ${raw}
             <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
           </button>
           <button type="button" class="cfg-toggle-row ${cfg.autoSaveLorebook ? 'is-on' : ''}" data-cfg-toggle="autoSaveLorebook">
-            <span>通讯消息自动按时间戳保存到角色主世界书</span>
+            <span>通讯消息随存档保存并动态注入主 AI 记忆（不写主世界书）</span>
             <span class="cfg-switch"><span class="cfg-switch-knob"></span></span>
           </button>
           <button type="button" class="cfg-toggle-row ${cfg.useToolCalling ? 'is-on' : ''}" data-cfg-toggle="useToolCalling">
@@ -10077,8 +10232,12 @@ ${raw}
   function cleanupAllExtApps() {
     clearOverlayLayer();
     Object.values(EXT_APPS).forEach(mod => {
-      try { mod?.cleanup?.(); } catch {}
-      try { mod?.onUnmount?.(); } catch {}
+      if (!mod) return;
+      if (typeof mod.cleanup === 'function') {
+        try { mod.cleanup(); } catch {}
+      } else if (typeof mod.onUnmount === 'function') {
+        try { mod.onUnmount(); } catch {}
+      }
     });
   }
 
@@ -11601,6 +11760,7 @@ ${raw}
         const curVal = (key === 'acuUseSubApiIndex' || key === 'festivalWallpaper') ? (state.config[key] !== false) : Boolean(state.config[key]);
         state.config[key] = !curVal;
         saveJSON(STORAGE_KEY_CFG, state.config);
+        if (key === 'autoSaveLorebook') syncChatArchivePromptInjection();
         if (key === 'useTavernPreset' && state.config[key] && !state.presetEntries.length) {
           await refreshTavernPresets(state.config.tavernPresetName || 'in_use');
         }
@@ -11871,7 +12031,9 @@ ${raw}
         bind(Mvu.events.VARIABLE_UPDATE_ENDED, () => syncFromMvu(true));
       }
       if (typeof tavern_events !== 'undefined') {
-        bind(tavern_events.MESSAGE_RECEIVED, () => syncFromMvu(true));
+        bind(tavern_events.GENERATION_AFTER_COMMANDS, () => syncChatArchivePromptInjection());
+        bind(tavern_events.MESSAGE_SENT, () => syncChatArchivePromptInjection());
+        bind(tavern_events.MESSAGE_RECEIVED, () => { syncFromMvu(true); syncChatArchivePromptInjection(); });
         bind(tavern_events.MESSAGE_SWIPED, () => syncFromMvu(false));
         bind(tavern_events.MESSAGE_DELETED, () => syncFromMvu(false));
         bind(tavern_events.MESSAGE_EDITED, () => syncFromMvu(false));
@@ -12044,6 +12206,7 @@ ${raw}
       });
     } catch {}
     try { if (peekAnimRaf) { cancelAnimationFrame(peekAnimRaf); peekAnimRaf = 0; } } catch {}
+    try { clearChatArchivePromptInjection(); } catch {}
     try { cleanupAllExtApps(); } catch {}
     try { if (peekAudioCtx) { peekAudioCtx.close(); peekAudioCtx = null; } } catch {}
     try { closeSharedAudioCtx(); } catch {}
