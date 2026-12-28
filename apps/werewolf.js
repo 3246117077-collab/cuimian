@@ -105,14 +105,15 @@ const BOARD_CONFIGS = {
 };
 
 const DEFAULT_GH_WW_PROMPT = [
-  `这是一场现实里的「狼人杀」线下熟人高阶面杀聚会，大家围坐一圈面对面玩桌游，参与者包含 1号「{{user}}」以及多位熟识好友（座位表：{{roster}}）。`,
-  `【高阶熟人面杀核心共识】`,
-  `1. 真刀真枪玩博弈，绝不无脑舔主角：这是一场赌胜负、拼脑子和演技的心理战桌游！现实里的好感、熟悉度或催眠关系只能体现在说话语气、称呼亲疏和微妙的心理纠结上（除非角色身上明确挂着直接约束打牌的生效暗示），绝不允许全场放弃思考变成无条件站边或吹捧 1 号的复读机——该怀疑就狠狠怀疑，该泼脏水就泼脏水，该演戏下套就放开演。`,
-  `2. 不设死板公式，像真人高手一样临场自由发挥：`,
-  `   - 狼人杀没有唯一正确剧本！不要机械套用“预言家查到狼必秒跳一换一”“狼人装好人就只敢划水和稀泥”“看见真预言家当晚必刀”“一面倒投票还要硬护队友”之类的呆板脚本。`,
-  `   - 每个人根据自己的性格、胆量、智商和场上即时盘面自由决断：可以隐忍压跳钓鱼，也可以悍跳对冲泼脏水；可以胆大自刀博银水，也可以留真预言家活口第二天脏死他；可以打倒钩卖队友洗白自己，也可以借刀杀人挑拨好人内斗。`,
-  `3. 发言要有信息量、有交锋、说活人口语：按各自人设用自然面对面口语聊推理（不要括号动作描写、外层引号或角色名前缀，也别满嘴生硬的播音腔），直接回应前面发言人的观点、抓前后矛盾、盘昨天票型、追问细节、拉票或反咬。逻辑可以大胆猜测、可以故意带偏、也可以真的被骗到，但不能空洞划水。`,
-  `4. 严格遵守信息视角：好人完全看不到别人的底牌与夜里暗线，严禁开天眼，允许被高明演技骗到投错人；狼人知道队友和夜里密谋，白天注意配合与伪装，也懂得在绝境中弃车保帅。`,
+  `这是一场现实里的「狼人杀」线下熟人聚会，大家围坐一圈边聊边玩（参与者包含 {{userSeat}}号「{{user}}」以及多位熟识好友，座位表：{{roster}}）。`,
+  `【熟人面杀核心基调】`,
+  `1. 轻松熟人局，人设、关系与暗示优先：这是熟人之间图一乐的线下桌游，不是冷冰冰的陌生人电竞审讯！请务必结合你自己的性格、和 {{userSeat}}号「{{user}}」的真实关系/好感度，以及你身上当前生效的暗示来决定说话语气与信任倾向：`,
+  `   - 关系亲近、信赖或偏袒 {{userSeat}}号 的角色，不会因为 {{userSeat}}号 话少、划水或一时没思路就莫名死咬狠踩，反而更倾向于替他打圆场、帮他说话或温柔调侃（哪怕拿到实锤怀疑他，语气也会带点纠结、不忍或半开玩笑）；`,
+  `   - 性格毒舌、傲娇或本身较真的角色，可以按人设调侃、试探或较真推理；`,
+  `   - 若你身上存在生效中的暗示，或与 {{userSeat}}号 在桌下有过💬私聊约定，请在发言、站边和投票倾向里自然体现其影响。`,
+  `2. 自然活人口语，拒绝模板播音腔：像现实里熟人围桌聊天那样发言，禁止括号动作、外层引号、角色名前缀，也别满嘴生硬的“我是平民、X号有匪面、过”。发言要紧扣真实盘面（记清谁活着、谁出局、谁发过言、昨天票型），自然接前面人的话茬。`,
+  `3. 严守信息视角：好人完全看不到他人底牌与夜晚暗线，严禁开天眼，允许被演技骗到投错人；狼人知晓队友与夜里计划，白天自然伪装并视局势配合。`,
+  `4. 顺势玩博弈：在贴合人设与关系的前提下正常找狼、拉票、演戏，不套死板公式，也不为了“秀反套路”做莫名其妙的操作。`,
 ].join('\n');
 
 const AI_STYLE_SEEDS = [
@@ -205,17 +206,30 @@ function ensureWwState() {
       speechDraft: '',
       lastWordsDraft: '',
       chatDraft: '',
+      dmTargetSeat: null,
       game: null,
     };
   }
   return gh.ww;
 }
 
+function getHumanPlayer(g) {
+  if (!g || !Array.isArray(g.players) || !g.players.length) return null;
+  return g.players.find(p => p.isHuman) || g.players[0];
+}
+
+function getHumanSeat(g) {
+  const me = getHumanPlayer(g);
+  return me ? me.seat : 1;
+}
+
 function getWwConfig() {
   const cfg = state.config || {};
   const rawPrompt = typeof cfg.ghWwPrompt === 'string' ? cfg.ghWwPrompt : '';
   const isLegacyDefault = rawPrompt.includes('【真人线下熟人面杀铁律】')
-    || rawPrompt.includes('【线下熟人面杀基本共识】');
+    || rawPrompt.includes('【线下熟人面杀基本共识】')
+    || rawPrompt.includes('【高阶熟人面杀核心共识】')
+    || rawPrompt.includes('【熟人面杀核心原则】');
   return {
     customPrompt: isLegacyDefault ? '' : rawPrompt,
     includeDb: cfg.ghWwIncludeDb !== false,
@@ -304,7 +318,7 @@ function runAfterExileSettlement(g, exiledSeat) {
   if (checkWinCondition(g)) return;
   const exiled = exiledSeat ? g.players[exiledSeat - 1] : null;
   const exiledLabel = exiled ? `${exiled.seat}号 ${exiled.displayName}` : '放逐对象';
-  g.actionDock = !g.players[0].alive
+  g.actionDock = !getHumanPlayer(g).alive
     ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: `🌙 观战进入第 ${g.day + 1} 夜`, nextAction: 'next_night' }
     : { prompt: `${exiledLabel} 已被放逐，准备入夜。`, mode: 'next_night' };
   persistWwGame(g);
@@ -454,7 +468,7 @@ function resumeWwLoop(g) {
     else stepNightWitch(g);
   } else if (g.phase === 'day_announce') {
     if (!checkWinCondition(g)) {
-      g.actionDock = !g.players[0].alive
+      g.actionDock = !getHumanPlayer(g).alive
         ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: '开始观战发言 →', nextAction: 'start_speak' }
         : { prompt: '准备进入白天轮流发言。', mode: 'begin_speak' };
       persistWwGame(g);
@@ -606,7 +620,7 @@ async function ensureWwContextCache(g) {
     } catch {}
   }
 
-  const queryText = `${aiNames.join(' ')} ${latestMe} ${recentSnippet}`.trim() || `${aiNames.join(' ')} 狼人杀 关系 暗示`;
+  const queryText = `${aiNames.join(' ')} ${latestMe} ${recentSnippet}`.trim() || `${aiNames.join(' ')}🐺 狼人杀 关系 暗示`;
 
   try {
     const tasks = [];
@@ -649,10 +663,12 @@ async function ensureWwContextCache(g) {
 // -------------------- Prompt 构造器（全员人设 + 按设置挂载数据库与正文） --------------------
 function buildCustomSystemHeader(g) {
   const playerName = host.getPlayerDisplayName();
+  const humanSeat = getHumanSeat(g);
   const rosterShort = g.players.map(p => `${p.seat}号${p.isHuman ? playerName : p.name}`).join('、');
   const wwCfg = getWwConfig();
   const tpl = (wwCfg.customPrompt && wwCfg.customPrompt.trim()) ? wwCfg.customPrompt.trim() : DEFAULT_GH_WW_PROMPT;
   return tpl
+    .replace(/\{\{userSeat\}\}/g, String(humanSeat))
     .replace(/\{\{user\}\}/g, playerName)
     .replace(/\{\{roster\}\}/g, rosterShort);
 }
@@ -756,48 +772,74 @@ function buildRoleStrategyBrief(player, g) {
 
   if (player.role === 'werewolf') {
     return [
-      `【狼人高阶博弈思维库（非死板规矩，请按性格与场上盘面自由发挥）】`,
-      `- 伪装核心：在别人眼里你就是一个真正在找狼的好人！最容易暴露的恰恰是“怕说错话就端水和稀泥、谁也不敢踩”。高明狼人装好人时要敢于亮明观点、主动制造话题和矛盾！`,
-      `- 主动泼脏水与挑拨内斗：不要等别人踩你才反咬！盯住场上发言有一点漏洞、划水、过度保人或疑似神职的好人，主动揪住细节放大怀疑、扣帽子、带抗推节奏（比如质疑他站边动机、盘他保人像打配合、挑起两个好人互相猜忌）。`,
-      `- 悍跳与“对跳后次日泼脏水”连招：你可以随时假冒预言家（编造逼真的验人心路、给好人发查杀逼神拍牌，或给队友/好人发金水拉票），甚至必要时穿女巫/猎人衣服搅局。如果你或队友和真预言家对跳且昨晚故意放过了真预言家没刀，第二天务必顺势把脏水泼死他——质问“真预言家狼人怎么可能留他过夜？昨晚不吃刀明显是假跳的狼！”，联手抗推真预言家！`,
-      `- 银水伪装与倒钩深水：若昨晚自刀骗到了女巫解药拿到银水，白天可以借“平安夜大概率好人”的光环深水控场，甚至银水直接起跳预言家让女巫被迫站在狼队一边！如果一名狼队友已经深陷绝境、铁定被投出，你可以大胆打倒钩——反手踩他一脚、跟着好人投他，把自己洗成全场最干净的铁好人。`,
-      `- 策略性自爆（仅多狼存活时可用）：${aliveWolves >= 2 ? '当前狼队尚有 ' + aliveWolves + ' 狼存活。平常务必伪装好人别自爆；但若你自己已被彻底锤死必出局、且后面还有真神/强好人没发言，你可以选择在 JSON 里将 selfDestruct 设为 true 主动自爆，直接吞掉剩余发言与投票强制入夜抢轮次！注意：不要在口语里失误嘴瓢认狼，只有真的决定发动自爆战术时才设 selfDestruct:true。' : '当前仅剩你一只独狼存活！绝对禁止自爆（自爆直接算狼队失败），也绝不能在公开发言里漏出半点认狼的话，必须拼演技活下去！'}`,
+      `【狼人实战要点】`,
+      `- 装好人要有主见：最像狼的恰恰是端水和稀泥。主动找发言漏洞、带抗推节奏或挑拨好人内斗，表现得像个认真找狼的好人。`,
+      `- 配合与止损：按狼队共识分工（悍跳对冲 / 深水潜伏 / 倒钩洗白）；若队友已彻底暴露必出局，果断踩一脚并跟票垫飞以保全自己。`,
+      `- 自爆与底线：${aliveWolves >= 2 ? `当前存活 ${aliveWolves} 狼，平常务必死咬好人身份；仅当你已被锤死且想吞掉后续发言/投票抢轮次时，才将 selfDestruct 设为 true。未自爆时绝不口头认狼。` : '当前仅剩独狼，绝对禁止自爆，也绝不能口头认狼，必须拼演技撑过去。'}`,
     ].join('\n');
   }
   if (player.role === 'seer') {
     const checks = g.seerChecks[player.seat] || [];
-    const wolfChecks = checks.filter(c => c.isWolf);
-    const aliveFoundWolves = wolfChecks.filter(c => g.players[c.target - 1]?.alive);
+    const aliveFoundWolves = checks.filter(c => c.isWolf && g.players[c.target - 1]?.alive);
     const totalGods = g.players.filter(p => ROLES[p.role].camp === 'god').length;
     return [
-      `【预言家高阶博弈思维库（算清轮次与价值，拒绝无脑一换一）】`,
-      `- 本局共 ${totalGods} 名神职、${totalWolves} 名狼人（屠边局神职极贵，预言家过早暴露极易吃刀）。你已经查验了 ${checks.length} 次${aliveFoundWolves.length ? '，其中发现了仍在场上的狼人' : '，目前尚未发现存活狼人'}。`,
-      `- 查到狼人时，先权衡“现在跳出来一换一值不值”！`,
-      `  1. 【隐忍压跳 / 钓鱼扩大战果】：如果场上还没人假跳预言家、你自身也不在抗推位、而且这只狼暂时没带起太大节奏（或者你想多活一晚多验一张牌、顺便看看今天谁在帮这只狼说话把狼坑全找出来），完全可以**先不拍预言家身份**！彻底装成普通平民，用合理的推理去暗踩他、试探帮他说话的人（千万别漏出“我昨晚确认过”的夜里视野！），等攒到两晚关键信息或局势需要时再一举拍牌定乾坤。`,
-      `  2. 【果断起跳带队】：如果已经有人悍跳预言家泼脏水、你自己快被推上抗推位、查到的是全场最能带节奏的狼、已经手握多晚关键查验、或你觉得此刻直接推走这头狼配合女巫/猎人就能锁定胜局——那就果断亮明预言家底牌！讲清楚自己为什么验他（心路历程）、报清查验、分析谁可能在帮狼说话，并顺带交代下一晚打算验谁（留好验人逻辑，防自己吃刀后好人迷路）。`,
-      `- 警惕狼队反逻辑套路：如果对跳之后昨晚你居然没死，立刻意识到狼人可能是故意放过你，准备今天泼你脏水抗推你！主动点破狼队的“养猪/留预言家脏水”阳谋，别被动挨打。`,
+      `【预言家实战要点】`,
+      `- 本局共 ${totalGods} 神 ${totalWolves} 狼，你已查验 ${checks.length} 次${aliveFoundWolves.length ? '（已查出存活狼人）' : ''}。`,
+      `- 起跳时机：若有人假跳预言家、你进抗推位、查到核心带队狼或已握多晚信息，果断亮牌报查验+讲清验人心路+留明晚验人计划；若无人对跳且局势安全，也可先装民暗踩观察帮狼说话的人（切忌暴露夜里视野）。`,
     ].join('\n');
   }
   if (player.role === 'witch') {
     return [
-      `【女巫高阶博弈思维库（屠边局核心神职）】`,
-      `- 你掌握双药与夜里刀口信息，是好人阵营最关键的底牌。${isMidLate ? '目前已进入中后期，若你的银水/用药信息足以拆穿假预言家、锁定狼坑、保护关键神职，或你自己快被票出时，可以果断起跳女巫拍明身份带队归票；若局势还稳且隐藏更安全，也可继续装民潜伏。' : '前期没有必要绝不轻易暴露女巫身份（绝别随口说“昨晚平安夜是我救的”或暗示自己有药），防被狼人精准点刀。'}`,
-      `- 警惕“自刀骗药”：不要把首夜救起来的人（银水）当成百分百铁好人！如果银水白天发言极其做作、急着抢预言家带歪节奏、或者跟明狼打配合，他完全可能是自刀狼！懂得结合发言判断银水真假，该毒就毒、该踩就踩。`,
+      `【女巫实战要点】`,
+      `- ${isMidLate ? '中后期若你的银水/用药信息能定狼坑、拆假预或自保，可果断起跳带队归票；否则继续潜伏。' : '前期低调装民，无必要绝不暴露女巫身份或首夜救人细节，防被狼人点刀。'}`,
+      `- 银水未必是铁好人（偶有自刀），结合白天发言与站边独立判断，毒药留给破绽坐实的狼。`,
     ].join('\n');
   }
   if (player.role === 'hunter') {
     return [
-      `【猎人高阶博弈思维库】`,
-      `- 平时装平民藏身份，避免狼人绕开你去屠别的神或直接憋死你；但你比普通平民更有底气，发言可以强势一些、敢于直接踩焦点位、甚至故意露一点“像神职”的气场吸引狼人来刀你，死后反手一枪带走真狼！`,
-      `- 若自己快被好人误推上抗推位、或者进入决胜轮需要亮身份稳军心归票时，再果断拍猎人威慑全场。注意：被女巫毒死无法开枪，发言别惹女巫误会。`,
+      `【猎人实战要点】`,
+      `- 平时装平民藏枪，发言可以偏硬气敢踩焦点位；被推上抗推位或决胜轮再拍猎人归票。注意被女巫毒死无法开枪，发言别惹女巫误会。`,
     ].join('\n');
   }
   return [
-    `【平民高阶博弈思维库（绝不当和稀泥背景板）】`,
-    `- 虽然你没有夜里视野，但你是最不怕吃刀、最适合冲在前面盘逻辑找破绽的人！`,
-    `- 认真听每个人的发言动机：谁在故意挑起内耗泼脏水？谁在端水划水不敢表态？昨天票型里谁投了异常票、谁在一面倒时故意分票或顺风洗白？`,
-    `- 遇上两个预言家对跳时，不要盲信先跳的，也不要因为“某人昨晚没死”就立刻认定他是假预（狼人高阶局经常故意留真预言家活口来泼脏水！），重点比对两边的验人心路、行为逻辑和谁在替他们站边。敢怀疑、敢反问、敢替好人归票！`,
+    `【平民实战要点】`,
+    `- 认真听发言抓前后矛盾、盘历史票型与站边关系，明确给出你的怀疑对象和归票倾向，不当背景板。`,
+    `- 遇到对跳预言家时，重点比对双方的验人心路、行为逻辑与谁在替他们冲票，不盲从先跳者。`,
   ].join('\n');
+}
+
+function formatDmHistoryForPlayer(g, seat) {
+  const list = g?.dmLogs?.[seat];
+  if (!Array.isArray(list) || !list.length) return '';
+  const playerName = host.getPlayerDisplayName();
+  const humanSeat = getHumanSeat(g);
+  const target = g.players[seat - 1];
+  const tName = target ? target.name : `${seat}号`;
+  const lines = list.slice(-14).map(m => `[第${m.day}天] ${m.from === 'me' ? `${humanSeat}号${playerName}` : tName}：${m.text}`);
+  return `【你与 ${humanSeat}号「${playerName}」的桌下💬私聊记录（仅你们两人知晓，请自然记住并受其影响）】\n${lines.join('\n')}`;
+}
+
+function buildCurrentSpeakerFocusBlock(player, g, ctxData) {
+  const playerName = host.getPlayerDisplayName();
+  const humanSeat = getHumanSeat(g);
+  const wwCfg = getWwConfig();
+  const rich = typeof formatRichCharStateForSocial === 'function'
+    ? formatRichCharStateForSocial(player.name, '狼人杀牌友')
+    : `【${player.name}】`;
+  const brain = ctxData.perCharBrain?.[player.name] || {};
+  const pTxt = String(brain.personaCtx || brain.personaBlock || '').trim().slice(0, 900);
+  const mTxt = wwCfg.includeDb
+    ? String(brain.memoryCtx || brain.memoryBlock || '').trim().slice(0, 450)
+    : '';
+  const parts = [
+    `【核心自我设定：你现在扮演 ${player.seat}号「${player.name}」（重点遵守你的性格、与 ${humanSeat}号「${playerName}」的关系及身上生效的暗示）】`,
+    `状态/好感/关系与当前暗示：${rich.replace(/\n+/g, ' / ')}`,
+  ];
+  if (pTxt) parts.push(`你的性格与基础人设：${pTxt.replace(/\n+/g, ' ')}`);
+  if (mTxt) parts.push(`你与主角及众人的关联记忆：${mTxt.replace(/\n+/g, ' ')}`);
+  const dmBlock = formatDmHistoryForPlayer(g, player.seat);
+  if (dmBlock) parts.push(dmBlock);
+  return parts.join('\n');
 }
 
 function buildSingleRoleSystemPrompt(player, g, ctxData) {
@@ -825,7 +867,6 @@ function buildSingleRoleSystemPrompt(player, g, ctxData) {
 
   const styleSeed = g.aiStyles?.[player.seat] ? `【你本局临场打牌气质】${g.aiStyles[player.seat]}（自然融入你本人设即可，不必生硬复述）。` : '';
 
-  // 私有记忆链：保留角色自己的历史盘算 + 狼队夜里密聊/战术共识（严格信息隔离）
   const privateMemParts = [];
   if (player.role === 'werewolf') {
     if (g.wolfPlan) {
@@ -844,22 +885,47 @@ function buildSingleRoleSystemPrompt(player, g, ctxData) {
     );
   }
 
+  // 结构顺序：前面放规则、知识库/正文与全桌概览；后面高权重聚焦当前角色的性格、关系、身上暗示与本局身份
   return [
     buildCustomSystemHeader(g),
-    `你现在扮演的是 ${player.seat}号「${player.name}」。`,
+    buildOptionalContextBlocks(ctxData),
+    buildAllPlayersRosterBlock(g, ctxData, [player.name]),
+    buildCurrentSpeakerFocusBlock(player, g, ctxData),
     secretParts.join(' '),
     styleSeed,
     buildRoleStrategyBrief(player, g),
     privateMemParts.join('\n\n'),
-    buildAllPlayersRosterBlock(g, ctxData, [player.name]),
-    buildOptionalContextBlocks(ctxData),
     `严格只返回纯 JSON，不要输出任何额外解释或 Markdown 代码块。`,
   ].filter(Boolean).join('\n\n');
 }
 
+// 1次 API：桌下💬私聊（类微信，玩家发完消息后手动点击生成 AI 💬私聊回复）
+async function askAiPrivateDmReply(g, targetPlayer) {
+  const ctxData = await ensureWwContextCache(g);
+  const playerName = host.getPlayerDisplayName();
+  const humanSeat = getHumanSeat(g);
+  const sys = buildSingleRoleSystemPrompt(targetPlayer, g, ctxData);
+  const dmHist = formatDmHistoryForPlayer(g, targetPlayer.seat) || '（暂无私聊记录）';
+  const usr = [
+    buildPublicContext(g),
+    dmHist,
+    `现在 ${humanSeat}号「${playerName}」在狼人杀桌下偷偷给你发了💬私聊消息（其他人完全看不到）。`,
+    `请严格结合你的性格人设、你和 ${humanSeat}号 的关系/好感度、你身上当前生效的暗示，以及你本局的身份立场，用自然真实的面对面悄悄话/手机私信口语回复他（20～95字，不要括号动作、外层引号或角色名前缀）。如果他是给你下达暗示、约定站边或悄悄套话，请按你的真实状态和性格做出自然反应！`,
+    `严格只返回纯 JSON：{"reply":"你的💬私聊回复","thought":"一句仅自己知道的私下想法"}`,
+  ].join('\n\n');
+
+  const res = await callWwSubApiJson(g, sys, usr, `${targetPlayer.seat}号 ${targetPlayer.name} 正在💬私聊回复中...`);
+  if (!res.ok) return res;
+  const reply = String(res.data?.reply || res.data?.speech || '').trim().slice(0, 220);
+  const thought = String(res.data?.thought || '').trim();
+  if (!reply) return { ok: false, error: `${targetPlayer.name} 未返回💬私聊回复` };
+  if (thought) recordPrivateThought(g, targetPlayer.seat, '桌下💬私聊', thought);
+  return { ok: true, reply, thought };
+}
+
 // -------------------- 核心 API 决策（1个身份行动 = 1次副API调用） --------------------
 
-// 1次 API：所有存活 AI 狼人共同密聊并决定刀口与白日配合计划
+// 1次 API：所有存活 AI🐺 狼人共同密聊并决定刀口与白日配合计划
 async function askWolfPackDecision(g, aiWolves, aliveTargets, isSuggestionOnly) {
   const ctxData = await ensureWwContextCache(g);
   const playerName = host.getPlayerDisplayName();
@@ -871,23 +937,22 @@ async function askWolfPackDecision(g, aiWolves, aliveTargets, isSuggestionOnly) 
   const prevPlan = g.wolfPlan ? `上一夜狼队共识：${g.wolfPlan}` : '';
 
   const wolfStrategyGuide = [
-    `【狼队夜间高阶战术选项（完全自由发挥，结合当前局势、女巫解药猜测与各自性格临场决断，绝不每局千篇一律）】`,
-    `- 重要规则提示：袭击目标可以是场上**任何存活玩家**（包括狼人自己或狼队友！）。`,
-    `1. 【自刀骗信任 / 博银水金刚狼】：${g.day === 1 ? (aliveWolfCount >= 2 ? '现在是第1夜，女巫解药还在且首夜救人概率很高！胆大的狼人完全可以考虑自刀（刀自己或某位狼队友）赌女巫捞起来拿“银水”身份——白天既能深水装铁好人控场，也能银水起跳假预言家让女巫被迫站狼边！当然也有女巫不救白掉一狼的风险，结合大家性格自行决定赌不赌。' : '现在是单狼局第1夜，自刀如果女巫不救直接结束游戏，属于极高风险豪赌，请慎之又慎。') : (aliveWolfCount >= 2 ? '若判断女巫解药还在，也可以考虑险中求胜自刀制造平安夜与银水身份；若女巫大概率已用解药则勿白送队友。' : '目前仅剩独狼，切忌轻易自刀送输。')}`,
-    `2. 【对跳后“放过真预言家，第二天泼脏水”反逻辑刀法】：如果白天已经有狼队友悍跳预言家和真预言家对跳，且两人都还活着——千万别条件反射直接刀死真预言家！立刻刀死真预往往等于亲手证明他是真预、把自家悍跳狼卖得干干净净。高阶打法反而是**故意留着真预言家不刀**，转去刀外置位疑似女巫/猎人/带节奏的好人；等明天白天狼队联手泼脏水：“真预言家狼人怎么可能留他活过昨晚？明显他是假跳的狼！”直接靠抗推把真预推出去，同时白赚一刀神/民！`,
-    `3. 【精准屠神 vs 冲屠民线】：本局是屠边局（杀光所有神职或杀光所有平民均可直接获胜）。仔细听白天谁发言带神气、藏锋、护人（可能是女巫/猎人/压跳预言家），或者判断民少更好屠民，直奔最容易打穿的那条线！`,
-    `4. 【商量好白天的伪装与分工（极其关键！）】：在密聊和 plan 里说清楚明天的打法——谁去悍跳预言家/给谁发假查杀或假金水？谁装平民**主动挑个无辜好人泼脏水制造矛盾**？谁打倒钩深水（甚至假装站真预言家、轻踩队友洗白自己）？`,
+    `【狼队夜间决策要点】`,
+    `- 本局为屠边局（杀光神职或杀光平民即胜）。优先判断白天谁像神职（女巫/预言家/猎人）或走更易打穿的屠民线。`,
+    `- 对跳局权衡：若已有队友和真预言家对跳且双方都活着，可评估是直接刀真预抢轮次，还是故意留真预转刀外置位、明天再泼脏水抗推他。`,
+    `- 自刀（可选高风险博弈）：${aliveWolfCount >= 2 && g.day === 1 ? '首夜可刀任意存活者（含自己/队友），若性格偏赌可偶尔自刀博女巫银水，但有女巫不救白损一狼的风险，切忌每局都自刀。' : '当前局势不建议轻易自刀送人头，稳健推进屠边为主。'}`,
+    `- 白天分工：在 plan 中简明写清明天谁悍跳/谁深水/谁带节奏抗推谁。`,
   ].join('\n');
 
   const sys = [
     buildCustomSystemHeader(g),
-    `现在是第 ${g.day} 夜天黑闭眼后的【狼人悄悄密聊与战术部署】阶段。你需要一次性扮演全部存活的 AI 狼人（${aiWolves.map(disp).join('、')}），演出熟人当狼队友在夜里压低声音咬耳朵商量刀法与白天套路的鲜活画面，并决定今晚袭击目标与明天的狼队共识。`,
+    `现在是第 ${g.day} 夜天黑闭眼后的【狼人悄悄密聊与战术部署】阶段。你需要一次性扮演全部存活的 AI🐺 狼人（${aiWolves.map(disp).join('、')}），演出熟人当狼队友在夜里压低声音咬耳朵商量刀法与白天套路的鲜活画面，并决定今晚袭击目标与明天的狼队共识。`,
     `【狼人阵营全员】${allWolvesDesc}（当前存活狼人：${aliveWolfCount}人）`,
     prevPlan,
     wolfStrategyGuide,
     buildAllPlayersRosterBlock(g, ctxData, wolfNames),
     buildOptionalContextBlocks(ctxData),
-    `【密聊输出要求】每位存活 AI 狼人按人设压低声音商量 1 句（18～65 字），有来有回地讨论今晚刀谁（是刀神、刀民、故意留真预言家明天泼脏水、还是赌一把自刀骗药）以及明天白天怎么配合演戏；再在 plan 里用 1～2 句话总结狼队共识（白天所有狼人都会记得这份共识）。`,
+    `【密聊输出要求】每位存活 AI🐺 狼人按人设压低声音商量 1 句（18～65 字），有来有回地讨论今晚刀谁（是刀神、刀民、故意留真预言家明天泼脏水、还是赌一把自刀骗药）以及明天白天怎么配合演戏；再在 plan 里用 1～2 句话总结狼队共识（白天所有狼人都会记得这份共识）。`,
     `严格只返回纯 JSON：{"discussions":[{"seat":狼人座位号,"text":"贴合人设的夜晚密聊悄悄话"}],"target":袭击目标座位号数字,"plan":"今晚刀口意图与明天白天狼队配合计划（1～2句）","reason":"简短核心理由"}`,
   ].filter(Boolean).join('\n\n');
 
@@ -897,7 +962,7 @@ async function askWolfPackDecision(g, aiWolves, aliveTargets, isSuggestionOnly) 
     `近期狼人密聊：\n${recentWolfChat}`,
     `今晚可选袭击目标（含全体存活者，支持自刀/刀队友）：${shuffledTargets.map(disp).join('、')}`,
     isSuggestionOnly
-      ? `你的狼队友 1号「${playerName}」也在睁眼听你们商量（若他刚才在密聊里发了话请直接回应并配合他的思路），请各 AI 狼队友在 discussions 里用各自人设口吻给他出主意，并在 target 给出推荐刀口、在 plan 写出建议的白天配合思路。`
+      ? `你的狼队友 ${getHumanSeat(g)}号「${playerName}」也在睁眼和你们商量（若他刚才在密聊里发了话，务必直接回应他的想法并围绕他的思路展开讨论），请各 AI 狼队友在 discussions 里用各自人设口吻和他互动出主意，并在 target 给出推荐刀口、在 plan 写出更新后的白天配合思路。`
       : `请各存活狼人在 discussions 里有来有回地商议，并在 target 给出狼队最终统一袭击的座位号，在 plan 写明明天白天的配合默契。`,
   ].join('\n');
 
@@ -918,7 +983,7 @@ async function askWolfPackDecision(g, aiWolves, aliveTargets, isSuggestionOnly) 
   };
 }
 
-// 1次 API：预言家查验 / 猎人开枪（猎人可选 allowZero = true 表示压枪不开）
+// 1次 API：预言家查验 /🔫🔫 猎人开枪（猎人可选 allowZero = true 表示压枪不开）
 async function askSingleAiTarget(g, player, actionName, candidates, extraPrompt = '', allowZero = false) {
   const ctxData = await ensureWwContextCache(g);
   const playerName = host.getPlayerDisplayName();
@@ -1006,7 +1071,7 @@ async function askAiSpeech(g, player, modeOrLastWords = 'day') {
       } else {
         turnOrderHint = idx === 0
           ? `【本轮发言顺位】你是今天第一个开麦发言的前置位（后面还没轮到发言的人：${waitingSeats.join('、') || '无'}，千万别错怪还没轮到说话的人“今天不吭声”！）。前置位信息少时，可以结合昨晚死讯/平安夜、昨天票型、或者按人设主动点名诈人、挑起话题给后置位施压，别光顾着说废话过麦。`
-          : `【本轮发言顺位】今天在你前面已经发过言的人：${spokenSeats.join('、')}；在你后面还没轮到发言的人：${waitingSeats.join('、') || '无（你是末置位总结归票位）'}。请直接回应或反驳前面刚说过话的人（尤其是踩你、聊到你、跳身份或「1号你（插话）」插的嘴），绝不要把还没轮到发言的人说成“今天一直沉默”！`;
+          : `【本轮发言顺位】今天在你前面已经发过言的人：${spokenSeats.join('、')}；在你后面还没轮到发言的人：${waitingSeats.join('、') || '无（你是末置位总结归票位）'}。请直接回应或反驳前面刚说过话的人（尤其是踩你、聊到你或跳身份的人），绝不要把还没轮到发言的人说成“今天一直沉默”！`;
       }
     }
   }
@@ -1022,10 +1087,9 @@ async function askAiSpeech(g, player, modeOrLastWords = 'day') {
   } else {
     taskPrompt = [
       `现在轮到你（${player.seat}号${player.name}）白天公开发言！`,
-      `先在 thought 里冷静盘算你本轮的真实意图（如：盘点昨晚发生了什么、谁的发言和票型有矛盾、作为预言家现在一换一值不值/要不要压跳、作为狼人今晚商量的配合怎么打/给谁泼脏水/要不要卖队友洗白/要不要悍跳），再在 speech 里说出 45～160 字真正说给全桌人听的活人口语。`,
-      `注意：thought 绝不会公开，speech 里必须有具体观点、怀疑对象或回应（拒绝空洞划水），同时千万别不小心说漏你不想暴露的底牌！`,
+      `先在 thought 里盘清本轮真实打算，再在 speech 里用 40～130 字说出自然口语发言：紧扣真实盘面（别搞错生死与座位号），优先回应前面发过言的人（尤其是踩你或提到你的人，以及 ${getHumanSeat(g)}号「${playerName}」），结合你对他的关系和身上暗示自然表态，绝不空洞划水，也别说漏不想暴露的底牌。`,
       canSelfDestruct
-        ? `【关于 selfDestruct（狼人自爆）】默认填 false。只有当你已经被彻底锤死必出局、想立刻吞掉后面神职/好人的发言与投票直接强行入夜，或者想抢轮次打乱好人布局时，才将 selfDestruct 设为 true，并在 speech 里留一句干脆利落的自爆宣言（亮出狼人身份结束白天）。只要还能演、还能抗推或搅局，务必保持 false 别轻易自爆！`
+        ? `【关于 selfDestruct】默认 false。仅当你已被彻底锤死且想吞掉后续发言与投票抢轮次时才设 true 并留一句自爆宣言；能演就保持 false。`
         : '',
     ].filter(Boolean).join('\n');
     jsonSchema = canSelfDestruct
@@ -1078,20 +1142,20 @@ async function askAllAiVotesBatch(g, aiVoters, aliveCandidates, isPk = false) {
   // 汇总各身份合法拥有的私密视野，供裁判按“每个角色各自视角”精准模拟，严禁串台泄密
   const privateVisionLines = [];
   const wolfMates = g.players.filter(p => p.role === 'werewolf').map(p => `${disp(p)}${p.alive ? '' : '(出局)'}`).join('、');
-  privateVisionLines.push(`- 狼人阵营全员：${wolfMates}${g.wolfPlan ? `｜狼队当前战术共识：${g.wolfPlan}` : ''}`);
+  privateVisionLines.push(`-🐺 狼人阵营全员：${wolfMates}${g.wolfPlan ? `｜狼队当前战术共识：${g.wolfPlan}` : ''}`);
   const recentWolfLog = (g.wolfLog || []).slice(-6).map(l => `[第${l.day}夜]${l.speaker}:${l.text}`).join(' / ');
   if (recentWolfLog) privateVisionLines.push(`- 狼队夜里密聊摘要（仅狼人知道）：${recentWolfLog}`);
 
   const seerP = g.players.find(p => p.role === 'seer');
   if (seerP && g.seerChecks?.[seerP.seat]?.length) {
     const chkTxt = g.seerChecks[seerP.seat].map(c => `第${c.day}夜验${disp(g.players[c.target - 1])}=${c.isWolf ? '狼' : '好人'}`).join('；');
-    privateVisionLines.push(`- 预言家（${disp(seerP)}）私密查验（仅预言家自己知道）：${chkTxt}`);
+    privateVisionLines.push(`-🔮 预言家（${disp(seerP)}）私密查验（仅预言家自己知道）：${chkTxt}`);
   }
   const witchP = g.players.find(p => p.role === 'witch');
   const wHist = getWitchHistoryList(g);
   if (witchP && wHist.length) {
     const wTxt = wHist.map(h => `第${h.day}夜${h.action === 'save' ? '救' : '毒'}${disp(g.players[h.target - 1])}`).join('；');
-    privateVisionLines.push(`- 女巫（${disp(witchP)}）私密用药（仅女巫自己知道）：${wTxt}`);
+    privateVisionLines.push(`-🧪 女巫（${disp(witchP)}）私密用药（仅女巫自己知道）：${wTxt}`);
   }
   const voterThoughtLines = aiVoters
     .map(v => {
@@ -1101,24 +1165,33 @@ async function askAllAiVotesBatch(g, aiVoters, aliveCandidates, isPk = false) {
     })
     .filter(Boolean);
 
+  const voterDmLines = aiVoters
+    .map(v => {
+      const dmList = g.dmLogs?.[v.seat];
+      if (!Array.isArray(dmList) || !dmList.length) return '';
+      const snippet = dmList.slice(-4).map(m => `${m.from === 'me' ? `${getHumanSeat(g)}号${playerName}` : v.name}:${m.text}`).join(' / ');
+      return `- ${disp(v)} 与 ${getHumanSeat(g)}号 桌下💬私聊：${snippet}`;
+    })
+    .filter(Boolean);
+
   const sys = [
     buildCustomSystemHeader(g),
-    `你是本局狼人杀${isPk ? '【平票 PK 决胜投票】' : '【白天放逐投票】'}裁判。你需要严格站在每个存活 AI 角色的**真实阵营利益 + 合法视野 + 性格智商**上，一次性模拟所有需要投票的 AI 的最终投票！`,
-    `【高阶投票博弈准则（彻底告别死板呆瓜票型！）】`,
-    `1. 先算台面大势（填入 tableAnalysis）：根据今天全部公开发言（以及 PK 辩论），先客观判断当前全场好人的投票倾向是一面倒投某人、还是两派僵持五五开、还是分散乱票？`,
-    `2. 狼人投票必须懂得“伪装、弃车保帅与伺机冲票”：`,
-    `   - 【一面倒必死局 → 坚决卖队友伪装（垫飞洗白）】：如果某只狼队友今天已经被真预言家锤死、发言彻底崩盘、或全场大多数好人都表态要投他，算下来即便所有存活狼人抱团冲票也绝不可能救回他（甚至凑不出平票）——此时**其他潜伏狼人必须果断跟着好人大部队一起把票投给这只必死的狼队友**！哪怕白天你嘴上没狠踩他，投票也可以装作“听完后置位发言觉得他确实像狼”，千万不要在一面倒的局里傻傻单独投外置位好人（那等于举牌自曝我是他狼队友！）。`,
-    `   - 【五五开焦灼局 / 可逆转或造平票局 → 狼队协同冲票或倒钩微操】：如果今天是真假预言家对跳焦灼、好人意见分裂，狼队抱团灌票给同一个抗推好人就能把他推出去（或者能刻意打成平票进 PK / 平安日保队友），狼队就果断协同冲票！在多狼且票数充裕时，也可以按狼队共识让一只狼冲锋、一只狼倒钩投队友做高身份。`,
-    `   - 【被投狼人本人】：可以投给自己的主要对立面（如真预言家/抗推好人）挣扎拉票，绝不会傻傻投自己。`,
-    `3. 好人（预言家/女巫/猎人/平民）严禁开天眼！`,
-    `   - 好人完全不知道别人底牌，只能凭公开发言、对跳说服力、历史票型和自身技能视野投票。如果狼人泼脏水很成功、或者真预言家昨晚没死导致好人信了假预言家的脏水，好人**完全应该顺理成章地被骗到投错好人**！绝不允许好人莫名其妙精准全投真狼。`,
-    `   - 每人的票向可以延续自己白天的怀疑，也可以在听完后面高说服力发言（或 PK 辩论）后临场改票。除非真的完全无法判断，不要全员大面积弃票。`,
+    buildOptionalContextBlocks(ctxData),
+    `你是本局狼人杀${isPk ? '【平票 PK 决胜投票】' : '【白天放逐投票】'}裁判。请严格按每位存活 AI 的真实阵营、合法视野、与 ${getHumanSeat(g)}号「${playerName}」的亲疏/暗示/桌下💬私聊以及白天表态，一次性模拟所有 AI 的投票。`,
+    `【投票模拟核心规则】`,
+    `1. 先判大势（tableAnalysis）：依据今天全部公开发言与 PK 辩论，判断好人票型是一面倒、两派焦灼还是分散。`,
+    `2.🐺 狼人投票：`,
+    `   - 若队友已一面倒必死（狼队全冲也救不回或凑不出平票），其他潜伏狼人果断跟大部队投队友垫飞洗白，别单独投外置位自曝；`,
+    `   - 若局势焦灼可抗推好人或打平票，狼队协同冲票给同一目标（多狼票足时可留一狼倒钩）；被投狼人本人投主要对立面挣扎，不投自己。`,
+    `3. 好人严格防开天眼 + 尊重熟人关系与暗示：`,
+    `   - 好人绝不能引用任何隐藏底牌！每位好人的投票与 reason 必须仅基于公开发言、历史票型、自身技能视野、以及各自的性格/对 ${getHumanSeat(g)}号 的信任偏袒或桌下💬私聊/生效暗示；`,
+    `   - 与 ${getHumanSeat(g)}号 关系亲近、或被下过暗示/桌下💬私聊约定好的角色，不会因为 ${getHumanSeat(g)}号 话少就轻易把票挂给他；若狼人演得好或带节奏成功，好人应顺理成章投错好人。避免无故大面积弃票。`,
     `【全场真实底牌（严禁泄漏给好人视角）】${secretRoleMap}`,
     `【各阵营/角色私密信息隔离区】\n${privateVisionLines.join('\n')}`,
+    voterDmLines.length ? `【各 AI 与玩家桌下💬私聊（仅对应双方知晓）】\n${voterDmLines.join('\n')}` : '',
     voterThoughtLines.length ? `【各投票 AI 刚才的私下想法】\n${voterThoughtLines.join('\n')}` : '',
     buildAllPlayersRosterBlock(g, ctxData, aiVoters.map(v => v.name)),
-    buildOptionalContextBlocks(ctxData),
-    `严格只返回纯 JSON：{"tableAnalysis":"一句话分析当前全场发言暴露出的显性票型大势（是一面倒还是焦灼，狼队该冲票还是卖队友伪装）","votes":[{"seat":投票者座位号,"target":目标座位号或0,"reason":"一句话简短投票心理"}]}`,
+    `严格只返回纯 JSON：{"tableAnalysis":"一句话分析当前全场发言暴露出的显性票型大势","votes":[{"seat":投票者座位号,"target":目标座位号或0,"reason":"一句话简短投票心理"}]}`,
   ].filter(Boolean).join('\n\n');
 
   const usr = [
@@ -1186,7 +1259,7 @@ function playVfx(g, type, title, sub, durationMs = 1650) {
 // -------------------- 日志与权限辅助 --------------------
 function canSeeWolfTab(g) {
   if (!g) return false;
-  return g.players[0].role === 'werewolf' || g.phase === 'ended' || (!g.players[0].alive && g.spectateGodView);
+  return getHumanPlayer(g).role === 'werewolf' || g.phase === 'ended' || (!getHumanPlayer(g).alive && g.spectateGodView);
 }
 
 function addPublicLog(g, speaker, text, kind = 'talk') {
@@ -1243,9 +1316,8 @@ function startNewGame() {
   }
 
   const playerName = host.getPlayerDisplayName();
-  const players = [
+  const rawPlayers = shuffle([
     {
-      seat: 1,
       isHuman: true,
       name: playerName,
       displayName: '你',
@@ -1255,7 +1327,6 @@ function startNewGame() {
       bubble: '',
     },
     ...picked.map((name, idx) => ({
-      seat: idx + 2,
       isHuman: false,
       name,
       displayName: name,
@@ -1264,7 +1335,9 @@ function startNewGame() {
       deathCause: '',
       bubble: '',
     })),
-  ];
+  ]);
+  const players = rawPlayers.map((p, idx) => ({ ...p, seat: idx + 1 }));
+  const humanSeat = players.find(p => p.isHuman)?.seat || 1;
 
   const stylePool = shuffle(AI_STYLE_SEEDS);
   const aiStyles = {};
@@ -1292,6 +1365,7 @@ function startNewGame() {
     lastNightSavedSeat: null,
     wolfPlan: '',
     privateThoughts: {},
+    dmLogs: {},
     aiStyles,
     pkCandidates: [],
     pkRound: 0,
@@ -1333,13 +1407,14 @@ function startNewGame() {
   ww.speechDraft = '';
   ww.lastWordsDraft = '';
   ww.chatDraft = '';
+  ww.dmTargetSeat = players.find(p => !p.isHuman)?.seat || null;
 
   const gh = host.ensureGhState();
   gh.view = 'ww_table';
 
-  addPublicLog(g, '系统', `开局！本局为【${cfg.title}】（${cfg.desc}，屠边规则），共 ${cfg.count} 位玩家入座。`, 'sys');
+  addPublicLog(g, '系统', `开局！本局为【${cfg.title}】（${cfg.desc}，屠边规则），共 ${cfg.count} 位玩家随机入座，你在 ${humanSeat} 号位。`, 'sys');
   if (myRole === 'werewolf') {
-    const mates = players.filter(p => p.role === 'werewolf' && p.seat !== 1).map(p => `${p.seat}号${p.displayName}`);
+    const mates = players.filter(p => p.role === 'werewolf' && !p.isHuman).map(p => `${p.seat}号${p.displayName}`);
     addWolfLog(g, '系统', `你的狼人队友是：${mates.join('、') || '无（单狼局）'}。`);
   }
 
@@ -1408,12 +1483,12 @@ function finishGame(g, winner, reason) {
   g.apiBlocked = null;
   g.endModalOpen = true;
   g.phaseHeader = {
-    icon: winner === 'good' ? '✨' : '🩸',
-    title: winner === 'good' ? '黎明降临 · 好人获胜' : '血月笼罩 · 狼人获胜',
+    icon: winner === 'good' ? '✨' : '🐺',
+    title: winner === 'good' ? '黎明降临 · 好人获胜' : '血月笼罩 ·🐺 狼人获胜',
     sub: reason,
   };
   g.actionDock = { prompt: '本局已结束，可查看复盘或写入酒馆输入框。', mode: 'ended' };
-  addPublicLog(g, '系统', `🏆 对局结束！${winner === 'good' ? '好人阵营获胜' : '狼人阵营获胜'} —— ${reason}`, 'sys');
+  addPublicLog(g, '系统', `🏁 对局结束！${winner === 'good' ? '好人阵营获胜' : '狼人阵营获胜'} —— ${reason}`, 'sys');
   clearWwPersistedSave(true);
   render();
 }
@@ -1441,7 +1516,7 @@ function startNight(g) {
 async function stepNightWolf(g) {
   const token = g.token;
   g.phase = 'night_wolf';
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   const aliveWolves = g.players.filter(p => p.alive && p.role === 'werewolf');
   const targets = g.players.filter(p => p.alive);
 
@@ -1450,37 +1525,25 @@ async function stepNightWolf(g) {
     return;
   }
 
-  // 情况 A：玩家是存活狼人
+  // 情况 A：玩家是存活狼人（先让玩家在狼人密聊里发话或随时点“队友讨论”多轮互动，再点选座位确认刀口）
   if (me.alive && me.role === 'werewolf') {
     g.selectableSeats = targets.map(p => p.seat);
     g.selectedTarget = null;
+    const aiMates = aliveWolves.filter(p => !p.isHuman);
     g.phaseHeader = {
       icon: '🐺',
-      title: `第 ${g.day} 夜 · 狼人请睁眼`,
-      sub: '夜晚可在「狼人密聊」商量套路，点选座位确认刀口（含自刀/刀队友）',
+      title: `第 ${g.day} 夜 ·🐺 狼人请睁眼`,
+      sub: aiMates.length
+        ? '可先在「狼人密聊」发话再点「狼队友讨论」互动，最后点选座位确认刀口'
+        : '你是独狼，直接点选存活座位确认今晚袭击目标',
     };
-    const aiMates = aliveWolves.filter(p => !p.isHuman);
-    if (aiMates.length) {
-      g.actionDock = { prompt: '狼队友正在密谋今晚刀口与白天套路...', mode: 'wait' };
-      render();
-      const sug = await askWolfPackDecision(g, aiMates, targets, true);
-      if (!ensureWwState().game || ensureWwState().game.token !== token) return;
-      if (!sug.ok) {
-        if (!sug.aborted) blockOnApiError(g, sug.error, 'night_wolf');
-        return;
-      }
-      sug.discussions.forEach(d => {
-        const wp = g.players[Number(d.seat) - 1];
-        if (wp) addWolfLog(g, `${wp.seat}号${wp.displayName}`, String(d.text || '').trim());
-      });
-      if (sug.plan) {
-        g.wolfPlan = sug.plan;
-        addWolfLog(g, '战术共识', sug.plan);
-      }
-      g.selectedTarget = sug.target;
-      ensureWwState().logTab = 'wolf';
-    }
-    g.actionDock = { prompt: '点选上方存活玩家座位，确认今晚袭击目标（可选自己或队友打自刀战术）：', mode: 'wolf_human' };
+    ensureWwState().logTab = 'wolf';
+    g.actionDock = {
+      prompt: aiMates.length
+        ? '可先在「狼人密聊」发话并点「🐺 队友讨论」商量刀口与战术，再点选存活座位确认袭击：'
+        : '点选上方存活玩家座位，确认今晚袭击目标（可选自己打自刀战术）：',
+      mode: 'wolf_human',
+    };
     persistWwGame(g);
     render();
     return;
@@ -1522,10 +1585,87 @@ async function stepNightWolf(g) {
   scheduleWwTimer(() => stepNightSeer(g), 550, token);
 }
 
+// 玩家是狼人时，随时可点击“狼队友讨论”触发 AI 狼队友回应当前密聊并推荐刀口（支持多轮讨论）
+async function runWolfTeamDiscuss(g) {
+  if (!g || g.phase !== 'night_wolf' || g.aiBusy) return;
+  const me = getHumanPlayer(g);
+  if (!me || !me.alive || me.role !== 'werewolf') return;
+  const aliveWolves = g.players.filter(p => p.alive && p.role === 'werewolf');
+  const aiMates = aliveWolves.filter(p => !p.isHuman);
+  if (!aiMates.length) {
+    host.showGhToast('当前没有存活的 AI 狼队友');
+    return;
+  }
+  const targets = g.players.filter(p => p.alive);
+  const token = g.token;
+  ensureWwState().logTab = 'wolf';
+  g.actionDock = { prompt: '狼队友正在回应你的想法并商量今晚刀口...', mode: 'wait' };
+  persistWwGame(g);
+  render();
+
+  const sug = await askWolfPackDecision(g, aiMates, targets, true);
+  if (!ensureWwState().game || ensureWwState().game.token !== token) return;
+  if (!sug.ok) {
+    if (!sug.aborted) {
+      host.showGhToast(`狼队友讨论失败：${sug.error || '请重试'}`);
+      g.actionDock = {
+        prompt: '可继续在「狼人密聊」发话并点「🐺 队友讨论」，或直接点选存活座位确认袭击：',
+        mode: 'wolf_human',
+      };
+      render();
+    }
+    return;
+  }
+  sug.discussions.forEach(d => {
+    const wp = g.players[Number(d.seat) - 1];
+    if (wp) addWolfLog(g, `${wp.seat}号${wp.displayName}`, String(d.text || '').trim());
+  });
+  if (sug.plan) {
+    g.wolfPlan = sug.plan;
+    addWolfLog(g, '战术共识', sug.plan);
+  }
+  if (sug.target) g.selectedTarget = sug.target;
+  g.actionDock = {
+    prompt: '已收到狼队友回应！可继续密聊再点「🐺 队友讨论」，或直接点选座位确认今晚袭击：',
+    mode: 'wolf_human',
+  };
+  persistWwGame(g);
+  render();
+}
+
+// 桌下💬私聊：玩家发完一条或多条消息后，手动点击触发该角色生成 AI 💬私聊回复
+async function runPrivateDmReply(g, targetSeat) {
+  if (!g || g.aiBusy) return;
+  const tp = g.players[Number(targetSeat) - 1];
+  if (!tp || tp.isHuman) {
+    host.showGhToast('请先选择一位要💬私聊的角色');
+    return;
+  }
+  const token = g.token;
+  if (!g.dmLogs || typeof g.dmLogs !== 'object') g.dmLogs = {};
+  if (!Array.isArray(g.dmLogs[tp.seat])) g.dmLogs[tp.seat] = [];
+  const res = await askAiPrivateDmReply(g, tp);
+  if (!ensureWwState().game || ensureWwState().game.token !== token) return;
+  if (!res.ok) {
+    if (!res.aborted) host.showGhToast(`💬私聊生成失败：${res.error || '请重试'}`);
+    render();
+    return;
+  }
+  g.dmLogs[tp.seat].push({
+    day: g.day,
+    from: 'ai',
+    speaker: `${tp.seat}号${tp.displayName}`,
+    text: res.reply,
+  });
+  if (g.dmLogs[tp.seat].length > 36) g.dmLogs[tp.seat] = g.dmLogs[tp.seat].slice(-36);
+  persistWwGame(g);
+  render();
+}
+
 async function stepNightSeer(g) {
   const token = g.token;
   g.phase = 'night_seer';
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   const seer = g.players.find(p => p.alive && p.role === 'seer');
   if (!seer) {
     scheduleWwTimer(() => stepNightWitch(g), 400, token);
@@ -1578,7 +1718,7 @@ async function stepNightSeer(g) {
 async function stepNightWitch(g) {
   const token = g.token;
   g.phase = 'night_witch';
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   const witch = g.players.find(p => p.alive && p.role === 'witch');
   if (!witch || (!g.witchSaveLeft && !g.witchPoisonLeft)) {
     scheduleWwTimer(() => resolveNightAndDawn(g), 400, token);
@@ -1587,11 +1727,11 @@ async function stepNightWitch(g) {
 
   const victim = g.nightKillSeat ? g.players[g.nightKillSeat - 1] : null;
   if (witch.isHuman) {
-    g.selectableSeats = g.witchPoisonLeft ? g.players.filter(p => p.alive && p.seat !== 1).map(p => p.seat) : [];
+    g.selectableSeats = g.witchPoisonLeft ? g.players.filter(p => p.alive && !p.isHuman).map(p => p.seat) : [];
     g.selectedTarget = null;
     g.phaseHeader = {
       icon: '🧪',
-      title: `第 ${g.day} 夜 · 女巫请睁眼`,
+      title: `第 ${g.day} 夜 ·🧪 女巫请睁眼`,
       sub: victim ? `今晚 ${victim.seat}号 ${victim.displayName} 倒牌了，是否用药？` : '今晚无人倒牌',
     };
     g.actionDock = { prompt: '选择是否使用解药或毒药（点选座位可指定毒杀目标）：', mode: 'witch_human' };
@@ -1640,7 +1780,7 @@ async function stepNightWitch(g) {
   scheduleWwTimer(() => resolveNightAndDawn(g), 500, token);
 }
 
-// -------------------- 天亮公告 & 猎人开枪 --------------------
+// -------------------- 天亮公告 &🔫🔫 猎人开枪 --------------------
 async function resolveNightAndDawn(g) {
   const token = g.token;
   g.phase = 'day_announce';
@@ -1688,7 +1828,7 @@ async function resolveNightAndDawn(g) {
 
   if (checkWinCondition(g)) return;
 
-  g.actionDock = !g.players[0].alive
+  g.actionDock = !getHumanPlayer(g).alive
     ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: '开始观战发言 →', nextAction: 'start_speak' }
     : { prompt: deadSeats.length ? `昨晚 ${deadSeats.map(s => s + '号').join('、')} 倒牌，准备进入白天轮流发言。` : '昨晚平安夜，准备进入白天轮流发言。', mode: 'begin_speak' };
   persistWwGame(g);
@@ -1751,7 +1891,7 @@ async function executeHunterShot(g, hunter, targetSeat) {
   const target = g.players[targetSeat - 1];
   target.alive = false;
   target.deathCause = `被猎人${hunter.seat}号开枪带走`;
-  addPublicLog(g, '法官', `💥 枪声响起！猎人 ${hunter.seat}号${hunter.displayName} 开枪带走了 ${target.seat}号${target.displayName}！`, 'sys');
+  addPublicLog(g, '法官', `🔫 枪声响起！猎人 ${hunter.seat}号${hunter.displayName} 开枪带走了 ${target.seat}号${target.displayName}！`, 'sys');
   persistWwGame(g);
   render();
   await playVfx(g, 'hunter_shot', '猎人反打 · 一枪带走', `${hunter.seat}号 ${hunter.displayName} 开枪击倒了 ${target.seat}号 ${target.displayName}！`, 1750);
@@ -1760,7 +1900,7 @@ async function executeHunterShot(g, hunter, targetSeat) {
   runPendingHunterNext(g);
 }
 
-// -------------------- 狼人白天自爆 --------------------
+// --------------------🐺 狼人白天自爆 --------------------
 async function executeWolfSelfDestruct(g, wolf, speechText) {
   const token = g.token;
   const txt = String(speechText || '').trim() || '不演了，我自爆，天黑请闭眼！';
@@ -1783,7 +1923,7 @@ async function executeWolfSelfDestruct(g, wolf, speechText) {
   if (!ensureWwState().game || ensureWwState().game.token !== token) return;
   if (checkWinCondition(g)) return;
 
-  g.actionDock = !g.players[0].alive
+  g.actionDock = !getHumanPlayer(g).alive
     ? { prompt: '狼人已自爆终结白天，可继续观战或重开：', mode: 'spectate', nextLabel: `🌙 观战进入第 ${g.day + 1} 夜`, nextAction: 'next_night' }
     : { prompt: `${wolf.seat}号 ${wolf.displayName} 自爆出局，跳过投票，准备直接入夜。`, mode: 'next_night' };
   persistWwGame(g);
@@ -1880,7 +2020,7 @@ async function advanceSpeaker(g) {
     return;
   }
 
-  // 检查是否触发了 AI 狼人策略性自爆
+  // 检查是否触发了 AI🐺 狼人策略性自爆
   const aliveWolvesNow = g.players.filter(x => x.alive && x.role === 'werewolf').length;
   if (!isPk && p.role === 'werewolf' && res.selfDestruct && aliveWolvesNow >= 2) {
     await executeWolfSelfDestruct(g, p, res.speech);
@@ -1891,14 +2031,17 @@ async function advanceSpeaker(g) {
   addPublicLog(g, `${p.seat}号${p.displayName}${isPk ? '（PK）' : ''}`, res.speech, 'talk');
   g.spotlight = { speaker: `${p.seat}号 ${p.displayName}`, tag: isPk ? '⚖️ PK 发言' : '发言完成', text: res.speech };
 
-  const nextLabel = g.speakingIdx + 1 < g.speakingQueue.length
-    ? (isPk ? '下一位 PK 发言 →' : '下一位发言 →')
-    : (isPk ? '进入 PK 决胜投票 →' : '进入放逐投票 →');
-  g.actionDock = !g.players[0].alive
-    ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel, nextAction: 'next_speaker' }
-    : { prompt: `${p.seat}号 ${p.displayName} ${isPk ? 'PK 发言' : '发言'}完毕。`, mode: 'next_speaker', nextLabel };
+  const hasMoreSpeakers = g.speakingIdx + 1 < g.speakingQueue.length;
+  g.actionDock = {
+    prompt: `${p.seat}号 ${p.displayName} ${isPk ? 'PK 发言' : '发言'}完毕，${hasMoreSpeakers ? '即将自动轮到下一位...' : (isPk ? '即将进入 PK 决胜投票...' : '即将进入放逐投票...')}`,
+    mode: 'wait',
+  };
   persistWwGame(g);
   render();
+  scheduleWwTimer(() => {
+    g.speakingIdx++;
+    advanceSpeaker(g);
+  }, 1100, token);
 }
 
 // -------------------- 放逐投票 & PK 决胜投票阶段 --------------------
@@ -1906,9 +2049,9 @@ function startDayVoting(g) {
   g.phase = 'day_vote';
   g.votes = {};
   const alive = g.players.filter(p => p.alive);
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
 
-  g.phaseHeader = { icon: '🗳️', title: `第 ${g.day} 天 · 放逐投票`, sub: '所有存活玩家投票选出一名放逐对象' };
+  g.phaseHeader = { icon: '🗣️', title: `第 ${g.day} 天 · 放逐投票`, sub: '所有存活玩家投票选出一名放逐对象' };
   if (me.alive) {
     g.selectableSeats = alive.map(p => p.seat);
     g.selectedTarget = null;
@@ -1928,7 +2071,7 @@ function startPkVoting(g) {
   const pkSet = new Set(g.pkCandidates || []);
   const pkPlayers = alive.filter(p => pkSet.has(p.seat));
   const nonPkAlive = alive.filter(p => !pkSet.has(p.seat));
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   // 正常情况下仅台下未平票玩家投 PK 票；若全员平票则全体重投
   const canHumanVote = me.alive && (nonPkAlive.length === 0 || !pkSet.has(me.seat));
   const pkNames = pkPlayers.map(p => `${p.seat}号${p.displayName}`).join(' vs ');
@@ -2000,7 +2143,7 @@ async function collectAiVotesAndResolve(g) {
   if (!sorted.length) {
     addPublicLog(g, '法官', `⚖️ 全员弃票，今天是【平安日】，无人被放逐！`, 'sys');
     g.pkCandidates = [];
-    g.actionDock = !g.players[0].alive
+    g.actionDock = !getHumanPlayer(g).alive
       ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: `🌙 观战进入第 ${g.day + 1} 夜`, nextAction: 'next_night' }
       : { prompt: '今天全员弃票平安日，无人出局，准备入夜。', mode: 'next_night' };
     persistWwGame(g);
@@ -2029,7 +2172,7 @@ async function collectAiVotesAndResolve(g) {
     // PK 后仍平票：正式平安日
     g.pkCandidates = [];
     addPublicLog(g, '法官', `⚖️ PK 决胜投票再次平票，今天是【平安日】，无人被放逐！`, 'sys');
-    g.actionDock = !g.players[0].alive
+    g.actionDock = !getHumanPlayer(g).alive
       ? { prompt: '你已出局，可继续观战后续行动或直接重开：', mode: 'spectate', nextLabel: `🌙 观战进入第 ${g.day + 1} 夜`, nextAction: 'next_night' }
       : { prompt: 'PK 再次平票，今天平安日无人出局，准备入夜。', mode: 'next_night' };
     persistWwGame(g);
@@ -2088,7 +2231,7 @@ function renderPromptModal(ww) {
       <div class="gh-modal-backdrop" data-ww-close-prompt="1"></div>
       <div class="gh-modal-sheet">
         <div class="gh-modal-head">
-          <div class="gh-modal-title">⚙ 狼人杀提示词与上下文设置</div>
+          <div class="gh-modal-title">⚙🐺 狼人杀提示词与上下文设置</div>
           <button type="button" class="gh-modal-close" data-ww-close-prompt="1">×</button>
         </div>
         <div class="gh-modal-body">
@@ -2120,10 +2263,10 @@ function renderPromptModal(ww) {
 }
 
 function buildRoleCardMetaHtml(g) {
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   const rm = ROLES[me.role];
   const mates = me.role === 'werewolf'
-    ? g.players.filter(p => p.role === 'werewolf' && p.seat !== 1).map(p => `${p.seat}号${p.displayName}`)
+    ? g.players.filter(p => p.role === 'werewolf' && !p.isHuman).map(p => `${p.seat}号${p.displayName}`)
     : [];
   return `
     <div class="ww-role-meta">
@@ -2137,7 +2280,7 @@ function buildRoleCardMetaHtml(g) {
 
 function renderRoleCardModal(g) {
   if (!g || !g.roleModal?.open) return '';
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   const rm = ROLES[me.role];
   const isFirst = g.roleModal.firstTime;
   const flipped = g.roleModal.flipped;
@@ -2195,7 +2338,7 @@ function syncRoleCardDom(g) {
   if (!modal || !g || !g.roleModal?.open) {
     return patchWwOverlays(ensureWwState(), g);
   }
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   const rm = ROLES[me.role];
   const isFirst = g.roleModal.firstTime;
   const flipped = g.roleModal.flipped;
@@ -2274,8 +2417,8 @@ function renderEndModal(g) {
       <div class="ww-overlay-backdrop" data-ww-close-end="1"></div>
       <div class="ww-end-sheet">
         <div class="ww-end-head">
-          <span class="ww-end-badge ${isGood ? 'good' : 'wolf'}">${isGood ? '✨ 好人阵营胜利' : '🩸 狼人阵营胜利'}</span>
-          <div class="ww-end-title">${isGood ? '黎明降临 · 好人获胜' : '血月笼罩 · 狼人获胜'}</div>
+          <span class="ww-end-badge ${isGood ? 'good' : 'wolf'}">${isGood ? '✨ 好人阵营胜利' : '🐺 狼人阵营胜利'}</span>
+          <div class="ww-end-title">${isGood ? '黎明降临 · 好人获胜' : '血月笼罩 ·🐺 狼人获胜'}</div>
           <div class="ww-end-reason">${esc(g.winReason)}</div>
         </div>
         <div class="ww-end-grid">
@@ -2298,7 +2441,7 @@ function renderEndModal(g) {
         </div>
         <div class="ww-end-actions">
           <button type="button" class="gh-btn primary" data-ww-export-input="1">
-            ${g.exportedToInput ? '✓ 已填入酒馆输入框' : '📝 写入酒馆输入框'}
+            ${g.exportedToInput ? '✓ 已填入酒馆输入框' : '📥 写入酒馆输入框'}
           </button>
           <button type="button" class="gh-btn ghost" data-ww-rematch="1">🔄 再来一局</button>
           <button type="button" class="gh-btn ghost" data-ww-back-lobby="1">返回大厅</button>
@@ -2330,7 +2473,7 @@ function renderWwLobby() {
   const savedBannerHtml = savedWw && savedWw.game ? (() => {
     const sg = savedWw.game;
     const aliveCnt = Array.isArray(sg.players) ? sg.players.filter(p => p.alive).length : 0;
-    const myRoleName = sg.players?.[0]?.role && ROLES[sg.players[0].role] ? ROLES[sg.players[0].role].name : '未知';
+    const myRoleName = sg.players?.[0]?.role && ROLES[sgetHumanPlayer(g).role] ? ROLES[sgetHumanPlayer(g).role].name : '未知';
     const tStr = typeof host.formatSaveTime === 'function' ? host.formatSaveTime(savedWw.savedAt) : '';
     return `
       <div class="gh-save-card ww">
@@ -2342,7 +2485,7 @@ function renderWwLobby() {
         <div class="gh-save-sub">你的身份：${esc(myRoleName)} · 存活 ${aliveCnt}/${sg.size || 0} 人</div>
         <div class="gh-save-actions">
           <button type="button" class="gh-btn primary sm" data-ww-resume="1">▶ 继续对局</button>
-          <button type="button" class="gh-btn ghost sm" data-ww-drop="1">🗑 放弃存档</button>
+          <button type="button" class="gh-btn ghost sm" data-ww-drop="1">🗑️ 放弃存档</button>
         </div>
       </div>
     `;
@@ -2400,8 +2543,8 @@ function renderWwLobby() {
               <option value="werewolf" ${ww.myRolePref === 'werewolf' ? 'selected' : ''}>🐺 狼人</option>
               <option value="seer" ${ww.myRolePref === 'seer' ? 'selected' : ''}>🔮 预言家</option>
               <option value="witch" ${ww.myRolePref === 'witch' ? 'selected' : ''}>🧪 女巫</option>
-              ${cfg.roles.includes('hunter') ? `<option value="hunter" ${ww.myRolePref === 'hunter' ? 'selected' : ''}>🔫 猎人</option>` : ''}
-              <option value="villager" ${ww.myRolePref === 'villager' ? 'selected' : ''}>🌾 平民</option>
+              ${cfg.roles.includes('hunter') ? `<option value="hunter" ${ww.myRolePref === 'hunter' ? 'selected' : ''}>🔫🔫 猎人</option>` : ''}
+              <option value="villager" ${ww.myRolePref === 'villager' ? 'selected' : ''}>🧑 平民</option>
             </select>
           </div>
 
@@ -2473,7 +2616,9 @@ function renderActionDockHtml(g, ww) {
     ctrlHtml = `<span class="ww-wait-pill">${esc(g.aiStatus || '请稍候...')}</span>`;
   } else if (dock.mode === 'wolf_human') {
     const isSelfKill = Boolean(chosen && chosen.role === 'werewolf');
+    const hasAliveAiWolf = g.players.some(p => !p.isHuman && p.alive && p.role === 'werewolf');
     ctrlHtml = `
+      ${hasAliveAiWolf ? `<button type="button" class="gh-btn primary sm" data-ww-wolf-discuss="1" ${g.aiBusy ? 'disabled' : ''}>🐺 队友讨论</button>` : ''}
       <button type="button" class="gh-btn danger sm" data-ww-confirm-wolf="1" ${chosen ? '' : 'disabled'}>
         🩸 ${isSelfKill ? '确认自刀' : '确认袭击'}${chosen ? ` ${chosen.seat}号 ${esc(chosen.displayName)}` : ''}
       </button>
@@ -2486,7 +2631,8 @@ function renderActionDockHtml(g, ww) {
     `;
   } else if (dock.mode === 'witch_human') {
     const victim = g.nightKillSeat ? g.players[g.nightKillSeat - 1] : null;
-    const canSave = Boolean(victim && g.witchSaveLeft && (g.day === 1 || victim.seat !== 1));
+    const mySeat = getHumanSeat(g);
+    const canSave = Boolean(victim && g.witchSaveLeft && (g.day === 1 || victim.seat !== mySeat));
     ctrlHtml = `
       <button type="button" class="gh-btn success sm" data-ww-witch-save="1" ${canSave ? '' : 'disabled'}>
         💚 解药救 ${victim ? `${victim.seat}号` : ''}
@@ -2507,7 +2653,7 @@ function renderActionDockHtml(g, ww) {
     ctrlHtml = `<button type="button" class="gh-btn primary sm" data-ww-begin-speak="1">开始轮流发言 →</button>`;
   } else if (dock.mode === 'human_speech') {
     const isPk = g.phase === 'day_pk_speak';
-    const me = g.players[0];
+    const me = getHumanPlayer(g);
     const aliveWolves = g.players.filter(p => p.alive && p.role === 'werewolf').length;
     const showWolfBoom = !isPk && me.alive && me.role === 'werewolf';
     ctrlHtml = `
@@ -2567,7 +2713,17 @@ function renderLogColHtml(g, ww) {
   const wolfAllowed = canSeeWolfTab(g);
   if (!wolfAllowed && ww.logTab === 'wolf') ww.logTab = 'public';
 
+  const me = getHumanPlayer(g);
+  const aiPlayers = g.players.filter(p => !p.isHuman);
+  if (!ww.dmTargetSeat || !aiPlayers.some(p => p.seat === Number(ww.dmTargetSeat))) {
+    ww.dmTargetSeat = aiPlayers[0]?.seat || null;
+  }
+  const dmSeat = Number(ww.dmTargetSeat) || 0;
+  const dmTarget = dmSeat ? g.players[dmSeat - 1] : null;
+  const dmList = (g.dmLogs && Array.isArray(g.dmLogs[dmSeat])) ? g.dmLogs[dmSeat] : [];
+
   let listHtml = '';
+  let dmSelectorHtml = '';
   if (ww.logTab === 'public') {
     listHtml = g.publicLog.map(item => {
       if (item.kind === 'sys') {
@@ -2579,6 +2735,22 @@ function renderLogColHtml(g, ww) {
         </div>
       `;
     }).join('');
+  } else if (ww.logTab === 'dm') {
+    dmSelectorHtml = `
+      <div style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid rgba(148,163,184,0.16);background:rgba(15,23,42,0.45);">
+        <span style="font-size:11px;color:#94a3b8;white-space:nowrap;">私聊对象</span>
+        <select id="st-ww-dm-target" class="ww-text-inp sm" style="flex:1;min-width:0;padding:3px 6px;font-size:11.5px;">
+          ${aiPlayers.map(p => `<option value="${p.seat}" ${p.seat === dmSeat ? 'selected' : ''}>${p.seat}号 ${esc(p.displayName)}${p.alive ? '' : '（已出局）'}</option>`).join('')}
+        </select>
+      </div>
+    `;
+    listHtml = dmList.length
+      ? dmList.map(item => `
+          <div class="ww-log-item ${item.from === 'me' ? 'me' : 'talk'}">
+            <strong>${item.from === 'me' ? '💬 我' : `💬 ${esc(item.speaker)}`}：</strong><span>${esc(item.text)}</span>
+          </div>
+        `).join('')
+      : `<div class="ww-log-empty">与 ${dmTarget ? `${dmTarget.seat}号${esc(dmTarget.displayName)}` : '角色'} 暂无私聊，可先发送消息或暗示，再点「✨ AI回复」</div>`;
   } else if (ww.logTab === 'wolf') {
     listHtml = g.wolfLog.length
       ? g.wolfLog.map(item => `
@@ -2586,7 +2758,7 @@ function renderLogColHtml(g, ww) {
             <strong>🐺 ${esc(item.speaker)}：</strong><span>${esc(item.text)}</span>
           </div>
         `).join('')
-      : `<div class="ww-log-empty">暂无狼人密聊记录</div>`;
+      : `<div class="ww-log-empty">暂无狼人密聊记录，可先发话再点「🐺 队友讨论」</div>`;
   } else {
     listHtml = g.voteHistory.length
       ? g.voteHistory.map(vh => `
@@ -2598,24 +2770,46 @@ function renderLogColHtml(g, ww) {
       : `<div class="ww-log-empty">尚未进行过放逐投票</div>`;
   }
 
-  const canSendWolf = g.players[0].alive && g.players[0].role === 'werewolf' && g.phase === 'night_wolf';
-  const placeholder = ww.logTab === 'wolf'
-    ? (canSendWolf ? '夜晚狼人密聊（仅狼队友可见）...' : '仅夜晚狼人阶段可密聊')
-    : (g.players[0].alive ? '桌面自由插话 / 轻声暗示...' : '你已出局，观战中...');
+  const canSendWolf = Boolean(me && me.alive && me.role === 'werewolf' && g.phase === 'night_wolf');
+  const hasAliveAiWolf = g.players.some(p => !p.isHuman && p.alive && p.role === 'werewolf');
+  let inputRowHtml = '';
+  if (ww.logTab === 'dm') {
+    inputRowHtml = `
+      <div class="ww-log-input-row">
+        <input id="st-ww-chat-inp" type="text" class="ww-text-inp sm" placeholder="给 ${dmTarget ? `${dmTarget.seat}号${esc(dmTarget.displayName)}` : '对方'} 发桌下私聊 / 暗示..." value="${esc(ww.chatDraft || '')}" />
+        <button type="button" class="gh-btn primary sm" data-ww-send-chat="1">发送</button>
+        <button type="button" class="gh-btn success sm" data-ww-dm-reply="1" ${g.aiBusy || !dmTarget ? 'disabled' : ''}>✨ AI回复</button>
+      </div>
+    `;
+  } else if (ww.logTab === 'wolf') {
+    inputRowHtml = `
+      <div class="ww-log-input-row">
+        <input id="st-ww-chat-inp" type="text" class="ww-text-inp sm" placeholder="${canSendWolf ? '先发话和狼队友商量刀口/套路...' : '仅夜晚狼人阶段可密聊'}" value="${esc(ww.chatDraft || '')}" />
+        <button type="button" class="gh-btn primary sm" data-ww-send-chat="1" ${canSendWolf ? '' : 'disabled'}>发送</button>
+        ${canSendWolf && hasAliveAiWolf ? `<button type="button" class="gh-btn danger sm" data-ww-wolf-discuss="1" ${g.aiBusy ? 'disabled' : ''}>🐺 队友讨论</button>` : ''}
+      </div>
+    `;
+  } else {
+    inputRowHtml = `
+      <div class="ww-log-input-row" style="justify-content:space-between;">
+        <span style="font-size:11px;color:#94a3b8;">想桌下悄悄交流或下暗示？</span>
+        <button type="button" class="gh-btn primary sm" data-ww-log-tab="dm">💬 打开私聊</button>
+      </div>
+    `;
+  }
 
   return `
     <div class="ww-log-col ${ww.logDrawerOpen ? 'drawer-open' : ''}">
       <div class="ww-log-tabs">
-        <button type="button" class="ww-log-tab ${ww.logTab === 'public' ? 'active' : ''}" data-ww-log-tab="public">公开记录</button>
-        ${wolfAllowed ? `<button type="button" class="ww-log-tab wolf ${ww.logTab === 'wolf' ? 'active' : ''}" data-ww-log-tab="wolf">狼人密聊</button>` : ''}
+        <button type="button" class="ww-log-tab ${ww.logTab === 'public' ? 'active' : ''}" data-ww-log-tab="public">公开</button>
+        <button type="button" class="ww-log-tab ${ww.logTab === 'dm' ? 'active' : ''}" data-ww-log-tab="dm">💬私聊</button>
+        ${wolfAllowed ? `<button type="button" class="ww-log-tab wolf ${ww.logTab === 'wolf' ? 'active' : ''}" data-ww-log-tab="wolf">狼密聊</button>` : ''}
         <button type="button" class="ww-log-tab ${ww.logTab === 'votes' ? 'active' : ''}" data-ww-log-tab="votes">票型</button>
         <button type="button" class="ww-log-close" data-ww-toggle-log="1">×</button>
       </div>
+      ${dmSelectorHtml}
       <div id="st-ww-log-list" class="ww-log-list">${listHtml}</div>
-      <div class="ww-log-input-row">
-        <input id="st-ww-chat-inp" type="text" class="ww-text-inp sm" placeholder="${esc(placeholder)}" value="${esc(ww.chatDraft || '')}" />
-        <button type="button" class="gh-btn primary sm" data-ww-send-chat="1">发送</button>
-      </div>
+      ${inputRowHtml}
     </div>
   `;
 }
@@ -2625,7 +2819,7 @@ function renderWwTable() {
   const g = ww.game;
   if (!g) return renderWwLobby();
 
-  const me = g.players[0];
+  const me = getHumanPlayer(g);
   const aliveCnt = g.players.filter(p => p.alive).length;
   const isNight = g.phase.startsWith('night_') || g.phase === 'deal';
   const showAllRoles = g.phase === 'ended' || (!me.alive && g.spectateGodView);
@@ -2639,8 +2833,8 @@ function renderWwTable() {
     const revealRole = showAllRoles || p.isHuman || (iAmWolf && p.role === 'werewolf');
 
     let seerBadge = '';
-    if (me.role === 'seer' && g.seerChecks[1]) {
-      const chk = g.seerChecks[1].find(c => c.target === p.seat);
+    if (me.role === 'seer' && g.seerChecks[getHumanSeat(g)]) {
+      const chk = g.seerChecks[getHumanSeat(g)].find(c => c.target === p.seat);
       if (chk) {
         seerBadge = chk.isWolf
           ? `<span class="ww-tag-mini wolf">查杀</span>`
@@ -2671,7 +2865,7 @@ function renderWwTable() {
               ${seerBadge}
               ${isPkSeat ? `<span class="ww-tag-mini pk">PK</span>` : ''}
             </div>
-            <div class="ww-seat-sub">${p.alive ? (isSpeaking ? (g.phase === 'day_pk_speak' ? '⚖️ PK 发言中...' : '🎙️ 发言中...') : (isPkSeat ? '⚖️ 平票 PK 候选' : '存活')) : `💀 ${esc(p.deathCause || '出局')}`}</div>
+            <div class="ww-seat-sub">${p.alive ? (isSpeaking ? (g.phase === 'day_pk_speak' ? '⚖️ PK 发言中...' : '🗣️ 发言中...') : (isPkSeat ? '⚖️ 平票 PK 候选' : '存活')) : `💀 ${esc(p.deathCause || '出局')}`}</div>
           </div>
         </div>
         ${p.bubble ? `<div class="ww-seat-bubble">${esc(p.bubble)}</div>` : ''}
@@ -2688,7 +2882,7 @@ function renderWwTable() {
         <button type="button" class="gh-back-btn" data-ww-back-lobby="1" title="${g.phase === 'ended' ? '返回狼人杀大厅' : '自动保存进度并暂离'}">${ICONS.back || '‹'}</button>
         <div class="gh-top-title">狼人杀 · 第${g.day}${isNight ? '夜' : '天'}</div>
         ${!me.alive && g.phase !== 'ended' ? `
-          <button type="button" class="gh-sfx-btn ww-god-btn ${g.spectateGodView ? 'on' : ''}" data-ww-god-view="1" title="上帝视角">👁</button>
+          <button type="button" class="gh-sfx-btn ww-god-btn ${g.spectateGodView ? 'on' : ''}" data-ww-god-view="1" title="上帝视角">👁️</button>
         ` : ''}
         <button type="button" class="gh-sfx-btn" data-ww-my-card="1" title="查看我的身份牌">🃏</button>
         <button type="button" class="gh-sfx-btn" data-ww-open-prompt="1" title="提示词与上下文设置">⚙</button>
@@ -2743,7 +2937,7 @@ function submitHumanSpeech() {
   const g = ww.game;
   if (!g || (g.phase !== 'day_speak' && g.phase !== 'day_pk_speak')) return;
   const isPk = g.phase === 'day_pk_speak';
-  const p = g.players[0];
+  const p = getHumanPlayer(g);
   const txt = String(ww.speechDraft || '').trim() || '过麦。';
   ww.speechDraft = '';
   g.humanBoomConfirm = false;
@@ -2759,7 +2953,7 @@ function submitHumanLastWords() {
   const ww = ensureWwState();
   const g = ww.game;
   if (!g || !g.pendingLastWordsSeat) return;
-  const p = g.players[0];
+  const p = getHumanPlayer(g);
   const txt = String(ww.lastWordsDraft || '').trim() || '我没什么好说的了，祝好人好运。';
   ww.lastWordsDraft = '';
   p.bubble = txt;
@@ -2777,29 +2971,45 @@ function sendQuickChat() {
   const g = ww.game;
   const txt = String(ww.chatDraft || '').trim();
   if (!g || !txt) return;
+  const me = getHumanPlayer(g);
+  const mySeat = getHumanSeat(g);
 
   if (ww.logTab === 'wolf') {
-    if (!(g.players[0].alive && g.players[0].role === 'werewolf' && g.phase === 'night_wolf')) {
+    if (!(me && me.alive && me.role === 'werewolf' && g.phase === 'night_wolf')) {
       host.showGhToast('狼人密聊仅限存活狼人在夜晚行动阶段使用');
       return;
     }
     ww.chatDraft = '';
-    addWolfLog(g, '你', txt);
-    g.wolfPlan = g.wolfPlan ? `${g.wolfPlan}；1号队友补充：${txt}`.slice(-220) : `1号队友指示：${txt}`;
+    addWolfLog(g, `${mySeat}号你`, txt);
+    g.wolfPlan = g.wolfPlan ? `${g.wolfPlan}；${mySeat}号队友补充：${txt}`.slice(-220) : `${mySeat}号队友指示：${txt}`;
     persistWwGame(g);
     render();
     return;
   }
 
-  if (!g.players[0].alive) {
-    host.showGhToast('你已出局，当前处于观战状态');
+  if (ww.logTab === 'dm') {
+    const dmSeat = Number(ww.dmTargetSeat);
+    const tp = g.players[dmSeat - 1];
+    if (!tp || tp.isHuman) {
+      host.showGhToast('请先选择一位要💬私聊的角色');
+      return;
+    }
+    ww.chatDraft = '';
+    if (!g.dmLogs || typeof g.dmLogs !== 'object') g.dmLogs = {};
+    if (!Array.isArray(g.dmLogs[tp.seat])) g.dmLogs[tp.seat] = [];
+    g.dmLogs[tp.seat].push({
+      day: g.day,
+      from: 'me',
+      speaker: `${mySeat}号你`,
+      text: txt,
+    });
+    if (g.dmLogs[tp.seat].length > 36) g.dmLogs[tp.seat] = g.dmLogs[tp.seat].slice(-36);
+    persistWwGame(g);
+    render();
     return;
   }
-  ww.chatDraft = '';
-  g.players[0].bubble = txt;
-  addPublicLog(g, '1号你（插话）', txt, 'me');
-  persistWwGame(g);
-  render();
+
+  host.showGhToast('请切换到「💬私聊」发送桌下私信');
 }
 
 function handleClick(target) {
@@ -2932,7 +3142,7 @@ function handleClick(target) {
   if (!g) return false;
 
   if (target.dataset.wwGodView) {
-    if (!g.players[0].alive) {
+    if (!getHumanPlayer(g).alive) {
       g.spectateGodView = !g.spectateGodView;
       host.showGhToast(g.spectateGodView ? '已开启上帝视角（可看全员身份与密聊）' : '已关闭上帝视角');
       render();
@@ -3012,17 +3222,17 @@ function handleClick(target) {
     const targetP = g.players[g.selectedTarget - 1];
     const token = g.token;
     const isWolf = targetP.role === 'werewolf';
-    if (!g.seerChecks[1]) g.seerChecks[1] = [];
-    g.seerChecks[1].push({ day: g.day, target: targetP.seat, isWolf });
+    if (!g.seerChecks[getHumanSeat(g)]) g.seerChecks[getHumanSeat(g)] = [];
+    g.seerChecks[getHumanSeat(g)].push({ day: g.day, target: targetP.seat, isWolf });
     g.selectableSeats = [];
     g.selectedTarget = null;
-    addSecretTimeline(g, `预言家 1号你 查验了 ${targetP.seat}号${targetP.displayName}（结果：${isWolf ? '狼人' : '好人'}）`);
+    addSecretTimeline(g, `预言家 ${getHumanSeat(g)}号你 查验了 ${targetP.seat}号${targetP.displayName}（结果：${isWolf ? '狼人' : '好人'}）`);
     g.actionDock = { prompt: '查验已完成，夜幕流转中...', mode: 'wait' };
     persistWwGame(g);
     playVfx(
       g,
       isWolf ? 'seer_wolf' : 'seer_good',
-      isWolf ? '查验结果 · 狼人（查杀）' : '查验结果 · 好人（金水）',
+      isWolf ? '查验结果 ·🐺 狼人（查杀）' : '查验结果 · 好人（金水）',
       `${targetP.seat}号 ${targetP.displayName} 是【${isWolf ? '狼人阵营' : '好人阵营'}】`,
       1750
     ).then(() => {
@@ -3034,7 +3244,7 @@ function handleClick(target) {
 
   if (target.dataset.wwWitchSave) {
     const victim = g.nightKillSeat ? g.players[g.nightKillSeat - 1] : null;
-    const canSave = Boolean(victim && g.witchSaveLeft && (g.day === 1 || victim.seat !== 1));
+    const canSave = Boolean(victim && g.witchSaveLeft && (g.day === 1 || victim.seat !== getHumanSeat(g)));
     if (!canSave || g.phase !== 'night_witch') return true;
     const token = g.token;
     g.nightSaved = true;
@@ -3044,7 +3254,7 @@ function handleClick(target) {
     g.witchHistory.push({ day: g.day, action: 'save', target: victim.seat });
     g.selectableSeats = [];
     g.selectedTarget = null;
-    addSecretTimeline(g, `女巫 1号你 使用解药救起了 ${victim.seat}号${victim.displayName}`);
+    addSecretTimeline(g, `女巫 ${getHumanSeat(g)}号你 使用解药救起了 ${victim.seat}号${victim.displayName}`);
     g.actionDock = { prompt: '药剂已生效，天色渐明...', mode: 'wait' };
     persistWwGame(g);
     playVfx(g, 'witch_save', '解药生效', `你成功救活了今晚倒牌的 ${victim.seat}号 ${victim.displayName}`, 1550).then(() => {
@@ -3064,7 +3274,7 @@ function handleClick(target) {
     g.witchHistory.push({ day: g.day, action: 'poison', target: pt.seat });
     g.selectableSeats = [];
     g.selectedTarget = null;
-    addSecretTimeline(g, `女巫 1号你 使用毒药毒杀了 ${pt.seat}号${pt.displayName}`);
+    addSecretTimeline(g, `女巫 ${getHumanSeat(g)}号你 使用毒药毒杀了 ${pt.seat}号${pt.displayName}`);
     g.actionDock = { prompt: '毒药已生效，天色渐明...', mode: 'wait' };
     persistWwGame(g);
     playVfx(g, 'witch_poison', '毒药降临', `你对 ${pt.seat}号 ${pt.displayName} 灌下了致命毒药`, 1550).then(() => {
@@ -3078,7 +3288,7 @@ function handleClick(target) {
     if (g.phase !== 'night_witch') return true;
     g.selectableSeats = [];
     g.selectedTarget = null;
-    addSecretTimeline(g, '女巫 1号你 今晚选择不用药');
+    addSecretTimeline(g, `女巫 ${getHumanSeat(g)}号你 今晚选择不用药`);
     resolveNightAndDawn(g);
     return true;
   }
@@ -3112,7 +3322,7 @@ function handleClick(target) {
   }
 
   if (target.dataset.wwBoomAsk) {
-    if (g.phase === 'day_speak' && g.players[0].alive && g.players[0].role === 'werewolf') {
+    if (g.phase === 'day_speak' && getHumanPlayer(g).alive && getHumanPlayer(g).role === 'werewolf') {
       g.humanBoomConfirm = true;
       render();
     }
@@ -3126,10 +3336,10 @@ function handleClick(target) {
   }
 
   if (target.dataset.wwBoomConfirm) {
-    if (g.phase !== 'day_speak' || !g.players[0].alive || g.players[0].role !== 'werewolf') return true;
+    if (g.phase !== 'day_speak' || !getHumanPlayer(g).alive || getHumanPlayer(g).role !== 'werewolf') return true;
     const boomTxt = String(ww.speechDraft || '').trim() || '不装了，我自爆，直接天黑！';
     ww.speechDraft = '';
-    executeWolfSelfDestruct(g, g.players[0], boomTxt);
+    executeWolfSelfDestruct(g, getHumanPlayer(g), boomTxt);
     return true;
   }
 
@@ -3141,7 +3351,7 @@ function handleClick(target) {
 
   if (target.dataset.wwCastVote) {
     if (!g.selectedTarget || (g.phase !== 'day_vote' && g.phase !== 'day_pk_vote')) return true;
-    g.votes[1] = g.selectedTarget;
+    g.votes[getHumanSeat(g)] = g.selectedTarget;
     g.selectableSeats = [];
     g.selectedTarget = null;
     WwSFX.vote();
@@ -3151,7 +3361,7 @@ function handleClick(target) {
 
   if (target.dataset.wwAbstainVote) {
     if (g.phase !== 'day_vote' && g.phase !== 'day_pk_vote') return true;
-    g.votes[1] = 0;
+    g.votes[getHumanSeat(g)] = 0;
     g.selectableSeats = [];
     g.selectedTarget = null;
     WwSFX.vote();
@@ -3193,6 +3403,16 @@ function handleClick(target) {
 
   if (target.dataset.wwSendChat) {
     sendQuickChat();
+    return true;
+  }
+
+  if (target.dataset.wwDmReply) {
+    runPrivateDmReply(g, ww.dmTargetSeat);
+    return true;
+  }
+
+  if (target.dataset.wwWolfDiscuss) {
+    runWolfTeamDiscuss(g);
     return true;
   }
 
@@ -3268,6 +3488,13 @@ function bindPromptModalEvents() {
 
 function bindLogChatEvents() {
   const ww = ensureWwState();
+  const dmSel = $id('st-ww-dm-target');
+  if (dmSel) {
+    dmSel.addEventListener('change', ev => {
+      ww.dmTargetSeat = Number(ev.target.value) || null;
+      render();
+    });
+  }
   const chatInp = $id('st-ww-chat-inp');
   if (chatInp) {
     chatInp.addEventListener('input', ev => { ww.chatDraft = ev.target.value; });

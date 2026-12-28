@@ -17,7 +17,7 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
 };
 
-const MAX_BOARD_SIZE = 100;
+const MAX_BOARD_SIZE = 20;
 const MAX_LOST_PACKS = 40;
 const MAX_SINGLE_ITEM_TOKEN = 80000;
 const MAX_RUN_TOTAL_TOKEN = 500000;
@@ -71,28 +71,28 @@ export default {
         getJson(kv, 'board:hardcore', []),
         getJson(kv, 'board:collector', []),
       ]);
-      if (board === 'wealth') return jsonResp({ ok: true, board: 'wealth', list: wealth.slice(0, 50) });
-      if (board === 'hardcore') return jsonResp({ ok: true, board: 'hardcore', list: hardcore.slice(0, 50) });
-      if (board === 'collector') return jsonResp({ ok: true, board: 'collector', list: collector.slice(0, 50) });
+      if (board === 'wealth') return jsonResp({ ok: true, board: 'wealth', list: wealth.slice(0, MAX_BOARD_SIZE) });
+      if (board === 'hardcore') return jsonResp({ ok: true, board: 'hardcore', list: hardcore.slice(0, MAX_BOARD_SIZE) });
+      if (board === 'collector') return jsonResp({ ok: true, board: 'collector', list: collector.slice(0, MAX_BOARD_SIZE) });
       return jsonResp({
         ok: true,
-        wealth: wealth.slice(0, 50),
-        hardcore: hardcore.slice(0, 50),
-        collector: collector.slice(0, 50),
+        wealth: wealth.slice(0, MAX_BOARD_SIZE),
+        hardcore: hardcore.slice(0, MAX_BOARD_SIZE),
+        collector: collector.slice(0, MAX_BOARD_SIZE),
         totalPlayers: collector.length,
         updatedAt: Date.now(),
       });
     }
 
-    // 3. 提交第 4 层「漆黑雪渊」成功撤离收获（带轻量反作弊校验 + runId 防重复刷分）
+    // 3. 提交任意楼层成功撤离收获（按撤离价值排序，上限 20 人，高价值挤兑低价值）
     // 注：当前基于 Cloudflare KV 整块读改写（最终一致性），高并发下可能出现覆盖；若玩家量增大可迁移至 D1 或 Durable Objects
     if (request.method === 'POST' && path === '/api/submit') {
       let body;
       try { body = await request.json(); } catch { return jsonResp({ ok: false, error: 'JSON 格式无效' }, 400); }
 
-      const floor = Number(body.floor) || 0;
-      if (floor < 4) {
-        return jsonResp({ ok: false, error: '仅限第 4 层【漆黑雪渊】成功撤离记录可参与全服排名！' }, 400);
+      const floor = Math.max(0, Math.min(4, Math.round(Number(body.floor) || 0)));
+      if (floor < 1) {
+        return jsonResp({ ok: false, error: '缺少有效的撤离楼层信息！' }, 400);
       }
 
       const playerId = cleanStr(body.playerId, 40);
@@ -106,7 +106,7 @@ export default {
       const seenKey = `seen:${runId}`;
       const alreadySeen = await kv.get(seenKey);
       if (alreadySeen) {
-        return jsonResp({ ok: false, error: '本趟第 4 层撤离记录已上传过啦，不能重复刷榜哦！' }, 409);
+        return jsonResp({ ok: false, error: '本趟撤离记录已上传过啦，不能重复刷榜哦！' }, 409);
       }
 
       // 冷却限流（同设备 12 秒内限传 1 次）
@@ -157,6 +157,7 @@ export default {
       const entry = {
         playerId,
         nickname,
+        floor,
         totalTokens,
         totalYen: totalTokens * 100,
         bountyMult,
@@ -239,9 +240,9 @@ export default {
       return jsonResp({
         ok: true,
         ranks: { wealth: rankWealth, hardcore: rankHardcore, collector: rankCollector },
-        wealth: nextWealth.slice(0, 50),
-        hardcore: nextHardcore.slice(0, 50),
-        collector: nextCollector.slice(0, 50),
+        wealth: nextWealth.slice(0, MAX_BOARD_SIZE),
+        hardcore: nextHardcore.slice(0, MAX_BOARD_SIZE),
+        collector: nextCollector.slice(0, MAX_BOARD_SIZE),
       });
     }
 

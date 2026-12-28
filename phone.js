@@ -1241,6 +1241,7 @@
       doorTaskActive: false,
       doorStorySent: false,
       doorStoryFloor: -1,
+      paidEarlyUnlock: false,
       snowgateUnlocked: false,
     },
     shrineIntroOverlay: false,
@@ -5657,6 +5658,7 @@ ${raw}
   }
 
   // ==================== 5.6 神社双子（雪织 & 雪铃）与【雪扉秘境】三段式解锁引擎 ====================
+  const SNOWGATE_EARLY_UNLOCK_FEE = 100000;
   let _shrineTwinsCache = null;
   function defaultShrineState() {
     return {
@@ -5667,6 +5669,7 @@ ${raw}
       doorTaskActive: false,
       doorStorySent: false,
       doorStoryFloor: -1,
+      paidEarlyUnlock: false,
       snowgateUnlocked: false,
     };
   }
@@ -5949,8 +5952,69 @@ ${raw}
     render();
   }
 
+  async function payUnlockSnowgateEarly() {
+    if (state.shrineBusy) return;
+    const ss = ensureShrineState();
+    if (ss.snowgateUnlocked) {
+      state.activeApp = 'home';
+      render();
+      return;
+    }
+    const prof = getProfileDataFromMvu();
+    const curYen = Number(prof?.yen) || 0;
+    if (curYen < SNOWGATE_EARLY_UNLOCK_FEE) {
+      const diff = SNOWGATE_EARLY_UNLOCK_FEE - curYen;
+      const msg = `日元不足！提前解锁【雪扉秘境】需缴纳 ¥${SNOWGATE_EARLY_UNLOCK_FEE.toLocaleString()} 参加费（还差 ¥${diff.toLocaleString()}）`;
+      try { if (typeof toastr !== 'undefined' && toastr.warning) toastr.warning(msg, '💴 余额不足'); } catch {}
+      state.questsToast = msg;
+      render();
+      return;
+    }
+    state.shrineBusy = true;
+    render();
+    try {
+      await mutateMvuPlayer(p => {
+        p.金钱 = Math.max(0, (Number(p.金钱) || 0) - SNOWGATE_EARLY_UNLOCK_FEE);
+      });
+      ss.paidEarlyUnlock = true;
+      ss.doorTaskActive = false;
+      ss.snowgateUnlocked = true;
+      syncPhoneToChatMetadata(true);
+      try {
+        if (typeof toastr !== 'undefined' && toastr.success) {
+          toastr.success(`已缴纳 ¥${SNOWGATE_EARLY_UNLOCK_FEE.toLocaleString()} 参加费！桌面隐藏软件【雪扉秘境】已提前解锁！`, '⛩️ 提前解锁成功');
+        }
+      } catch {}
+      state.activeApp = 'home';
+    } finally {
+      state.shrineBusy = false;
+      render();
+    }
+  }
+
+  function renderSnowgateEarlyPayCardHtml(curYen) {
+    const canAfford = curYen >= SNOWGATE_EARLY_UNLOCK_FEE;
+    const diff = Math.max(0, SNOWGATE_EARLY_UNLOCK_FEE - curYen);
+    return `
+      <div class="shrine-quest-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+          <span class="shrine-quest-pill">💴 隐藏条件 · 秘境提前入场</span>
+          <span style="font-size:9.5px;color:${canAfford ? '#6ee7b7' : '#fde68a'};font-weight:700;">当前持有 ¥${curYen.toLocaleString()}</span>
+        </div>
+        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">雪扉秘境 · 缴纳参加费提前解锁</div>
+        <div style="font-size:10.5px;color:#e2e8f0;line-height:1.5;">
+          除了将「雪织」或「雪铃」好感度提升至 <strong>60</strong>（或催眠度 ≥ 80）免费开启内殿禁门外，你也可以直接缴纳 <strong style="color:#fde047;">¥100,000 日元</strong> 参加费，立即提前点亮桌面隐藏游戏<strong>【雪扉秘境】</strong>！
+        </div>
+        <button type="button" class="shrine-quest-btn" style="background:${canAfford ? 'linear-gradient(135deg,#d97706,#f59e0b)' : 'linear-gradient(135deg,#475569,#334155)'};" data-shrine-pay-unlock="1" ${state.shrineBusy || !canAfford ? 'disabled' : ''}>
+          ${state.shrineBusy ? '⏳ 正在缴纳参加费并点亮秘境...' : (canAfford ? '💴 缴纳 ¥100,000 参加费 · 立即提前解锁【雪扉秘境】' : `💴 日元不足（还差 ¥${diff.toLocaleString()}）`)}
+        </button>
+      </div>`;
+  }
+
   function getShrineQuestCardHtml() {
     const ss = ensureShrineState();
+    const curYen = Number(getProfileDataFromMvu()?.yen) || 0;
+    const cards = [];
     // 优先级 1：已播开屏动画但尚未前往参拜
     if (ss.introPlayed && !ss.pilgrimageDone) {
       const companions = ss.pairNames.filter(Boolean);
@@ -5960,7 +6024,7 @@ ${raw}
       const btnLabel = companions.length >= 2
         ? '⛩️ 一键携二位前往神社参拜（解锁双子世界书）'
         : `⛩️ 一键携${esc(companions[0] || '女伴')}前往神社参拜（解锁双子世界书）`;
-      return `
+      cards.push(`
         <div class="shrine-quest-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
             <span class="shrine-quest-pill">⛩️ 高优先级 · 神社神隐主线</span>
@@ -5973,11 +6037,11 @@ ${raw}
           <button type="button" class="shrine-quest-btn" data-shrine-pilgrimage="1" ${state.shrineBusy ? 'disabled' : ''}>
             ${state.shrineBusy ? '⏳ 正在写入雪织 & 雪铃世界书...' : btnLabel}
           </button>
-        </div>`;
+        </div>`);
     }
     // 优先级 2：雪织/雪铃好感≥60 或 催眠≥80，先走两姐妹带你进神社内部的正文再点亮【雪扉秘境】
     if (!ss.snowgateUnlocked && (ss.doorTaskActive || isShrineSecretDoorThresholdMet())) {
-      return `
+      cards.push(`
         <div class="shrine-quest-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
             <span class="shrine-quest-pill">🚪 高优先级 · 神社内部秘辛</span>
@@ -5991,9 +6055,12 @@ ${raw}
             ${state.shrineBusy ? '⏳ 正在写入内殿秘境设定...' : (ss.doorStorySent ? '✍ 重新填入「随双子进神社内部」剧情' : '✨ 随雪织与雪铃进入神社内部（生成正文）')}
           </button>
           ${ss.doorStorySent ? `<button type="button" class="shrine-quest-btn" style="margin-top:6px;background:linear-gradient(135deg,#047857,#0ea5e9);" data-shrine-confirm-app="1">✅ 我已看完神社内部正文 · 立即点亮【雪扉秘境】</button>` : ''}
-        </div>`;
+        </div>`);
+    } else if (!ss.snowgateUnlocked && (ss.pilgrimageDone || curYen >= SNOWGATE_EARLY_UNLOCK_FEE)) {
+      // 隐藏条件 2：尚未达到好感≥60免费门槛时，参拜后常驻展示、或持有≥10万日元时直接浮现提前解锁入口
+      cards.push(renderSnowgateEarlyPayCardHtml(curYen));
     }
-    return '';
+    return cards.join('');
   }
 
   async function syncShrineLorebookForCurrentSave(forceRemove = false) {
@@ -6506,11 +6573,14 @@ ${raw}
     }
 
     const ssHome = ensureShrineState();
+    const homeCurYen = Number(getProfileDataFromMvu()?.yen) || 0;
     const shrineHomeBanner = (ssHome.introPlayed && !ssHome.pilgrimageDone)
       ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fecdd3;">⛩️ 特殊任务：雪夜红鸟居 · 携姝参拜</div><div style="font-size:9.8px;color:#cbd5e1;">已收到红鸟居雪笺，点此随时携伴上山参拜</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
       : (!ssHome.snowgateUnlocked && (ssHome.doorTaskActive || isShrineSecretDoorThresholdMet()))
         ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fde68a;">🚪 特殊任务：神社深处 · 未启之门</div><div style="font-size:9.8px;color:#cbd5e1;">雪织与雪铃欲带你进入神社内部揭晓秘密</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
-        : '';
+        : (!ssHome.snowgateUnlocked && homeCurYen >= SNOWGATE_EARLY_UNLOCK_FEE)
+          ? `<button type="button" class="shrine-home-banner" data-open-app="quests"><div><div style="font-size:11.5px;font-weight:800;color:#fde047;">💴 隐藏邀请：雪扉秘境 · 提前入场</div><div style="font-size:9.8px;color:#cbd5e1;">持有资金充足，可缴纳 ¥100,000 参加费提前解锁</div></div><span style="font-size:14px;color:#7dd3fc;">›</span></button>`
+          : '';
     return `
       <div class="ios-widget-row">
         <button type="button" class="ios-widget" data-open-app="map" title="点击打开樱川地图查看当前位置">
@@ -8222,7 +8292,19 @@ ${raw}
     const statusStr = `${rec.当前状态 || ''} ${rec.脸部描写 || ''}`;
     const stateOpen = /(昏睡|熟睡|沉睡|睡着|催眠|失神|恍惚|顺从|服从|依赖|发软|瘫软)/.test(statusStr);
     const ok = depth >= 30 || hypno >= 40 || favor >= 60 || stateOpen;
-    return { ok, favor, hypno, depth, vig, rec, stateOpen };
+    const reasons = [];
+    if (depth >= 30) reasons.push(`催眠深度 ${depth}`);
+    if (hypno >= 40) reasons.push(`催眠度 ${hypno}%`);
+    if (favor >= 60) reasons.push(`好感度 ${favor}`);
+    if (stateOpen) reasons.push('恍惚/熟睡中');
+    return { ok, favor, hypno, depth, vig, rec, stateOpen, reasonText: reasons.slice(0, 2).join(' · ') };
+  }
+
+  function getAllSnoopUnlockedChars() {
+    const names = [...FIXED_CHAR_NAMES];
+    const others = typeof getOtherCharNames === 'function' ? getOtherCharNames() : [];
+    others.forEach(n => { if (n && !names.includes(n)) names.push(n); });
+    return names.filter(n => canSnoopCharPhone(n).ok);
   }
 
   function showSnoopToast(msg) {
@@ -8273,24 +8355,34 @@ ${raw}
       const userId = getTavernUserIdentity();
       const playerName = userId?.name || '主角';
       const peerNames = FIXED_CHAR_NAMES.filter(n => n !== name).slice(0, 6).join('、');
+      const psychHint = (check.depth >= 30 || check.hypno >= 40)
+        ? `她目前处于较高催眠影响下（催眠度 ${check.hypno}% / 催眠深度 ${check.depth} / 警戒度 ${check.vig}%）：她本人并不知道自己被催眠，但手机碎片里可以自然流露出潜意识里的违和感、对记忆断片或身体异常反应的自我合理化、或对「${playerName}」莫名增强的依赖与悸动${check.vig >= 40 && check.hypno < 70 ? '（同时夹杂着隐约的不安与提防）' : ''}。`
+        : `她目前主要因好感度高（好感 ${check.favor} / 催眠度 ${check.hypno}%）而放松戒备：手机碎片应体现她真实自然的心思、日常烦恼或对「${playerName}」的好感与在意，不要强行加入催眠失神描写。`;
 
       const systemPrompt = `假设你此刻悄悄拿起了「${name}」已经解锁的手机。
-请结合下面的【最近正文】、【角色当前状态与生效暗示】和【角色人设】，站在她本人的视角与主观认知里，自由还原她手机中此刻真实留下的碎片——浏览器搜索记录、对话框里打了又没发出的草稿、随手写的备忘录、和熟人（可以是 ${peerNames} 里认识的人或普通亲友同学）的微信闲聊，以及相册里存着的照片。
-保持真人的口语习惯与生活气息，不必每条都强行围绕主角或套固定桥段，一切按她此刻的性格、近况与状态自然发挥。
+请结合下面的【最近正文】、【角色当前状态与生效暗示】和【角色人设】，站在她本人的视角与主观认知里，真实还原她手机中此刻留下的生活与心理碎片。
+${psychHint}
+
+创作原则：
+1. 保持真人口语与生活气息，日常琐事与隐秘心思自然混杂（不必每条都强行围绕「${playerName}」，禁止套书面模板腔或心理分析报告口吻）。
+2. 搜索记录（searches，4~6 条）：必须像真人手机打字的短关键词/空格分词/口语提问（5~20字，例如「樱川站 草莓大福 营业时间」「最近老是走神断片 怎么回事」「怎么委婉拒绝别人」），严禁写成完整的长难句或自我独白；可在私密条目上标注「隐私」「反复搜索」「深夜」（普通日常搜索留空）。
+3. 微信草稿（draft）：模拟打到一半犹豫删改、停在输入框里没敢发出的半截话或短句（可以有停顿、省略号、改口痕迹，不要写成完整长篇告白信）。
+4. 备忘录（memos，2~3 篇）：必须像真实手机便签——混搭 1 篇生活清单/待办体（换行条目、购物/课程/随手记事）与 1~2 篇简短私密碎碎念/深夜备忘（口语断句、自言自语、简短克制，拒绝端庄散文腔）。
+5. 私聊（chats，2~3 段，每段 3~5 句来回对话，对象可以是 ${peerNames} 里认识的人或普通亲友同学）与相册（albums，2~4 张，folder 可自然区分「最近项目」「日常随拍」「隐藏相册」「最近删除」）。
 
 只输出一个合法 JSON 对象（不要 markdown 代码块或额外解释）：
 {
   "battery": 20到95之间的整数,
   "searches": [
-    {"time": "相对时间或时刻", "query": "搜索词", "tag": "可选简短标记，没有就留空字符串"}
+    {"time": "相对时间或时刻", "query": "简短真实搜索词(5~20字)", "tag": "可选隐私/反复搜索/深夜，普通留空"}
   ],
   "draft": {
     "target": "${playerName}",
     "time": "编辑时间",
-    "text": "留在输入框里没发出去的话（没有就留空字符串）"
+    "text": "输入框里没发出去的短句或半截话（没有留空）"
   },
   "memos": [
-    {"title": "标题", "time": "时间", "body": "正文内容"}
+    {"title": "简短便签标题", "time": "编辑时间", "body": "清单条目或简短口语碎碎念（可用换行）"}
   ],
   "chats": [
     {
@@ -8302,7 +8394,7 @@ ${raw}
     }
   ],
   "albums": [
-    {"folder": "所在相簿名", "time": "时间", "place": "地点（可为空）", "caption": "照片画面描述"}
+    {"folder": "相簿名（如最近项目/日常随拍/隐藏相册/最近删除）", "time": "时间", "place": "地点（可为空）", "caption": "照片画面描述"}
   ]
 }`;
 
@@ -8473,47 +8565,62 @@ ${raw}
         </div>`;
     } else if (tab === 'search') {
       bodyHtml = snap.searches?.length
-        ? snap.searches.map((s, i) => `
-          <div class="sn-card">
-            <div class="sn-row-head">
-              <div style="display:flex;align-items:center;gap:5px;min-width:0;">
-                <span style="font-size:12px;">🔍</span>
-                ${s.tag ? `<span class="sn-badge ${/隐私|反复/.test(s.tag) ? 'warn' : ''}">${esc(s.tag)}</span>` : ''}
-              </div>
-              <span class="sn-time">${esc(s.time)}</span>
+        ? `
+          <div class="sn-browser-shell">
+            <div class="sn-browser-bar">
+              <div class="sn-browser-url"><span>🔒</span><span>google.co.jp · 搜索历史</span></div>
+              <span style="font-size:10px;color:#94a3b8;font-weight:700;flex-shrink:0;">${snap.searches.length} 条记录</span>
             </div>
-            <div class="sn-query-txt">${esc(s.query)}</div>
-            <div class="sn-clue-foot">
-              <button type="button" class="sn-clue-btn" data-snoop-clue="search:${i}">✍ 记入正文</button>
-            </div>
-          </div>`).join('')
+            ${snap.searches.map((s, i) => {
+              const isPriv = /隐私|反复|深夜/.test(s.tag || '');
+              return `
+                <div class="sn-search-row ${isPriv ? 'is-priv' : ''}">
+                  <div class="sn-search-ico">${isPriv ? '🕵️' : '🔍'}</div>
+                  <div class="sn-search-main">
+                    <div class="sn-query-txt">${esc(s.query)}</div>
+                    <div class="sn-search-meta">
+                      <span class="sn-time">${esc(s.time)}</span>
+                      ${s.tag ? `<span class="sn-badge ${isPriv ? 'warn' : ''}">${esc(s.tag)}</span>` : ''}
+                    </div>
+                  </div>
+                  <button type="button" class="sn-mini-clue" data-snoop-clue="search:${i}" title="将此搜索记录写入正文">✍ 记入</button>
+                </div>`;
+            }).join('')}
+          </div>`
         : '<div class="sn-empty">浏览器历史记录一片空白</div>';
     } else if (tab === 'notes') {
       const draftHtml = snap.draft
         ? `
-          <div class="sn-card draft">
-            <div class="sn-row-head">
-              <span class="sn-badge warn">[微信草稿] 发给 ${esc(snap.draft.target)}</span>
+          <div class="sn-sec-label"><span>💬 聊天输入框残留</span><span>未发送</span></div>
+          <div class="sn-wx-draft">
+            <div class="sn-row-head" style="margin-bottom:0;">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                <span class="sn-badge warn">[草稿]</span>
+                <span style="font-size:12px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">发给 ${esc(snap.draft.target)}</span>
+              </div>
               <span class="sn-time">${esc(snap.draft.time)}</span>
             </div>
-            <div class="sn-body-txt" style="color:#ffe4e6;">${esc(snap.draft.text)}</div>
-            <div class="sn-clue-foot">
+            <div class="sn-wx-draft-box">${esc(snap.draft.text)}<span class="sn-caret"></span></div>
+            <div class="sn-clue-foot" style="border-top:none;padding-top:2px;margin-top:6px;">
               <button type="button" class="sn-clue-btn" data-snoop-clue="draft:0">✍ 记入正文</button>
             </div>
           </div>`
         : '';
       const memosHtml = snap.memos?.length
-        ? snap.memos.map((m, i) => `
-          <div class="sn-card memo">
-            <div class="sn-row-head">
-              <span style="font-size:12.5px;font-weight:800;color:#fde68a;">📝 ${esc(m.title)}</span>
-              <span class="sn-time">${esc(m.time)}</span>
-            </div>
-            <div class="sn-body-txt" style="color:#fef3c7;">${esc(m.body)}</div>
-            <div class="sn-clue-foot">
-              <button type="button" class="sn-clue-btn" data-snoop-clue="memo:${i}">✍ 记入正文</button>
-            </div>
-          </div>`).join('')
+        ? `
+          <div class="sn-sec-label"><span>📒 手机备忘录</span><span>${snap.memos.length} 篇</span></div>
+          ${snap.memos.map((m, i) => `
+            <div class="sn-memo-paper">
+              <div class="sn-memo-top">
+                <span class="sn-memo-title">📝 ${esc(m.title)}</span>
+                <span class="sn-time">${esc(m.time)}</span>
+              </div>
+              <div class="sn-memo-body">${esc(m.body)}</div>
+              <div class="sn-memo-foot">
+                <span style="font-size:10px;color:#a8a29e;">${m.body.length} 字 · 本地便签</span>
+                <button type="button" class="sn-clue-btn" data-snoop-clue="memo:${i}">✍ 记入正文</button>
+              </div>
+            </div>`).join('')}`
         : '';
       bodyHtml = (draftHtml + memosHtml) || '<div class="sn-empty">备忘录里还没有新记录</div>';
     } else if (tab === 'chats') {
@@ -8552,6 +8659,11 @@ ${raw}
         : '<div class="sn-empty">相册里暂时没有翻到新照片</div>';
     }
 
+    const unlockedList = getAllSnoopUnlockedChars();
+    const switcherHtml = unlockedList.length > 1
+      ? `<div class="sn-char-strip">${unlockedList.map(n => `<button type="button" class="sn-char-chip ${n === name ? 'active' : ''}" data-jump-snoop="${esc(n)}">📱 ${esc(n)}</button>`).join('')}</div>`
+      : '';
+
     return `
       <div class="sn-app">
         <div class="sn-header">
@@ -8559,11 +8671,12 @@ ${raw}
             <button type="button" class="sn-back" data-snoop-back="1" title="返回档案">${ICONS.back}</button>
             <div style="min-width:0;">
               <div class="sn-title">📱 ${esc(name)} 的手机</div>
-              <div class="sn-sub">🔓 已解锁${snap ? ` · 电量 ${snap.battery}% · ${esc(snap.timeLabel)}` : ''}</div>
+              <div class="sn-sub">🔓 已解锁${check.reasonText ? `（${esc(check.reasonText)}）` : ''}${snap ? ` · 电量 ${snap.battery}%` : ''}</div>
             </div>
           </div>
           <button type="button" class="sn-act-btn" data-snoop-refresh="1" ${state.snoopLoading ? 'disabled' : ''}>${state.snoopLoading ? '翻看中…' : '↻ 重新翻看'}</button>
         </div>
+        ${switcherHtml}
         <div class="sn-tabs">
           <button type="button" class="sn-tab ${tab === 'search' ? 'active' : ''}" data-snoop-tab="search">🔍 搜索</button>
           <button type="button" class="sn-tab ${tab === 'notes' ? 'active' : ''}" data-snoop-tab="notes">📝 备忘</button>
@@ -8627,6 +8740,7 @@ ${raw}
             const vigFillCls = vig >= 60 ? 'vig-high' : vig >= 20 ? 'vig-mid' : 'vig-low';
             const stagePillBg = depth >= 100 ? '#FDF2F8' : depth > 0 ? '#F3E8FF' : '#F1F5F9';
             const stagePillCol = depth >= 100 ? '#DB2777' : depth > 0 ? '#7E22CE' : '#475569';
+            const snoopInfo = canSnoopCharPhone(m.name);
 
             return `
               <div class="ch-card ${isPinned ? 'is-pinned' : ''}" data-select-char="${esc(m.name)}">
@@ -8675,6 +8789,11 @@ ${raw}
                     <div class="ch-m-track"><div class="ch-m-fill ${vigFillCls}" style="width:${vig}%;"></div></div>
                   </div>
                 </div>
+                ${snoopInfo.ok ? `
+                  <button type="button" class="ch-snoop-card-btn" data-jump-snoop="${esc(m.name)}">
+                    <span>🔓 趁机翻看「${esc(m.name)}」的手机</span>
+                    <span style="font-size:10px;opacity:0.92;">${esc(snoopInfo.reasonText || '已解锁')} ›</span>
+                  </button>` : ''}
               </div>`;
           })
           .join('')
@@ -8707,6 +8826,20 @@ ${raw}
               <span class="ch-sum-k">提防留意</span>
             </div>
           </div>
+          ${(() => {
+            const unlockedChars = getAllSnoopUnlockedChars();
+            if (!unlockedChars.length) return '';
+            return `
+              <div class="ch-snoop-quickbar">
+                <div class="ch-snoop-quick-head">
+                  <span>📱 可趁机翻看她的手机（${unlockedChars.length} 人已解锁）</span>
+                  <span style="font-size:10px;font-weight:600;color:#9333EA;">点此直达</span>
+                </div>
+                <div class="ch-snoop-quick-list">
+                  ${unlockedChars.map(n => `<button type="button" class="ch-snoop-quick-btn" data-jump-snoop="${esc(n)}">🔓 ${esc(n)}</button>`).join('')}
+                </div>
+              </div>`;
+          })()}
           <div class="ch-seg">
             <button class="ch-seg-btn ${activeFilter === 'main' ? 'active' : ''}" data-char-filter="main">樱川人物 (${allMembers.filter(x => x.group === 'main').length})</button>
             <button class="ch-seg-btn ${activeFilter === 'crossover' ? 'active' : ''}" data-char-filter="crossover">动漫联动${crossoverCount ? ` (${crossoverCount})` : ''}</button>
@@ -8814,7 +8947,12 @@ ${raw}
           </div>
           <div style="display:flex;align-items:center;gap:5px;">
             <button type="button" class="ch-top-pill" style="background:#FDF2F8;color:#DB2777;border:1px solid #FBCFE8;" data-jump-peek="${esc(name)}">👁️ 窥视</button>
-            <button type="button" class="ch-top-pill" style="background:#F5F3FF;color:#7C3AED;border:1px solid #DDD6FE;" data-jump-snoop="${esc(name)}">📱 手机</button>
+            ${(() => {
+              const sn = canSnoopCharPhone(name);
+              return sn.ok
+                ? `<button type="button" class="ch-top-pill" style="background:linear-gradient(135deg,#9333EA,#EC4899);color:#fff;border:none;box-shadow:0 2px 8px rgba(147,51,234,0.3);" data-jump-snoop="${esc(name)}">🔓 翻看手机</button>`
+                : `<button type="button" class="ch-top-pill" style="background:#F1F5F9;color:#64748B;border:1px solid #CBD5E1;" data-jump-snoop="${esc(name)}">🔒 手机</button>`;
+            })()}
             ${rec.已加微信 === true ? `<button type="button" class="ch-top-pill wx" data-char-jump-wx="${esc(name)}">💬 微信</button>` : ''}
           </div>
         </div>
@@ -8875,6 +9013,22 @@ ${raw}
               return extra;
             })()}
           </div>
+          ${(() => {
+            const sn = canSnoopCharPhone(name);
+            if (!sn.ok) return '';
+            const hasSnap = Boolean(state.snoopData?.[name]);
+            return `
+              <div class="ch-snoop-banner">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-size:12.5px;font-weight:900;color:#FBCFE8;">🔓 已满足翻看「${esc(name)}」手机的条件</span>
+                  <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(244,114,182,0.22);color:#F9A8D4;">${esc(sn.reasonText || '已解锁')}</span>
+                </div>
+                <div style="font-size:11px;color:#E2E8F0;margin-top:4px;line-height:1.45;">
+                  可偷看她的浏览器搜索记录、未发出草稿、私密备忘录、熟人私聊与隐藏相册，并一键将线索记入正文。${hasSnap ? '（已有上次翻看记录）' : ''}
+                </div>
+                <button type="button" class="ch-snoop-banner-btn" data-jump-snoop="${esc(name)}">📱 立即翻看「${esc(name)}」的手机 ›</button>
+              </div>`;
+          })()}
 
           <div class="ch-tabs">
             <button class="ch-tab ${state.charDetailTab === 'face' ? 'active' : ''}" data-char-tab="face">✨ 神态</button>
@@ -11046,7 +11200,7 @@ ${raw}
 
     // 5) 全局点击事件委托（明确排除文本输入框，防止松开鼠标误触发整树重绘；远程子 App 点击自洽解耦）
     const CORE_CLICK_SELECTOR =
-      '[data-toggle-phone],[data-toggle-island],[data-shrine-intro-done],[data-shrine-pilgrimage],[data-shrine-door],[data-shrine-confirm-app],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
+      '[data-toggle-phone],[data-toggle-island],[data-shrine-intro-done],[data-shrine-pilgrimage],[data-shrine-door],[data-shrine-confirm-app],[data-shrine-pay-unlock],[data-retry-ext-app],[data-char-jump-wx],[data-jump-peek],[data-jump-snoop],[data-snoop-back],[data-snoop-tab],[data-snoop-refresh],[data-snoop-clue],[data-open-app],[data-open-fest-cal],[data-pf-tab],[data-pf-toggle-ex],[data-token-ex-pack],[data-token-ex-custom],[data-pf-bag-filter],[data-pf-bag-sel],[data-pf-buy-course],[data-pf-cast-skill],[data-pf-use-item],[data-cal-nav],[data-cal-day],[data-cal-jump-date],[data-map-zone],[data-map-pin],[data-map-locate],[data-map-zoom],[data-char-filter],[data-pin-char],[data-delete-custom-char],[data-select-char],[data-back-charlist],[data-char-tab],[data-refresh-mvu],[data-tt-day],[data-tt-view],[data-tt-wcell],[data-chat-open],[data-chat-modal],[data-chat-clear],[data-chat-delete-session],[data-del-msg],[data-play-voice],[data-wx-settings],[data-wx-save-ava],[data-wx-reset-ava],[data-wx-save-bg],[data-wx-reset-bg],[data-wx-menu],[data-wx-tab],[data-wx-prune-locked],[data-wx-open-prompt],[data-wx-close-prompt],[data-wx-prompt-tab],[data-wx-reset-prompt],[data-wx-test-proactive],[data-wx-toggle-stk],[data-stk-pack],[data-open-sticker-store],[data-stk-store-tab],[data-stk-store-detail],[data-stk-store-download],[data-stk-store-uninstall],[data-stk-store-toggle-pack],[data-stk-store-toggle-ai],[data-send-sticker],[data-open-stickers-cfg],[data-restore-stickers],[data-toggle-grp-member],[data-confirm-add-friend],[data-confirm-create-group],[data-send-chat],[data-trigger-ai],[data-wb-gen],[data-wb-post],[data-wb-like],[data-wb-repost],[data-wb-follow],[data-wb-tab],[data-wb-bottom],[data-wb-compose],[data-wb-insert-topic],[data-wb-hot],[data-wb-comment-toggle],[data-wb-cmt-send],[data-set-tab],[data-set-pf-theme],[data-set-wp],[data-apply-wp-url],[data-clear-wp],[data-add-sticker],[data-del-sticker],[data-fetch-models],[data-cfg-toggle],[data-cfg-route],[data-toggle-preset-item],[data-load-presets],[data-preset-all],[data-preset-none],[data-cfg-save],[data-cfg-test],[data-migrate-mvu],[data-migrate-save],[data-recover-lore-chats],[data-reset-current-save]';
 
     uiDoc.addEventListener('click', async e => {
       const rawTarget = e.target;
@@ -11126,6 +11280,10 @@ ${raw}
       }
       if (target.dataset.shrineConfirmApp) {
         confirmUnlockSnowgateNow();
+        return;
+      }
+      if (target.dataset.shrinePayUnlock) {
+        await payUnlockSnowgateEarly();
         return;
       }
       if (target.dataset.openApp) {
